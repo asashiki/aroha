@@ -5,9 +5,19 @@
 
 - **官方网站**：[https://aroha.win](https://aroha.win)
 - **GitHub 仓库**：[https://github.com/asashiki/aroha](https://github.com/asashiki/aroha)
-- **产品蓝图与能力边界 (v1.0)**：[docs/VISION_AND_BOUNDARIES.md](docs/VISION_AND_BOUNDARIES.md)
 - **VPS 路径**：`/workspace/projects/01-aura-player`（同步挂载于 HaloDeck `/workbench/files/files/projects/01-aura-player`）
 - **维护者**：asashiki & 哈基米 (Hakimi)
+
+---
+
+## 📚 文档与本地 Agent 接手导航 (Documentation & Handoff)
+
+如果你是在主人 Mac 本机接手调研与开发任务的 AI Agent，请直接按顺序阅读以下文档（无需让主人重复背景）：
+
+1. 🚀 **[本地 Mac Agent 接手指南与「大调查 + Demo」任务书](docs/LOCAL_AGENT_HANDOFF.md)**（**必读第一站**：明确了第一阶段「大调查 + 画质 Shader 视觉百科图鉴」与第二阶段「首版 Demo 原型」的完整任务清单）
+2. 🎯 **[产品蓝图与能力边界规范 (v1.0)](docs/VISION_AND_BOUNDARIES.md)**（经 `/grill-me` 敲定的视觉风格、5 大原生核心、5 个官方热插拔模块与反目标）
+3. 💻 **[Mac (M5 Air) 播放基线、实测数据与历史踩坑档案](docs/MAC_PLAYBACK_BASELINE.md)**（无风扇 M5 Air 已验证的 Anime4K + RIFE 参数链、4 大历史卡顿根因剖析、`libmpv` 原生 Metal 窗口集成避坑指南）
+4. 🎬 **[大河李斯特硬核看番教程 · 核心播放技术与参考索引](docs/REFERENCE_TIGEREST_67.md)**（精选 mpv 画质链路、Shader 滤镜、缩放/去色带/抖动、补帧压力测试样片与开源工具链坐标）
 
 ---
 
