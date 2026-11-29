@@ -1,0 +1,106 @@
+import Foundation
+import SwiftUI
+import EmbyKit
+
+/// Library state for the thinnest M1 path: 首页 → 详情 → 播放. Always draws the SQLite snapshot first,
+/// then refreshes in the background — a cold start without network still shows 继续观看 instantly.
+@MainActor
+final class LibraryModel: ObservableObject {
+    @Published var server: EmbyServer?
+    @Published var home = HomeSnapshot()
+    @Published var refreshing = false
+    @Published var offline = false
+    @Published var lastError: String?
+    @Published var detail: SeriesDetail?
+    @Published var detailLoading = false
+    @Published var hovered: EmbyItem?
+    @Published var showLogin = false
+
+    private(set) var client: EmbyClient?
+    var store: LibraryStore? { server.map { ServerRegistry.shared.store(for: $0) } }
+    var onPlay: ((EmbyItem) -> Void)?
+
+    init() {
+        if let s = ServerRegistry.shared.servers.first { select(s) }
+    }
+
+    func select(_ s: EmbyServer) {
+        server = s
+        client = ServerRegistry.shared.client(for: s)
+        home = ServerRegistry.shared.store(for: s).get("home", as: HomeSnapshot.self) ?? HomeSnapshot()
+        detail = nil
+        refresh()
+    }
+
+    func refresh() {
+        guard let c = client, let st = store, !refreshing else { return }
+        refreshing = true
+        Task {
+            do {
+                let h = try await c.home()
+                st.put("home", h)
+                self.home = h; self.offline = false; self.lastError = nil
+                await self.flushPending(c, st)
+            } catch {
+                self.offline = true
+                self.lastError = error.localizedDescription
+            }
+            self.refreshing = false
+        }
+    }
+
+    func flushPending(_ c: EmbyClient, _ st: LibraryStore) async {
+        for p in st.pending() {
+            if await c.report(p.kind, itemId: p.itemId, ticks: p.ticks, playSession: p.session) { st.removePending(p.id) } else { break }
+        }
+    }
+
+    func login(url: String, user: String, password: String) async -> String? {
+        do {
+            let (s, token) = try await EmbyClient.login(url: url, user: user, password: password)
+            ServerRegistry.shared.add(s, token: token)
+            select(s)
+            showLogin = false
+            return nil
+        } catch { return error.localizedDescription }
+    }
+
+    func logout() {
+        guard let s = server else { return }
+        ServerRegistry.shared.remove(s)
+        server = nil; client = nil; home = HomeSnapshot(); detail = nil
+        if let n = ServerRegistry.shared.servers.first { select(n) }
+    }
+
+    func open(_ item: EmbyItem) {
+        if item.isPlayable && !item.isEpisode { onPlay?(item); return }   // movies / videos play directly
+        let sid = item.isSeries ? item.Id : (item.SeriesId ?? item.Id)
+        openSeries(sid)
+    }
+
+    func openSeries(_ id: String) {
+        guard let st = store else { return }
+        detail = st.get("series:\(id)", as: SeriesDetail.self)
+        detailLoading = true
+        guard let c = client else { detailLoading = false; return }
+        Task {
+            if let d = try? await c.seriesDetail(id) {
+                st.put("series:\(id)", d)
+                if self.detail == nil || self.detail?.series.Id == id { self.detail = d }
+            } else if self.detail == nil { self.lastError = "无法加载详情（离线且没有缓存）" }
+            self.detailLoading = false
+        }
+    }
+
+    /// Next episode to continue in a series: first in-progress, else first unwatched.
+    func nextUp(_ d: SeriesDetail) -> EmbyItem? {
+        let all = d.seasons.flatMap { d.episodes[$0.Id] ?? [] } + (d.episodes["_"] ?? [])
+        return all.first { $0.resumeSeconds > 0 && !($0.UserData?.Played ?? false) } ?? all.first { !($0.UserData?.Played ?? false) } ?? all.first
+    }
+
+    func image(_ ref: ImageRef?) async -> NSImage? {
+        guard let r = ref else { return nil }
+        guard let d = await ImageCache.shared.load(r, client: client) else { return nil }
+        return NSImage(data: d)
+    }
+}
