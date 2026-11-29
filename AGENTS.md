@@ -2,6 +2,7 @@
 
 > **Status (2026-11-30):** Phase 1 (Deep Survey) is complete — results in `docs/surveys/` (start at `docs/surveys/README.md`).
 > **Phase 2 starts here:** [docs/handoff/PHASE2_KICKOFF.md](docs/handoff/PHASE2_KICKOFF.md) — decided tech route, M1 scope, acceptance checks, and a ready-to-paste session prompt.
+> **Phase 2 · M1 status (latest):** [docs/handoff/PHASE2_M1_STATUS.md](docs/handoff/PHASE2_M1_STATUS.md) — what is built (SwiftPM app + `aroha` CLI), what was verified, what still needs an unlocked screen (`scripts/acceptance.sh`), and the pitfalls found.
 
 Welcome! If you are a local coding/research Agent on macOS (e.g., Claude Code, Codex, Antigravity, Cursor) taking over this repository for `asashiki`, **read these 4 documents in order before proposing architectures or writing code**:
 

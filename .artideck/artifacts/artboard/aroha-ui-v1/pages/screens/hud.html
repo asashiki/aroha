@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>播放 HUD</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  .frame { position: absolute; inset: 0; background:
+      radial-gradient(30% 36% at 66% 42%, rgba(220,170,150,.30), transparent 70%),
+      radial-gradient(50% 50% at 30% 70%, rgba(90,100,140,.35), transparent 70%),
+      linear-gradient(170deg, #2a2430 0%, #1b1820 45%, #0f0d10 100%); }
+  .frame::after { content:""; position:absolute; left:52%; top:30%; width:260px; height:300px; border-radius: 46% 54% 40% 60%; background: linear-gradient(180deg, rgba(240,210,200,.16), rgba(120,100,130,.08)); filter: blur(6px); }
+  .safe { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; border-top: 1px dashed rgba(232,168,74,.28); }
+  .safe span { position: absolute; right: 24px; top: 8px; font-size: 11px; color: rgba(232,168,74,.6); }
+  .sub { position: absolute; left: 0; right: 0; bottom: 72px; text-align: center; font-size: 34px; font-weight: 600; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 12px rgba(0,0,0,.6); letter-spacing: 1px; }
+  .sub small { display:block; font-size: 22px; font-weight: 500; margin-top: 6px; opacity: .9; }
+
+  .hud { position: absolute; top: 32px; left: 32px; width: 452px; padding: 18px 20px 16px; border-radius: 16px;
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 0 0 1px rgba(242,234,223,.10), inset 0 1px 0 rgba(255,255,255,.06), 0 20px 50px rgba(0,0,0,.35); font-size: 13px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .ttl { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttl span { color: var(--text-3); font-weight: 400; }
+  .tc { font-family: var(--mono); font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tc i { font-style: normal; color: var(--text-3); }
+  .scrub { margin-top: 10px; height: 2px; border-radius: 2px; background: rgba(242,234,223,.14); }
+  .scrub b { display:block; width: 53.1%; height: 100%; background: var(--amber); border-radius: 2px; }
+  .rows { margin-top: 14px; display: grid; grid-template-columns: 40px 1fr; row-gap: 8px; column-gap: 12px; line-height: 22px; }
+  .k { color: var(--text-3); font-size: 12px; }
+  .v { color: var(--text); font-variant-numeric: tabular-nums; }
+  .v .m { font-family: var(--mono); font-size: 12px; }
+  .v .dim { color: var(--text-2); }
+  .v .ok { color: var(--ok); }
+  .v .amb { color: var(--amber); }
+  .line2 { display: block; color: var(--text-2); font-size: 12px; }
+  .meter { display:inline-block; vertical-align: middle; width: 64px; height: 4px; border-radius: 2px; background: rgba(242,234,223,.14); margin: 0 8px 2px 0; }
+  .meter b { display:block; height:100%; border-radius:2px; background: var(--amber); }
+  .divider { height: 1px; background: var(--hairline); margin: 14px 0 12px; }
+  .chips { display: flex; gap: 6px; align-items: center; }
+  .chip { height: 26px; padding: 0 10px; border-radius: 7px; display:flex; align-items:center; gap:6px; font-size: 12px; color: var(--text-2); background: rgba(242,234,223,.05); box-shadow: inset 0 0 0 1px var(--hairline); white-space: nowrap; }
+  .chip .key { font-family: var(--mono); font-size: 10px; color: var(--text-3); }
+  .chip.on { color: var(--text); background: var(--amber-soft); box-shadow: inset 0 0 0 1px rgba(232,168,74,.45); }
+  .chip.on .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  .spacer { flex: 1; }
+  .toggle { display:flex; align-items:center; gap:6px; font-size:12px; color: var(--text); }
+  .sw { width: 26px; height: 16px; border-radius: 8px; background: var(--amber); position: relative; }
+  .sw::after { content:""; position:absolute; right:2px; top:2px; width:12px; height:12px; border-radius:50%; background: var(--amber-ink); }
+  .hint { margin-top: 10px; font-size: 11px; color: var(--text-3); }
+  .hint kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--text-2); }
+</style></head>
+<body>
+<div class="window">
+  <div class="frame"></div>
+  <div class="safe"><span>字幕安全区 · 底部 22% 不放 UI</span></div>
+  <div class="sub">……我、我也可以一起去吗？<small>……わ、私も一緒に行っていいですか？</small></div>
+
+  <div class="hud" role="status" aria-label="播放状态 HUD">
+    <div class="top">
+      <div class="ttl">孤独摇滚！ <span>· 第 6 话 八景</span></div>
+      <div class="tc">00:12:34 <i>/</i> 00:23:40</div>
+    </div>
+    <div class="scrub"><b></b></div>
+    <div class="rows">
+      <div class="k">链路</div>
+      <div class="v"><span class="m">gpu-next · macvk · videotoolbox-copy</span>
+        <span class="line2">配方 「M5 链」 · <span class="m">Anime4K 出 Pass 12</span></span></div>
+
+      <div class="k">RIFE</div>
+      <div class="v"><span class="ok">✅ 生效</span> <span class="dim">·</span> <span class="m">cpu-ane</span> <span class="dim">·</span> 合成率 <span class="m">49%</span> <span class="dim">·</span> <span class="m">20.4 ms</span></div>
+
+      <div class="k">帧率</div>
+      <div class="v">输出 <span class="m">47.95 fps</span> <span class="dim">·</span> 显示 <span class="m">60 Hz</span>
+        <span class="line2">丢帧 <span class="m">0</span> · 延迟帧 <span class="m">0</span></span></div>
+
+      <div class="k">GPU</div>
+      <div class="v"><span class="meter"><b style="width:71%"></b></span>满频折算 <span class="m">71%</span> <span class="dim">·</span> <span class="m">1398 MHz</span>
+        <span class="line2"><span class="m">52.3 °C</span> · GPU <span class="m">9.4 W</span></span></div>
+
+      <div class="k">余量</div>
+      <div class="v">预测 U <span class="m amb">91%</span> <span class="amb">偏紧</span>
+        <span class="line2">短播可行，长播注意温度与降频</span></div>
+    </div>
+    <div class="divider"></div>
+    <div class="chips" role="group" aria-label="画质档位">
+      <span class="chip"><span class="key">1</span>底座</span>
+      <span class="chip on" aria-pressed="true"><span class="key">2</span>M5 链<span class="dot"></span></span>
+      <span class="chip"><span class="key">3</span>Restore L</span>
+      <span class="chip"><span class="key">4</span>Restore VL</span>
+      <span class="spacer"></span>
+      <span class="toggle" role="switch" aria-checked="true">RIFE<span class="sw"></span></span>
+    </div>
+    <div class="hint"><kbd>Tab</kbd> 呼出 · <kbd>1–4</kbd> 档位 · <kbd>R</kbd> 补帧</div>
+  </div>
+</div>
+</body></html>

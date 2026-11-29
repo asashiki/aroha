@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>首页</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  /* Ambient Aura: hovered show's key-art colours, low saturation, heavy blur */
+  .aura { position: absolute; inset: -120px; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(46% 50% at 40% 66%, rgba(206,124,146,.62), transparent 70%),
+      radial-gradient(38% 40% at 62% 44%, rgba(118,134,186,.46), transparent 72%),
+      radial-gradient(50% 50% at 40% 90%, rgba(214,170,112,.26), transparent 70%);
+    filter: blur(90px) saturate(72%); opacity: 1; }
+  .vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(14,12,11,.7) 100%); }
+  main { position: relative; z-index: 2; padding: 52px var(--pad-page) 0; }
+  header { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  .who { display: flex; align-items: center; gap: 14px; }
+  .server { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: .2px; }
+  .sep { width: 1px; height: 16px; background: var(--hairline-strong); }
+  .user { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,#6b5a4a,#3a3029); box-shadow: 0 0 0 1px var(--hairline-strong); }
+  .switch { color: var(--text-3); font-size: 13px; display:flex; align-items:center; gap:4px; }
+  .tools { display: flex; gap: 8px; }
+  .tool { height: 32px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; background: rgba(242,234,223,.04); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .tool kbd { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+  h2 { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: .3px; display: flex; align-items: baseline; gap: 10px; }
+  h2 small { font-weight: 400; color: var(--text-3); font-size: 12px; }
+  section { margin-top: 28px; }
+  section + section { margin-top: var(--gap-section); }
+  .row { display: grid; gap: var(--gap-card); }
+  .continue { grid-template-columns: repeat(4, 1fr); }
+  .still { position: relative; aspect-ratio: 16/9; border-radius: var(--r-card); overflow: hidden; box-shadow: inset 0 0 0 1px var(--hairline), 0 12px 32px rgba(0,0,0,.35); }
+  .still .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(242,234,223,.12); }
+  .still .bar b { display: block; height: 100%; background: var(--amber); }
+  .still .left { position: absolute; right: 10px; bottom: 12px; font-size: 11px; color: rgba(242,234,223,.8); background: rgba(14,12,11,.5); padding: 2px 7px; border-radius: 4px; backdrop-filter: blur(8px); }
+  .meta { padding-top: 12px; }
+  .meta .t { font-size: 14px; color: var(--text); }
+  .meta .s { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+  .recent { grid-template-columns: repeat(7, 1fr); }
+  .poster { position: relative; aspect-ratio: 2/3; border-radius: var(--r-poster); overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 14px 30px rgba(0,0,0,.45); transition: transform .4s var(--ease); }
+  /* BD case: left spine sheen + top gloss */
+  .poster::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 9px; background: linear-gradient(90deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 70%, rgba(0,0,0,.25)); }
+  .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.10), transparent 32%); }
+  .poster .shape { position: absolute; border-radius: 50%; filter: blur(2px); }
+  .card.hover .poster { transform: translateY(-8px) scale(1.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 28px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(232,168,74,.35); }
+  .card.hover .meta .t { color: var(--text); }
+  .card:not(.hover) .meta .t { color: var(--text-2); }
+  .card .meta .t { font-size: 13px; }
+  .badge { position: absolute; top: 8px; right: 8px; z-index: 2; font-size: 10px; color: var(--amber-ink); background: var(--amber); padding: 1px 6px; border-radius: 3px; font-weight: 600; }
+  .cursor { position: absolute; z-index: 5; width: 14px; height: 20px; }
+</style></head>
+<body>
+<div class="window">
+  <div class="aura"></div><div class="vignette"></div>
+  <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div></div>
+  <main>
+    <header>
+      <div class="who">
+        <span class="server">Hoshi · Emby</span>
+        <span class="switch"><ryugi-icon name="chevrons-up-down" size="14"></ryugi-icon></span>
+        <span class="sep"></span>
+        <span class="user"><span class="avatar"></span>asashiki</span>
+      </div>
+      <div class="tools">
+        <span class="tool"><ryugi-icon name="search" size="14"></ryugi-icon>搜索全部服务器<kbd>⌘K</kbd></span>
+        <span class="tool" aria-label="媒体库"><ryugi-icon name="library" size="14"></ryugi-icon>媒体库</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>继续观看 <small class="num">4 部</small></h2>
+      <div class="row continue">
+        <div>
+          <div class="still" style="background: linear-gradient(135deg,#3b2a33 0%,#6a4652 45%,#b07a6a 100%)">
+            <div class="shape" style="position:absolute;width:120px;height:120px;left:60%;top:20%;border-radius:50%;background:rgba(240,200,170,.25);filter:blur(18px)"></div>
+            <span class="left num">剩余 11 分</span>
+            <div class="bar"><b style="width:53%"></b></div>
+          </div>
+          <div class="meta"><div class="t">孤独摇滚！ · 第 5 话</div><div class="s">天空的颜色</div></div>
+        </div>
+        <div>
+          <div class="still" style="background: linear-gradient(160deg,#1f2a2c 0%,#3e5a58 55%,#8aa49a 100%)">
+            <span class="left num">剩余 4 分</span>
+            <div class="bar"><b style="width:83%"></b></div>
+          </div>
+          <div class="meta"><div class="t">葬送的芙莉莲 · 第 12 话</div><div class="s">真正的勇者</div></div>
+        </div>
+        <div>
+          <div class="still" style="background: linear-gradient(140deg,#2b2320 0%,#5b4636 50%,#a5835e 100%)">
+            <span class="left num">剩余 19 分</span>
+            <div class="bar"><b style="width:18%"></b></div>
+          </div>
+          <div class="meta"><div class="t">迷宫饭 · 第 8 话</div><div class="s">炖菜 / 烤饼</div></div>
+        </div>
+        <div>
+          <div class="still" style="background: linear-gradient(150deg,#221e2c 0%,#45405e 55%,#8f86a8 100%)">
+            <span class="left num">剩余 15 分</span>
+            <div class="bar"><b style="width:36%"></b></div>
+          </div>
+          <div class="meta"><div class="t">药屋少女的呢喃 · 第 3 话</div><div class="s">幽灵骚动</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>最近添加 <small>Hoshi 媒体库 · 本周</small></h2>
+      <div class="row recent">
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#2c3a3a,#162020)"><div class="shape" style="width:70px;height:70px;left:30%;top:30%;background:rgba(160,200,190,.25)"></div></div><div class="meta"><div class="t">葬送的芙莉莲</div><div class="s num">2023 · 28 话</div></div></div>
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#3a3028,#1a1511)"></div><div class="meta"><div class="t">迷宫饭</div><div class="s num">2024 · 24 话</div></div></div>
+        <div class="card hover">
+          <div class="poster" style="background:linear-gradient(165deg,#c48a96 0%,#7a5a7e 48%,#2e2a44 100%)">
+            <span class="badge">新</span>
+            <div class="shape" style="width:90px;height:90px;left:18%;top:46%;background:rgba(255,220,200,.35);filter:blur(10px)"></div>
+            <div class="shape" style="width:46px;height:46px;left:58%;top:18%;background:rgba(160,180,230,.35);filter:blur(6px)"></div>
+          </div>
+          <div class="meta"><div class="t">孤独摇滚！</div><div class="s num">2022 · 12 话 · 未看 7</div></div>
+        </div>
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#2a2a3c,#14141e)"></div><div class="meta"><div class="t">药屋少女的呢喃</div><div class="s num">2023 · 24 话</div></div></div>
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#3c2a2a,#1c1212)"></div><div class="meta"><div class="t">我推的孩子</div><div class="s num">2023 · 11 话</div></div></div>
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#33352a,#181a12)"></div><div class="meta"><div class="t">间谍过家家</div><div class="s num">2022 · 25 话</div></div></div>
+        <div class="card"><div class="poster" style="background:linear-gradient(170deg,#283240,#10151c)"></div><div class="meta"><div class="t">吹响！上低音号</div><div class="s num">2015 · 13 话</div></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+</body></html>

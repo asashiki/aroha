@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "title": "Aroha 界面 · 深夜独立放映室",
+  "activePage": "screens",
+  "pages": [
+    {
+      "id": "screens",
+      "name": "三屏"
+    }
+  ],
+  "boards": {
+    "home": {
+      "file": "pages/screens/home.html",
+      "page": "screens",
+      "w": 1440,
+      "h": 900,
+      "fit": false,
+      "title": "首页 · Ambient Aura 悬停态",
+      "x": 0,
+      "y": 473
+    },
+    "detail": {
+      "file": "pages/screens/detail.html",
+      "page": "screens",
+      "w": 1440,
+      "h": 900,
+      "fit": false,
+      "title": "详情 · 孤独摇滚！",
+      "x": 1520,
+      "y": 473
+    },
+    "hud": {
+      "file": "pages/screens/hud.html",
+      "page": "screens",
+      "w": 1440,
+      "h": 900,
+      "fit": false,
+      "title": "播放 · OSD HUD（Tab 呼出）",
+      "x": 3040,
+      "y": 473
+    }
+  },
+  "groups": {
+    "flow": {
+      "title": "选片 → 详情 → 播放",
+      "boards": [
+        "home",
+        "detail",
+        "hud"
+      ]
+    }
+  },
+  "notes": {
+    "round": {
+      "kind": "title",
+      "page": "screens",
+      "text": "Aroha UI v1 · Translucent Obsidian & Warm Amber",
+      "description": "三屏桌面窗口（1440×900）。配色、间距、HUD 尺寸见 tokens.css 与右侧便签。占位图均为渐变，不含版权画面。",
+      "x": 0,
+      "y": 0
+    },
+    "spec": {
+      "kind": "sticky",
+      "page": "screens",
+      "beside": "flow",
+      "w": 320,
+      "text": "实现对照：底 #0E0C0B / 面 #15120F / 抬升 #1D1915；琥珀 #E8A84A；文字 #F2EADF / 次 #F2EADF@62% / 弱 @38%。4px 网格，页边距 56，区块间距 48，卡片间距 24。HUD 宽 452，距左上 32，圆角 16，背景 rgba(21,18,15,.52) + blur 28 saturate 140%，行高 22，数字 SF Mono / tabular-nums。字幕安全区：底部 22% 不放任何 UI。",
+      "x": 4608,
+      "y": 473
+    }
+  }
+}
