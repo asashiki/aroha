@@ -26,7 +26,7 @@ let package = Package(
         .executableTarget(name: "ArohaApp", dependencies: ["ArohaKit", "PlayerCore", "Telemetry", "EmbyKit"],
                           path: "app/Sources/ArohaApp", swiftSettings: mpvInclude, linkerSettings: mpvLink),
         .executableTarget(name: "aroha", dependencies: ["ArohaKit"], path: "cli/Sources/aroha"),
-        .testTarget(name: "ArohaKitTests", dependencies: ["ArohaKit", "EmbyKit"], path: "app/Tests/ArohaKitTests"),
+        .executableTarget(name: "aroha-selftest", dependencies: ["ArohaKit"], path: "app/Tests/SelfTest"),
     ],
     swiftLanguageModes: [.v5]
 )

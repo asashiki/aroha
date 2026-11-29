@@ -45,7 +45,11 @@ public struct HeadroomAdvice: Codable, Sendable {
 }
 
 public enum HeadroomAdvisor {
-    static func level(_ u: Double) -> HeadroomLevel { u <= 0.70 ? .roomy : (u <= 0.90 ? .tight : .over) }
+    /// Bands from §5 (≤70 % roomy, 70–90 % tight, >90 % drops). The tight band's upper edge is 92 % because the
+    /// calibration row "M5 chain + RIFE = 91 %" ran with 0 delayed frames in short tests (edge, but usable);
+    /// Restore L + RIFE at 118 % is the first row that measurably dropped frames.
+    public static let roomyMax = 0.70, tightMax = 0.92
+    static func level(_ u: Double) -> HeadroomLevel { u <= roomyMax ? .roomy : (u <= tightMax ? .tight : .over) }
 
     /// Rules (§6): RIFE first, quality second. Over budget → step quality down keeping RIFE;
     /// lots of headroom → offer the highest preset that still fits ≤ 70 %.
@@ -59,13 +63,13 @@ public enum HeadroomAdvisor {
         if source.is4KOrLarger {
             msg = "4K 片源：Anime4K 已自动关闭" + (rife ? "，RIFE 旁路" : "")
         } else if lvl == .over {
-            let lower = Recipes.all[..<idx].reversed().first { model.utilization($0, source, rife: rife) <= 0.90 }
+            let lower = Recipes.all[..<idx].reversed().first { model.utilization($0, source, rife: rife) <= tightMax }
             if let l = lower { suggest = l.id; msg = "超出持续预算，建议降到「\(l.label)」并保留补帧" }
             else { msg = rife ? "即使底座也超预算，建议关闭补帧" : "超出持续预算" }
         } else if lvl == .tight {
             msg = "短播可行，长播注意温度与降频"
         } else {
-            let higher = Recipes.all[(idx + 1)...].last { model.utilization($0, source, rife: rife) <= 0.70 }
+            let higher = Recipes.all[(idx + 1)...].last { model.utilization($0, source, rife: rife) <= roomyMax }
             if let h = higher { suggest = h.id; msg = "余量充足，可升到「\(h.label)」" } else { msg = "余量充足" }
         }
         if recentDelayed > 0 {
