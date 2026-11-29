@@ -14,7 +14,7 @@ struct HUDView: View {
 
     var body: some View {
         let s = m.snap, p = s.pipeline, r = p.rife
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(s.media.title.isEmpty ? "—" : s.media.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 12)
@@ -46,16 +46,16 @@ struct HUDView: View {
             Text("Tab 呼出 · Space 暂停 · F 全屏 · ←→ 快退/快进 · 1–4 档位 · R 补帧").font(.system(size: 10)).foregroundStyle(Theme.dim)
         }
         .foregroundStyle(Theme.text)
-        .padding(14)
-        .frame(width: 460, alignment: .leading)
+        .padding(.vertical, 18).padding(.horizontal, 20)
+        .frame(width: 452, alignment: .leading)
     }
 
     @ViewBuilder func rifeRow(_ r: PerfSnapshot.Rife) -> some View {
         if r.requested || r.filterLoaded {
             if r.effective {
-                row("RIFE", "✅ 生效 · \(r.policy) · 合成率 \(pct(r.synthRatio)) · \(f(r.msMean)) ms", color: Theme.ok)
+                row("RIFE", "● 生效 · \(r.policy) · 合成率 \(pct(r.synthRatio)) · \(f(r.msMean)) ms", color: Theme.ok)
             } else {
-                row("RIFE", "⛔ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
+                row("RIFE", "○ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
             }
         } else {
             row("RIFE", "关", color: Theme.dim)
@@ -64,7 +64,7 @@ struct HUDView: View {
 
     func row(_ k: String, _ v: String, color: Color = Theme.text) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(k).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.amber.opacity(0.9)).frame(width: 34, alignment: .leading)
+            Text(k).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.amber.opacity(0.9)).frame(width: 40, alignment: .leading)
             Text(v).font(Theme.mono(11.5)).foregroundStyle(color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -93,7 +93,7 @@ final class HUDPanel: NSPanel {
     private(set) var shown = false
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 460, height: 300),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 452, height: 300),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isFloatingPanel = false
         hidesOnDeactivate = false
@@ -105,7 +105,14 @@ final class HUDPanel: NSPanel {
         collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         let fx = NSVisualEffectView()
         fx.material = .hudWindow; fx.blendingMode = .behindWindow; fx.state = .active
-        fx.wantsLayer = true; fx.layer?.cornerRadius = 14; fx.layer?.masksToBounds = true
+        fx.wantsLayer = true; fx.layer?.cornerRadius = 16
+        fx.layer?.borderWidth = 0.5; fx.layer?.borderColor = NSColor(white: 1, alpha: 0.10).cgColor
+        let tint = NSView(); tint.wantsLayer = true
+        tint.layer?.backgroundColor = NSColor(red: 0.082, green: 0.071, blue: 0.059, alpha: 0.52).cgColor   // artboard --glass
+        tint.translatesAutoresizingMaskIntoConstraints = false
+        fx.addSubview(tint)
+        NSLayoutConstraint.activate([tint.leadingAnchor.constraint(equalTo: fx.leadingAnchor), tint.trailingAnchor.constraint(equalTo: fx.trailingAnchor),
+                                     tint.topAnchor.constraint(equalTo: fx.topAnchor), tint.bottomAnchor.constraint(equalTo: fx.bottomAnchor)]); fx.layer?.masksToBounds = true
         fx.appearance = NSAppearance(named: .darkAqua)
         let hv = NSHostingView(rootView: HUDView(m: model))
         hv.translatesAutoresizingMaskIntoConstraints = false
@@ -137,10 +144,10 @@ final class HUDPanel: NSPanel {
 
     func layoutInHost() {
         guard let w = host else { return }
-        let size = contentView?.fittingSize ?? NSSize(width: 460, height: 300)
+        let size = contentView?.fittingSize ?? NSSize(width: 452, height: 300)
         let f = w.contentLayoutRect.offsetBy(dx: w.frame.minX, dy: w.frame.minY)
         let width = min(size.width, f.width * 0.6), height = min(size.height, f.height * 0.7)
-        setFrame(NSRect(x: f.minX + 24, y: f.maxY - height - 24, width: width, height: height), display: true)
+        setFrame(NSRect(x: f.minX + 32, y: f.maxY - height - 32, width: width, height: height), display: true)
     }
 
     func setShown(_ v: Bool) {

@@ -112,6 +112,7 @@ public final class ArohaPlayer: @unchecked Sendable {
     public func toggleFullscreen() { cmd.async { self.mpv.command("cycle", "fullscreen") } }
     public func setFullscreen(_ f: Bool) { cmd.async { self.mpv.set("fullscreen", f ? "yes" : "no") } }
     public func stop() { cmd.async { self.mpv.command("stop") } }
+    public func windowScale(_ f: Double) { cmd.async { self.mpv.set("window-scale", String(f)) } }
     public func volume(_ d: Int) { cmd.async { self.mpv.command("add", "volume", String(d)) } }
     public func setHUDVisible(_ v: Bool) { sampler.async { self.hudVisible = v; self.updateTimer() } }
 

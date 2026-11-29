@@ -1,10 +1,30 @@
 import SwiftUI
 import EmbyKit
 
+/// Offscreen rendering (ImageRenderer) cannot draw ScrollView/Menu; this flag swaps them for plain stacks.
+private struct OffscreenKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var offscreen: Bool { get { self[OffscreenKey.self] } set { self[OffscreenKey.self] = newValue } } }
+
+struct Scroll<C: View>: View {
+    var axis: Axis.Set = .vertical
+    @ViewBuilder var content: C
+    @Environment(\.offscreen) var off
+    var body: some View {
+        if off { if axis == .horizontal { HStack(alignment: .top, spacing: 0) { content }.fixedSize().frame(width: 1440 - 2 * Theme.pagePad, alignment: .leading).clipped() } else { VStack(spacing: 0) { content }.frame(maxHeight: .infinity, alignment: .top) } }
+        else { ScrollView(axis, showsIndicators: false) { content } }
+    }
+}
+
 struct CachedImage: View {
     let ref: ImageRef?
     @EnvironmentObject var lib: LibraryModel
     @Local private var img: NSImage?
+
+    init(ref: ImageRef?) {
+        self.ref = ref
+        // First frame straight from the disk cache: no placeholder flash on a cold (or offline) start.
+        _img = Local(wrappedValue: ref.flatMap { ImageCache.shared.cached($0) }.flatMap { NSImage(data: $0) })
+    }
 
     var body: some View {
         ZStack {
@@ -13,7 +33,7 @@ struct CachedImage: View {
         }
         .clipped()
         .task(id: ref?.cacheKey) {
-            if let r = ref, let d = ImageCache.shared.cached(r) { img = NSImage(data: d); return }
+            if img != nil { return }
             let i = await lib.image(ref)
             withAnimation(.easeOut(duration: 0.25)) { img = i }
         }
@@ -28,7 +48,7 @@ struct AuraBackground: View {
             Theme.obsidian
             if let h = lib.hovered ?? lib.detail?.series {
                 CachedImage(ref: h.backdrop(780) ?? h.poster(360))
-                    .saturation(0.45).blur(radius: 70).opacity(0.42).scaleEffect(1.25)
+                    .saturation(0.72).blur(radius: 90).opacity(0.42).scaleEffect(1.25)
                     .id(h.Id).transition(.opacity)
             }
             LinearGradient(colors: [Theme.obsidian.opacity(0.15), Theme.obsidian.opacity(0.85)], startPoint: .top, endPoint: .bottom)
@@ -77,24 +97,25 @@ struct Welcome: View {
 
 struct HomeView: View {
     @EnvironmentObject var lib: LibraryModel
+    @Environment(\.offscreen) var off
     var openFile: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
+        Scroll {
+            VStack(alignment: .leading, spacing: Theme.sectionGap) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(lib.server?.name ?? "").font(.system(size: 24, weight: .semibold))
+                    Text(lib.server?.name ?? "").font(.system(size: 22, weight: .semibold))
                     Text(lib.server?.userName ?? "").foregroundStyle(Theme.dim)
                     if lib.offline { Label("离线 · 显示本地快照", systemImage: "wifi.slash").font(.caption).foregroundStyle(Theme.warn) }
                     else if lib.refreshing { ProgressView().controlSize(.small) }
                     Spacer()
                     Button("打开文件…", action: openFile).buttonStyle(GhostButton())
-                    Menu {
+                    if !off { Menu {
                         Button("刷新") { lib.refresh() }
                         Button("登录其他服务器…") { lib.showLogin = true }
                         Divider()
                         Button("退出登录") { lib.logout() }
-                    } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).frame(width: 28)
+                    } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).frame(width: 28) }
                 }
                 if !lib.home.resume.isEmpty {
                     Section(title: "继续观看") {
@@ -110,7 +131,7 @@ struct HomeView: View {
                     Text(lib.refreshing ? "正在同步…" : (lib.lastError ?? "这里还没有内容")).foregroundStyle(Theme.dim).padding(.top, 60)
                 }
             }
-            .padding(.horizontal, 40).padding(.vertical, 30)
+            .padding(.horizontal, Theme.pagePad).padding(.top, 44).padding(.bottom, 40)
         }
     }
 }
@@ -121,8 +142,8 @@ struct Section<C: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text.opacity(0.9))
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 18) { content }.padding(.vertical, 6)
+            Scroll(axis: .horizontal) {
+                HStack(alignment: .top, spacing: Theme.cardGap) { content }.padding(.vertical, 10)
             }
         }
     }
@@ -173,7 +194,7 @@ struct PosterCard: View {
             }.frame(width: 160, alignment: .leading)
         }
         .buttonStyle(.plain)
-        .scaleEffect(hover ? 1.03 : 1).animation(.easeOut(duration: 0.2), value: hover)
+        .scaleEffect(hover ? 1.035 : 1).offset(y: hover ? -8 : 0).animation(.easeOut(duration: 0.22), value: hover)
         .onHover { h in hover = h; lib.hovered = h ? item : (lib.hovered?.Id == item.Id ? nil : lib.hovered) }
     }
 }
@@ -186,14 +207,14 @@ struct DetailView: View {
     var seasonId: String? { season ?? lib.nextUp(d)?.SeasonId ?? d.seasons.first?.Id }
 
     var body: some View {
-        ScrollView {
+        Scroll {
             VStack(alignment: .leading, spacing: 22) {
                 Button { lib.detail = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
                 HStack(alignment: .top, spacing: 28) {
                     CachedImage(ref: d.series.poster()).frame(width: 200, height: 300).clipShape(RoundedRectangle(cornerRadius: 8))
                         .shadow(color: .black.opacity(0.6), radius: 20, y: 10)
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(d.series.Name ?? "").font(.system(size: 30, weight: .semibold))
+                        Text(d.series.Name ?? "").font(.system(size: 40, weight: .bold))
                         Text([d.series.ProductionYear.map(String.init), "\(d.episodes.values.reduce(0) { $0 + $1.count }) 集"].compactMap { $0 }.joined(separator: " · "))
                             .font(Theme.mono(12)).foregroundStyle(Theme.dim)
                         Text(d.series.Overview ?? "").font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.8)).lineSpacing(4).lineLimit(6)
@@ -215,7 +236,7 @@ struct DetailView: View {
                     ForEach((d.episodes[seasonId ?? "_"] ?? d.episodes.values.first ?? [])) { e in EpisodeRow(e: e) }
                 }
             }
-            .padding(.horizontal, 40).padding(.vertical, 26)
+            .padding(.horizontal, Theme.pagePad).padding(.top, 44).padding(.bottom, 32)
         }
         .onAppear { lib.hovered = nil }
     }
@@ -282,7 +303,7 @@ struct LoginSheet: View {
 struct AmberButton: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 13, weight: .semibold)).padding(.horizontal, 18).padding(.vertical, 9)
-            .background(Theme.amber.opacity(c.isPressed ? 0.75 : 1), in: Capsule()).foregroundStyle(Theme.obsidian)
+            .background(Theme.amber.opacity(c.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(Theme.amberInk)
     }
 }
 struct GhostButton: ButtonStyle {

@@ -29,6 +29,14 @@ public enum Keychain {
         return String(data: d, encoding: .utf8)
     }
 
+    /// Writes can block too (e.g. the login keychain locked while the screen is locked). nil = timed out.
+    public static func set(_ secret: String, account: String, timeout: TimeInterval) -> Bool? {
+        var ok = false
+        let sem = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async { ok = set(secret, account: account); sem.signal() }
+        return sem.wait(timeout: .now() + timeout) == .timedOut ? nil : ok
+    }
+
     /// Keychain reads can wait on a user prompt (or hang while the screen is locked); never wait forever.
     public static func get(account: String, timeout: TimeInterval) -> (value: String?, timedOut: Bool) {
         var v: String?

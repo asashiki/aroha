@@ -119,12 +119,14 @@ case "recipe":
         for r in Recipes.all { print("\(r.id == cur ? "●" : " ") \(r.id.padding(toLength: 11, withPad: " ", startingAt: 0)) \(String(format: "%5.1f", r.cost)) ms  \(r.label) — \(r.note)") }
     } else if args.first == "set", args.count > 1 { check(send("recipe", [args[1]])) }
     else { die("用法：aroha recipe list | set <名>") }
-case "rife": check(send("rife", [args.first ?? "toggle"]))
+case "rife":
+    if args.first == "check" { check(send("rife-check", [], launch: true)) } else { check(send("rife", [args.first ?? "toggle"])) }
 case "pause", "resume", "toggle": check(send("pause", [cmd]))
 case "stop": check(send("stop"))
 case "fullscreen", "fs": check(send("fullscreen", [args.first ?? "toggle"]))
 case "hud": check(send("hud", [args.first ?? "toggle"]))
 case "seek": check(send("seek", [args.first ?? "0"]))
+case "window-scale": check(send("window-scale", [args.first ?? "1"]))
 case "status":
     let r = send("snapshot")
     if let s = r.snapshot { print(s.playing ? "播放中：\(s.media.title) [\(s.media.source)] \(tc(s.media.position))\(s.media.paused ? " ⏸" : "")" : "空闲") }

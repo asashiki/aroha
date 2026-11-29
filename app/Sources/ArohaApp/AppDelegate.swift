@@ -365,6 +365,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             library.openSeries(id); return IPCResponse(ok: true, message: "打开详情 \(id)")
         case "refresh":
             library.refresh(); return IPCResponse(ok: true, message: "后台刷新中")
+        case "window-scale":
+            player.windowScale(Double(a.first ?? "1") ?? 1); return IPCResponse(ok: true)
+        case "render-ui":
+            // Dev aid: render the current library screen + HUD offscreen to PNG (works with the screen locked).
+            let dir = a.first ?? NSTemporaryDirectory()
+            func save(_ v: some View, _ name: String, _ size: CGSize) {
+                let r = ImageRenderer(content: v.frame(width: size.width, height: size.height).environmentObject(library).environment(\.offscreen, true))
+                r.scale = 1
+                if let img = r.nsImage, let t = img.tiffRepresentation, let b = NSBitmapImageRep(data: t), let png = b.representation(using: .png, properties: [:]) {
+                    try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+                }
+            }
+            if a.count > 2 { library.hovered = library.home.latest.first { $0.Id == a[2] } }
+            save(LibraryRoot(openFile: {}), a.count > 1 ? a[1] : "library.png", CGSize(width: 1440, height: 900))
+            save(HUDView(m: hud.model).background(Color(red: 0.082, green: 0.071, blue: 0.059).opacity(0.92)), "hud.png", CGSize(width: 452, height: 340))
+            return IPCResponse(ok: true, message: "已渲染到 \(dir)")
+        case "rife-check":
+            let why = Rife.prepare()
+            return IPCResponse(ok: why == nil, error: why, message: why == nil ? "RIFE 就绪：插件 \(ArohaPaths.rife.path)，模型 4.25-lite，VSScript \(Rife.vsscript ?? "?")" : nil)
         case "seek":
             player.seek(Double(a.first ?? "0") ?? 0); return IPCResponse(ok: true)
         default:

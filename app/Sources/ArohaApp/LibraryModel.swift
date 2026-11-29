@@ -60,12 +60,29 @@ final class LibraryModel: ObservableObject {
                 st.put("home", h)
                 self.home = h; self.offline = false; self.lastError = nil
                 await self.flushPending(c, st)
+                await Self.prefetch(h, client: c)
             } catch {
                 self.offline = true
                 self.lastError = error.localizedDescription
                 Log.info("[aroha.lib] refresh failed: \(error.localizedDescription)")
             }
             self.refreshing = false
+        }
+    }
+
+    /// Warm the disk image cache for everything on the home screen (4 at a time), so the next cold or
+    /// offline start draws real artwork immediately.
+    nonisolated static func prefetch(_ h: HomeSnapshot, client: EmbyClient) async {
+        var refs: [ImageRef] = []
+        for it in h.resume { refs += [it.still(), it.backdrop(780), it.poster()].compactMap { $0 } }
+        for it in h.latest { refs += [it.poster(), it.backdrop(780)].compactMap { $0 } }
+        let todo = refs.filter { ImageCache.shared.cached($0) == nil }
+        await withTaskGroup(of: Void.self) { g in
+            var i = 0
+            for r in todo {
+                if i >= 4 { await g.next() } else { i += 1 }
+                g.addTask { _ = await ImageCache.shared.load(r, client: client) }
+            }
         }
     }
 
@@ -78,7 +95,7 @@ final class LibraryModel: ObservableObject {
     func login(url: String, user: String, password: String) async -> String? {
         do {
             let (s, token) = try await EmbyClient.login(url: url, user: user, password: password)
-            ServerRegistry.shared.add(s, token: token)
+            try await Task.detached { try ServerRegistry.shared.add(s, token: token) }.value
             select(ServerRegistry.shared.servers.first ?? s)
             showLogin = false
             return nil
@@ -94,7 +111,7 @@ final class LibraryModel: ObservableObject {
         guard let url = o["url"] as? String, let tok = o["token"] as? String, let uid = o["user"] as? String else { return "文件里缺少 url / token / user" }
         do {
             let s = try await EmbyClient.adopt(url: url, token: tok, userId: uid)
-            ServerRegistry.shared.add(s, token: tok)
+            try await Task.detached { try ServerRegistry.shared.add(s, token: tok) }.value
             select(ServerRegistry.shared.servers.first ?? s)
             return nil
         } catch { return error.localizedDescription }

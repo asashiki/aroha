@@ -12,11 +12,16 @@ public final class ServerRegistry: @unchecked Sendable {
         if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode([EmbyServer].self, from: d) { servers = s }
     }
 
-    public func add(_ server: EmbyServer, token: String) {
+    /// Stores the token (keychain, ≤ 8 s) and the server entry. Call off the main thread.
+    public func add(_ server: EmbyServer, token: String) throws {
         var s = server
         let old = servers.first { $0.id == s.id }?.tokenRef
         s.tokenRef = "\(s.id)#\(UUID().uuidString.prefix(8))"
-        _ = Keychain.set(token, account: s.tokenRef!)
+        switch Keychain.set(token, account: s.tokenRef!, timeout: 8) {
+        case nil: throw EmbyError("钥匙串没有响应（屏幕锁定时钥匙串可能被锁），请解锁后重试")
+        case false?: throw EmbyError("写入钥匙串失败")
+        default: break
+        }
         servers.removeAll { $0.id == s.id }
         servers.insert(s, at: 0)
         save()
