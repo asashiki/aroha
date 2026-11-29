@@ -1,0 +1,1064 @@
+{
+ "bocchi_op.mkv|2940x1654|ewa_lanczos": {
+  "actual_med": 9.06,
+  "actual_min": 3.97,
+  "full_med": 3.59,
+  "freq_med": 645,
+  "gpu_w_med": 1.88,
+  "runs": [
+   {
+    "wall": 4.97,
+    "fps": 48.3,
+    "freq": 668,
+    "sys_load": 36.1,
+    "bg": 11.8,
+    "gpu_w": 1.93,
+    "ms_actual": 8.19,
+    "ms_fullclock": 3.47
+   },
+   {
+    "wall": 5.0,
+    "fps": 48.0,
+    "freq": 645,
+    "sys_load": 36.0,
+    "bg": 12.6,
+    "gpu_w": 1.88,
+    "ms_actual": 9.18,
+    "ms_fullclock": 3.75
+   },
+   {
+    "wall": 3.79,
+    "fps": 63.3,
+    "freq": 1396,
+    "sys_load": 81.1,
+    "bg": 57.8,
+    "gpu_w": 10.84,
+    "ms_actual": 3.97,
+    "ms_fullclock": 3.51
+   },
+   {
+    "wall": 5.64,
+    "fps": 42.6,
+    "freq": 557,
+    "sys_load": 25.7,
+    "bg": 1.3,
+    "gpu_w": 1.68,
+    "ms_actual": 11.95,
+    "ms_fullclock": 4.22
+   },
+   {
+    "wall": 4.76,
+    "fps": 50.4,
+    "freq": 626,
+    "sys_load": 33.1,
+    "bg": 13.4,
+    "gpu_w": 1.85,
+    "ms_actual": 9.06,
+    "ms_fullclock": 3.59
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|krig": {
+  "actual_med": 9.35,
+  "actual_min": 4.69,
+  "full_med": 4.16,
+  "freq_med": 701,
+  "gpu_w_med": 2.03,
+  "runs": [
+   {
+    "wall": 5.22,
+    "fps": 45.9,
+    "freq": 705,
+    "sys_load": 37.3,
+    "bg": 14.5,
+    "gpu_w": 2.03,
+    "ms_actual": 8.89,
+    "ms_fullclock": 3.97
+   },
+   {
+    "wall": 4.98,
+    "fps": 48.2,
+    "freq": 701,
+    "sys_load": 38.5,
+    "bg": 13.4,
+    "gpu_w": 2.1,
+    "ms_actual": 9.35,
+    "ms_fullclock": 4.16
+   },
+   {
+    "wall": 4.21,
+    "fps": 57.1,
+    "freq": 1404,
+    "sys_load": 87.0,
+    "bg": 61.2,
+    "gpu_w": 12.03,
+    "ms_actual": 4.69,
+    "ms_fullclock": 4.17
+   },
+   {
+    "wall": 5.65,
+    "fps": 42.5,
+    "freq": 570,
+    "sys_load": 26.0,
+    "bg": 4.9,
+    "gpu_w": 1.7,
+    "ms_actual": 11.66,
+    "ms_fullclock": 4.21
+   },
+   {
+    "wall": 5.25,
+    "fps": 45.7,
+    "freq": 616,
+    "sys_load": 32.6,
+    "bg": 12.0,
+    "gpu_w": 1.76,
+    "ms_actual": 10.49,
+    "ms_fullclock": 4.09
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|ravu_zoom": {
+  "actual_med": 11.17,
+  "actual_min": 7.92,
+  "full_med": 10.02,
+  "freq_med": 1395,
+  "gpu_w_med": 6.11,
+  "runs": [
+   {
+    "wall": 6.65,
+    "fps": 36.1,
+    "freq": 1416,
+    "sys_load": 78.7,
+    "bg": 15.2,
+    "gpu_w": 6.11,
+    "ms_actual": 11.17,
+    "ms_fullclock": 10.02
+   },
+   {
+    "wall": 6.9,
+    "fps": 34.8,
+    "freq": 1414,
+    "sys_load": 77.3,
+    "bg": 12.5,
+    "gpu_w": 6.11,
+    "ms_actual": 11.08,
+    "ms_fullclock": 9.93
+   },
+   {
+    "wall": 7.74,
+    "fps": 31.0,
+    "freq": 1395,
+    "sys_load": 83.4,
+    "bg": 57.1,
+    "gpu_w": 7.83,
+    "ms_actual": 7.92,
+    "ms_fullclock": 7.0
+   },
+   {
+    "wall": 7.54,
+    "fps": 31.8,
+    "freq": 1327,
+    "sys_load": 63.9,
+    "bg": 1.9,
+    "gpu_w": 4.94,
+    "ms_actual": 17.7,
+    "ms_fullclock": 14.88
+   },
+   {
+    "wall": 6.53,
+    "fps": 36.8,
+    "freq": 1395,
+    "sys_load": 76.1,
+    "bg": 12.6,
+    "gpu_w": 5.85,
+    "ms_actual": 12.59,
+    "ms_fullclock": 11.13
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|ravu_lite": {
+  "actual_med": 11.01,
+  "actual_min": 10.24,
+  "full_med": 7.11,
+  "freq_med": 987,
+  "gpu_w_med": 3.72,
+  "runs": [
+   {
+    "wall": 5.22,
+    "fps": 46.0,
+    "freq": 1087,
+    "sys_load": 56.1,
+    "bg": 13.1,
+    "gpu_w": 4.14,
+    "ms_actual": 10.32,
+    "ms_fullclock": 7.11
+   },
+   {
+    "wall": 5.24,
+    "fps": 45.8,
+    "freq": 1019,
+    "sys_load": 53.7,
+    "bg": 15.3,
+    "gpu_w": 3.84,
+    "ms_actual": 11.01,
+    "ms_fullclock": 7.11
+   },
+   {
+    "wall": 5.56,
+    "fps": 43.2,
+    "freq": 987,
+    "sys_load": 55.5,
+    "bg": 21.2,
+    "gpu_w": 3.72,
+    "ms_actual": 10.24,
+    "ms_fullclock": 6.41
+   },
+   {
+    "wall": 5.65,
+    "fps": 42.5,
+    "freq": 879,
+    "sys_load": 44.4,
+    "bg": 7.7,
+    "gpu_w": 3.18,
+    "ms_actual": 13.35,
+    "ms_fullclock": 7.44
+   },
+   {
+    "wall": 5.46,
+    "fps": 43.9,
+    "freq": 947,
+    "sys_load": 50.6,
+    "bg": 13.5,
+    "gpu_w": 3.2,
+    "ms_actual": 11.95,
+    "ms_fullclock": 7.17
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|fsrcnnx8_lineart": {
+  "actual_med": 15.34,
+  "actual_min": 14.35,
+  "full_med": 12.9,
+  "freq_med": 1275,
+  "gpu_w_med": 8.39,
+  "runs": [
+   {
+    "wall": 6.06,
+    "fps": 39.6,
+    "freq": 1391,
+    "sys_load": 78.6,
+    "bg": 10.6,
+    "gpu_w": 10.06,
+    "ms_actual": 14.64,
+    "ms_fullclock": 12.9
+   },
+   {
+    "wall": 6.09,
+    "fps": 39.4,
+    "freq": 1391,
+    "sys_load": 75.9,
+    "bg": 13.3,
+    "gpu_w": 9.94,
+    "ms_actual": 14.35,
+    "ms_fullclock": 12.65
+   },
+   {
+    "wall": 11.17,
+    "fps": 21.5,
+    "freq": 1177,
+    "sys_load": 71.2,
+    "bg": 10.5,
+    "gpu_w": 7.64,
+    "ms_actual": 17.46,
+    "ms_fullclock": 13.02
+   },
+   {
+    "wall": 6.04,
+    "fps": 39.7,
+    "freq": 1275,
+    "sys_load": 64.7,
+    "bg": 1.6,
+    "gpu_w": 8.24,
+    "ms_actual": 16.78,
+    "ms_fullclock": 13.56
+   },
+   {
+    "wall": 6.1,
+    "fps": 39.3,
+    "freq": 1263,
+    "sys_load": 71.0,
+    "bg": 12.7,
+    "gpu_w": 8.39,
+    "ms_actual": 15.34,
+    "ms_fullclock": 12.28
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_s": {
+  "actual_med": 10.94,
+  "actual_min": 10.0,
+  "full_med": 5.71,
+  "freq_med": 823,
+  "gpu_w_med": 3.03,
+  "runs": [
+   {
+    "wall": 5.19,
+    "fps": 46.2,
+    "freq": 840,
+    "sys_load": 44.8,
+    "bg": 14.8,
+    "gpu_w": 3.06,
+    "ms_actual": 10.74,
+    "ms_fullclock": 5.72
+   },
+   {
+    "wall": 5.23,
+    "fps": 45.9,
+    "freq": 823,
+    "sys_load": 44.8,
+    "bg": 11.8,
+    "gpu_w": 3.03,
+    "ms_actual": 10.94,
+    "ms_fullclock": 5.71
+   },
+   {
+    "wall": 5.17,
+    "fps": 46.4,
+    "freq": 844,
+    "sys_load": 44.7,
+    "bg": 17.9,
+    "gpu_w": 3.23,
+    "ms_actual": 10.0,
+    "ms_fullclock": 5.35
+   },
+   {
+    "wall": 5.91,
+    "fps": 40.6,
+    "freq": 609,
+    "sys_load": 29.1,
+    "bg": 1.5,
+    "gpu_w": 1.95,
+    "ms_actual": 15.84,
+    "ms_fullclock": 6.11
+   },
+   {
+    "wall": 5.48,
+    "fps": 43.8,
+    "freq": 752,
+    "sys_load": 39.9,
+    "bg": 14.1,
+    "gpu_w": 2.61,
+    "ms_actual": 11.25,
+    "ms_fullclock": 5.36
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_m": {
+  "actual_med": 11.75,
+  "actual_min": 10.76,
+  "full_med": 7.86,
+  "freq_med": 1066,
+  "gpu_w_med": 5.28,
+  "runs": [
+   {
+    "wall": 4.92,
+    "fps": 48.7,
+    "freq": 1148,
+    "sys_load": 63.2,
+    "bg": 14.8,
+    "gpu_w": 6.34,
+    "ms_actual": 10.76,
+    "ms_fullclock": 7.83
+   },
+   {
+    "wall": 5.23,
+    "fps": 45.8,
+    "freq": 1066,
+    "sys_load": 56.6,
+    "bg": 11.6,
+    "gpu_w": 5.28,
+    "ms_actual": 11.63,
+    "ms_fullclock": 7.86
+   },
+   {
+    "wall": 6.84,
+    "fps": 35.1,
+    "freq": 1121,
+    "sys_load": 65.3,
+    "bg": 15.8,
+    "gpu_w": 7.1,
+    "ms_actual": 11.75,
+    "ms_fullclock": 8.35
+   },
+   {
+    "wall": 5.65,
+    "fps": 42.5,
+    "freq": 891,
+    "sys_load": 43.3,
+    "bg": 1.8,
+    "gpu_w": 4.06,
+    "ms_actual": 15.24,
+    "ms_fullclock": 8.6
+   },
+   {
+    "wall": 5.19,
+    "fps": 46.2,
+    "freq": 1022,
+    "sys_load": 54.5,
+    "bg": 9.2,
+    "gpu_w": 4.98,
+    "ms_actual": 11.75,
+    "ms_fullclock": 7.61
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_l": {
+  "actual_med": 14.98,
+  "actual_min": 14.43,
+  "full_med": 12.76,
+  "freq_med": 1324,
+  "gpu_w_med": 10.07,
+  "runs": [
+   {
+    "wall": 6.09,
+    "fps": 39.4,
+    "freq": 1362,
+    "sys_load": 76.5,
+    "bg": 18.0,
+    "gpu_w": 11.16,
+    "ms_actual": 14.44,
+    "ms_fullclock": 12.46
+   },
+   {
+    "wall": 6.25,
+    "fps": 38.4,
+    "freq": 1395,
+    "sys_load": 75.4,
+    "bg": 12.0,
+    "gpu_w": 11.09,
+    "ms_actual": 14.43,
+    "ms_fullclock": 12.76
+   },
+   {
+    "wall": 7.98,
+    "fps": 30.1,
+    "freq": 1194,
+    "sys_load": 65.4,
+    "bg": 62.3,
+    "gpu_w": 7.48,
+    "ms_actual": 17.35,
+    "ms_fullclock": 13.13
+   },
+   {
+    "wall": 9.72,
+    "fps": 24.7,
+    "freq": 1064,
+    "sys_load": 61.7,
+    "bg": 1.9,
+    "gpu_w": 6.59,
+    "ms_actual": 20.51,
+    "ms_fullclock": 13.83
+   },
+   {
+    "wall": 6.1,
+    "fps": 39.4,
+    "freq": 1324,
+    "sys_load": 73.7,
+    "bg": 9.3,
+    "gpu_w": 10.07,
+    "ms_actual": 14.98,
+    "ms_fullclock": 12.57
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_vl": {
+  "actual_med": 25.76,
+  "actual_min": 24.84,
+  "full_med": 22.76,
+  "freq_med": 1345,
+  "gpu_w_med": 11.82,
+  "runs": [
+   {
+    "wall": 9.45,
+    "fps": 25.4,
+    "freq": 1438,
+    "sys_load": 82.6,
+    "bg": 16.8,
+    "gpu_w": 13.27,
+    "ms_actual": 24.84,
+    "ms_fullclock": 22.63
+   },
+   {
+    "wall": 9.43,
+    "fps": 25.4,
+    "freq": 1433,
+    "sys_load": 81.8,
+    "bg": 11.2,
+    "gpu_w": 13.15,
+    "ms_actual": 25.07,
+    "ms_fullclock": 22.76
+   },
+   {
+    "wall": 15.76,
+    "fps": 15.2,
+    "freq": 1121,
+    "sys_load": 70.5,
+    "bg": 54.1,
+    "gpu_w": 8.12,
+    "ms_actual": 38.14,
+    "ms_fullclock": 27.09
+   },
+   {
+    "wall": 13.44,
+    "fps": 17.9,
+    "freq": 1047,
+    "sys_load": 62.7,
+    "bg": 53.8,
+    "gpu_w": 6.71,
+    "ms_actual": 35.42,
+    "ms_fullclock": 23.5
+   },
+   {
+    "wall": 9.59,
+    "fps": 25.0,
+    "freq": 1345,
+    "sys_load": 78.1,
+    "bg": 18.6,
+    "gpu_w": 11.82,
+    "ms_actual": 25.76,
+    "ms_fullclock": 21.96
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_ul": {
+  "actual_med": 66.72,
+  "actual_min": 64.01,
+  "full_med": 60.4,
+  "freq_med": 1372,
+  "gpu_w_med": 10.5,
+  "runs": [
+   {
+    "wall": 23.64,
+    "fps": 10.2,
+    "freq": 1490,
+    "sys_load": 91.9,
+    "bg": 15.6,
+    "gpu_w": 12.57,
+    "ms_actual": 64.06,
+    "ms_fullclock": 60.49
+   },
+   {
+    "wall": 23.71,
+    "fps": 10.1,
+    "freq": 1489,
+    "sys_load": 91.4,
+    "bg": 12.6,
+    "gpu_w": 12.49,
+    "ms_actual": 64.01,
+    "ms_fullclock": 60.4
+   },
+   {
+    "wall": 39.15,
+    "fps": 6.1,
+    "freq": 1153,
+    "sys_load": 72.6,
+    "bg": 50.8,
+    "gpu_w": 7.32,
+    "ms_actual": 85.8,
+    "ms_fullclock": 62.69
+   },
+   {
+    "wall": 28.87,
+    "fps": 8.3,
+    "freq": 1152,
+    "sys_load": 70.9,
+    "bg": 26.8,
+    "gpu_w": 6.72,
+    "ms_actual": 77.62,
+    "ms_fullclock": 56.66
+   },
+   {
+    "wall": 24.46,
+    "fps": 9.8,
+    "freq": 1372,
+    "sys_load": 84.1,
+    "bg": 18.2,
+    "gpu_w": 10.5,
+    "ms_actual": 66.72,
+    "ms_fullclock": 58.01
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_up_m": {
+  "actual_med": 11.33,
+  "actual_min": 9.28,
+  "full_med": 7.17,
+  "freq_med": 960,
+  "gpu_w_med": 4.83,
+  "runs": [
+   {
+    "wall": 4.94,
+    "fps": 48.6,
+    "freq": 1058,
+    "sys_load": 56.8,
+    "bg": 16.0,
+    "gpu_w": 5.07,
+    "ms_actual": 10.97,
+    "ms_fullclock": 7.35
+   },
+   {
+    "wall": 5.1,
+    "fps": 47.0,
+    "freq": 960,
+    "sys_load": 51.9,
+    "bg": 16.6,
+    "gpu_w": 4.05,
+    "ms_actual": 11.33,
+    "ms_fullclock": 6.89
+   },
+   {
+    "wall": 7.28,
+    "fps": 33.0,
+    "freq": 934,
+    "sys_load": 52.0,
+    "bg": 49.7,
+    "gpu_w": 4.83,
+    "ms_actual": 15.49,
+    "ms_fullclock": 9.17
+   },
+   {
+    "wall": 4.93,
+    "fps": 48.7,
+    "freq": 1151,
+    "sys_load": 62.3,
+    "bg": 32.9,
+    "gpu_w": 6.53,
+    "ms_actual": 9.28,
+    "ms_fullclock": 6.77
+   },
+   {
+    "wall": 5.23,
+    "fps": 45.9,
+    "freq": 929,
+    "sys_load": 48.3,
+    "bg": 22.0,
+    "gpu_w": 3.97,
+    "ms_actual": 12.18,
+    "ms_fullclock": 7.17
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_up_l": {
+  "actual_med": 15.76,
+  "actual_min": 14.53,
+  "full_med": 12.73,
+  "freq_med": 1242,
+  "gpu_w_med": 8.34,
+  "runs": [
+   {
+    "wall": 6.11,
+    "fps": 39.3,
+    "freq": 1379,
+    "sys_load": 77.5,
+    "bg": 11.6,
+    "gpu_w": 10.93,
+    "ms_actual": 14.73,
+    "ms_fullclock": 12.87
+   },
+   {
+    "wall": 6.01,
+    "fps": 40.0,
+    "freq": 1382,
+    "sys_load": 76.2,
+    "bg": 13.9,
+    "gpu_w": 10.8,
+    "ms_actual": 14.53,
+    "ms_fullclock": 12.73
+   },
+   {
+    "wall": 7.95,
+    "fps": 30.2,
+    "freq": 1166,
+    "sys_load": 66.8,
+    "bg": 7.3,
+    "gpu_w": 8.17,
+    "ms_actual": 17.47,
+    "ms_fullclock": 12.91
+   },
+   {
+    "wall": 9.47,
+    "fps": 25.4,
+    "freq": 963,
+    "sys_load": 57.0,
+    "bg": 29.0,
+    "gpu_w": 5.36,
+    "ms_actual": 17.93,
+    "ms_fullclock": 10.94
+   },
+   {
+    "wall": 6.34,
+    "fps": 37.9,
+    "freq": 1242,
+    "sys_load": 68.0,
+    "bg": 12.8,
+    "gpu_w": 8.34,
+    "ms_actual": 15.76,
+    "ms_fullclock": 12.4
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_soft_m": {
+  "actual_med": 11.32,
+  "actual_min": 11.04,
+  "full_med": 7.76,
+  "freq_med": 1050,
+  "gpu_w_med": 5.79,
+  "runs": [
+   {
+    "wall": 5.17,
+    "fps": 46.4,
+    "freq": 1050,
+    "sys_load": 56.4,
+    "bg": 22.0,
+    "gpu_w": 5.42,
+    "ms_actual": 11.32,
+    "ms_fullclock": 7.53
+   },
+   {
+    "wall": 5.08,
+    "fps": 47.3,
+    "freq": 1110,
+    "sys_load": 57.6,
+    "bg": 12.8,
+    "gpu_w": 5.99,
+    "ms_actual": 11.04,
+    "ms_fullclock": 7.76
+   },
+   {
+    "wall": 7.64,
+    "fps": 31.4,
+    "freq": 1003,
+    "sys_load": 62.7,
+    "bg": 48.7,
+    "gpu_w": 6.48,
+    "ms_actual": 14.11,
+    "ms_fullclock": 8.97
+   },
+   {
+    "wall": 5.43,
+    "fps": 44.2,
+    "freq": 1102,
+    "sys_load": 59.7,
+    "bg": 21.6,
+    "gpu_w": 5.79,
+    "ms_actual": 11.04,
+    "ms_fullclock": 7.71
+   },
+   {
+    "wall": 5.19,
+    "fps": 46.2,
+    "freq": 1042,
+    "sys_load": 55.8,
+    "bg": 11.2,
+    "gpu_w": 5.26,
+    "ms_actual": 11.76,
+    "ms_fullclock": 7.77
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|a4k_rs_soft_l": {
+  "actual_med": 15.45,
+  "actual_min": 14.32,
+  "full_med": 12.53,
+  "freq_med": 1238,
+  "gpu_w_med": 8.89,
+  "runs": [
+   {
+    "wall": 6.12,
+    "fps": 39.2,
+    "freq": 1380,
+    "sys_load": 75.1,
+    "bg": 14.1,
+    "gpu_w": 11.16,
+    "ms_actual": 14.32,
+    "ms_fullclock": 12.53
+   },
+   {
+    "wall": 6.26,
+    "fps": 38.3,
+    "freq": 1371,
+    "sys_load": 74.8,
+    "bg": 13.7,
+    "gpu_w": 11.16,
+    "ms_actual": 14.5,
+    "ms_fullclock": 12.6
+   },
+   {
+    "wall": 11.84,
+    "fps": 20.3,
+    "freq": 1003,
+    "sys_load": 61.9,
+    "bg": 50.4,
+    "gpu_w": 6.34,
+    "ms_actual": 24.17,
+    "ms_fullclock": 15.37
+   },
+   {
+    "wall": 6.73,
+    "fps": 35.7,
+    "freq": 1214,
+    "sys_load": 68.3,
+    "bg": 14.6,
+    "gpu_w": 8.46,
+    "ms_actual": 15.75,
+    "ms_fullclock": 12.12
+   },
+   {
+    "wall": 6.3,
+    "fps": 38.1,
+    "freq": 1238,
+    "sys_load": 68.7,
+    "bg": 14.2,
+    "gpu_w": 8.89,
+    "ms_actual": 15.45,
+    "ms_fullclock": 12.12
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|chain_m5": {
+  "actual_med": 14.91,
+  "actual_min": 14.25,
+  "full_med": 12.63,
+  "freq_med": 1336,
+  "gpu_w_med": 9.68,
+  "runs": [
+   {
+    "wall": 5.83,
+    "fps": 41.2,
+    "freq": 1377,
+    "sys_load": 75.8,
+    "bg": 11.0,
+    "gpu_w": 10.3,
+    "ms_actual": 14.77,
+    "ms_fullclock": 12.89
+   },
+   {
+    "wall": 5.69,
+    "fps": 42.2,
+    "freq": 1341,
+    "sys_load": 74.7,
+    "bg": 12.7,
+    "gpu_w": 10.15,
+    "ms_actual": 14.25,
+    "ms_fullclock": 12.11
+   },
+   {
+    "wall": 10.66,
+    "fps": 22.5,
+    "freq": 1052,
+    "sys_load": 61.3,
+    "bg": 47.9,
+    "gpu_w": 5.99,
+    "ms_actual": 23.69,
+    "ms_fullclock": 15.8
+   },
+   {
+    "wall": 6.24,
+    "fps": 38.4,
+    "freq": 1212,
+    "sys_load": 66.9,
+    "bg": 9.6,
+    "gpu_w": 7.85,
+    "ms_actual": 16.11,
+    "ms_fullclock": 12.37
+   },
+   {
+    "wall": 5.86,
+    "fps": 40.9,
+    "freq": 1336,
+    "sys_load": 73.9,
+    "bg": 15.7,
+    "gpu_w": 9.68,
+    "ms_actual": 14.91,
+    "ms_fullclock": 12.63
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|chain_m5_rl": {
+  "actual_med": 19.57,
+  "actual_min": 19.26,
+  "full_med": 17.21,
+  "freq_med": 1388,
+  "gpu_w_med": 11.82,
+  "runs": [
+   {
+    "wall": 7.28,
+    "fps": 32.9,
+    "freq": 1396,
+    "sys_load": 80.4,
+    "bg": 10.9,
+    "gpu_w": 11.88,
+    "ms_actual": 19.48,
+    "ms_fullclock": 17.23
+   },
+   {
+    "wall": 7.52,
+    "fps": 31.9,
+    "freq": 1388,
+    "sys_load": 79.7,
+    "bg": 19.3,
+    "gpu_w": 11.82,
+    "ms_actual": 19.26,
+    "ms_fullclock": 16.94
+   },
+   {
+    "wall": 8.89,
+    "fps": 27.0,
+    "freq": 1114,
+    "sys_load": 61.3,
+    "bg": 6.4,
+    "gpu_w": 7.19,
+    "ms_actual": 25.07,
+    "ms_fullclock": 17.7
+   },
+   {
+    "wall": 8.54,
+    "fps": 28.1,
+    "freq": 1172,
+    "sys_load": 66.6,
+    "bg": 14.7,
+    "gpu_w": 7.73,
+    "ms_actual": 22.48,
+    "ms_fullclock": 16.69
+   },
+   {
+    "wall": 7.18,
+    "fps": 33.4,
+    "freq": 1388,
+    "sys_load": 79.1,
+    "bg": 8.9,
+    "gpu_w": 11.83,
+    "ms_actual": 19.57,
+    "ms_fullclock": 17.21
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|chain_m5_softl": {
+  "actual_med": 19.88,
+  "actual_min": 19.61,
+  "full_med": 17.18,
+  "freq_med": 1331,
+  "gpu_w_med": 10.78,
+  "runs": [
+   {
+    "wall": 7.35,
+    "fps": 32.6,
+    "freq": 1389,
+    "sys_load": 78.8,
+    "bg": 22.5,
+    "gpu_w": 11.75,
+    "ms_actual": 19.77,
+    "ms_fullclock": 17.4
+   },
+   {
+    "wall": 7.52,
+    "fps": 31.9,
+    "freq": 1382,
+    "sys_load": 79.5,
+    "bg": 15.1,
+    "gpu_w": 11.77,
+    "ms_actual": 19.61,
+    "ms_fullclock": 17.18
+   },
+   {
+    "wall": 8.77,
+    "fps": 27.4,
+    "freq": 1089,
+    "sys_load": 61.1,
+    "bg": 7.5,
+    "gpu_w": 7.45,
+    "ms_actual": 25.39,
+    "ms_fullclock": 17.52
+   },
+   {
+    "wall": 8.24,
+    "fps": 29.1,
+    "freq": 1186,
+    "sys_load": 67.6,
+    "bg": 12.1,
+    "gpu_w": 8.16,
+    "ms_actual": 22.57,
+    "ms_fullclock": 16.96
+   },
+   {
+    "wall": 7.63,
+    "fps": 31.5,
+    "freq": 1331,
+    "sys_load": 75.6,
+    "bg": 17.6,
+    "gpu_w": 10.78,
+    "ms_actual": 19.88,
+    "ms_fullclock": 16.77
+   }
+  ]
+ },
+ "bocchi_op.mkv|2940x1654|chain_tigerest_default": {
+  "actual_med": 12.68,
+  "actual_min": 9.66,
+  "full_med": 11.63,
+  "freq_med": 1417,
+  "gpu_w_med": 6.78,
+  "runs": [
+   {
+    "wall": 7.1,
+    "fps": 33.8,
+    "freq": 1448,
+    "sys_load": 78.6,
+    "bg": 12.2,
+    "gpu_w": 6.78,
+    "ms_actual": 12.68,
+    "ms_fullclock": 11.63
+   },
+   {
+    "wall": 7.74,
+    "fps": 31.0,
+    "freq": 1417,
+    "sys_load": 82.4,
+    "bg": 19.0,
+    "gpu_w": 8.16,
+    "ms_actual": 10.83,
+    "ms_fullclock": 9.72
+   },
+   {
+    "wall": 7.11,
+    "fps": 33.8,
+    "freq": 1313,
+    "sys_load": 67.2,
+    "bg": 6.0,
+    "gpu_w": 5.38,
+    "ms_actual": 19.04,
+    "ms_fullclock": 15.84
+   },
+   {
+    "wall": 6.85,
+    "fps": 35.0,
+    "freq": 1431,
+    "sys_load": 78.4,
+    "bg": 13.1,
+    "gpu_w": 6.74,
+    "ms_actual": 13.73,
+    "ms_fullclock": 12.45
+   },
+   {
+    "wall": 9.12,
+    "fps": 26.3,
+    "freq": 1310,
+    "sys_load": 78.6,
+    "bg": 14.2,
+    "gpu_w": 7.38,
+    "ms_actual": 9.66,
+    "ms_fullclock": 8.02
+   }
+  ]
+ }
+}

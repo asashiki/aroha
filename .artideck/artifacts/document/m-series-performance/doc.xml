@@ -1,0 +1,728 @@
+<doc>
+  <h1 id="bhRBKVn6">Aroha 画质链路 × Apple M 系列性能模型</h1>
+  <p id="LiZSdVQZ">2026-11-30 · 校准机：MacBook Air 13″ M5（<b>8 核 GPU</b>，16GB，无风扇）· 片源：Emby 上的 BD Remux（孤独摇滚 1080p 31 Mbps 等）· mpv 0.42 + libplacebo 7.387 + MoltenVK</p>
+  <alert id="hI45Yn2y" type="important">
+    <p><b>一句话</b>：把每个配置的开销测成「<b>满频 GPU 毫秒 / 帧</b>」，乘以每秒要处理的帧数，再除以目标芯片的相对算力和持续性能系数，就能预测任意 M 系列机器能不能跑。这个模型用本机的 6 组实测校准过，预测与实测全部吻合。按它推算：你这台 Air 13（8 核）跑「M5 链 + RIFE」正好在 91% 的边缘（初看丝滑、长播微卡的根源）；关掉后台、用风扇压住降频后约 75%；换到 M5 Pro 20 核或 M6 后，可以开着 RIFE 升到 Restore L / VL。</p>
+  </alert>
+  <h2 id="mKKw2eTM">1. 为什么要换测法</h2>
+  <p id="pbgHEOxG">第一阶段用的是「GPU 占用率 + 逐 Pass 毫秒」，后来证实这两个数都不可靠：</p>
+  <ul id="Yxbo4V4M">
+    <li><b>动态调频</b>：Apple GPU 在低负载时会降频（本机从 338 MHz 到约 1578 MHz），让占用率保持在 60–85%，所以占用率衡量的是「调频策略」而不是「成本」。同一配置两次测得 62.6% 和 75.1%。</li>
+    <li><b>后台程序</b>：测试时同时运行着多个 Agent、浏览器等（内存 14.3/16 GB、swap 10 GB）。用「整机负载 − 后台基线」去扣，后台本身在 1%–43% 之间跳动，单次误差可达 ±40%。</li>
+    <li><b>窗口可见性</b>：播放窗口被遮挡、或者你处在其他 App 的全屏 Space 时，macOS 会停止 Metal 呈现，窗口测速直接失效。</li>
+  </ul>
+  <h3 id="XbYTdSWQ">新测法：进程级 GPU 时间 × 频率折算</h3>
+  <ol id="YBhLg2CN">
+    <li>用 <code>vf=gpu</code> 离屏渲染（不需要窗口，不打扰正在用电脑的人），以最快速度处理 240 帧。</li>
+    <li>从 <code>ioreg</code> 的 <code>AGXDeviceUserClient → AppUsage → accumulatedGPUTime</code> 读取 <b>mpv 进程自己</b>的 GPU 执行时间，其他程序的负载不会算进来。</li>
+    <li>用 <code>macmon</code>（免 sudo，读取 IOReport）记录同期的 GPU 频率，折算成满频：<code>满频 ms = 实测 ms × 平均频率 / 1578 MHz</code>。</li>
+    <li>每个配置轮转测 5 次取中位数。验证：M5 链在三轮独立实验中分别测得 12.73、12.63、12.24 ms，离屏结果与真实窗口里 macmon 的读数（约 16.7 ms，含显示合成）方向一致。</li>
+  </ol>
+  <alert id="JBpcwDsn" type="note">
+    <p>频率折算假设 shader 耗时与频率成反比（以算术为主时基本成立；受内存带宽限制的部分不完全成立），所以满频数字的误差估计在 ±15% 以内。<b>配置之间的相对比例比绝对值更可靠，也更容易迁移到其他芯片。</b></p>
+  </alert>
+  <h2 id="q9olQQRb">2. 每个配置的满频成本（Air 13 M5 8 核，1080p BD → 2940×1654）</h2>
+  <chart id="2Ni6ErWN"><![CDATA[{"version":1,"type":"bar","title":"满频 GPU 毫秒 / 帧（越低越省）","subtitle":"5 次轮转中位数 · 孤独摇滚 BD OP · 含 ewa_lanczos 底座约 3.6 ms","x":"cfg","series":[{"key":"ms","label":"满频 ms / 帧"}],"data":[{"cfg":"ewa_lanczos 底座","ms":3.59},{"cfg":"+Krig","ms":4.16},{"cfg":"Restore S","ms":5.71},{"cfg":"Upscale M","ms":7.17},{"cfg":"RAVU Lite","ms":7.11},{"cfg":"Restore M","ms":7.86},{"cfg":"Soft M","ms":7.76},{"cfg":"RAVU Zoom","ms":10.02},{"cfg":"Tigerest 默认","ms":11.63},{"cfg":"M5 链","ms":12.63},{"cfg":"Restore L","ms":12.76},{"cfg":"FSRCNNX 8","ms":12.9},{"cfg":"Restore L 链","ms":17.21},{"cfg":"Soft L 链","ms":17.18},{"cfg":"Restore VL","ms":22.76},{"cfg":"Restore UL","ms":60.4}],"format":{"unit":" ms","decimals":1},"refs":[{"y":41.7,"label":"24 fps 一帧"},{"y":20.8,"label":"48 fps 一帧"}],"source":"本机实测 · 进程级 GPU 时间 × 频率折算"}]]></chart>
+  <table id="IoG3jY6y">
+    <tr>
+      <th>
+        <p>配置</p>
+      </th>
+      <th>
+        <p>满频 ms / 帧</p>
+      </th>
+      <th>
+        <p>相对 Restore M</p>
+      </th>
+      <th>
+        <p>平均 GPU 功耗</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>ewa_lanczos 底座</p>
+      </td>
+      <td>
+        <p>3.6</p>
+      </td>
+      <td>
+        <p>0.46</p>
+      </td>
+      <td>
+        <p>1.9 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore S / M / L / VL / UL</p>
+      </td>
+      <td>
+        <p>5.7 / 7.9 / 12.8 / 22.8 / 60.4</p>
+      </td>
+      <td>
+        <p>0.73 / 1 / 1.6 / 2.9 / 7.7</p>
+      </td>
+      <td>
+        <p>3.0 / 5.3 / 10.1 / 11.8 / 10.5 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Upscale x2 M / L</p>
+      </td>
+      <td>
+        <p>7.2 / 12.7</p>
+      </td>
+      <td>
+        <p>0.91 / 1.6</p>
+      </td>
+      <td>
+        <p>4.8 / 8.3 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><b>M5 链</b>（Clamp + Restore M + Upscale M）</p>
+      </td>
+      <td>
+        <p><b>12.6</b></p>
+      </td>
+      <td>
+        <p>1.6</p>
+      </td>
+      <td>
+        <p>9.7 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore L 链 / Soft L 链</p>
+      </td>
+      <td>
+        <p>17.2 / 17.2</p>
+      </td>
+      <td>
+        <p>2.2</p>
+      </td>
+      <td>
+        <p>11.8 / 10.8 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Tigerest 默认（SSimDS + Krig + RAVU Zoom）</p>
+      </td>
+      <td>
+        <p>11.6</p>
+      </td>
+      <td>
+        <p>1.5</p>
+      </td>
+      <td>
+        <p>6.8 W</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>激进链（Restore UL + Upscale UL + Thin HQ）</p>
+      </td>
+      <td>
+        <p>约 110（单轮）</p>
+      </td>
+      <td>
+        <p>14</p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>ArtCNN C4F16 链</p>
+      </td>
+      <td>
+        <p>约 16（估，由窗口数据按 M5 链比例换算）</p>
+      </td>
+      <td>
+        <p>2.0</p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+    </tr>
+  </table>
+  <p id="K0lgBpGI">相邻档位之间的成本比例和 Anime4K 官方给出的「每档约 2 倍」基本一致：M → L 约 1.6 倍，L → VL 约 1.8 倍，VL → UL 约 2.7 倍。</p>
+  <h2 id="LZ2IFsnP">3. 成本随什么变化：片源分辨率，而不是屏幕</h2>
+  <ul id="9iB8CMSq">
+    <li><b>Anime4K / ArtCNN 在片源分辨率上运行</b>：Restore 处理的是 1080p 原画，Upscale 输出的是 2× 片源（3840×2160），之后才缩放到屏幕。所以它们的成本几乎和显示器无关。配对实验：M5 链输出到 2940×1654 和 2560×1440 时，分别是 12.73 和 12.24 ms，只差 4%。</li>
+    <li><b>最后的缩放器和输出像素成正比</b>：同样的配对实验中，单独 ewa_lanczos 从 3.64 降到 2.62 ms（−28%）。</li>
+    <li><b>4K 片源会让 Restore 变贵约 3 倍</b>：芙莉莲 4K HEVC 上，Restore M 单开约 24.5 ms（1080p 片源约 7.9 ms）。而 4K 片源在 2940 宽的屏幕上是缩小显示，Restore 的收益几乎看不到。<b>结论：≥ 4K 片源应自动关闭 Anime4K。</b>另外 RIFE 模型只支持到 1920×1080，4K 片源会被插件旁路（<code>unsupported-size</code>）。</li>
+    <li><b>4:3 老片更便宜</b>：星际牛仔（1448×1080）的 M5 链约 9.5 ms，大约是 16:9 1080p 的 0.75 倍，与像素比例一致。</li>
+  </ul>
+  <alert id="uySxxglx" type="tip">
+    <p><b>本机特有的问题</b>：你的 Air 13 原生面板是 2560×1664，但系统缩放设成了「更多空间」（1470×956 点），macOS 先按 2940×1912 渲染，再缩小到面板。全屏看片时，Aroha 应该直接按面板原生分辨率输出：画面更锐（少一次缩放），不开 Anime4K 时还能省约 28% 的 GPU。</p>
+  </alert>
+  <h2 id="cFhPBdSD">4. RIFE 4.25-lite 的真实开销</h2>
+  <table id="1URBwjTC">
+    <tr>
+      <th>
+        <p>策略</p>
+      </th>
+      <th>
+        <p>每合成帧耗时</p>
+      </th>
+      <th>
+        <p>满频 GPU / 合成帧</p>
+      </th>
+      <th>
+        <p>GPU</p>
+      </th>
+      <th>
+        <p>ANE</p>
+      </th>
+      <th>
+        <p>CPU</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><b>cpu-ane</b>（Tigerest 实际使用）</p>
+      </td>
+      <td>
+        <p>20.4 ms（p95 25–27）</p>
+      </td>
+      <td>
+        <p><b>5.2–6.6 ms</b></p>
+      </td>
+      <td>
+        <p>2.6–4.2 W</p>
+      </td>
+      <td>
+        <p><b>0.2–0.3 W</b></p>
+      </td>
+      <td>
+        <p><b>8.3–8.5 W</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>cpu-gpu</p>
+      </td>
+      <td>
+        <p>26.1 ms（p95 29–45）</p>
+      </td>
+      <td>
+        <p>11.3–11.8 ms</p>
+      </td>
+      <td>
+        <p>5.3–5.6 W</p>
+      </td>
+      <td>
+        <p>0</p>
+      </td>
+      <td>
+        <p>6.0–6.2 W</p>
+      </td>
+    </tr>
+  </table>
+  <ul id="mbh365pA">
+    <li><b>名为 cpu-ane，ANE 却几乎没参与</b>：ANE 功耗只有 0.2–0.3 W，Encoder / Refine 实际上主要在 CPU 上跑，CPU 要烧 8 W 左右。它确实给 GPU 减了一半负担，代价是 CPU 发热。在无风扇机身里，CPU 和 GPU 共享同一份散热预算。</li>
+    <li><b>待研究的方向</b>：把 Encoder / Refine 真正编译成 ANE 友好的 Core ML 图（固定形状、FP16、避开 ANE 不支持的算子），有望把这 8 W 的 CPU 负载搬走。这可能是 Aroha 在 Air 上最大的一块可优化空间。</li>
+    <li><b>已经接进 mpv 实时管线</b>：通过 <code>vf=vapoursynth</code> 加载 Tigerest 插件，在真实播放中合成率 49%，识别出 12 处切镜。插件有两个怪癖：要求帧属性 <code>_TigerestLastFrame</code>，并且要求 <code>_Range=1</code>。brew 版 mpv 需要一个 <code>libvapoursynth-script.dylib → libvsscript.dylib</code> 的软链接。</li>
+  </ul>
+  <h2 id="b0mEEFNv">5. 预算模型</h2>
+  <math id="_rqDqsGV" display="block">U=\frac{S\cdot f_{out}+R\cdot f_{synth}}{1000\cdot C\cdot\theta}</math>
+  <ul id="kXedIBwA">
+    <li><code>S</code>：shader 链的满频毫秒 / 帧（以本机为基准，见第 2 节）。补帧后 shader 要处理每一个输出帧，所以 <code>f_out</code> = 24 或 48。</li>
+    <li><code>R</code>：RIFE 每合成一帧的满频 GPU 毫秒（cpu-ane 约 6），<code>f_synth</code> = 24。</li>
+    <li><code>C</code>：目标芯片相对本机的 GPU 算力。暂用 Geekbench 6 Metal 整机分数之比，本机为 65,600。</li>
+    <li><code>θ</code>：持续性能系数。Notebookcheck 循环测试中，Air 13 / 15 的持续性能分别下降约 18% / 23%，取 0.82 / 0.77；有风扇的机型取 1.0。</li>
+    <li>判定：U ≤ 70% 宽裕，70–90% 偏紧（短时没问题，长播看散热），&gt; 90% 会掉帧。</li>
+  </ul>
+  <h3 id="pMngszHw">用本机实测校准</h3>
+  <table id="0dvm4iZ5">
+    <tr>
+      <th>
+        <p>场景</p>
+      </th>
+      <th>
+        <p>模型预测 U（θ=0.82）</p>
+      </th>
+      <th>
+        <p>实测</p>
+      </th>
+      <th>
+        <p>是否吻合</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>M5 链，不开补帧</p>
+      </td>
+      <td>
+        <p>37%</p>
+      </td>
+      <td>
+        <p>0 延迟帧</p>
+      </td>
+      <td>
+        <p>✅</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M5 链 + RIFE</p>
+      </td>
+      <td>
+        <p>91%</p>
+      </td>
+      <td>
+        <p>短测 0 延迟、GPU 89%；长播微卡（Tigerest 历史记录）</p>
+      </td>
+      <td>
+        <p>✅ 边缘</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore L 链 + RIFE</p>
+      </td>
+      <td>
+        <p>118%</p>
+      </td>
+      <td>
+        <p>17–31 个延迟帧</p>
+      </td>
+      <td>
+        <p>✅</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore VL，不开补帧</p>
+      </td>
+      <td>
+        <p>67%</p>
+      </td>
+      <td>
+        <p>0 延迟帧</p>
+      </td>
+      <td>
+        <p>✅</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore UL，不开补帧</p>
+      </td>
+      <td>
+        <p>177%</p>
+      </td>
+      <td>
+        <p>28 个延迟帧</p>
+      </td>
+      <td>
+        <p>✅</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>ArtCNN C4F16 链 + 48 fps</p>
+      </td>
+      <td>
+        <p>约 111%</p>
+      </td>
+      <td>
+        <p>41–44 个延迟帧</p>
+      </td>
+      <td>
+        <p>✅</p>
+      </td>
+    </tr>
+  </table>
+  <h2 id="S6BPOngZ">6. 各 M 系列机器的预测</h2>
+  <p id="0R1B0MWp">单元格为预测的满频 GPU 占用（%）。绿色区 ≤ 70，偏紧 70–90，&gt; 90 跑不动。</p>
+  <table id="Zh05WtSS">
+    <tr>
+      <th>
+        <p>机器</p>
+      </th>
+      <th>
+        <p>C</p>
+      </th>
+      <th>
+        <p>M5 链</p>
+      </th>
+      <th>
+        <p>M5 链 +RIFE</p>
+      </th>
+      <th>
+        <p>L 链</p>
+      </th>
+      <th>
+        <p>L 链 +RIFE</p>
+      </th>
+      <th>
+        <p>VL 单开</p>
+      </th>
+      <th>
+        <p>VL +RIFE</p>
+      </th>
+      <th>
+        <p>UL 单开</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><b>Air 13 M5 8 核（本机，日常）</b></p>
+      </td>
+      <td>
+        <p>1.00</p>
+      </td>
+      <td>
+        <p>37</p>
+      </td>
+      <td>
+        <p><b>91</b></p>
+      </td>
+      <td>
+        <p>50</p>
+      </td>
+      <td>
+        <p>118</p>
+      </td>
+      <td>
+        <p>67</p>
+      </td>
+      <td>
+        <p>151</p>
+      </td>
+      <td>
+        <p>177</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><b>本机，关后台 + 桌下风扇（θ≈1）</b></p>
+      </td>
+      <td>
+        <p>1.00</p>
+      </td>
+      <td>
+        <p>30</p>
+      </td>
+      <td>
+        <p><b>75</b></p>
+      </td>
+      <td>
+        <p>41</p>
+      </td>
+      <td>
+        <p>97</p>
+      </td>
+      <td>
+        <p>55</p>
+      </td>
+      <td>
+        <p>124</p>
+      </td>
+      <td>
+        <p>145</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Air 13 / 15 M5 10 核</p>
+      </td>
+      <td>
+        <p>1.08</p>
+      </td>
+      <td>
+        <p>35</p>
+      </td>
+      <td>
+        <p>87</p>
+      </td>
+      <td>
+        <p>48</p>
+      </td>
+      <td>
+        <p>113</p>
+      </td>
+      <td>
+        <p>63</p>
+      </td>
+      <td>
+        <p>143</p>
+      </td>
+      <td>
+        <p>168</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Pro 14 M5 10 核</p>
+      </td>
+      <td>
+        <p>1.11</p>
+      </td>
+      <td>
+        <p>27</p>
+      </td>
+      <td>
+        <p>68</p>
+      </td>
+      <td>
+        <p>37</p>
+      </td>
+      <td>
+        <p>87</p>
+      </td>
+      <td>
+        <p>49</p>
+      </td>
+      <td>
+        <p>111</p>
+      </td>
+      <td>
+        <p>131</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M3 Pro 18 核</p>
+      </td>
+      <td>
+        <p>1.18</p>
+      </td>
+      <td>
+        <p>26</p>
+      </td>
+      <td>
+        <p>64</p>
+      </td>
+      <td>
+        <p>35</p>
+      </td>
+      <td>
+        <p>82</p>
+      </td>
+      <td>
+        <p>46</p>
+      </td>
+      <td>
+        <p>105</p>
+      </td>
+      <td>
+        <p>123</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M2 Pro 19 核</p>
+      </td>
+      <td>
+        <p>1.26</p>
+      </td>
+      <td>
+        <p>24</p>
+      </td>
+      <td>
+        <p>59</p>
+      </td>
+      <td>
+        <p>33</p>
+      </td>
+      <td>
+        <p>77</p>
+      </td>
+      <td>
+        <p>43</p>
+      </td>
+      <td>
+        <p>98</p>
+      </td>
+      <td>
+        <p>115</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M6 12 核</p>
+      </td>
+      <td>
+        <p>1.38</p>
+      </td>
+      <td>
+        <p>22</p>
+      </td>
+      <td>
+        <p>54</p>
+      </td>
+      <td>
+        <p>30</p>
+      </td>
+      <td>
+        <p>70</p>
+      </td>
+      <td>
+        <p>40</p>
+      </td>
+      <td>
+        <p>90</p>
+      </td>
+      <td>
+        <p>105</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M1 Max 32 核</p>
+      </td>
+      <td>
+        <p>1.66</p>
+      </td>
+      <td>
+        <p>18</p>
+      </td>
+      <td>
+        <p>45</p>
+      </td>
+      <td>
+        <p>25</p>
+      </td>
+      <td>
+        <p>58</p>
+      </td>
+      <td>
+        <p>33</p>
+      </td>
+      <td>
+        <p>75</p>
+      </td>
+      <td>
+        <p>87</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M4 Pro 20 核</p>
+      </td>
+      <td>
+        <p>1.76</p>
+      </td>
+      <td>
+        <p>17</p>
+      </td>
+      <td>
+        <p>43</p>
+      </td>
+      <td>
+        <p>23</p>
+      </td>
+      <td>
+        <p>55</p>
+      </td>
+      <td>
+        <p>31</p>
+      </td>
+      <td>
+        <p>70</p>
+      </td>
+      <td>
+        <p>82</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M5 Pro 20 核</p>
+      </td>
+      <td>
+        <p>2.08</p>
+      </td>
+      <td>
+        <p>15</p>
+      </td>
+      <td>
+        <p>36</p>
+      </td>
+      <td>
+        <p>20</p>
+      </td>
+      <td>
+        <p>47</p>
+      </td>
+      <td>
+        <p>26</p>
+      </td>
+      <td>
+        <p>59</p>
+      </td>
+      <td>
+        <p>70</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>M5 Max 40 核</p>
+      </td>
+      <td>
+        <p>3.65</p>
+      </td>
+      <td>
+        <p>8</p>
+      </td>
+      <td>
+        <p>21</p>
+      </td>
+      <td>
+        <p>11</p>
+      </td>
+      <td>
+        <p>27</p>
+      </td>
+      <td>
+        <p>15</p>
+      </td>
+      <td>
+        <p>34</p>
+      </td>
+      <td>
+        <p>40</p>
+      </td>
+    </tr>
+  </table>
+  <h3 id="WY-nVCmL">由此得到的自动档位（Headroom Advisor 的初始规则）</h3>
+  <ol id="S72W3dXF">
+    <li>开机先跑一次 5 秒的离屏校准（第 7 节的方法），得到本机的 <code>C</code>；读取机型判断是否有风扇，确定 <code>θ</code>；读取 <code>macmon</code> 的持续温度和 CLTM 降频状态，播放中动态修正 <code>θ</code>。</li>
+    <li>对候选链路逐一代入模型，选出 U ≤ 70% 的最高档；补帧开关作为第一优先级（先保证 RIFE），画质档位次之。</li>
+    <li>片源 ≥ 4K 时关闭 Anime4K，RIFE 自动旁路；4:3 老片按像素比例打折计算。</li>
+    <li>播放中如果 θ 下降（温度上升、出现 CLTM），按「降低画质档位 → 保留补帧」的顺序回退，并通过 HUD 如实告诉用户。</li>
+  </ol>
+  <h2 id="hZPFfBrS">7. 换新机器时怎么复测</h2>
+  <steps id="hr0Bo25P">
+    <step id="s_b3390ge5" title="准备">
+      <p><code>brew install mpv macmon</code>；准备一段 1080p BD 片段（脚本默认读取 <code>aroha-lab/footage-bd/</code>）。</p>
+    </step>
+    <step id="s_v1ml5wr7" title="稳健测速">
+      <p>运行 <code>docs/surveys/phase1-lab/scripts/robust.py</code>（5 次轮转中位数）。脚本里的 <code>FMAX</code> 要改成新机器的 GPU 最高频率：在负载下由 macmon 的 <code>freq × active / scaled</code> 反推。</p>
+    </step>
+    <step id="s_o0hews02" title="RIFE">
+      <p>运行 <code>rife_power.py</code>，得到新机器上的 <code>R</code> 以及 CPU / ANE / GPU 功耗。</p>
+    </step>
+    <step id="s_u5xysot7" title="更新模型">
+      <p>把新的 S、R 填进 <code>chip_model.py</code>，把新机器设为基准（C = 1），重算整张预测表。</p>
+    </step>
+    <step id="s_pin2gfll" title="窗口实测校验">
+      <p>挑 2–3 个落在 70–90% 区间的场景，做一次全屏实时播放（<code>rt_bench3.py</code>，带 RIFE），确认延迟帧数与预测一致。</p>
+    </step>
+  </steps>
+  <h2 id="ovTa7jrd">8. 局限</h2>
+  <ul id="OJx1nnRS">
+    <li><code>C</code> 用的是 Geekbench 6 Metal 综合分，Anime4K 这类以算术为主的卷积 shader 实际可能更接近 FP32 算力之比，误差估计在 ±20%。只有一台校准机，换机后必须按第 7 节复测。</li>
+    <li>离屏渲染用的是 mpv 旧版 <code>vo_gpu</code> 渲染器（无法加载 ArtCNN）；真实播放走 gpu-next，二者的 shader 计算相同，缩放器的实现略有差异。</li>
+    <li>M5 GPU 每个核心里的 Neural Accelerator 只能通过 Metal 4 Tensor / Core ML 调用，GLSL shader 用不到。Anime4K 移植到 Core ML 或 MPSGraph 后可能会有质的提升，这是值得单独研究的方向。</li>
+    <li>真实窗口里的端到端热机测试（24 分钟，带 RIFE）还没有做：需要播放窗口持续在前台，计划在你离开电脑时进行。</li>
+  </ul>
+</doc>
+
