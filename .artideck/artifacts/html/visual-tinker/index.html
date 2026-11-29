@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="ryugi-ui" content="1">
+<title>Aroha Visual Tinker · 画质 A/B 划像调参器（M5 Air 实测）</title>
+<style>
+  :root {
+    --obsidian: #121014; --panel: rgba(30, 26, 32, 0.72); --line: rgba(255, 214, 160, 0.12);
+    --amber: #f0b45a; --amber-soft: rgba(240, 180, 90, 0.16); --text: #ece6dd; --muted: #9d958b;
+    --good: #8fd19e; --warn: #f0b45a; --bad: #ef8a7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a2018 0%, var(--obsidian) 55%); color: var(--text);
+         font: 14px/1.55 -apple-system, "SF Pro Text", "PingFang SC", system-ui, sans-serif; min-height: 100vh; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .02em; }
+  h1 b { color: var(--amber); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .controls { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+  .controls label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stage { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #000;
+           box-shadow: 0 30px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.5) inset; user-select: none; cursor: ew-resize; }
+  .stage img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .stage #imgB { position: absolute; top: 0; left: 0; width: 100%; height: 100%; clip-path: inset(0 0 0 50%); }
+  .divider { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); left: 50%; box-shadow: 0 0 18px rgba(240,180,90,.7); pointer-events: none; }
+  .divider::after { content: "⟷"; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 34px; height: 34px;
+                    border-radius: 50%; background: rgba(18,16,20,.85); border: 1px solid var(--amber); color: var(--amber);
+                    display: grid; place-items: center; font-size: 15px; }
+  .tag { position: absolute; top: 12px; padding: 4px 10px; border-radius: 999px; font-size: 12px; backdrop-filter: blur(14px);
+         background: rgba(18,16,20,.66); border: 1px solid var(--line); pointer-events: none; }
+  .tag.a { left: 12px; } .tag.b { right: 12px; color: var(--amber); }
+  .hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted);
+          background: rgba(18,16,20,.6); padding: 3px 10px; border-radius: 999px; pointer-events: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; backdrop-filter: blur(20px); }
+  .card h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+  .card h3 .side { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .card.bside h3 .side { color: var(--amber); border-color: rgba(240,180,90,.4); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; margin: 10px 0 8px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; margin-top: 3px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8fd19e, #f0b45a 60%, #ef8a7a); }
+  .desc { color: #d6cfc5; font-size: 13px; margin: 6px 0 0; }
+  .verdict { margin-top: 8px; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); border: 1px solid rgba(240,180,90,.25); }
+  .thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 0 0 14px; }
+  .thumbs button { all: unset; cursor: pointer; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); position: relative; aspect-ratio: 16/10; background:#000; }
+  .thumbs button img { width: 100%; height: 100%; object-fit: cover; opacity: .62; transition: opacity .2s; }
+  .thumbs button.on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 24px rgba(240,180,90,.25); }
+  .thumbs button.on img, .thumbs button:hover img { opacity: 1; }
+  .thumbs span { position: absolute; left: 6px; bottom: 4px; font-size: 11px; text-shadow: 0 1px 3px #000; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+  @media (max-width: 860px) { .controls, .grid2 { grid-template-columns: 1fr; } .thumbs { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Aroha <b>Visual Tinker</b></h1>
+    <span class="sub">左右拖动划像 · 2940×1654 实际输出的局部 · MacBook Air M5 实测 · 数字均为等宽</span>
+  </header>
+
+  <div class="thumbs" id="thumbs"></div>
+
+  <div class="presets" id="presets"></div>
+
+  <div class="controls">
+    <div><label>A（左）</label><div id="slotA"></div></div>
+    <div><label>B（右）</label><div id="slotB"></div></div>
+    <div><label>放大</label>
+      <ryugi-segmented id="zoom" value="2">
+        <ryugi-segment value="1">100%</ryugi-segment>
+        <ryugi-segment value="2">200%</ryugi-segment>
+      </ryugi-segmented></div>
+    <div><ryugi-button id="swap" icon="arrow-left-right">交换</ryugi-button></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <img id="imgA" alt="A" />
+    <img id="imgB" alt="B" />
+    <div class="divider" id="divider"></div>
+    <div class="tag a" id="tagA"></div><div class="tag b" id="tagB"></div>
+    <div class="hint">拖动或悬停移动划像线</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" id="cardA"></div>
+    <div class="card bside" id="cardB"></div>
+  </div>
+
+  <p class="note" id="method"></p>
+</div>
+
+<script src="data.js"></script>
+<script>
+const D = window.AROHA_TINKER;
+const state = { frame: D.defaultFrame, A: 'ewa_lanczos', B: 'chain_m5', zoom: 2, split: 0.5 };
+const $ = (id) => document.getElementById(id);
+
+function availableFor(frame) { return D.configOrder.filter((c) => D.images[frame] && D.images[frame].includes(c)); }
+
+function fmt(v, unit, d = 1) { return v == null ? '—' : `${Number(v).toFixed(d)}${unit}`; }
+
+function card(el, cfgId, side) {
+  const c = D.configs[cfgId] || { label: cfgId };
+  const b1 = D.bench[cfgId + '@1.0'] || {}, b2 = D.bench[cfgId + '@2.0'];
+  const m = (D.metrics[state.frame] || {})[cfgId] || {};
+  const util = b1.gpu_util, pct = util == null ? 0 : Math.min(100, util);
+  el.innerHTML = `
+    <h3><span class="side">${side}</span>${c.label}</h3>
+    <div class="desc">${c.what || ''}</div>
+    <dl class="kv">
+      <dt>GPU 占用（1× 实播）</dt><dd class="num">${fmt(util, '%')}<div class="bar"><i style="width:${pct}%"></i></div></dd>
+      <dt>渲染 Pass 合计</dt><dd class="num">${fmt(b1.gpu_ms, ' ms', 2)}${b1.drops != null ? ` · 掉帧 ${b1.drops} · 延迟 ${b1.delayed}` : ''}</dd>
+      ${b2 ? `<dt>RIFE 后 48 fps 压力</dt><dd class="num">${fmt(b2.gpu_util, '%')} · ${fmt(b2.gpu_ms, ' ms', 2)} · 掉帧 ${b2.drops} · 延迟 ${b2.delayed}</dd>` : ''}
+      <dt>本帧边缘锐度</dt><dd class="num">${m.sharp_pct == null ? '—' : (m.sharp_pct > 0 ? '+' : '') + m.sharp_pct + '%'} <span style="color:var(--muted)">（相对 ewa_lanczos）</span></dd>
+    </dl>
+    ${c.verdict ? `<div class="verdict">${c.verdict}</div>` : ''}`;
+}
+
+function render() {
+  const avail = availableFor(state.frame);
+  if (!avail.includes(state.A)) state.A = avail.includes('ewa_lanczos') ? 'ewa_lanczos' : avail[0];
+  if (!avail.includes(state.B)) state.B = avail.find((c) => c !== state.A) || avail[0];
+  const opts = avail.map((c) => `<ryugi-option value="${c}">${D.configs[c].group} · ${D.configs[c].label}</ryugi-option>`).join('');
+  const sig = state.frame + '|' + state.A + '|' + state.B;
+  if (render.sig !== sig) {
+    render.sig = sig;
+    $('slotA').innerHTML = `<ryugi-select id="cfgA" value="${state.A}" showSearch style="width:100%">${opts}</ryugi-select>`;
+    $('slotB').innerHTML = `<ryugi-select id="cfgB" value="${state.B}" showSearch style="width:100%">${opts}</ryugi-select>`;
+  }
+  const src = (c) => `img/${state.frame}/${c}.jpg`;
+  $('imgA').src = src(state.A); $('imgB').src = src(state.B);
+  $('tagA').textContent = 'A · ' + D.configs[state.A].label;
+  $('tagB').textContent = 'B · ' + D.configs[state.B].label;
+  $('stage').style.width = `min(100%, ${480 * state.zoom}px)`;
+  card($('cardA'), state.A, 'A'); card($('cardB'), state.B, 'B');
+  document.querySelectorAll('#thumbs button').forEach((b) => b.classList.toggle('on', b.dataset.f === state.frame));
+  setSplit(state.split);
+}
+
+function setSplit(s) {
+  state.split = Math.max(0, Math.min(1, s));
+  $('imgB').style.clipPath = `inset(0 0 0 ${state.split * 100}%)`;
+  $('divider').style.left = `${state.split * 100}%`;
+}
+
+function init() {
+  $('thumbs').innerHTML = D.frameOrder.map((f) =>
+    `<button data-f="${f}" title="${D.frames[f].note}"><img src="img/${f}/ewa_lanczos.jpg" alt="${D.frames[f].short}"><span>${D.frames[f].short}</span></button>`).join('');
+  $('thumbs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.frame = b.dataset.f; render(); } });
+  $('presets').innerHTML = D.presets.map((p, i) => `<ryugi-button id="preset-${i}" size="small" variant="outlined">${p.label}</ryugi-button>`).join('');
+  D.presets.forEach((p, i) => $('preset-' + i).addEventListener('click', () => { Object.assign(state, { frame: p.frame, A: p.A, B: p.B }); render(); }));
+  const st = $('stage');
+  const move = (e) => { const r = st.getBoundingClientRect(); setSplit(((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width); };
+  st.addEventListener('mousemove', move); st.addEventListener('touchmove', move, { passive: true });
+  $('swap').addEventListener('click', () => { [state.A, state.B] = [state.B, state.A]; render(); });
+  $('method').textContent = D.method;
+  render();
+}
+
+document.addEventListener('ryugi-change', (e) => {
+  if (e.target.id === 'cfgA') state.A = e.detail.value;
+  else if (e.target.id === 'cfgB') state.B = e.detail.value;
+  else if (e.target.id === 'zoom') state.zoom = Number(e.detail.value);
+  else return;
+  render();
+});
+document.addEventListener('ryugi-ui:ready', init, { once: true });
+</script>
+</body>
+</html>

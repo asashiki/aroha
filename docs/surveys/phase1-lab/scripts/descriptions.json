@@ -1,0 +1,195 @@
+{
+ "bilinear": {
+  "what": "最廉价的双线性插值，只取周围 2×2 像素。作为「什么都不做」的参照。",
+  "verdict": "只做参照。边缘发糊，线条有阶梯感。"
+ },
+ "spline36": {
+  "what": "3-tap 样条，可分离两遍。mpv 老牌的「均衡」缩放器。",
+  "verdict": "比 bilinear 锐，但不如 EWA 系平滑。对 Aroha 没有优势。"
+ },
+ "mitchell": {
+  "what": "Mitchell–Netravali 立方（B=C=1/3），偏柔，几乎不振铃。",
+  "verdict": "适合做缩小（dscale）。用于放大会偏软。"
+ },
+ "ewa_lanczos": {
+  "what": "椭圆加权 Jinc（EWA），在二维圆形邻域里取样，斜线最干净。M5 基线和本图鉴里所有对比的「A 底座」。",
+  "verdict": "放大底座首选。注意：它本身就是 M5 上最贵的内建缩放器（1× 实播占 GPU 约 63%）。"
+ },
+ "ewa_lanczossharp": {
+  "what": "EWA Lanczos 的轻锐化版，是 mpv high-quality 预设的默认值。",
+  "verdict": "比 ewa_lanczos 稍锐，代价相近；线条周围更容易出现亮边。"
+ },
+ "ewa_sharp_ar0": {
+  "what": "ewa_lanczossharp，关闭抗振铃（antiring=0）、关闭 sigmoid。",
+  "verdict": "在本批偏软的 Web 源上，与 0.8 的差别肉眼几乎看不出。理论上，锐利的 BD 线稿外侧会出现亮边（halo），需要 BDrip 补测。"
+ },
+ "ewa_sharp_ar08": {
+  "what": "ewa_lanczossharp，抗振铃 0.8（M5 基线取值）。",
+  "verdict": "M5 基线的取值，代价与 0 相同。保持 0.6–0.8 是稳妥的默认，属于「无害保险」。"
+ },
+ "krig": {
+  "what": "KrigBilateral：用亮度结构引导 4:2:0 色度重建，修正彩色线条边缘的「色溢」。",
+  "verdict": "理论上修正 4:2:0 彩色线条的色溢；在本批 Web 源上肉眼差异很小。代价中等，可以叠加。"
+ },
+ "ravu_zoom": {
+  "what": "RAVU Zoom AR r3：按任意倍率直接输出的学习型亮度缩放器（compute shader）。",
+  "verdict": "细节与 ewa_lanczos 接近，线条略稳。依赖 compute，OpenGL 嵌入路线跑不了。"
+ },
+ "ravu_lite": {
+  "what": "RAVU Lite AR r3：固定 2× 倍增，再缩回屏幕尺寸。",
+  "verdict": "比 Zoom 略软。在 1.53× 的场景下不如 Zoom。"
+ },
+ "fsrcnnx16": {
+  "what": "FSRCNNX x2 16-0-4-1：通用（偏实拍）的 CNN 2× 亮度放大。",
+  "verdict": "在 M5 上偏贵（1× 实播出现延迟帧），对动画的收益不明显。不推荐。"
+ },
+ "fsrcnnx8_lineart": {
+  "what": "FSRCNNX 8 LineArt：针对线稿训练的轻量版。",
+  "verdict": "比 16 便宜一半，画面变化很小。性价比一般。"
+ },
+ "artcnn_c4f16": {
+  "what": "ArtCNN C4F16：4 层、16 滤波器的亮度 2× 模型（约 1.2 万参数），专门针对动画训练；中性放大。需要 gpu-next，旧版 vo_gpu 会拒绝加载。",
+  "verdict": "1× 播放可以跑（约 83% GPU）；在 RIFE 后的 48 fps 下出现 44 个延迟帧，不能和补帧同开。"
+ },
+ "artcnn_c4f16_ds": {
+  "what": "ArtCNN C4F16_DS：放大的同时去噪并锐化（Denoise + Sharpen）。",
+  "verdict": "对低码率 Web 源有效，线条更利落。代价与 C4F16 相同，同样不能和 RIFE 同开。"
+ },
+ "artcnn_c4f16_dn": {
+  "what": "ArtCNN C4F16_DN：放大的同时去噪并软化。",
+  "verdict": "画面最干净也最软（边缘锐度 −6.5%）。适合噪点重的老片。"
+ },
+ "artcnn_c4f32": {
+  "what": "ArtCNN C4F32：32 滤波器（约 4.8 万参数），画质评分更高。",
+  "verdict": "M5 Air 跑不动：1× 播放约 84 ms、23 个延迟帧。未出对比图。"
+ },
+ "a4k_up_m": {
+  "what": "Anime4K Upscale CNN x2 M：只放大、不修复，假设输入已经干净。",
+  "verdict": "单独使用收益有限，通常作为 Restore 之后的第二段。"
+ },
+ "a4k_up_l": {
+  "what": "Anime4K Upscale CNN x2 L。",
+  "verdict": "代价与 M 几乎相同。"
+ },
+ "a4k_up_ul": {
+  "what": "Anime4K Upscale CNN x2 UL：最大的放大档。",
+  "verdict": "M5 Air 跑不动：约 67 ms、29 个延迟帧。"
+ },
+ "a4k_rs_s": {
+  "what": "Anime4K Restore CNN S：原尺寸修复模糊和压缩损伤的最小档。",
+  "verdict": "便宜，效果偏弱。"
+ },
+ "a4k_rs_m": {
+  "what": "Anime4K Restore CNN M：M5 基线使用的修复档。会把发糊的线条「描黑描实」。",
+  "verdict": "对低码率源提升最明显：芙莉莲 PV 的边缘锐度 +24%。是性价比最高的单项。"
+ },
+ "a4k_rs_l": {
+  "what": "Anime4K Restore CNN L：比 M 大约 2 倍的网络。",
+  "verdict": "单独开启时 1× 仍然从容；和 Upscale M 组成链路后，见「候选：Restore L」。"
+ },
+ "a4k_rs_vl": {
+  "what": "Anime4K Restore CNN VL。",
+  "verdict": "1× 约 82% GPU；不开补帧时可以尝试，开补帧就不行。"
+ },
+ "a4k_rs_ul": {
+  "what": "Anime4K Restore CNN UL：最大的修复档，激进档使用。",
+  "verdict": "M5 Air 跑不动：约 75 ms、28 个延迟帧。"
+ },
+ "a4k_rs_soft_m": {
+  "what": "Anime4K Restore CNN Soft M：针对缩放后产生的振铃和锯齿，以锐度换取稳定的轮廓。",
+  "verdict": "线条更柔，亮边更少。适合本身已有亮边的源。"
+ },
+ "a4k_rs_soft_l": {
+  "what": "Anime4K Restore CNN Soft L。",
+  "verdict": "同上，更强一档。"
+ },
+ "a4k_rs_gan_ul": {
+  "what": "Anime4K Restore GAN UL：GAN 训练，感知锐度更强。",
+  "verdict": "M5 Air 跑不动：约 77 ms、26 个延迟帧。"
+ },
+ "chain_m5": {
+  "what": "Clamp_Highlights → Restore CNN M → Upscale CNN x2 M（现行 M5 Air 基线）。",
+  "verdict": "推荐默认。1× 约 75% GPU；48 fps 下约 82%、0 延迟帧；与 RIFE（cpu-ane）同开时仍为 0 延迟。"
+ },
+ "chain_m5_rl": {
+  "what": "把 Restore M 换成 L（不开补帧时的「余量升级」候选）。",
+  "verdict": "只在不开补帧时升级。48 fps 下 GPU 达到 95%；与 RIFE 同开时延迟 17–31 帧。"
+ },
+ "chain_m5_softl": {
+  "what": "把 Restore M 换成 Soft L（老番锯齿、振铃候选）。",
+  "verdict": "代价与 Restore L 链相同。线条偏柔（锐度 −5% ~ −9%），用于亮边明显的源。"
+ },
+ "chain_artcnn": {
+  "what": "KrigBilateral + ArtCNN C4F16_DS。",
+  "verdict": "画质路线可取，但在 M5 Air 上不能和 RIFE 同开（48 fps 下 41 个延迟帧）。"
+ },
+ "chain_tigerest_default": {
+  "what": "SSimDownscaler + KrigBilateral + RAVU Zoom（Tigerest 的「默认」档）。",
+  "verdict": "中性、自然。代价与 M5 链相当，但对低码率源没有修复效果。"
+ },
+ "chain_aggressive": {
+  "what": "Restore UL → Upscale UL → Thin HQ（Tigerest 的「激进测试」档）。",
+  "verdict": "M5 Air 跑不动（约 83 ms、15 个延迟帧），而且 Thin HQ 会把线条削细（−15% ~ −23%）。不推荐。"
+ },
+ "deband_off": {
+  "what": "关闭去色带。",
+  "verdict": "本批样本（Web 源）的星空和逆光里色带并不明显，关与开肉眼几乎分不出来。需要 BDrip 暗场补测。"
+ },
+ "deband_m5": {
+  "what": "轻度去色带：1 轮，阈值 24，半径 12，颗粒 6（M5 基线）。",
+  "verdict": "推荐作为默认的保险项：代价在测量噪声范围内，主要可见变化是一层很淡的颗粒。效果需要用色带明显的片源补测。"
+ },
+ "deband_default": {
+  "what": "中度去色带：3 轮，阈值 24，半径 12，颗粒 12（Tigerest 默认）。",
+  "verdict": "颗粒比轻度档更明显。本批样本里看不到额外的去色带收益。"
+ },
+ "deband_strong": {
+  "what": "强去色带：4 轮，阈值 48，半径 18，颗粒 6。",
+  "verdict": "阈值 48 有吃掉背景细纹理的风险，只用于色带严重的源。本批样本里没有可见收益。"
+ },
+ "__presets": [
+  {
+   "label": "低码率源：基线 vs M5 链",
+   "frame": "himmel",
+   "A": "ewa_lanczos",
+   "B": "chain_m5"
+  },
+  {
+   "label": "M5 链 vs Restore L 链",
+   "frame": "walk",
+   "A": "chain_m5",
+   "B": "chain_m5_rl"
+  },
+  {
+   "label": "Anime4K vs ArtCNN DS",
+   "frame": "himmel",
+   "A": "chain_m5",
+   "B": "artcnn_c4f16_ds"
+  },
+  {
+   "label": "激进 UL 链会削细线条",
+   "frame": "eye",
+   "A": "chain_m5",
+   "B": "chain_aggressive"
+  },
+  {
+   "label": "抗振铃 0 vs 0.8",
+   "frame": "bebop",
+   "A": "ewa_sharp_ar0",
+   "B": "ewa_sharp_ar08"
+  },
+  {
+   "label": "去色带：关 vs 轻",
+   "frame": "sky",
+   "A": "deband_off",
+   "B": "deband_m5"
+  },
+  {
+   "label": "Tigerest 默认 vs M5 链",
+   "frame": "band",
+   "A": "chain_tigerest_default",
+   "B": "chain_m5"
+  }
+ ],
+ "__method": "方法：mpv 0.42 + libplacebo 7.387 + MoltenVK，MacBook Air M5 / 16GB / 60Hz。图片为 2940×1654 实际输出（1080p → 1.53×）中的 480×300 局部；多数用 vf=gpu 离屏渲染，与 gpu-next 窗口截图的平均像素差为 0.4/255；ArtCNN 用 gpu-next 窗口截图（旧渲染器无法加载）。GPU 占用与 Pass 毫秒来自全屏 gpu-next/macvk 窗口实播 8 秒，片源为孤独摇滚 BD OP；「1×」= 23.976 fps，「48 fps 压力」= 2× 速度，模拟 RIFE 补帧后 shader 需要处理的帧率（不含 RIFE 本身的 GPU 开销）。Apple GPU 会动态调频，低负载时毫秒数偏大，因此判断余量以「是否打满 + 延迟帧数」为准。片源为 B 站 1080p 公开片段（低码率 Web 源）。"
+}

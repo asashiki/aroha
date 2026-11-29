@@ -1,0 +1,521 @@
+<doc>
+  <h1 id="32JlGB16">Aroha 画质与 Shader 视觉百科图鉴</h1>
+  <p id="wzg8fcei">MacBook Air M5（16GB / 60Hz / 无风扇）实测 · 2026-11-29 · 每张卡回答三个问题：<b>它在画面上做了什么</b>、<b>M5 要付出多少</b>、<b>Aroha 用不用</b>。</p>
+  <alert id="X4hwTEzB" type="tip">
+    <p>想亲手对比，打开 <ref html="visual-tinker">Visual Tinker 划像调参器</ref>：7 个测试帧 × 37 种配置，左右拖动 A/B，并显示每个配置的实测 GPU 占用和延迟帧。本文的静态图都是从同一批渲染里截出来的。</p>
+  </alert>
+  <h2 id="A9xU6Kh4">先读这三条</h2>
+  <ol id="vJxDSfMp">
+    <li><b>推荐默认链路不变</b>：<code>Clamp_Highlights → Restore_CNN_M → Upscale_CNN_x2_M</code>，底座 <code>ewa_lanczos</code>、抗振铃 0.8、轻度去色带。它在 RIFE 补帧后的 48 fps 压力下仍是 0 延迟帧。</li>
+    <li><b>开着 RIFE 就不要往上升档</b>：Restore L、VL、ArtCNN 在单独播放时都能跑，但和 RIFE 同时开时，在 M5 Air 上会出现延迟帧。「算力余量向上推荐」只能在不开补帧时触发。</li>
+    <li><b>RIFE 必须用 <code>cpu-ane</code></b>（Tigerest 主程序已经这样传参，vpy 里的 cpu-gpu 只是默认值）：Encoder / Refine 交给神经网络引擎后，和 M5 链同时跑时，每帧从 56 ms 降到 36 ms，回到了 24→48 的 41.7 ms 预算以内。</li>
+  </ol>
+  <h2 id="yUdnKzID">怎么读这些数字</h2>
+  <ul id="084wEZmY">
+    <li><b>GPU 占用</b>：<code>ioreg</code> 里的 Device Utilization（和活动监视器同源），在全屏 gpu-next / macvk 窗口实播 8 秒时每 0.25 秒采样一次求平均。片源为孤独摇滚 BD OP，1080p → 2940×1654（1.53×）。</li>
+    <li><b>「1×」</b>是正常 23.976 fps 播放；<b>「48 fps 压力」</b>用 2× 速度播放，模拟 RIFE 补帧后 shader 要处理的帧数（不含 RIFE 本身的开销）。</li>
+    <li><b>Apple GPU 会动态调频</b>：负载低时会降频，让占用率维持在 60–85%，所以 1× 下这个区间里的高低基本是噪声。同一个配置连测两次，得到 62.6% 和 75.1%。逐 Pass 毫秒也一样：M5 链在 1× 时合计 19.7 ms，到 48 fps 反而降到 13.3 ms，因为 GPU 升频了。<b>真正可靠的信号是「打满 ≥95%」和「延迟帧数」。</b></li>
+    <li><b>边缘锐度</b>：裁切区域内 Sobel 梯度均值相对 <code>ewa_lanczos</code> 的变化，只作为辅助参考。</li>
+  </ul>
+  <chart id="K_-UHQgL"><![CDATA[{"version":1,"type":"bar","title":"链路级 GPU 占用：正常播放 vs RIFE 后 48 fps","subtitle":"≥95% 视为打满；括号内为 48 fps 下的延迟帧数","x":"chain","series":[{"key":"u1","label":"1× 实播"},{"key":"u2","label":"48 fps 压力"}],"data":[{"chain":"ewa_lanczos 底座 (0)","u1":62.6,"u2":81.9},{"chain":"Tigerest 默认 (2)","u1":73.8,"u2":86.7},{"chain":"M5 基线链 (0)","u1":74.6,"u2":82.4},{"chain":"Restore L 链 (0)","u1":75.2,"u2":95.0},{"chain":"Soft L 链 (0)","u1":74.4,"u2":95.1},{"chain":"Krig + ArtCNN DS (41)","u1":84.2,"u2":99.1},{"chain":"激进 UL 链 (7)","u1":97.7,"u2":99.4}],"format":{"unit":"%","decimals":1},"y":{"min":0,"max":100},"refs":[{"y":95,"label":"打满"}],"source":"本机实测 · mpv 0.42 gpu-next/macvk"}]]></chart>
+  <h2 id="7bzQc0NB">1. 基础缩放器：画面的「底座」</h2>
+  <p id="cmDrwm9o">所有超分 shader 最后都要缩放到屏幕尺寸，没有超分时也是由它把 1080p 拉到 2940 宽。它决定了斜线是否平滑、边缘是否有阶梯。</p>
+  <img id="_uGphD_M" src="assets/fig_scalers.jpg" alt="bilinear / spline36 / ewa_lanczos" width="960" caption="左 bilinear · 中 spline36 · 右 ewa_lanczos（山田凉眼部，1.5× 显示）" />
+  <table id="4IiyqtEb">
+    <tr>
+      <th>
+        <p>缩放器</p>
+      </th>
+      <th>
+        <p>画面上</p>
+      </th>
+      <th>
+        <p>1× GPU</p>
+      </th>
+      <th>
+        <p>Aroha</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>bilinear</p>
+      </td>
+      <td>
+        <p>最糊，斜线有阶梯</p>
+      </td>
+      <td>
+        <p>23.9%</p>
+      </td>
+      <td>
+        <p>只作参照</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>spline36 / mitchell</p>
+      </td>
+      <td>
+        <p>可分离两遍；mitchell 偏柔</p>
+      </td>
+      <td>
+        <p>42% / 33%</p>
+      </td>
+      <td>
+        <p>mitchell 用作缩小（dscale）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><b>ewa_lanczos</b></p>
+      </td>
+      <td>
+        <p>二维圆形取样，斜线最干净</p>
+      </td>
+      <td>
+        <p>62.6%（另一次 75.1%）</p>
+      </td>
+      <td>
+        <p><b>默认放大</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>ewa_lanczossharp</p>
+      </td>
+      <td>
+        <p>稍锐，更容易出亮边</p>
+      </td>
+      <td>
+        <p>68.5%</p>
+      </td>
+      <td>
+        <p>可选</p>
+      </td>
+    </tr>
+  </table>
+  <alert id="WhWyxMh5" type="note">
+    <p><b>意外发现</b>：在 M5 Air 上，<code>ewa_lanczos</code> 本身就是最贵的内建项。把 1080p 拉到 2940 宽，它单独就让 GPU 从 24% 升到六七成（虽然大部分是降频带来的虚高）。之后叠加 Anime4K 时，相当一部分预算其实花在这个底座上。</p>
+  </alert>
+  <h2 id="NH8ZFuA2">2. 抗振铃（antiring）</h2>
+  <img id="Bj9iFPke" src="assets/fig_antiring.jpg" alt="antiring 0 vs 0.8" width="960" caption="星际牛仔 OP：左 antiring=0，右 0.8（ewa_lanczossharp）" />
+  <p id="BMJmheiE">抗振铃用来压制锐利缩放器在高反差边缘外侧产生的亮圈。在这批偏软的 Web 源上，0 和 0.8 肉眼几乎看不出区别，代价也一样。<b>保持 0.6–0.8 属于「无害保险」</b>，锐利 BD 线稿上的收益需要补测。</p>
+  <h2 id="eNSpL3m0">3. Anime4K Restore：把发糊的线条「描实」</h2>
+  <p id="VceaH4zJ">Restore 系列不改变分辨率，而是在原尺寸上修复模糊、压缩块和之前缩放留下的伪影。档位 S / M / L / VL / UL，每升一档网络大约翻倍。Soft 系列以锐度换取更少的亮边和锯齿。</p>
+  <img id="CG1oyDt_" src="assets/fig_restore.jpg" alt="ewa / Restore M / Restore UL" width="960" caption="芙莉莲 PV（0.42 Mbps）：左 ewa_lanczos · 中 Restore M · 右 Restore UL" />
+  <table id="Rk0CBtWH">
+    <tr>
+      <th>
+        <p>档位</p>
+      </th>
+      <th>
+        <p>本帧边缘锐度</p>
+      </th>
+      <th>
+        <p>1× GPU / 延迟帧</p>
+      </th>
+      <th>
+        <p>结论</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>S</p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+      <td>
+        <p>75.5% / 0</p>
+      </td>
+      <td>
+        <p>便宜，效果偏弱</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><b>M</b></p>
+      </td>
+      <td>
+        <p><b>+24.2%</b>（芙莉莲）· +10.0%（眼部特写）</p>
+      </td>
+      <td>
+        <p>75.5% / 0</p>
+      </td>
+      <td>
+        <p><b>性价比最高</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>L</p>
+      </td>
+      <td>
+        <p>与 M 接近</p>
+      </td>
+      <td>
+        <p>74.7% / 0</p>
+      </td>
+      <td>
+        <p>单开可以；与 RIFE 同开不行</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>VL</p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+      <td>
+        <p>82.0% / 0</p>
+      </td>
+      <td>
+        <p>只在不开补帧时考虑</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>UL</p>
+      </td>
+      <td>
+        <p>+22.4%</p>
+      </td>
+      <td>
+        <p><b>95.0% / 28</b></p>
+      </td>
+      <td>
+        <p>M5 Air 跑不动</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>GAN UL</p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+      <td>
+        <p><b>95.1% / 26</b></p>
+      </td>
+      <td>
+        <p>M5 Air 跑不动</p>
+      </td>
+    </tr>
+  </table>
+  <p id="4jAhWHa_">结论：在这批低码率源上，UL 没有比 M 好多少（锐度 +22% 对 +24%），代价却高得多。<b>M 已经吃到了大部分收益。</b></p>
+  <h2 id="eP07ifEy">4. 三条候选链路</h2>
+  <img id="2K5FmlN7" src="assets/fig_chains.jpg" alt="M5 / Restore L / Soft L" width="960" caption="芙莉莲石墙小路：左 M5 基线链 · 中 Restore L 链 · 右 Soft L 链" />
+  <table id="wc7lKLZj">
+    <tr>
+      <th>
+        <p>链路</p>
+      </th>
+      <th>
+        <p>锐度（小路 / 辛美尔）</p>
+      </th>
+      <th>
+        <p>48 fps 压力</p>
+      </th>
+      <th>
+        <p>+ RIFE cpu-ane</p>
+      </th>
+      <th>
+        <p>用途</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><b>M5 基线</b></p>
+      </td>
+      <td>
+        <p>+17.7% / +18.3%</p>
+      </td>
+      <td>
+        <p>82.4%，0 延迟</p>
+      </td>
+      <td>
+        <p><b>0 延迟</b>，RIFE 36.1 ms</p>
+      </td>
+      <td>
+        <p><b>默认</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore L</p>
+      </td>
+      <td>
+        <p>+15.7% / +14.5%</p>
+      </td>
+      <td>
+        <p>95.0%，0 延迟</p>
+      </td>
+      <td>
+        <p>17 延迟，RIFE 53.7 ms</p>
+      </td>
+      <td>
+        <p>只在不开补帧时升级</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Soft L</p>
+      </td>
+      <td>
+        <p>+5.6% / +4.4%</p>
+      </td>
+      <td>
+        <p>95.1%，0 延迟</p>
+      </td>
+      <td>
+        <p>未测（代价同 L）</p>
+      </td>
+      <td>
+        <p>亮边明显的老片</p>
+      </td>
+    </tr>
+  </table>
+  <alert id="QQnL3ebp" type="warning">
+    <p>之前 Tigerest 基线文档里设想的「余量充足时升级到 Restore L」，在<b>开着 RIFE 时不成立</b>。Headroom Advisor 必须把「是否在补帧」作为前提条件。</p>
+  </alert>
+  <h2 id="MxVSgiIL">5. ArtCNN：更「干净」的动画放大</h2>
+  <p id="fzW8t-y2">ArtCNN 是专门为动画训练的亮度 2× 小网络：C4F16 约 1.2 万参数、C4F32 约 4.8 万参数；后缀 DS 表示去噪并锐化，DN 表示去噪并柔化。它<b>只能在 gpu-next（libplacebo）上运行</b>，旧版 <code>vo_gpu</code> 会报 “LUMA COMPONENTS 4 unsupported” 并拒绝加载；它还依赖 compute shader。</p>
+  <img id="pN_x3Xxi" src="assets/fig_artcnn.jpg" alt="M5 chain / ArtCNN DS / ArtCNN DN" width="960" caption="辛美尔：左 M5 基线链 · 中 ArtCNN C4F16_DS · 右 C4F16_DN（gpu-next 窗口截图）" />
+  <table id="jPku6PWE">
+    <tr>
+      <th>
+        <p>模型</p>
+      </th>
+      <th>
+        <p>1×</p>
+      </th>
+      <th>
+        <p>48 fps 压力</p>
+      </th>
+      <th>
+        <p>结论</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>C4F16 / DS / DN</p>
+      </td>
+      <td>
+        <p>81–83%，0 延迟</p>
+      </td>
+      <td>
+        <p><b>99.6%，44 延迟</b></p>
+      </td>
+      <td>
+        <p>只能在不开补帧时使用</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>C4F32</p>
+      </td>
+      <td>
+        <p><b>95.5%，23 延迟</b></p>
+      </td>
+      <td>
+        <p>—</p>
+      </td>
+      <td>
+        <p>M5 Air 跑不动（未出图）</p>
+      </td>
+    </tr>
+  </table>
+  <p id="dIKzpnj5">画面上，ArtCNN 保留了原有线宽，不像 Anime4K 那样把线「描黑」；DN 最柔（锐度 −6.5%）。两条路线的取向不同：Anime4K 适合修复发糊的源，ArtCNN 适合本来就干净的源。</p>
+  <h2 id="aGRB7Rge">6. 其他放大器与色度</h2>
+  <img id="mHYWpRLV" src="assets/fig_krig.jpg" alt="ewa vs Krig" width="960" caption="四人群像：左 ewa_lanczos · 右 KrigBilateral（看红发、蓝发与皮肤交界的彩边）" />
+  <table id="IpZC5MC_">
+    <tr>
+      <th>
+        <p>Shader</p>
+      </th>
+      <th>
+        <p>1× GPU / 延迟</p>
+      </th>
+      <th>
+        <p>结论</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>KrigBilateral（色度）</p>
+      </td>
+      <td>
+        <p>74.2% / 0</p>
+      </td>
+      <td>
+        <p>可以和任意亮度链叠加；理论上修正 4:2:0 彩边，本批样本上肉眼差异很小</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>RAVU Zoom / Lite r3</p>
+      </td>
+      <td>
+        <p>75.6% / 75.1%，0</p>
+      </td>
+      <td>
+        <p>与 ewa_lanczos 接近；依赖 compute</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>FSRCNNX 16</p>
+      </td>
+      <td>
+        <p><b>88.3% / 5 延迟</b></p>
+      </td>
+      <td>
+        <p>偏实拍取向，在 M5 上偏贵，不推荐</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>FSRCNNX 8 LineArt</p>
+      </td>
+      <td>
+        <p>76.6% / 0</p>
+      </td>
+      <td>
+        <p>变化很小</p>
+      </td>
+    </tr>
+  </table>
+  <img id="y-8vDarQ" src="assets/fig_tigerest.jpg" alt="Tigerest default vs M5" width="960" caption="左 Tigerest 默认（SSimDS + Krig + RAVU Zoom）· 右 M5 基线链" />
+  <h2 id="TwzQW57M">7. 激进链：反例</h2>
+  <img id="sj0whZDL" src="assets/fig_aggressive.jpg" alt="M5 vs aggressive" width="960" caption="眼部特写：左 M5 基线链 · 右 Restore UL + Upscale UL + Thin HQ" />
+  <p id="Fwz-q7nm">Thin HQ 会把线条削细（这一帧边缘锐度 −22.9%，山田凉 −15.5%），1× 播放就要 83 ms、出现 15 个延迟帧。它适合用来「确认 shader 是否真的加载了」，不适合用来看番。</p>
+  <h2 id="f5xttqz9">8. 去色带（Deband）</h2>
+  <img id="dYVNSsBd" src="assets/fig_deband.jpg" alt="deband off / light / strong" width="960" caption="芙莉莲星空：左 关 · 中 轻（1/24/12/6）· 右 强（4/48/18/6）" />
+  <p id="AysyJKqs">如实说明：这批 Web 源的星空和逆光本身色带就不明显，提高对比度后看，关与开也几乎没有差别，可见的变化主要是一层颗粒。<b>默认保留轻度档</b>（代价在测量噪声范围内），效果需要用色带严重的 BD 暗场补测。</p>
+  <h2 id="u1Ht6jLt">9. RIFE 4.25-lite 补帧（Core ML / Metal）</h2>
+  <p id="kecyXHvz">直接加载 Tigerest 的 <code>tigerest-rife-vs</code> 插件与 4.25-lite Core ML 模型（1080p，2×），在 M5 Air 上逐帧计时，剔除预热帧。这套模型只支持 <code>split-coarse-metal</code> 管线，其他管线均报 <code>inference-error</code>。</p>
+  <chart id="bYSdKBCo"><![CDATA[{"version":1,"type":"bar","title":"RIFE 每合成一帧的耗时（ms）","subtitle":"24→48 预算 = 41.7 ms / 帧","x":"case","series":[{"key":"mean","label":"均值"},{"key":"p95","label":"p95"}],"data":[{"case":"单独 · cpu-gpu","mean":22.73,"p95":25.05},{"case":"单独 · cpu-ane","mean":18.6,"p95":19.54},{"case":"+M5 链 · cpu-gpu","mean":56.35,"p95":70.62},{"case":"+M5 链 · cpu-ane","mean":36.06,"p95":50.69},{"case":"+L 链 · cpu-gpu","mean":80.12,"p95":92.34},{"case":"+L 链 · cpu-ane","mean":53.67,"p95":60.25}],"format":{"unit":" ms","decimals":1},"refs":[{"y":41.7,"label":"24→48 预算"}],"source":"本机实测 · RIFE 满速推理，比按节奏实播更严苛"}]]></chart>
+  <ul id="E5puEpPw">
+    <li><b>单独跑都很宽裕</b>：cpu-gpu 22.7 ms，cpu-ane 18.6 ms。</li>
+    <li><b>和 shader 同开时争的是 GPU</b>：cpu-gpu 被拖到 56 ms（超出预算）。cpu-ane 把 Encoder / Refine 移到神经网络引擎上，只剩运动估计和 warp 在 Metal 上跑，均值 36 ms 回到预算内（p95 偶尔超出）。</li>
+    <li>这次测试中 RIFE 是满速连续推理，比实际播放时按节奏推理更严苛。真实场景的余量会比这里更大。</li>
+  </ul>
+  <h3 id="XrAU3BZg">补帧画面：做得好的与翻车的</h3>
+  <img id="R8vYFsVX" src="assets/rife_ok.jpg" alt="RIFE ok" width="960" caption="普通运动：前一帧 · RIFE 合成帧 · 后一帧（律的眨眼被自然地补成半闭眼）" />
+  <img id="-D5YaKKX" src="assets/rife_ghost_1.jpg" alt="RIFE ghost" width="960" caption="同背景硬切：RIFE 没识别出切镜，把两个镜头融成了鬼影帧" />
+  <img id="EuD4ewsf" src="assets/rife_ghost_zoom.jpg" alt="ghost zoom" width="640" caption="鬼影帧局部放大" />
+  <p id="6Co-xx1L">这一段 40 帧里：画面整体大变的切镜（第 17 帧）被正确识别，直接复用了源帧；一拍二的重复帧（第 11、21、31 帧）原样输出。但<b>背景不变、只换人物的硬切</b>（第 25、33 帧）被漏检，生成了「融化」的鬼影帧。对每秒都在切镜的 OP 来说，这类帧肉眼可见。</p>
+  <alert id="kjQyjRmr" type="important">
+    <p>给 Aroha 的建议：在 RIFE 前加一层<b>局部分块切镜检测</b>（例如把画面分成 4×4 块，统计变化剧烈的块所占比例），而不是只看全局差异；命中后直接复用最近的源帧。实现成本很低，收益明显。</p>
+  </alert>
+  <h2 id="WQ0_oa37">10. 给 Visual Tinker 卡片的一句话版</h2>
+  <table id="ri3DMia8">
+    <tr>
+      <th>
+        <p>名字</p>
+      </th>
+      <th>
+        <p>一句话</p>
+      </th>
+      <th>
+        <p>M5 Air</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore M</p>
+      </td>
+      <td>
+        <p>把发糊的线条描实，低码率源提升最明显</p>
+      </td>
+      <td>
+        <p>✅ 默认</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore L / VL</p>
+      </td>
+      <td>
+        <p>再强一点；只在不开补帧时用</p>
+      </td>
+      <td>
+        <p>⚠️ 有条件</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Restore Soft</p>
+      </td>
+      <td>
+        <p>以锐度换取更少的亮边和锯齿</p>
+      </td>
+      <td>
+        <p>⚠️ 有条件</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Upscale x2 M</p>
+      </td>
+      <td>
+        <p>把修好的画面放大到屏幕尺寸</p>
+      </td>
+      <td>
+        <p>✅ 默认</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>ArtCNN C4F16 DS / DN</p>
+      </td>
+      <td>
+        <p>动画专用的干净放大；DS 更利落，DN 更柔</p>
+      </td>
+      <td>
+        <p>⚠️ 不开补帧时</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>KrigBilateral</p>
+      </td>
+      <td>
+        <p>修正彩色线条边缘的色溢</p>
+      </td>
+      <td>
+        <p>✅ 可叠加</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>UL / GAN / C4F32 / 激进链</p>
+      </td>
+      <td>
+        <p>好看但吃不下</p>
+      </td>
+      <td>
+        <p>❌</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>抗振铃 0.8 · 轻度去色带</p>
+      </td>
+      <td>
+        <p>无害保险</p>
+      </td>
+      <td>
+        <p>✅ 默认</p>
+      </td>
+    </tr>
+  </table>
+  <h2 id="ii9uLc5W">局限与补测清单</h2>
+  <ul id="yZ2v7k1g">
+    <li>片源是 B 站 1080p 公开片段（0.4–2.9 Mbps），属于偏难的 Web 源。BDrip 上 Restore 的收益会更小，而抗振铃、去色带的差异会更明显。等 Emby 重新登录后，用同一套脚本补测。</li>
+    <li>没有采集功耗和温度（<code>powermetrics</code> 需要 sudo），也没有做 24 分钟连续热机测试，这部分留给 Demo 阶段的 <code>aroha doctor</code>。</li>
+    <li>ArtCNN 截图在 macvk 上偶发失败（libplacebo 报 PTS 非单调），所以只拿到了 7 张真实截图；C4F32 没有出图。</li>
+    <li>RIFE 是在独立 VapourSynth 进程里测的，没有经过 mpv 的 <code>vf=vapoursynth</code> 桥接，因此不含拷贝回读的开销。</li>
+  </ul>
+</doc>
+
