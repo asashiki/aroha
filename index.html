@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aroha — 沉浸式老番与多媒体播放器 · aroha.win</title>
+  <meta name="description" content="Aroha (aroha.win) — 多媒体/老番沉浸式播放器、AI 实时字幕/翻译与音画增强实验。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23101114'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%23E5A93C'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg-base: #0d0e11;
+      --bg-surface: #15171c;
+      --bg-elevated: #1c1f26;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(229, 169, 60, 0.35);
+      --text-primary: #f2EFE9;
+      --text-secondary: #a8a49c;
+      --text-muted: #6e6a63;
+      --accent: #e5a93c;
+      --accent-soft: rgba(229, 169, 60, 0.14);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-focus);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-mark svg {
+      width: 14px;
+      height: 14px;
+      fill: var(--accent);
+    }
+
+    .brand-name {
+      font-weight: 600;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-domain {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 2px 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 6px;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    main {
+      padding: 48px 0;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--border-focus);
+      padding: 4px 10px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      letter-spacing: 0.05em;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 16px;
+    }
+
+    .lead {
+      font-size: 1.02rem;
+      color: var(--text-secondary);
+      margin-bottom: 28px;
+      max-width: 52ch;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #101114;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #f0b64d;
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--text-muted);
+      background: var(--bg-elevated);
+    }
+
+    /* 4:3 Cel Viewport Card */
+    .viewport-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .viewport-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cel-screen {
+      aspect-ratio: 4 / 3;
+      background: radial-gradient(circle at 50% 35%, #232733 0%, #101217 75%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .cel-badges {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cel-badge {
+      background: rgba(13, 14, 17, 0.75);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .cel-center {
+      text-align: center;
+      margin: auto 0;
+    }
+
+    .cel-code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      margin-bottom: 4px;
+    }
+
+    .cel-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .subtitle-box {
+      background: rgba(13, 14, 17, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      padding: 8px 12px;
+      text-align: center;
+    }
+
+    .sub-jp {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+
+    .sub-cn {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .timeline-bar {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timeline-track {
+      flex: 1;
+      height: 4px;
+      background: var(--bg-elevated);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .timeline-fill {
+      width: 38%;
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .specs-bar {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .spec-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .spec-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .spec-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .spec-desc {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    footer {
+      padding: 16px 0;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    footer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 768px) {
+      .stage-grid {
+        grid-template-columns: 1fr;
+      }
+      .specs-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><polygon points="4,2 14,8 4,14"/></svg>
+        </span>
+        <span class="brand-name">Aroha</span>
+        <span class="brand-domain">aroha.win</span>
+      </a>
+      <div class="header-meta">
+        <span><span class="status-dot"></span>STAGE 0 · STANDBY</span>
+        <span>TC 00:00:00:00</span>
+      </div>
+    </header>
+
+    <main>
+      <div class="stage-grid">
+        <div>
+          <div class="eyebrow">PROJECT 01 · AURA / AROHA PLAYER</div>
+          <h1>Aroha</h1>
+          <p class="lead">
+            面向经典老番与本地多媒体的沉浸式播放器实验。结合 AI 实时双语字幕听译与赛璐璐音画修复，让老胶片在暗室屏幕中重新发光。
+          </p>
+          <div class="action-row">
+            <a class="btn btn-primary" href="https://github.com/asashiki/aroha" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+              </svg>
+              GitHub 仓库 (asashiki/aroha)
+            </a>
+            <span class="btn btn-secondary">状态：域名与仓库已就位 · 待启动架构设计</span>
+          </div>
+        </div>
+
+        <div class="viewport-card" aria-label="Aroha 放映预览窗">
+          <div class="viewport-top">
+            <span>CEL-35MM · 4:3 ARCHIVE</span>
+            <span>23.976 FPS · PCM 48kHz</span>
+          </div>
+          <div class="cel-screen">
+            <div class="cel-badges">
+              <span class="cel-badge">AI SUB · LIVE</span>
+              <span class="cel-badge">SR · STANDBY</span>
+            </div>
+            <div class="cel-center">
+              <div class="cel-code">AROHA.WIN // REEL 01</div>
+              <div class="cel-title">放映室筹备中</div>
+            </div>
+            <div class="subtitle-box">
+              <div class="sub-jp">「古いセル画の光が、もう一度スクリーンに灯るまで。」</div>
+              <div class="sub-cn">“直到旧赛璐璐胶片的光，再一次在屏幕上亮起。”</div>
+            </div>
+          </div>
+          <div class="timeline-bar">
+            <span>00:08:53</span>
+            <div class="timeline-track"><div class="timeline-fill"></div></div>
+            <span>00:24:10</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="specs-bar">
+        <div class="spec-item">
+          <div class="spec-tag">01 / PLAYBACK</div>
+          <div class="spec-title">老番与高码率沉浸放映</div>
+          <div class="spec-desc">专为 4:3 赛璐璐年代动画与多轨本地媒体设计的无干扰暗室视窗。</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-tag">02 / AI SUBTITLE</div>
+          <div class="spec-title">AI 实时字幕与双语听译</div>
+          <div class="spec-desc">生肉直看、上下文感知的台词翻译对齐与精致的字幕排版渲染。</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-tag">03 / ENHANCEMENT</div>
+          <div class="spec-title">音画增强实验</div>
+          <div class="spec-desc">保留原作线条韵味的实时超分修复、胶片降噪与对白清晰化。</div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <span>aroha.win · Crafted by asashiki &amp; Hakimi</span>
+      <a href="https://github.com/asashiki/aroha" target="_blank" rel="noopener">github.com/asashiki/aroha</a>
+    </footer>
+  </div>
+</body>
+</html>
