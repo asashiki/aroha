@@ -1,17 +1,49 @@
 # Aroha 画质与 Shader 视觉百科图鉴
 
-MacBook Air M5（16GB / 60Hz / 无风扇）实测 · 2026-11-29 · 每张卡回答三个问题：**它在画面上做了什么**、**M5 要付出多少**、**Aroha 用不用**。
+MacBook Air 13″ M5（8 核 GPU / 16GB / 无风扇）实测 · 第一轮 2026-11-29（Web 源）· 第二轮 2026-11-30（Emby BD 源 + 满频稳健测速） · 每张卡回答三个问题：**它在画面上做了什么**、**M5 要付出多少**、**Aroha 用不用**。
 
 > [!TIP]
-> 想亲手对比，打开 [Visual Tinker 划像调参器](ryugi:html/visual-tinker)：7 个测试帧 × 37 种配置，左右拖动 A/B，并显示每个配置的实测 GPU 占用和延迟帧。本文的静态图都是从同一批渲染里截出来的。
+> 想亲手对比，打开 [Visual Tinker 划像调参器](ryugi:html/visual-tinker)：15 个测试帧（8 个 BD 源）× 37 种配置，左右拖动 A/B，每个配置都标出满频 GPU 成本和本机预测占用。成本数据与跨芯片换算见 [M 系列性能模型](ryugi:document/m-series-performance)。
 
 ## 先读这三条
 
-1. **推荐默认链路不变**：`Clamp_Highlights → Restore_CNN_M → Upscale_CNN_x2_M`，底座 `ewa_lanczos`、抗振铃 0.8、轻度去色带。它在 RIFE 补帧后的 48 fps 压力下仍是 0 延迟帧。
-2. **开着 RIFE 就不要往上升档**：Restore L、VL、ArtCNN 在单独播放时都能跑，但和 RIFE 同时开时，在 M5 Air 上会出现延迟帧。「算力余量向上推荐」只能在不开补帧时触发。
-3. **RIFE 必须用 **`cpu-ane`（Tigerest 主程序已经这样传参，vpy 里的 cpu-gpu 只是默认值）：Encoder / Refine 交给神经网络引擎后，和 M5 链同时跑时，每帧从 56 ms 降到 36 ms，回到了 24→48 的 41.7 ms 预算以内。
+1. **推荐默认链路不变**：`Clamp_Highlights → Restore_CNN_M → Upscale_CNN_x2_M`，底座 `ewa_lanczos`、抗振铃 0.8、轻度去色带。满频成本 12.6 ms / 帧；BD 源上边缘锐度提升 10%–19%。
+2. **在本机（Air 13 8 核）上，开着 RIFE 就不要升档**：M5 链 + RIFE 的预测占用已经是 91%（关后台加风扇约 75%），升到 Restore L 就是 118%。换到 M5 Pro 14″ / M6 / M5 Pro 20 核后，可以分别升到 L / L / VL。
+3. **RIFE 必须用 **`cpu-ane`（Tigerest 主程序已经这样传参）。但实测 ANE 功耗只有 0.2–0.3 W：它其实是把 Encoder / Refine 放到 **CPU** 上跑（约 8 W），GPU 成本因此减半（约 6 ms 对 11.5 ms / 合成帧）。
+4. **4K 片源一律关闭 Anime4K**：Restore 在 4K 片源上要多花约 3 倍成本，缩小显示后收益为 0（芙莉莲 4K 锐度 −0.3%）。
+5. **老片收益小**：星际牛仔 BD 上 Restore M 只带来 +2%–5% 的锐度，可以降一档省电。
 
-## 怎么读这些数字
+## 0. 第二轮：Emby BD 源复测（2026-11-30）
+
+第一轮用的是 B 站低码率片源。第二轮改用 Emby 上的 BD Remux（孤独摇滚 31 Mbps、紫罗兰 40 Mbps、秒速五厘米 42 Mbps、星际牛仔 4:3 BD、芙莉莲 4K HEVC 10bit），在同样的 2940×1654 输出下重测。
+
+| 片源 | Restore M 单开 | M5 链 | Restore L 链 | UL 单开 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| 紫罗兰（京阿尼 BD） | +32% | +19% | +16% | +31% | 新番数码作画收益最大；UL 不比 M 更好 |
+| 孤独摇滚 BD（特写 / 街头） | +21% / +17% | +15% / +13% | +10% / +11% | +21% / +14% | 同上 |
+| 秒速五厘米（教室） | +13% | +10% | +8% | +16% | 背景美术为主，收益中等 |
+| 星际牛仔 BD（收费站 / 太空） | +5.5% | +1.6% / +2.6% | +0.8% / +2.4% | +6% | 老片收益很小 |
+| **芙莉莲 4K** | −0.3% | −0.3% | −1.8% | −3.2% | **无收益，成本约 3 倍** |
+
+表中数字为边缘锐度相对 ewa_lanczos 底座的变化。
+
+![BD violet](../../.artideck/artifacts/document/shader-encyclopedia/assets/bd_violet.jpg)
+
+![BD bocchi](../../.artideck/artifacts/document/shader-encyclopedia/assets/bd_bocchi.jpg)
+
+![BD bebop](../../.artideck/artifacts/document/shader-encyclopedia/assets/bd_bebop.jpg)
+
+![4K frieren](../../.artideck/artifacts/document/shader-encyclopedia/assets/bd_frieren4k.jpg)
+
+![aggressive](../../.artideck/artifacts/document/shader-encyclopedia/assets/bd_aggr.jpg)
+
+> [!NOTE]
+> **去色带**：30–42 Mbps 的 BD 本身几乎没有色带，秒速五厘米雪夜把对比度提高 3 倍后，关与开也几乎一样。去色带主要是给低码率 Web 源准备的「保险」，满频成本只多约 0.5 ms。
+
+> [!WARNING]
+> 下文第 1–8 节里的「GPU 占用 / 延迟帧」是第一轮的窗口实测指标，受动态调频和后台程序影响很大，仅保留作为历史记录。**正式的成本数据请以 **[M 系列性能模型](ryugi:document/m-series-performance)** 中的满频毫秒为准。**
+
+## 怎么读这些数字（第一轮）
 
 - **GPU 占用**：`ioreg` 里的 Device Utilization（和活动监视器同源），在全屏 gpu-next / macvk 窗口实播 8 秒时每 0.25 秒采样一次求平均。片源为孤独摇滚 BD OP，1080p → 2940×1654（1.53×）。
 - **「1×」**是正常 23.976 fps 播放；**「48 fps 压力」**用 2× 速度播放，模拟 RIFE 补帧后 shader 要处理的帧数（不含 RIFE 本身的开销）。
@@ -136,7 +168,7 @@ Thin HQ 会把线条削细（这一帧边缘锐度 −22.9%，山田凉 −15.5%
 | +L 链 · cpu-ane | 53.67 | 60.25 |
 
 - **单独跑都很宽裕**：cpu-gpu 22.7 ms，cpu-ane 18.6 ms。
-- **和 shader 同开时争的是 GPU**：cpu-gpu 被拖到 56 ms（超出预算）。cpu-ane 把 Encoder / Refine 移到神经网络引擎上，只剩运动估计和 warp 在 Metal 上跑，均值 36 ms 回到预算内（p95 偶尔超出）。
+- **和 shader 同开时争的是 GPU**：cpu-gpu 被拖到 56 ms（超出预算）。cpu-ane 只剩运动估计和 warp 在 Metal 上跑，均值 36 ms 回到预算内。**第二轮更正**：功耗测量显示 ANE 只有 0.2–0.3 W，Encoder / Refine 实际是 CPU 在跑（约 8 W）。GPU 是省下来了，但在无风扇机身里 CPU 和 GPU 共享散热预算。把这两段真正搬到 ANE 上，是 Air 上最值得做的优化。
 - 这次测试中 RIFE 是满速连续推理，比实际播放时按节奏推理更严苛。真实场景的余量会比这里更大。
 
 ### 补帧画面：做得好的与翻车的
@@ -167,7 +199,7 @@ Thin HQ 会把线条削细（这一帧边缘锐度 −22.9%，山田凉 −15.5%
 
 ## 局限与补测清单
 
-- 片源是 B 站 1080p 公开片段（0.4–2.9 Mbps），属于偏难的 Web 源。BDrip 上 Restore 的收益会更小，而抗振铃、去色带的差异会更明显。等 Emby 重新登录后，用同一套脚本补测。
-- 没有采集功耗和温度（`powermetrics` 需要 sudo），也没有做 24 分钟连续热机测试，这部分留给 Demo 阶段的 `aroha doctor`。
+- 第一轮用的是 B 站 Web 源，第二轮已用 Emby BD 复测（见第 0 节）。
+- 功耗与温度已经用 `macmon`（免 sudo）采集。**24 分钟真实窗口热机测试还没做**：需要全屏播放窗口持续在前台。
 - ArtCNN 截图在 macvk 上偶发失败（libplacebo 报 PTS 非单调），所以只拿到了 7 张真实截图；C4F32 没有出图。
-- RIFE 是在独立 VapourSynth 进程里测的，没有经过 mpv 的 `vf=vapoursynth` 桥接，因此不含拷贝回读的开销。
+- 第二轮已经把 RIFE 接进了 mpv 的实时管线（`vf=vapoursynth` 加载 Tigerest 插件），可用于后续的端到端热机测试。

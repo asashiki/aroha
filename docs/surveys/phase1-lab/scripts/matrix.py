@@ -55,3 +55,17 @@ FRAMES = {
   "ryo":      ("bocchi", 57.0,  (760,560,480,300), "孤独摇滚 BD OP · 山田凉 + 铁网背景：线稿与高频纹理"),
   "bebop":    ("bebop", 27.0,   (520,676,480,300),  "星际牛仔 1998 OP · 平涂墨线（老片 4:3 / 30p）"),
 }
+
+# BD (Emby) frames — clip paths are relative to aroha-lab/bench; crops filled after full renders
+BD = "../footage-bd/"
+FRAMES_BD = {
+  "bd_bocchi_eye":  (BD+"bocchi_e1.mkv", 21.0, (1000,470,480,300), "孤独摇滚 BD · 眼部特写（1080p Remux 31 Mbps）"),
+  "bd_bocchi_street": (BD+"bocchi_e1.mkv", 6.0, (900,500,480,300), "孤独摇滚 BD · 街头：人物与背景细节"),
+  "bd_violet":      (BD+"violet.mkv", 27.0, (1640,300,480,300), "紫罗兰永恒花园 BD · 人物特写（京阿尼高细节）"),
+  "bd_5cm_night":   (BD+"5cm_a.mkv", 12.0, (780,180,480,300), "秒速五厘米 BD · 雪夜屋顶：暗部渐变"),
+  "bd_5cm_class":   (BD+"5cm_b.mkv", 0.0, (1000,540,480,300), "秒速五厘米 BD · 教室：细线与逆光"),
+  "bd_bebop_gate":  (BD+"bebop.mkv", 6.0, (1130,320,480,300), "星际牛仔 BD · 收费站屏幕：赛璐璐线稿与文字（1448×1080 4:3）"),
+  "bd_bebop_man":   (BD+"bebop.mkv", 18.0, (800,800,480,300), "星际牛仔 BD · 人物：老片线条与颗粒"),
+  "bd_frieren_4k":  (BD+"frieren_a.mkv", 9.0, (1180,330,480,300), "芙莉莲 4K HEVC 10bit · 海塔特写：4K 源缩小到屏幕"),
+}
+
