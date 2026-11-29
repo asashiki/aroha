@@ -141,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func refuseIfDark() -> Bool {
         guard let why = presentationBlocker else { return false }
-        NSLog("[aroha] refuse playback: %@", why)
+        Log.fmt("[aroha] refuse playback: %@", why)
         return true
     }
 
@@ -175,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let c = library.client else { return "还没有登录 Emby 服务器" }
         Task {
             if let it = try? await c.item(id) { playEmby(it) }
-            else { NSLog("[aroha] emby item %@ not found", id) }
+            else { Log.fmt("[aroha] emby item %@ not found", id) }
         }
         return nil
     }
@@ -307,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if req.cmd == "snapshot" { return IPCResponse(ok: true, snapshot: self.player.snapshot()) }
             return DispatchQueue.main.sync { self.command(req) }
         }
-        do { try server.start(); ipc = server } catch { NSLog("[aroha] IPC: %@", error.localizedDescription) }
+        do { try server.start(); ipc = server } catch { Log.fmt("[aroha] IPC: %@", error.localizedDescription) }
     }
 
     func command(_ r: IPCRequest) -> IPCResponse {

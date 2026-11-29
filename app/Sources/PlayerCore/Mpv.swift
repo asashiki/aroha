@@ -1,4 +1,5 @@
 import Foundation
+import ArohaKit
 import CMpv
 
 /// Thin libmpv client-API wrapper.
@@ -18,7 +19,7 @@ final class Mpv {
 
     @discardableResult func option(_ k: String, _ v: String) -> Int32 {
         let r = mpv_set_option_string(h, k, v)
-        if r < 0 { NSLog("[aroha] mpv option %@=%@ failed: %@", k, v, String(cString: mpv_error_string(r))) }
+        if r < 0 { Log.fmt("[aroha] mpv option %@=%@ failed: %@", k, v, String(cString: mpv_error_string(r))) }
         return r
     }
 
@@ -51,7 +52,7 @@ final class Mpv {
     @discardableResult func command(_ args: String...) -> Int32 { command(args) }
     @discardableResult func command(_ args: [String]) -> Int32 {
         let r = withArgs(args) { mpv_command(h, $0) }
-        if r < 0 { NSLog("[aroha] mpv command %@ failed: %@", args.first ?? "", String(cString: mpv_error_string(r))) }
+        if r < 0 { Log.fmt("[aroha] mpv command %@ failed: %@", args.first ?? "", String(cString: mpv_error_string(r))) }
         return r
     }
     func commandAsync(_ args: [String]) { _ = withArgs(args) { mpv_command_async(h, 0, $0) } }
@@ -80,7 +81,7 @@ final class Mpv {
     }
     @discardableResult func set(_ p: String, _ v: String) -> Int32 {
         let r = mpv_set_property_string(h, p, v)
-        if r < 0 { NSLog("[aroha] mpv set %@ failed: %@", p, String(cString: mpv_error_string(r))) }
+        if r < 0 { Log.fmt("[aroha] mpv set %@ failed: %@", p, String(cString: mpv_error_string(r))) }
         return r
     }
     func observe(_ p: String, _ fmt: mpv_format, id: UInt64 = 0) { mpv_observe_property(h, id, p, fmt) }

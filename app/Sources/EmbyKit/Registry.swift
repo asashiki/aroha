@@ -12,24 +12,34 @@ public final class ServerRegistry: @unchecked Sendable {
         if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode([EmbyServer].self, from: d) { servers = s }
     }
 
-    public func add(_ s: EmbyServer, token: String) {
-        _ = Keychain.set(token, account: s.id)
+    public func add(_ server: EmbyServer, token: String) {
+        var s = server
+        let old = servers.first { $0.id == s.id }?.tokenRef
+        s.tokenRef = "\(s.id)#\(UUID().uuidString.prefix(8))"
+        _ = Keychain.set(token, account: s.tokenRef!)
         servers.removeAll { $0.id == s.id }
         servers.insert(s, at: 0)
         save()
+        if let o = old { DispatchQueue.global(qos: .background).async { Keychain.delete(account: o) } }  // best effort; may wait on a prompt
     }
 
     public func remove(_ s: EmbyServer) {
-        Keychain.delete(account: s.id)
+        if let r = s.tokenRef { DispatchQueue.global(qos: .background).async { Keychain.delete(account: r) } }
         servers.removeAll { $0.id == s.id }
         save()
     }
 
     private func save() { try? JSONEncoder().encode(servers).write(to: file, options: .atomic) }
 
-    public func client(for s: EmbyServer) -> EmbyClient? {
-        guard let t = Keychain.get(account: s.id) else { return nil }
-        return EmbyClient(server: s, token: t)
+    public enum TokenState { case ok(EmbyClient), missing, waitingForPermission }
+
+    /// Never blocks longer than `timeout` (a keychain permission prompt may be pending).
+    public func client(for s: EmbyServer, timeout: TimeInterval = 3) -> TokenState {
+        guard let ref = s.tokenRef else { return .missing }
+        let r = Keychain.get(account: ref, timeout: timeout)
+        if r.timedOut { return .waitingForPermission }
+        guard let t = r.value else { return .missing }
+        return .ok(EmbyClient(server: s, token: t))
     }
 
     private var stores: [String: LibraryStore] = [:]

@@ -15,12 +15,13 @@ public final class ErrorAggregator: @unchecked Sendable {
     private var counts: [String: (n: Int, first: Date)] = [:]
     private var lastFlush = Date()
 
-    public func record(_ key: String) {
+    public func record(_ raw: String) {
+        let key = raw.replacingOccurrences(of: "[0-9a-f]{32}", with: "<id>", options: .regularExpression)
         lock.lock(); defer { lock.unlock() }
         let c = counts[key] ?? (0, Date()); counts[key] = (c.n + 1, c.first)
-        if c.n == 0 { NSLog("[aroha.emby] %@", key) }
+        if c.n == 0 { Log.fmt("[aroha.emby] %@", key) }
         if Date().timeIntervalSince(lastFlush) > 60 {
-            for (k, v) in counts where v.n > 1 { NSLog("[aroha.emby] %@ ×%d (近 1 分钟)", k, v.n) }
+            for (k, v) in counts where v.n > 1 { Log.fmt("[aroha.emby] %@ ×%d (近 1 分钟)", k, v.n) }
             counts.removeAll(); lastFlush = Date()
         }
     }

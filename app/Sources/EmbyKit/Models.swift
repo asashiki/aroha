@@ -7,6 +7,9 @@ public struct EmbyServer: Codable, Equatable, Sendable, Identifiable {
     public var url: String         // base URL, no trailing slash
     public var userId: String
     public var userName: String
+    /// Keychain account holding this server's token (not secret). A fresh account per login means writes
+    /// never need to touch — and wait on permission for — an item created by an older ad-hoc build.
+    public var tokenRef: String?
     public init(id: String, name: String, url: String, userId: String, userName: String) {
         self.id = id; self.name = name; self.url = url; self.userId = userId; self.userName = userName
     }

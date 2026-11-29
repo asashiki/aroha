@@ -1,4 +1,5 @@
 import Foundation
+import ArohaKit
 import SwiftUI
 import EmbyKit
 
@@ -32,11 +33,20 @@ final class LibraryModel: ObservableObject {
         detail = nil
         // 2) fetch the token off the main thread, then refresh in the background
         Task.detached {
-            let c = ServerRegistry.shared.client(for: s)
+            var st = ServerRegistry.shared.client(for: s)
+            if case .waitingForPermission = st {
+                await MainActor.run { self.offline = true; self.lastError = "等待钥匙串授权（请在弹窗中选择「始终允许」）" }
+                st = ServerRegistry.shared.client(for: s, timeout: 600)
+            }
+            let state = st
             await MainActor.run {
                 guard self.server?.id == s.id else { return }
-                self.client = c
-                if c == nil { self.lastError = "钥匙串里没有可用的令牌，请重新登录"; self.offline = true } else { self.refresh() }
+                switch state {
+                case .ok(let c): self.client = c; self.lastError = nil; self.refresh()
+                case .missing: self.offline = true; self.lastError = "钥匙串里没有可用的令牌，请重新登录"
+                case .waitingForPermission: self.offline = true; self.lastError = "钥匙串授权超时，请重新登录"
+                }
+                Log.info("[aroha.lib] token for \(s.name): \(self.client == nil ? "unavailable" : "ok")")
             }
         }
     }
@@ -53,6 +63,7 @@ final class LibraryModel: ObservableObject {
             } catch {
                 self.offline = true
                 self.lastError = error.localizedDescription
+                Log.info("[aroha.lib] refresh failed: \(error.localizedDescription)")
             }
             self.refreshing = false
         }
@@ -68,7 +79,7 @@ final class LibraryModel: ObservableObject {
         do {
             let (s, token) = try await EmbyClient.login(url: url, user: user, password: password)
             ServerRegistry.shared.add(s, token: token)
-            select(s)
+            select(ServerRegistry.shared.servers.first ?? s)
             showLogin = false
             return nil
         } catch { return error.localizedDescription }
@@ -84,7 +95,7 @@ final class LibraryModel: ObservableObject {
         do {
             let s = try await EmbyClient.adopt(url: url, token: tok, userId: uid)
             ServerRegistry.shared.add(s, token: tok)
-            select(s)
+            select(ServerRegistry.shared.servers.first ?? s)
             return nil
         } catch { return error.localizedDescription }
     }
