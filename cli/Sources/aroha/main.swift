@@ -16,10 +16,12 @@ let usage = """
   aroha pause | resume | toggle | stop
   aroha fullscreen [on|off]   aroha hud [on|off]   aroha seek <±秒>
   aroha status
+  aroha library | refresh | series <id>   媒体库首页快照 / 后台刷新 / 打开详情
+  aroha emby import <json>              导入已有令牌（开发用；App 自己读文件，令牌不出现在输出里）
 """
 
 func appBundle() -> String? {
-    let me = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+    let me = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
     var u = me.deletingLastPathComponent()
     for _ in 0..<4 { if u.pathExtension == "app" { return u.path }; u.deleteLastPathComponent() }
     let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -49,6 +51,10 @@ func tc(_ s: Double) -> String { let t = Int(s); return String(format: "%02d:%02
 func render(_ s: PerfSnapshot) -> String {
     var o: [String] = []
     guard s.playing else { return "Aroha 正在运行，当前没有播放。" }
+    if s.stalled || s.screenLocked || s.displayAsleep {
+        o.append("⚠️ " + (s.screenLocked ? "屏幕已锁定" : (s.displayAsleep ? "显示器已休眠" : "播放内核暂时无响应"))
+                 + "：macOS 停止了 Metal 呈现，以下为最后一次有效采样" + (s.stalled ? "（内核无响应，可能在等待显示刷新）" : ""))
+    }
     let p = s.pipeline, r = p.rife
     o.append("▍\(s.media.title)  [\(s.media.source)]  \(tc(s.media.position)) / \(tc(s.media.duration))\(s.media.paused ? "  ⏸ 暂停" : "")")
     o.append("链路     vo=\(p.vo) · ctx=\(p.gpuContext) · api=\(p.gpuApi) · hwdec=\(p.hwdec.isEmpty ? "no" : p.hwdec) · ICC 自动=\(p.iccAuto ? "开" : "关")")
@@ -122,6 +128,12 @@ case "seek": check(send("seek", [args.first ?? "0"]))
 case "status":
     let r = send("snapshot")
     if let s = r.snapshot { print(s.playing ? "播放中：\(s.media.title) [\(s.media.source)] \(tc(s.media.position))\(s.media.paused ? " ⏸" : "")" : "空闲") }
+case "emby":
+    guard args.first == "import", args.count > 1 else { die("用法：aroha emby import <json 文件>（{url, token, user}，App 自己读取，不在输出里显示）") }
+    check(send("emby-import", [URL(fileURLWithPath: args[1]).standardizedFileURL.path], launch: true))
+case "library": check(send("library", [], launch: true))
+case "series": check(send("open-series", [args.first ?? ""]))
+case "refresh": check(send("refresh"))
 case "-h", "--help", "help": print(usage)
 default: die("未知命令 \(cmd)\n" + usage)
 }

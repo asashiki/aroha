@@ -86,6 +86,23 @@ public final class EmbyClient: @unchecked Sendable {
         return (EmbyServer(id: sid, name: serverName, url: base, userId: uid, userName: name), tok)
     }
 
+    /// Adopt an existing access token (dev/agent path): verifies it against the server first.
+    public static func adopt(url raw: String, token: String, userId: String) async throws -> EmbyServer {
+        var base = raw; while base.hasSuffix("/") { base.removeLast() }
+        guard let info = URL(string: base + "/System/Info/Public") else { throw EmbyError("服务器地址无效") }
+        let (id, _) = try await retrying("info") { try await URLSession.shared.data(from: info) }
+        let ij = (try? JSONSerialization.jsonObject(with: id) as? [String: Any]) ?? [:]
+        var req = URLRequest(url: URL(string: base + "/Users/\(userId)")!)
+        req.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        let (ud, ur) = try await retrying("user") { try await URLSession.shared.data(for: req) }
+        guard (ur as? HTTPURLResponse)?.statusCode == 200, let uj = try JSONSerialization.jsonObject(with: ud) as? [String: Any] else {
+            throw EmbyError("令牌无效或已过期")
+        }
+        return EmbyServer(id: (ij["Id"] as? String) ?? base, name: (ij["ServerName"] as? String) ?? (URL(string: base)?.host ?? base),
+                          url: base, userId: userId, userName: (uj["Name"] as? String) ?? "")
+    }
+
     // MARK: transport
 
     static func retrying<T>(_ what: String, attempts: Int = 4, _ op: () async throws -> (T, URLResponse)) async throws -> (T, URLResponse) {

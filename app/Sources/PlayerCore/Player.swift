@@ -75,6 +75,9 @@ public final class ArohaPlayer: @unchecked Sendable {
             ("geometry", "62%:50%"), ("autofit-larger", "85%x85%"), ("keepaspect-window", "yes"),
             ("cache", "yes"), ("demuxer-max-bytes", "256MiB"), ("network-timeout", "30"),
             ("hr-seek", "yes"), ("screenshot-directory", "~/Desktop"),
+            // no built-in Lua scripts: Aroha owns the UI, and idle script threads only cost wakeups
+            ("load-stats-overlay", "no"), ("load-console", "no"), ("load-select", "no"), ("load-commands", "no"),
+            ("load-positioning", "no"), ("load-auto-profiles", "no"), ("ytdl", "no"),
         ] + Recipes.baseOptions
         for (k, v) in opts { m.option(k, v) }
         guard m.initialize() else { return nil }
@@ -126,11 +129,21 @@ public final class ArohaPlayer: @unchecked Sendable {
 
     /// Latest snapshot (call OFF the main thread, e.g. from IPC); while paused / idle a fresh one is taken on demand (no GPU delta then).
     public func snapshot() -> PerfSnapshot {
-        sampler.sync {
-            if timer == nil { sample() }
-            return latest
+        var out: PerfSnapshot?
+        let done = DispatchSemaphore(value: 0)
+        sampler.async {
+            if self.timer == nil { self.sample() }
+            out = self.latest; done.signal()
         }
+        if done.wait(timeout: .now() + 1.5) == .success, let s = out { return s }
+        // The sampler is stuck inside libmpv (typically: VO waiting for a display that is off).
+        var s = cachedLock.withLock { cached }
+        s.stalled = true; s.visible = false
+        s.displayAsleep = DisplayState.asleep; s.screenLocked = DisplayState.locked
+        return s
     }
+    private let cachedLock = NSLock()
+    private var cached = PerfSnapshot()
 
     public func shutdown() {
         macmon.stop()
@@ -364,7 +377,10 @@ public final class ArohaPlayer: @unchecked Sendable {
                                                 rife: r.effective || (r.filterLoaded && r.bypassReason == nil),
                                                 recentDelayed: s.frames.delayed10s)
         }
+        s.displayAsleep = DisplayState.asleep; s.screenLocked = DisplayState.locked
+        if s.displayAsleep || s.screenLocked { s.visible = false }
         latest = s
+        cachedLock.withLock { cached = s }
         DispatchQueue.main.async { self.onSnapshot?(s) }
     }
 }

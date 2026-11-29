@@ -26,10 +26,19 @@ final class LibraryModel: ObservableObject {
 
     func select(_ s: EmbyServer) {
         server = s
-        client = ServerRegistry.shared.client(for: s)
+        client = nil
+        // 1) draw the local snapshot immediately (no token, no network)
         home = ServerRegistry.shared.store(for: s).get("home", as: HomeSnapshot.self) ?? HomeSnapshot()
         detail = nil
-        refresh()
+        // 2) fetch the token off the main thread, then refresh in the background
+        Task.detached {
+            let c = ServerRegistry.shared.client(for: s)
+            await MainActor.run {
+                guard self.server?.id == s.id else { return }
+                self.client = c
+                if c == nil { self.lastError = "钥匙串里没有可用的令牌，请重新登录"; self.offline = true } else { self.refresh() }
+            }
+        }
     }
 
     func refresh() {
@@ -61,6 +70,21 @@ final class LibraryModel: ObservableObject {
             ServerRegistry.shared.add(s, token: token)
             select(s)
             showLogin = false
+            return nil
+        } catch { return error.localizedDescription }
+    }
+
+    /// `aroha emby import <file>`: the App reads {url, token, user} from a local 0600 file itself,
+    /// so the token never travels through CLI arguments, logs or output.
+    func importServer(file: String) async -> String? {
+        guard let d = FileManager.default.contents(atPath: file),
+              let j = try? JSONSerialization.jsonObject(with: d) else { return "读不到 \(file)" }
+        let o = (j as? [[String: Any]])?.first ?? (j as? [String: Any]) ?? [:]
+        guard let url = o["url"] as? String, let tok = o["token"] as? String, let uid = o["user"] as? String else { return "文件里缺少 url / token / user" }
+        do {
+            let s = try await EmbyClient.adopt(url: url, token: tok, userId: uid)
+            ServerRegistry.shared.add(s, token: tok)
+            select(s)
             return nil
         } catch { return error.localizedDescription }
     }

@@ -1,5 +1,6 @@
 import Foundation
 import IOKit
+import CoreGraphics
 
 /// Process-level GPU time: sum of `accumulatedGPUTime` (ns at the actual clock) over every
 /// AGXDeviceUserClient created by `pid`. Other apps' load is never counted.
@@ -55,5 +56,14 @@ public enum MachineInfo {
     public static var gpuMaxMHz: Double {
         if let e = ProcessInfo.processInfo.environment["AROHA_GPU_FMAX"], let v = Double(e) { return v }
         return 1578
+    }
+}
+
+/// macOS stops Metal presentation when the display sleeps or the session is locked; report it honestly.
+public enum DisplayState {
+    public static var asleep: Bool { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
+    public static var locked: Bool {
+        guard let d = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return (d["CGSSessionScreenIsLocked"] as? Bool) ?? false
     }
 }

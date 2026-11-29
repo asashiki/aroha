@@ -7,6 +7,9 @@ public struct PerfSnapshot: Codable, Sendable {
     public var pid: Int32 = getpid()
     public var playing = false
     public var visible = false            // vo-passes only updates while the video window is on screen
+    public var stalled = false            // libmpv did not answer within 1.5 s (e.g. VO waiting for a display that is off)
+    public var displayAsleep = false
+    public var screenLocked = false
     public var media = Media()
     public var pipeline = Pipeline()
     public var fps = FPS()

@@ -4,6 +4,7 @@ import ObjectiveC
 import ArohaKit
 import PlayerCore
 import EmbyKit
+import Telemetry
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         buildMenu()
         buildLibraryWindow()
+        installSleepGuards()
         installKeyMonitor()
         startIPC()
         NSApp.activate(ignoringOtherApps: true)
@@ -113,14 +115,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if p.runModal() == .OK, let u = p.url { playFile(u.path) }
     }
 
+    // MARK: display sleep / lock guard
+    //
+    // When the display sleeps or the session locks, macOS stops the display link: mpv's VO blocks in
+    // MacCommon.swapBuffer, the core blocks in vo_wait_frame, every client call queues up — but audio keeps
+    // playing. So: pause *before* that happens, and refuse to start playback while nothing can be presented.
+
+    func installSleepGuards() {
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.player.setPause(true) }
+        }
+        let dn = DistributedNotificationCenter.default()
+        for n in ["com.apple.screenIsLocked", "com.apple.screensaver.didstart"] {
+            dn.addObserver(forName: Notification.Name(n), object: nil, queue: .main) { [weak self] _ in self?.player.setPause(true) }
+        }
+    }
+
+    /// nil when the screen can present video, otherwise the reason it cannot.
+    var presentationBlocker: String? {
+        if DisplayState.locked { return "屏幕已锁定：macOS 不会呈现视频画面（音频却会继续），解锁后再播放" }
+        if DisplayState.asleep { return "显示器已休眠：macOS 不会呈现视频画面，唤醒屏幕后再播放" }
+        return nil
+    }
+
+    func refuseIfDark() -> Bool {
+        guard let why = presentationBlocker else { return false }
+        NSLog("[aroha] refuse playback: %@", why)
+        return true
+    }
+
     // MARK: playback entry points
 
     func playFile(_ path: String) {
+        if refuseIfDark() { return }
         reportEmby("stop"); emby = nil
         player.play(PlayRequest(url: path, title: (path as NSString).lastPathComponent, source: "file"))
     }
 
     func playEmby(_ item: EmbyItem) {
+        if refuseIfDark() { return }
         guard let c = library.client, let st = library.store else { return }
         reportEmby("stop")
         Task {
@@ -176,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if emby != nil { reportEmby("progress") }
         case .ended(let src, let pos, let reachedEnd):
             if src.hasPrefix("emby:") {
-                if pos > 0 { lastPosition = pos }
+                if pos > 1 { lastPosition = pos }
                 if reachedEnd, let d = emby?.item.RunTimeTicks { lastPosition = Double(d) / 10_000_000 }
                 reportEmby("stop"); emby = nil
                 library.refresh()
@@ -189,8 +223,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func snapshot(_ s: PerfSnapshot) {
         if hud.shown { hud.model.snap = s }
-        if s.playing { lastPosition = s.media.position }
-        if emby != nil, s.playing, !s.media.paused, Date().timeIntervalSince(lastReport) > 10 {
+        // Only trust a real playback position (time-pos can read 0 before the resume seek lands).
+        if s.playing, s.media.position > 1, !s.stalled { lastPosition = s.media.position }
+        if emby != nil, s.playing, !s.media.paused, !s.stalled, s.media.position > 1, Date().timeIntervalSince(lastReport) > 10 {
             lastReport = Date(); reportEmby("progress")
         }
     }
@@ -281,6 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch r.cmd {
         case "play":
             guard var t = a.first else { return IPCResponse(ok: false, error: "缺少目标") }
+            if let why = presentationBlocker { return IPCResponse(ok: false, error: why) }
             for o in a.dropFirst() {
                 if o == "rife" { player.setRife(true) }
                 if o.hasPrefix("recipe="), !player.setRecipe(String(o.dropFirst(7))) { return IPCResponse(ok: false, error: "没有这个配方") }
@@ -310,6 +346,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "hud":
             toggleHUD(a.first == "on" ? true : (a.first == "off" ? false : nil))
             return IPCResponse(ok: true, message: "HUD → \(hudPinned ? "显示" : "隐藏")")
+        case "emby-import":
+            guard let f = a.first else { return IPCResponse(ok: false, error: "缺少文件路径") }
+            Task { if let e = await library.importServer(file: f) { library.lastError = "导入失败：\(e)" } }
+            return IPCResponse(ok: true, message: "正在校验并导入（结果用 aroha library 查看）")
+        case "library":
+            let h = library.home
+            let df = ISO8601DateFormatter()
+            var lines = ["服务器：\(library.server.map { "\($0.name)（\($0.userName)）" } ?? "未登录")",
+                         "状态：\(library.offline ? "离线，显示本地快照" : (library.refreshing ? "同步中" : "在线"))\(library.lastError.map { " · \($0)" } ?? "")",
+                         "快照时间：\(h.updated.map { df.string(from: $0) } ?? "无")",
+                         "继续观看 \(h.resume.count) 项：" + h.resume.prefix(5).map { "\($0.displayTitle)[\($0.Id)] \(Int($0.progress * 100))%" }.joined(separator: "；"),
+                         "最近添加 \(h.latest.count) 项：" + h.latest.prefix(5).map { "\($0.Name ?? "")[\($0.Id)]" }.joined(separator: "；")]
+            if let d = library.detail { lines.append("详情页：\(d.series.Name ?? "") · \(d.seasons.count) 季 · \(d.episodes.values.reduce(0) { $0 + $1.count }) 集") }
+            return IPCResponse(ok: true, message: lines.joined(separator: "\n"))
+        case "open-series":
+            guard let id = a.first else { return IPCResponse(ok: false, error: "缺少 id") }
+            library.openSeries(id); return IPCResponse(ok: true, message: "打开详情 \(id)")
+        case "refresh":
+            library.refresh(); return IPCResponse(ok: true, message: "后台刷新中")
         case "seek":
             player.seek(Double(a.first ?? "0") ?? 0); return IPCResponse(ok: true)
         default:
