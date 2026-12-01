@@ -201,11 +201,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func handle(_ e: PlayerEvent) {
         switch e {
         case .videoWindow(let on):
-            if on { attachHUDSoon() } else { hud.detach() }
+            if on { attachHUDSoon() } else { hud.detach(); broughtFront = false }
         case .fileLoaded:
+            setPlaying(!paused)
             attachHUDSoon()
         case .pause(let p):
             paused = p
+            setPlaying(!p)
             player.setHUDVisible(updateHUD())
             if emby != nil { reportEmby("progress") }
         case .ended(let src, let pos, let reachedEnd):
@@ -216,6 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 library.refresh()
             }
             hud.setShown(false)
+            setPlaying(false)
         case .fullscreen:
             hud.layoutInHost()
         }
@@ -238,11 +241,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// While frames flow: opt out of App Nap / background QoS throttling (RIFE runs on CPU threads inside
+    /// libmpv's filter chain and starved at ~48 ms/frame without this). Released on pause / stop.
+    var playActivity: NSObjectProtocol?
+    func setPlaying(_ on: Bool) {
+        if on, playActivity == nil {
+            playActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical, .idleDisplaySleepDisabled],
+                                                                 reason: "Aroha video playback")
+        } else if !on, let a = playActivity { ProcessInfo.processInfo.endActivity(a); playActivity = nil }
+    }
+
+    var broughtFront = false
     func attachHUDSoon() {
         for delay in [0.05, 0.4, 1.2] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, let w = self.mpvWindow else { return }
                 w.collectionBehavior.insert(.fullScreenPrimary)
+                // Playback was requested (UI or CLI): bring the video to the front. With native-fs=no a
+                // fullscreen window behind another app is occluded, and macOS stops presenting it.
+                if !self.broughtFront {
+                    self.broughtFront = true
+                    NSApp.activate(ignoringOtherApps: true)
+                    w.makeKeyAndOrderFront(nil)
+                }
                 self.hud.attach(to: w)
             }
         }
@@ -365,6 +386,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             library.openSeries(id); return IPCResponse(ok: true, message: "打开详情 \(id)")
         case "refresh":
             library.refresh(); return IPCResponse(ok: true, message: "后台刷新中")
+        case "set":
+            guard a.count == 2 else { return IPCResponse(ok: false, error: "用法：set <mpv 属性> <值>") }
+            player.setProperty(a[0], a[1]); return IPCResponse(ok: true, message: "\(a[0]) → \(a[1])")
         case "window-scale":
             player.windowScale(Double(a.first ?? "1") ?? 1); return IPCResponse(ok: true)
         case "render-ui":

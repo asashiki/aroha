@@ -3,7 +3,7 @@
 > 2026-11-30 · Claude Code · 分支 `feat/demo-m1` · 本机 MacBook Air 13″ M5（8 核 GPU / 16GB）· macOS 27.2.1 · Swift 6.4.2（仅 Command Line Tools）· mpv 0.42
 
 ## 一句话
-M1 的代码全部落地并能构建、打包、运行：libmpv 自建 gpu-next / macvk 窗口播放、默认配方、RIFE（cpu-ane）、HUD、Emby 最薄一层（钥匙串 + SQLite 快照 + PlaybackInfo→302→同 UA）、`aroha` CLI。**需要屏幕亮着的验收项还没跑**：本会话进行时屏幕一直锁定、显示器休眠，macOS 不呈现 Metal 画面。解锁后运行 `scripts/acceptance.sh` 即可补齐。
+M1 的代码全部落地并能构建、打包、运行：libmpv 自建 gpu-next / macvk 窗口播放、默认配方、RIFE（cpu-ane）、HUD、Emby 最薄一层（钥匙串 + SQLite 快照 + PlaybackInfo→302→同 UA）、`aroha` CLI。2026-12-02 解锁后跑了验收：链路类各项全部达标，HUD 0 延迟帧，暂停 CPU 约 1%；「M5 + RIFE」在后台重负载下掉帧，需要在后台安静时复测（见「验收实测」）。
 
 ## 怎么用
 ```bash
@@ -46,12 +46,30 @@ scripts/acceptance.sh           # M1 验收（需要解锁屏幕、窗口在前�
 | 预算模型 | 第一阶段校准表 4 行全部复现，回退 / 升档建议正确 | `swift run aroha-selftest` |
 | 锁屏 / 熄屏 | `doctor` 1.5 s 超时后如实报告「屏幕已锁定」；锁屏时拒绝开播 | 本会话全程锁屏 |
 
-## 还没验证（需要屏幕亮着 —— 跑 `scripts/acceptance.sh`）
-- [ ] 同一 BD 片源：Anime4K 链实际出 Pass；开 RIFE 时输出约 47.95 fps、合成率约 49%；doctor 与 HUD 数字一致
-- [ ] 呼出 HUD、全屏切换、窗口缩放时延迟帧为 0
-- [ ] 暂停 10 秒后进程 CPU 接近 0%
-- [ ] HUD 子窗口在原生全屏 Space 中是否跟随（`fullScreenAuxiliary` 已设；若不跟随，改 mpv `native-fs=no`）
-- [ ] 首页 / 详情 / HUD 真窗口观感（目前只用 ImageRenderer 离屏渲染核对过首页与 HUD 布局）
+## 验收实测（2026-12-02，屏幕解锁后由 Claude Code 运行）
+日志：`build/acceptance-20261202-*.log`（不入库）。片源：孤独摇滚 BD OP（1080p，23.976 fps）。
+
+| 验收项 | 结果 | 说明 |
+|---|---|---|
+| gpu-next / macvk 激活 | ✅ | `vo=gpu-next ctx=macvk api=vulkan`，ICC 自动开 |
+| Anime4K 链真实出 Pass | ✅ | 20 个 Anime4K Pass（Clamp / Restore M / Upscale M） |
+| 开 RIFE 输出约 47.95 fps、合成率约 49% | ✅ | 47.952 fps，合成率 49.6–50%，插件识别出 5 处切镜 |
+| doctor 与 HUD 一致 | ✅（按构造） | 两者读同一个 `PerfSnapshot` |
+| 暂停 10 秒后进程 CPU ≈ 0 | ✅ | 1.1–1.2% |
+| 呼出 HUD 延迟帧为 0 | ✅ | 窗口和全屏下各测一次，HUD 开 / 关都是 +0 |
+| 全屏切换、窗口缩放延迟帧为 0 | ⚠️ 未完全达标 | 原生全屏进 / 出各 +2，所以默认改为 `native-fs=no`：进 +1、出 0；缩放一次 +1 |
+| M5 链 + RIFE 持续播放 0 延迟帧 | ❌（本次环境下） | 每 10 秒 27–43 个延迟帧，见下 |
+
+**M5 链 + RIFE 掉帧的分析**（依据：`aroha doctor` 与对照实验）
+- RIFE 每合成一帧 46–49 ms，超过 24 fps 下 41.7 ms 的预算。第一阶段同配置是 36 ms；离线 vspipe 单跑是 20.4 ms。
+- 对照：只开 M5 链、不开 RIFE，20 秒 0 延迟帧；「底座 + RIFE」时 RIFE 降到 33.5 ms，却仍然每 10 秒 50 个延迟帧。所以瓶颈不只在 GPU。
+- 测试时后台很忙：另一个项目（`prelulu-avatar-pipeline`）的两个进程分别占 331% 和 288% CPU，还有 node 108%、WindowServer 37%，另有 Claude、ego、Antigravity 在跑；GPU 一度 94 °C。RIFE 的 Encoder / Refine 跑在 CPU 上，最先被挤占。
+- 已排除 App Nap：播放期间已声明 user-initiated / latency-critical activity，结果没有变化（这项改动保留）。
+- **结论**：功能链路全部正确生效，但「M5 + RIFE」在 8 核 Air 上本来就只有约 91% 的预算边缘，后台一重就会掉帧。需要在后台安静时重跑 `scripts/acceptance.sh`（脚本开头会记录后台负载，过重时给出警告），才能判定这是环境问题还是 Aroha 内部问题。
+
+## 还没验证
+- [ ] 后台安静时重跑「M5 + RIFE 持续 0 延迟帧」
+- [ ] 首页 / 详情的真窗口观感（目前只用 ImageRenderer 离屏渲染核对过首页和 HUD）
 - [ ] 24 分钟热机测试（M4）
 
 ## 本会话踩到的坑（新知识）
@@ -61,7 +79,9 @@ scripts/acceptance.sh           # M1 验收（需要解锁屏幕、窗口在前�
 4. **只有 Command Line Tools**：SwiftUI 的 `@State`、swift-testing 的 `@Test` 都依赖 Xcode 才有的宏插件，XCTest 也没有。用 `@Local`（StateObject 包装）代替 `@State`，用 `aroha-selftest` 可执行程序代替测试目标。
 5. **大小写不敏感文件系统**：可执行产物 `Aroha` 与 `aroha` 会互相覆盖：App 产物叫 `ArohaApp`，CLI 放在 `Aroha.app/Contents/Helpers/aroha`。
 6. brew 版 mpv 通过 `VSSCRIPT_PATH` 找 VSScript，App 启动时自动设置，不需要软链接。
-7. Emby 连接经过本机代理时 TLS 偶发 -1200，退避重试有效（实测几次都在 10–60 秒内自愈）。
+7. `vo-passes` 每个 Pass 的 `count` 在 mpv 环形缓冲满（256）后就不再变化，不能用来判断「窗口是否在呈现」，要改看 `last`。
+8. 原生全屏（native-fs）每次切换都会产生约 2 个延迟帧；`native-fs=no` 时 ≤ 1 个，且不新建 Space。代价是全屏窗口可能被别的 App 盖住，所以开播时要主动激活 App、把窗口提到最前。
+9. Emby 连接经过本机代理时 TLS 偶发 -1200，退避重试有效（实测几次都在 10–60 秒内自愈）。
 
 ## 已知限制 / 待办
 - Headroom Advisor 只给建议，不自动降档；θ 的温度修正是启发式（GPU > 90 °C 时 ×0.9），未校准。
@@ -71,6 +91,6 @@ scripts/acceptance.sh           # M1 验收（需要解锁屏幕、窗口在前�
 - 旧构建留下的钥匙串条目（service `win.aroha.emby`）可在「钥匙串访问」里删除，不影响使用。
 
 ## 下一步
-1. 主人解锁屏幕、离开电脑约 1 分钟：`scripts/acceptance.sh`，把结果（`build/acceptance-*.log/json`）贴进本文档「还没验证」一节。
+1. 在后台安静时（关掉其他 Agent 的重任务）重跑 `scripts/acceptance.sh`，确认 M5 + RIFE 能否 0 延迟帧；如果仍然掉帧，用 `aroha set` 试 `video-sync=audio`，以及 vapoursynth 的 `buffered-frames` / `concurrent-frames`。
 2. 根据真窗口观感微调首页 / 详情 / HUD；确认 HUD 在原生全屏中的行为。
 3. 进入 M2（多服 + FTS5 搜索、Visual Tinker 暂停帧 A/B）前，先做 24 分钟热机测试。

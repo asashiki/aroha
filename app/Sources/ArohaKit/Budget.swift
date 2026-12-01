@@ -73,8 +73,13 @@ public enum HeadroomAdvisor {
             if let h = higher { suggest = h.id; msg = "余量充足，可升到「\(h.label)」" } else { msg = "余量充足" }
         }
         if recentDelayed > 0 {
-            if lvl == .roomy { lvl = .tight }
-            msg = "最近 10 秒出现 \(recentDelayed) 个延迟帧；" + msg
+            if lvl == .roomy {
+                // The model says it fits, yet frames are late: blame what the model can't see.
+                lvl = .tight; suggest = nil
+                msg = "最近 10 秒出现 \(recentDelayed) 个延迟帧，但按模型 GPU 余量充足：多半是后台程序抢占 CPU / GPU 或降频"
+            } else {
+                msg = "最近 10 秒出现 \(recentDelayed) 个延迟帧；" + msg
+            }
         }
         return HeadroomAdvice(predictedU: u, level: lvl, message: msg, suggestRecipe: suggest, C: model.C, theta: model.theta)
     }

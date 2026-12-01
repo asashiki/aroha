@@ -126,6 +126,7 @@ case "stop": check(send("stop"))
 case "fullscreen", "fs": check(send("fullscreen", [args.first ?? "toggle"]))
 case "hud": check(send("hud", [args.first ?? "toggle"]))
 case "seek": check(send("seek", [args.first ?? "0"]))
+case "set": check(send("set", Array(args.prefix(2))))
 case "window-scale": check(send("window-scale", [args.first ?? "1"]))
 case "status":
     let r = send("snapshot")

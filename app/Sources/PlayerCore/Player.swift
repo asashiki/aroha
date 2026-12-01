@@ -72,6 +72,9 @@ public final class ArohaPlayer: @unchecked Sendable {
             ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-media-keys", "no"),
             ("osc", "no"), ("osd-level", "0"), ("terminal", "no"), ("config", "no"),
             ("title", "${media-title}"), ("macos-title-bar-appearance", "darkAqua"),
+            // Borderless fullscreen in the current Space: no Space-switch animation (native fs cost 2 delayed
+            // frames per toggle in M1 acceptance, this costs ≤ 1) and the HUD child window stays attached.
+            ("native-fs", "no"),
             ("geometry", "62%:50%"), ("autofit-larger", "85%x85%"), ("keepaspect-window", "yes"),
             ("cache", "yes"), ("demuxer-max-bytes", "256MiB"), ("network-timeout", "30"),
             ("hr-seek", "yes"), ("screenshot-directory", "~/Desktop"),
@@ -112,6 +115,8 @@ public final class ArohaPlayer: @unchecked Sendable {
     public func toggleFullscreen() { cmd.async { self.mpv.command("cycle", "fullscreen") } }
     public func setFullscreen(_ f: Bool) { cmd.async { self.mpv.set("fullscreen", f ? "yes" : "no") } }
     public func stop() { cmd.async { self.mpv.command("stop") } }
+    /// Dev / agent escape hatch: set any mpv property (logged).
+    public func setProperty(_ k: String, _ v: String) { cmd.async { Log.info("[aroha] set \(k)=\(v)"); self.mpv.set(k, v) } }
     public func windowScale(_ f: Double) { cmd.async { self.mpv.set("window-scale", String(f)) } }
     public func volume(_ d: Int) { cmd.async { self.mpv.command("add", "volume", String(d)) } }
     public func setHUDVisible(_ v: Bool) { sampler.async { self.hudVisible = v; self.updateTimer() } }
@@ -301,7 +306,9 @@ public final class ArohaPlayer: @unchecked Sendable {
                 let avg: Double = ((f["avg"] as? NSNumber)?.doubleValue ?? 0) / 1e6
                 let peak: Double = ((f["peak"] as? NSNumber)?.doubleValue ?? 0) / 1e6
                 passes.append(PerfSnapshot.Pass(desc: desc, avgMs: avg, peakMs: peak))
-                countSum += (f["count"] as? Int) ?? 0
+                // `count` saturates at mpv's ring size (256), so it can't tell fresh from stale; the
+                // per-pass `last` timing (ns) changes on every rendered frame instead.
+                countSum = countSum &* 31 &+ ((f["last"] as? Int) ?? 0)
             }
         }
         s.passes = passes

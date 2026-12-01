@@ -11,6 +11,9 @@ j() { aroha doctor --json; }
 field() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval('d'+sys.argv[1]))" "$1"; }
 delayed() { j | field "['frames']['delayed']"; }
 echo "== Aroha M1 acceptance · $(date) · $(sysctl -n hw.model) · clip: $(basename $CLIP)"
+echo "后台负载（前 5 个进程 %CPU）："; ps -Ao %cpu,comm -r | sed -n 2,6p | cut -c1-100
+BG=$(ps -Ao %cpu -r | sed -n 2,40p | awk '{s+=$1} END {printf "%d", s}')
+[ "$BG" -gt 150 ] && echo "⚠️ 后台进程合计约 ${BG}% CPU：延迟帧结果会受干扰（第一阶段在安静后台下测得 0 延迟帧）"
 
 echo "\n[1] 播放 + 默认配方 m5 + RIFE，全屏"
 aroha play "$CLIP" --recipe m5 --rife --fs || exit 1
