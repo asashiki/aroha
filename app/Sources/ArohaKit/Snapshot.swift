@@ -38,6 +38,7 @@ public struct PerfSnapshot: Codable, Sendable {
         public var vo = "", gpuContext = "", gpuApi = "", hwdec = ""
         public var recipe = ""
         public var autoLabel: String?               // set when recipe = auto: "1080p 网络源 → M5 链"
+        public var compare = false                  // A/B: shaders temporarily off (C key)
         public var shadersRequested: [String] = []
         public var shadersActive: [String] = []     // what mpv actually has in glsl-shaders
         public var anime4kPasses = 0                // Anime4K passes seen in vo-passes

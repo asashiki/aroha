@@ -341,6 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.hud.model.detailed.toggle(); self.toggleHUD(true)
                     DispatchQueue.main.async { self.hud.layoutInHost() }
                 case "r": self.toggleRife()
+                case "c": self.player.toggleCompare(); self.toggleHUD(true)
                 case "q": self.player.stop()
                 case "0", "a":
                     self.userSetRecipe("auto")
@@ -429,6 +430,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "search":
             library.searchText = a.joined(separator: " "); library.search(library.searchText)
             return IPCResponse(ok: true, message: "搜索 \(library.searchText)")
+        case "screenshot":
+            guard let f = a.first else { return IPCResponse(ok: false, error: "缺少输出路径") }
+            player.screenshot(f); return IPCResponse(ok: true, message: "截图 → \(f)")
+        case "compare":
+            if a.first == "on" { player.setCompare(true) } else if a.first == "off" { player.setCompare(false) } else { player.toggleCompare() }
+            return IPCResponse(ok: true)
         case "back":
             library.goBack()
             return IPCResponse(ok: true, message: library.library.map { "回到媒体库 \($0.view.Name ?? "")" } ?? "回到首页")
