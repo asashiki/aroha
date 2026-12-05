@@ -64,10 +64,10 @@ func render(_ s: PerfSnapshot) -> String {
     o.append("画质     " + a4k)
     if r.requested || r.filterLoaded {
         let state = r.effective ? "✅ 生效" : "⛔ 未生效"
-        var line = "补帧     \(state) · \(r.policy) · 合成率 \(pct(r.synthRatio)) · 每帧 \(f(r.msMean)) ms (p95 \(f(r.msP95)))"
+        var line = "补帧     \(state) · \(r.policy) · 合成率 \(pct(r.synthRatio)) · 每对原帧 \(f(r.msMean)) ms (p95 \(f(r.msP95)))"
         if let b = r.bypassReason { line += " — 旁路原因：\(b)" }
         o.append(line)
-    } else { o.append("补帧     关") }
+    } else { o.append("补帧     关" + (r.bypassReason.map { " — \($0)" } ?? "")) }
     o.append("帧率     输出 \(f(s.fps.output, 2)) fps · 显示 \(f(s.fps.display, 2)) Hz")
     o.append("帧       丢帧 \(s.frames.dropped) · 延迟帧 \(s.frames.delayed) · 失准 \(s.frames.mistimed) │ 近 10 秒：延迟 \(s.frames.delayed10s) · 丢 \(s.frames.dropped10s)")
     if s.visible || !s.passes.isEmpty {

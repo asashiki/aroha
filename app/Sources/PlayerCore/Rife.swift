@@ -44,7 +44,7 @@ public enum Rife {
         "vapoursynth=file=\(vpyPath):buffered-frames=4:concurrent-frames=2"
     }
 
-    public struct Stats { public var frames = 0, synth = 0; public var ms: [Double] = []; public var reasons: [String: Int] = [:]; public var mtime = Date.distantPast }
+    public struct Stats { public var error = ""; public var frames = 0, synth = 0; public var ms: [Double] = []; public var reasons: [String: Int] = [:]; public var mtime = Date.distantPast }
 
     public static func readStats() -> Stats? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: statsPath),
@@ -53,6 +53,7 @@ public enum Rife {
         var s = Stats()
         s.frames = (j["frames"] as? Int) ?? 0
         s.synth = (j["synth"] as? Int) ?? 0
+        s.error = (j["error"] as? String) ?? ""
         s.ms = (j["ms"] as? [Double]) ?? []
         s.reasons = (j["reasons"] as? [String: Int]) ?? [:]
         s.mtime = (attrs[.modificationDate] as? Date) ?? .distantPast
@@ -78,15 +79,25 @@ else: fn, fd = 24000, 1001
 src = core.std.AssumeFPS(src, fpsnum=fn, fpsden=fd)
 if src.format.id != vs.YUV420P8:
     src = core.resize.Bicubic(src, format=vs.YUV420P8, dither_type="ordered")
-out = core.aroha.VTInterp(src)
-STATS = {"frames": 0, "synth": 0, "ms": [], "reasons": {}, "t0": time.time(), "fps_in": fn / fd}
+# Target = this machine's display refresh (60 Hz → 60, ProMotion 120 Hz → 120); override with AROHA_INTERP_FPS.
+disp = float(os.environ.get("AROHA_INTERP_FPS") or globals().get("display_fps", 0) or 60)
+tgt = round(disp)
+on, od = (tgt * 1000, 1001) if fd == 1001 else (tgt, 1)
+STATS = {"frames": 0, "synth": 0, "ms": [], "reasons": {}, "t0": time.time(), "fps_in": fn / fd, "fps_out": on / od, "error": ""}
+try:
+    out = core.aroha.VTInterp(src, fps_num=on, fps_den=od)
+except vs.Error as e:
+    STATS["error"] = str(e).replace("VTInterp: ", ""); out = src
+    with open(SPATH, "w") as fh: json.dump(STATS, fh)
 def stat(n, f):
     p = f.props; STATS["frames"] += 1
     r = p.get("_ArohaReason", b""); r = r.decode() if isinstance(r, bytes) else str(r)
     r = "synthesized" if r == "synth" else r
     STATS["reasons"][r] = STATS["reasons"].get(r, 0) + 1
     if p.get("_ArohaSynth"):
-        STATS["synth"] += 1; STATS["ms"].append(round(float(p.get("_ArohaMs", 0)), 2))
+        STATS["synth"] += 1
+        ms = float(p.get("_ArohaMs", 0))
+        if ms > 0: STATS["ms"].append(round(ms, 2))   # one timing per source pair
         if len(STATS["ms"]) > 480: del STATS["ms"][:240]
     if STATS["frames"] % 24 == 0:
         tmp = SPATH + ".tmp"

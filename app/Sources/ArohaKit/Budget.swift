@@ -7,6 +7,8 @@ import Foundation
 public struct BudgetModel: Codable, Sendable {
     public var C: Double
     public var theta: Double
+    /// Output / source frame-rate ratio when interpolating (display refresh ÷ source fps, e.g. 60/24 = 2.5).
+    public var interpFactor: Double = 2.0
     public var rifeCost: Double = 3.0   // VideoToolbox 2x interpolation, GPU share per synthesized frame (estimate)
 
     public init(C: Double = 1.0, theta: Double = 0.82) { self.C = C; self.theta = theta }
@@ -27,8 +29,9 @@ public struct BudgetModel: Codable, Sendable {
 
     public func utilization(_ r: Recipe, _ s: Source, rife: Bool) -> Double {
         let fps = s.fps > 0 ? s.fps : 23.976
-        let fout = rife ? fps * 2 : fps
-        let synth = rife ? fps : 0
+        let factor = max(1, interpFactor)
+        let fout = rife ? fps * factor : fps
+        let synth = rife ? fps * (factor - 1) : 0
         return (shaderCost(r, s) * fout + rifeCost * synth) / (1000 * C * theta)
     }
 }

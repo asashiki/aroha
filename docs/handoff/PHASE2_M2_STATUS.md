@@ -44,3 +44,10 @@
 | Tigerest | 代码已无依赖。shader 由 `scripts/fetch-shaders.sh` 从 Anime4K v4.0.1 / ArtCNN 上游下载到 `~/Library/Application Support/Aroha/shaders` |
 | 自动选档 | 默认 `auto`（`SourceClassifier`）：4K/HDR → 底座，1080p 高码率 → ArtCNN，1080p 网络源 → M5，720p → Restore L，SD/4:3 → Restore S；开补帧按 48 fps 预算自动降档。App 内四个分支实测正确，自检 20 项通过 |
 | 未测 | ArtCNN、Restore S 的真实 GPU 成本（现为估算）；Emby 片源（重签名后钥匙串弹窗待点「始终允许」）；补帧跟不上时自动退回（未做） |
+
+## 补帧改为跟随屏幕刷新率（2026-12-05）
+
+- 目标帧率 = 当前屏幕刷新率（mpv `display_fps`；60 Hz → 59.94/60，ProMotion → 120），不再固定 2×。整数 2×/4× 用 `VTLowLatencyFrameInterpolation`，其余倍率（24→60 = 2.5×）用 `VTFrameRateConversion`（需 RGhA，插件内用 `VTPixelTransferSession` 硬件转换）。
+- 本机（M5 Air，60 Hz）App 内 24→59.94、85 秒：丢帧 0，延迟帧 1，每对原帧 33 ms（p95 36–40，预算 41.7）；自动选档按 60 fps 预算降到 Restore S。
+- 自动退回：10 秒内迟到/丢帧 ≥ 8，或耗时超预算且已掉帧，或 thermalState ≥ serious → 关补帧，HUD 显示原因。强制 120 fps（`AROHA_INTERP_FPS=120`）本机每对原帧 78 ms，已验证自动关闭后 0 掉帧。
+- 未测：真实 120 Hz 屏、其他芯片；ArtCNN / Restore S 实际成本。

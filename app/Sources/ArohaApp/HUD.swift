@@ -54,12 +54,12 @@ struct HUDView: View {
     @ViewBuilder func rifeRow(_ r: PerfSnapshot.Rife) -> some View {
         if r.requested || r.filterLoaded {
             if r.effective {
-                row("补帧", "● 系统补帧 2× · 合成率 \(pct(r.synthRatio)) · \(f(r.msMean)) ms", color: Theme.ok)
+                row("补帧", "● 系统补帧 → \(f(m.snap.fps.output)) fps · 合成率 \(pct(r.synthRatio)) · 每对原帧 \(f(r.msMean)) ms", color: Theme.ok)
             } else {
                 row("补帧", "○ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
             }
         } else {
-            row("补帧", "关", color: Theme.dim)
+            row("补帧", r.bypassReason.map { "关 — \($0)" } ?? "关", color: r.bypassReason == nil ? Theme.dim : Theme.warn)
         }
     }
 

@@ -79,6 +79,6 @@ public enum SourceClassifier {
         if model.utilization(pref, src, rife: interp) <= maxU { return (pref, "\(c.category) → \(pref.label)") }
         let cheaper = Recipes.all.filter { $0.cost < pref.cost }.sorted { $0.cost > $1.cost }
         let fit = cheaper.first { model.utilization($0, src, rife: interp) <= maxU } ?? Recipes.named("base")!
-        return (fit, "\(c.category) → \(fit.label)（\(pref.label) 超预算\(interp ? "，因补帧 2×" : "")）")
+        return (fit, "\(c.category) → \(fit.label)（\(pref.label) 超预算\(interp ? "，因补帧" : "")）")
     }
 }
