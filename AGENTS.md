@@ -8,5 +8,5 @@ Read in this order before proposing architecture or writing code:
 4. Background only: `docs/surveys/` (phase-1 survey: library/cache/identity hub/subtitles, shader encyclopedia).
 
 Rules:
-- Credentials only in Keychain, never in the repo or output.
+- Credentials only in a per-user 0600 file (`~/Library/Application Support/Aroha/credentials`) or the Keychain — never in the repo or output.
 - Keep replies short.
