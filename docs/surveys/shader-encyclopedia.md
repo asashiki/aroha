@@ -1,5 +1,7 @@
 # Aroha 画质与 Shader 视觉百科图鉴
 
+> **2026-12-05 更正：** 表格里「+ RIFE」「48 fps 压力」两类数据只对已作废的 RIFE 路线有意义，选画质档时只看 1× 播放的数据。补帧路线见 [`docs/APPLE_NATIVE_CHECK.md`](../APPLE_NATIVE_CHECK.md)。
+
 MacBook Air 13″ M5（8 核 GPU / 16GB / 无风扇）实测 · 第一轮 2026-11-29（Web 源）· 第二轮 2026-11-30（Emby BD 源 + 满频稳健测速） · 每张卡回答三个问题：**它在画面上做了什么**、**M5 要付出多少**、**Aroha 用不用**。
 
 > [!TIP]
@@ -8,8 +10,6 @@ MacBook Air 13″ M5（8 核 GPU / 16GB / 无风扇）实测 · 第一轮 2026-1
 ## 先读这三条
 
 1. **推荐默认链路不变**：`Clamp_Highlights → Restore_CNN_M → Upscale_CNN_x2_M`，底座 `ewa_lanczos`、抗振铃 0.8、轻度去色带。满频成本 12.6 ms / 帧；BD 源上边缘锐度提升 10%–19%。
-2. **在本机（Air 13 8 核）上，开着 RIFE 就不要升档**：M5 链 + RIFE 的预测占用已经是 91%（关后台加风扇约 75%），升到 Restore L 就是 118%。换到 M5 Pro 14″ / M6 / M5 Pro 20 核后，可以分别升到 L / L / VL。
-3. **RIFE 必须用 **`cpu-ane`（Tigerest 主程序已经这样传参）。但实测 ANE 功耗只有 0.2–0.3 W：它其实是把 Encoder / Refine 放到 **CPU** 上跑（约 8 W），GPU 成本因此减半（约 6 ms 对 11.5 ms / 合成帧）。
 4. **4K 片源一律关闭 Anime4K**：Restore 在 4K 片源上要多花约 3 倍成本，缩小显示后收益为 0（芙莉莲 4K 锐度 −0.3%）。
 5. **老片收益小**：星际牛仔 BD 上 Restore M 只带来 +2%–5% 的锐度，可以降一档省电。
 
@@ -112,7 +112,6 @@ Restore 系列不改变分辨率，而是在原尺寸上修复模糊、压缩块
 | Soft L | +5.6% / +4.4% | 95.1%，0 延迟 | 未测（代价同 L） | 亮边明显的老片 |
 
 > [!WARNING]
-> 之前 Tigerest 基线文档里设想的「余量充足时升级到 Restore L」，在**开着 RIFE 时不成立**。Headroom Advisor 必须把「是否在补帧」作为前提条件。
 
 ## 5. ArtCNN：更「干净」的动画放大
 
@@ -152,38 +151,6 @@ Thin HQ 会把线条削细（这一帧边缘锐度 −22.9%，山田凉 −15.5%
 
 如实说明：这批 Web 源的星空和逆光本身色带就不明显，提高对比度后看，关与开也几乎没有差别，可见的变化主要是一层颗粒。**默认保留轻度档**（代价在测量噪声范围内），效果需要用色带严重的 BD 暗场补测。
 
-## 9. RIFE 4.25-lite 补帧（Core ML / Metal）
-
-直接加载 Tigerest 的 `tigerest-rife-vs` 插件与 4.25-lite Core ML 模型（1080p，2×），在 M5 Air 上逐帧计时，剔除预热帧。这套模型只支持 `split-coarse-metal` 管线，其他管线均报 `inference-error`。
-
-**RIFE 每合成一帧的耗时（ms）**
-
-| case | 均值 | p95 |
-| --- | --- | --- |
-| 单独 · cpu-gpu | 22.73 | 25.05 |
-| 单独 · cpu-ane | 18.6 | 19.54 |
-| +M5 链 · cpu-gpu | 56.35 | 70.62 |
-| +M5 链 · cpu-ane | 36.06 | 50.69 |
-| +L 链 · cpu-gpu | 80.12 | 92.34 |
-| +L 链 · cpu-ane | 53.67 | 60.25 |
-
-- **单独跑都很宽裕**：cpu-gpu 22.7 ms，cpu-ane 18.6 ms。
-- **和 shader 同开时争的是 GPU**：cpu-gpu 被拖到 56 ms（超出预算）。cpu-ane 只剩运动估计和 warp 在 Metal 上跑，均值 36 ms 回到预算内。**第二轮更正**：功耗测量显示 ANE 只有 0.2–0.3 W，Encoder / Refine 实际是 CPU 在跑（约 8 W）。GPU 是省下来了，但在无风扇机身里 CPU 和 GPU 共享散热预算。把这两段真正搬到 ANE 上，是 Air 上最值得做的优化。
-- 这次测试中 RIFE 是满速连续推理，比实际播放时按节奏推理更严苛。真实场景的余量会比这里更大。
-
-### 补帧画面：做得好的与翻车的
-
-![RIFE ok](../../.artideck/artifacts/document/shader-encyclopedia/assets/rife_ok.jpg)
-
-![RIFE ghost](../../.artideck/artifacts/document/shader-encyclopedia/assets/rife_ghost_1.jpg)
-
-![ghost zoom](../../.artideck/artifacts/document/shader-encyclopedia/assets/rife_ghost_zoom.jpg)
-
-这一段 40 帧里：画面整体大变的切镜（第 17 帧）被正确识别，直接复用了源帧；一拍二的重复帧（第 11、21、31 帧）原样输出。但**背景不变、只换人物的硬切**（第 25、33 帧）被漏检，生成了「融化」的鬼影帧。对每秒都在切镜的 OP 来说，这类帧肉眼可见。
-
-> [!IMPORTANT]
-> 给 Aroha 的建议：在 RIFE 前加一层**局部分块切镜检测**（例如把画面分成 4×4 块，统计变化剧烈的块所占比例），而不是只看全局差异；命中后直接复用最近的源帧。实现成本很低，收益明显。
-
 ## 10. 给 Visual Tinker 卡片的一句话版
 
 | 名字 | 一句话 | M5 Air |
@@ -202,4 +169,3 @@ Thin HQ 会把线条削细（这一帧边缘锐度 −22.9%，山田凉 −15.5%
 - 第一轮用的是 B 站 Web 源，第二轮已用 Emby BD 复测（见第 0 节）。
 - 功耗与温度已经用 `macmon`（免 sudo）采集。**24 分钟真实窗口热机测试还没做**：需要全屏播放窗口持续在前台。
 - ArtCNN 截图在 macvk 上偶发失败（libplacebo 报 PTS 非单调），所以只拿到了 7 张真实截图；C4F32 没有出图。
-- 第二轮已经把 RIFE 接进了 mpv 的实时管线（`vf=vapoursynth` 加载 Tigerest 插件），可用于后续的端到端热机测试。
