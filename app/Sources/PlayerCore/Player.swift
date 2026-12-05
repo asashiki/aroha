@@ -38,6 +38,7 @@ public final class ArohaPlayer: @unchecked Sendable {
 
     // State (guarded by `sampler` queue unless noted)
     private var recipe = Recipes.named("m5")!
+    private var compare = false                       // A/B: show the source without CNN shaders
     private var autoRecipe = true                     // recipe = auto (SourceClassifier + budget gate)
     private var autoLabel: String?
     private var displayFps: Double = 60
@@ -110,7 +111,7 @@ public final class ArohaPlayer: @unchecked Sendable {
     // MARK: - Public, non-blocking API (safe from the main thread)
 
     public func play(_ r: PlayRequest) {
-        sampler.async { self.current = r; self.history.removeAll(); self.rifeHistory.removeAll(); self.lastPassCount = 0 }
+        sampler.async { self.compare = false; self.current = r; self.history.removeAll(); self.rifeHistory.removeAll(); self.lastPassCount = 0 }
         cmd.async {
             if let ua = r.userAgent { self.mpv.set("user-agent", ua) } else { self.mpv.set("user-agent", "Aroha/0.1 (Macintosh; mpv)") }
             var o: [String] = []
@@ -129,6 +130,8 @@ public final class ArohaPlayer: @unchecked Sendable {
     public func stop() { cmd.async { self.mpv.command("stop") } }
     /// Dev / agent escape hatch: set any mpv property (logged).
     public func setProperty(_ k: String, _ v: String) { cmd.async { Log.info("[aroha] set \(k)=\(v)"); self.mpv.set(k, v) } }
+    /// Rendered frame as shown (shaders applied), independent of window stacking.
+    public func screenshot(_ path: String) { cmd.async { self.mpv.command("screenshot-to-file", path, "window") } }
     public func windowScale(_ f: Double) { cmd.async { self.mpv.set("window-scale", String(f)) } }
     public func volume(_ d: Int) { cmd.async { self.mpv.command("add", "volume", String(d)) } }
     public func setHUDVisible(_ v: Bool) { sampler.async { self.hudVisible = v; self.updateTimer() } }
@@ -139,6 +142,10 @@ public final class ArohaPlayer: @unchecked Sendable {
         sampler.async { self.autoRecipe = false; self.recipe = r; self.applyPipeline() }
         return true
     }
+
+    /// A/B compare: shaders off until toggled back; recipe / memory untouched. Returns the new state.
+    public func toggleCompare() { sampler.async { self.compare.toggle(); self.applyPipeline() } }
+    public func setCompare(_ on: Bool) { sampler.async { self.compare = on; self.applyPipeline() } }
 
     public func setRife(_ on: Bool) {
         sampler.async { self.rifeRequested = on; self.interpFallbackNote = nil; self.interpOverSeconds = 0; self.applyPipeline() }
@@ -181,6 +188,7 @@ public final class ArohaPlayer: @unchecked Sendable {
         if source.is4KOrLarger && recipe.usesAnime4K {
             shaders = []; anime4kNote = "片源 ≥ 4K：Anime4K 已自动关闭（缩小显示无收益，成本约 3 倍）"
         }
+        if compare { shaders = [] }
         let dir = ArohaPaths.shaderDir
         if dir == nil && !shaders.isEmpty { anime4kNote = "未找到 shader 目录（运行 scripts/fetch-shaders.sh）"; shaders = [] }
         let list = shaders.map { "\(dir!)/\($0)" }.joined(separator: ":")
@@ -328,6 +336,7 @@ public final class ArohaPlayer: @unchecked Sendable {
         p.hwdec = m.string("hwdec-current") ?? ""
         p.recipe = recipe.id
         p.autoLabel = autoRecipe ? autoLabel : nil
+        p.compare = compare
         p.shadersRequested = recipe.shaders.map { ($0 as NSString).lastPathComponent }
         let active = (m.string("glsl-shaders") ?? "").split(separator: ":").map { (String($0) as NSString).lastPathComponent }.filter { !$0.isEmpty }
         p.shadersActive = active.filter { $0.hasSuffix(".glsl") }

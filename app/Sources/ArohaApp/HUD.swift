@@ -23,6 +23,7 @@ struct HUDView: View {
                 if s.media.paused { Image(systemName: "pause.fill").font(.system(size: 10)).foregroundStyle(Theme.amber) }
             }
             progress(s.media.position, s.media.duration)
+            if p.compare { row("对比", "原画（未加画质档）· 按 C 返回", color: Theme.amber) }
             row("画质", (p.autoLabel.map { "自动 · \($0)" } ?? (Recipes.named(p.recipe)?.label ?? p.recipe)) + (p.anime4kNote != nil ? " · CNN 已自动关闭" : ""),
                 color: Theme.text)
             rifeRow(r)
@@ -50,7 +51,7 @@ struct HUDView: View {
                 Spacer(minLength: 6)
                 chip("R 补帧", on: r.requested) { m.onRife?() }
             }.padding(.top, 2)
-            Text("Space 暂停 · F 全屏 · ←→ 快退/快进 · 0–6 画质 · R 补帧 · D \(m.detailed ? "收起" : "详细")").font(.system(size: 10)).foregroundStyle(Theme.faint)
+            Text("Space 暂停 · F 全屏 · ←→ 快退/快进 · 0–6 画质 · C 对比原画 · R 补帧 · D \(m.detailed ? "收起" : "详细")").font(.system(size: 10)).foregroundStyle(Theme.faint)
         }
         .foregroundStyle(Theme.text)
         .padding(.vertical, 18).padding(.horizontal, 20)
