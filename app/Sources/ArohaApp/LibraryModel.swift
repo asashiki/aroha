@@ -13,6 +13,7 @@ final class LibraryModel: ObservableObject {
     @Published var offline = false
     @Published var lastError: String?
     @Published var detail: SeriesDetail?
+    @Published var library: LibraryPage?
     @Published var detailLoading = false
     @Published var hovered: EmbyItem?
     @Published var showLogin = false
@@ -30,7 +31,7 @@ final class LibraryModel: ObservableObject {
         client = nil
         // 1) draw the local snapshot immediately (no token, no network)
         home = ServerRegistry.shared.store(for: s).get("home", as: HomeSnapshot.self) ?? HomeSnapshot()
-        detail = nil
+        detail = nil; library = nil
         // 2) fetch the token off the main thread, then refresh in the background
         Task.detached {
             var st = ServerRegistry.shared.client(for: s)
@@ -120,7 +121,7 @@ final class LibraryModel: ObservableObject {
     func logout() {
         guard let s = server else { return }
         ServerRegistry.shared.remove(s)
-        server = nil; client = nil; home = HomeSnapshot(); detail = nil
+        server = nil; client = nil; home = HomeSnapshot(); detail = nil; library = nil
         if let n = ServerRegistry.shared.servers.first { select(n) }
     }
 
@@ -128,6 +129,19 @@ final class LibraryModel: ObservableObject {
         if item.isPlayable && !item.isEpisode { onPlay?(item); return }   // movies / videos play directly
         let sid = item.isSeries ? item.Id : (item.SeriesId ?? item.Id)
         openSeries(sid)
+    }
+
+    func openLibrary(_ v: EmbyItem) {
+        guard let st = store else { return }
+        library = st.get("lib:\(v.Id)", as: LibraryPage.self) ?? LibraryPage(view: v, items: [])
+        guard let c = client else { return }
+        Task {
+            if let items = try? await c.libraryItems(v.Id) {
+                let p = LibraryPage(view: v, items: items)
+                st.put("lib:\(v.Id)", p)
+                if self.library?.view.Id == v.Id { self.library = p }
+            } else if self.library?.items.isEmpty ?? true { self.lastError = "无法加载媒体库（离线且没有缓存）" }
+        }
     }
 
     func openSeries(_ id: String) {
