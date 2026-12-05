@@ -17,6 +17,7 @@ let usage = """
   aroha fullscreen [on|off]   aroha hud [on|off]   aroha seek <±秒>
   aroha status
   aroha library | refresh | series <id>   媒体库首页快照 / 后台刷新 / 打开详情
+  aroha mcp                             MCP 服务器（stdio），给外部 Agent 读快照、调档位/补帧/对比
   aroha emby import <json>              导入已有令牌（开发用；App 自己读文件，令牌不出现在输出里）
 """
 
@@ -88,6 +89,7 @@ guard let cmd = args.first else { print(usage); exit(0) }
 args.removeFirst()
 
 switch cmd {
+case "mcp": MCPServer.run()
 case "play":
     guard let target = args.first else { die("缺少 <文件路径 | emby-item-id>") }
     var extra: [String] = []
