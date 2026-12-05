@@ -43,6 +43,7 @@ public struct PerfSnapshot: Codable, Sendable {
         public var anime4kNote: String?             // e.g. "4K 片源，已自动关闭"
         public var rife = Rife()
         public var iccAuto = false
+        public var videoSync = ""
     }
 
     public struct Rife: Codable, Sendable {

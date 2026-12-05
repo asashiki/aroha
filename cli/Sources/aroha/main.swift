@@ -57,7 +57,7 @@ func render(_ s: PerfSnapshot) -> String {
     }
     let p = s.pipeline, r = p.rife
     o.append("▍\(s.media.title)  [\(s.media.source)]  \(tc(s.media.position)) / \(tc(s.media.duration))\(s.media.paused ? "  ⏸ 暂停" : "")")
-    o.append("链路     vo=\(p.vo) · ctx=\(p.gpuContext) · api=\(p.gpuApi) · hwdec=\(p.hwdec.isEmpty ? "no" : p.hwdec) · ICC 自动=\(p.iccAuto ? "开" : "关")")
+    o.append("链路     vo=\(p.vo) · ctx=\(p.gpuContext) · api=\(p.gpuApi) · hwdec=\(p.hwdec.isEmpty ? "no" : p.hwdec) · ICC 自动=\(p.iccAuto ? "开" : "关") · sync=\(p.videoSync)")
     o.append("片源     \(s.media.width)×\(s.media.height) @ \(f(s.fps.container, 3)) fps")
     var a4k = "配方 \(p.recipe)：已载入 \(p.shadersActive.count) 个 shader，实际出 Pass \(p.anime4kPasses) 个（Anime4K）"
     if let n = p.anime4kNote { a4k += " — \(n)" }

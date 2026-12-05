@@ -9,8 +9,9 @@ mkdir -p build
 exec > >(tee "$OUT.log") 2>&1
 j() { aroha doctor --json; }
 field() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval('d'+sys.argv[1]))" "$1"; }
-delayed() { j | field "['frames']['delayed']"; }
+delayed() { j | field "['frames']['delayed'] + d['frames']['dropped']"; }   # late OR dropped frames
 echo "== Aroha M1 acceptance · $(date) · $(sysctl -n hw.model) · clip: $(basename $CLIP)"
+pmset -g batt | grep -q "AC Power" || echo "⚠️ 正在用电池供电（$(pmset -g batt | grep -o '[0-9]*%')）：性能可能受限，结果不可作为验收依据"
 echo "后台负载（前 5 个进程 %CPU）："; ps -Ao %cpu,comm -r | sed -n 2,6p | cut -c1-100
 BG=$(ps -Ao %cpu -r | sed -n 2,40p | awk '{s+=$1} END {printf "%d", s}')
 [ "$BG" -gt 150 ] && echo "⚠️ 后台进程合计约 ${BG}% CPU：延迟帧结果会受干扰（第一阶段在安静后台下测得 0 延迟帧）"
@@ -31,12 +32,17 @@ sr=r.get("synthRatio") or 0
 print(ok(0.45<=sr<=0.52 and r["effective"]), "RIFE 生效且合成率≈49%:", r["effective"], round(sr*100,1), "%", "旁路原因:", r.get("bypassReason"))
 PY
 
-echo "\n[2] HUD / 全屏切换 / 窗口缩放 时的延迟帧"
+echo "\n[1b] M5 + RIFE 持续 20 秒的延迟帧"
+D0=$(delayed); sleep 20; D1=$(delayed)
+echo "M5 + RIFE 20 秒延迟+丢帧增量: $((D1 - D0))  $([ $((D1 - D0)) -eq 0 ] && echo ✅ || echo ❌)"
+
+echo "\n[2] HUD / 全屏切换 / 窗口缩放 时的延迟帧（关 RIFE，只测操作本身）"
+aroha rife off; sleep 6
 D0=$(delayed)
 aroha hud on; sleep 3; aroha hud off; sleep 2
 aroha fullscreen off; sleep 3; aroha window-scale 0.6; sleep 3; aroha window-scale 1.0; sleep 3; aroha fullscreen on; sleep 4
 D1=$(delayed)
-echo "延迟帧增量（HUD + 全屏切换 + 缩放）: $((D1 - D0))  $([ $((D1 - D0)) -eq 0 ] && echo ✅ || echo ❌)"
+echo "延迟+丢帧增量（HUD + 全屏切换 + 缩放）: $((D1 - D0))  $([ $((D1 - D0)) -eq 0 ] && echo ✅ || echo ❌)"
 
 echo "\n[3] 暂停 10 秒后的进程 CPU"
 PID=$(j | field "['pid']")

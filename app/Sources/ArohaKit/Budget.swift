@@ -54,9 +54,16 @@ public enum HeadroomAdvisor {
     /// Rules (§6): RIFE first, quality second. Over budget → step quality down keeping RIFE;
     /// lots of headroom → offer the highest preset that still fits ≤ 70 %.
     public static func advise(model: BudgetModel, recipe: Recipe, source: BudgetModel.Source, rife: Bool,
-                              recentDelayed: Int) -> HeadroomAdvice {
+                              recentDelayed: Int, measuredFullClock: Double? = nil, measuredSeconds: Int = 0) -> HeadroomAdvice {
         let u = model.utilization(recipe, source, rife: rife)
         var lvl = level(u)
+        // Measurement beats prediction: the model was calibrated under display-resample (which re-renders every
+        // vsync); once ≥ 10 s of real playback shows no late frames and modest GPU use, don't advise stepping down.
+        if lvl == .over, recentDelayed == 0, measuredSeconds >= 10, let m = measuredFullClock, m < roomyMax {
+            return HeadroomAdvice(predictedU: u, level: .tight,
+                                  message: String(format: "模型预测 %.0f%%，但实测 GPU %.0f%%、0 延迟帧：当前配置可用，长播注意温度", u * 100, m * 100),
+                                  suggestRecipe: nil, C: model.C, theta: model.theta)
+        }
         let idx = Recipes.all.firstIndex(of: recipe) ?? 0
         var msg: String
         var suggest: String?

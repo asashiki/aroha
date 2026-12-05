@@ -54,6 +54,7 @@ public final class ArohaPlayer: @unchecked Sendable {
     private var history: [(t: Double, delayed: Int, dropped: Int)] = []
     private var rifeHistory: [(t: Double, frames: Int, synth: Int)] = []
     private var lastPassCount = 0
+    private var passTick = 0
     private var latest = PerfSnapshot()
     private var lastProgressReport = 0.0
 
@@ -296,11 +297,15 @@ public final class ArohaPlayer: @unchecked Sendable {
         p.shadersActive = active.filter { $0.hasSuffix(".glsl") }
         p.anime4kNote = anime4kNote
         p.iccAuto = m.flag("icc-profile-auto") ?? false
+        p.videoSync = m.string("video-sync") ?? ""
 
         // vo-passes: per-pass GPU timings, only fresh while the window is actually presenting.
         var passes: [PerfSnapshot.Pass] = []
         var countSum = 0
-        if let vp = m.json("vo-passes") as? [String: Any], let fresh = vp["fresh"] as? [[String: Any]] {
+        // Reading vo-passes is a synchronous round-trip into the VO thread; AROHA_PASS_EVERY throttles it (seconds).
+        passTick += 1
+        let passEvery = Int(ProcessInfo.processInfo.environment["AROHA_PASS_EVERY"] ?? "1") ?? 1
+        if passEvery > 0, passTick % passEvery == 0, let vp = m.json("vo-passes") as? [String: Any], let fresh = vp["fresh"] as? [[String: Any]] {
             for f in fresh {
                 let desc = (f["desc"] as? String) ?? "?"
                 let avg: Double = ((f["avg"] as? NSNumber)?.doubleValue ?? 0) / 1e6
@@ -380,10 +385,10 @@ public final class ArohaPlayer: @unchecked Sendable {
         // Headroom advisor
         if source.width > 0 {
             var model = BudgetModel(C: 1.0, theta: (macmon.latest?.hasFans ?? false) ? 1.0 : 0.82)
-            if let t = s.gpu.tempC, t > 90 { model.theta *= 0.9 }       // heuristic: sustained heat → less headroom
             s.headroom = HeadroomAdvisor.advise(model: model, recipe: recipe, source: source,
                                                 rife: r.effective || (r.filterLoaded && r.bypassReason == nil),
-                                                recentDelayed: s.frames.delayed10s)
+                                                recentDelayed: s.frames.delayed10s + s.frames.dropped10s, measuredFullClock: s.gpu.processFullClock,
+                                                measuredSeconds: history.count)
         }
         s.displayAsleep = DisplayState.asleep; s.screenLocked = DisplayState.locked
         if s.displayAsleep || s.screenLocked { s.visible = false }
