@@ -17,7 +17,7 @@ check(near(u("restore-l", true), 1.09), "Restore L 链 + 补帧 109%（超预算
 check(near(u("restore-vl", false), 0.67), "Restore VL 不补帧 67%（实测 0 延迟帧）")
 
 let a = HeadroomAdvisor.advise(model: m, recipe: Recipes.named("restore-l")!, source: bd, rife: true, recentDelayed: 0)
-check(a.level == .over && a.suggestRecipe == "m5", "超预算时降一档到 M5 链并保留补帧（\(a.message)）")
+check(a.level == .over && a.suggestRecipe == "artcnn", "超预算时按成本降一档（ArtCNN 实测 13.8 < Restore L 17.2）并保留补帧（\(a.message)）")
 let up = HeadroomAdvisor.advise(model: m, recipe: Recipes.named("base")!, source: bd, rife: false, recentDelayed: 0)
 check(up.level == .roomy && up.suggestRecipe == "restore-vl", "余量充足时推荐 ≤70% 的最高档（\(up.message)）")
 let k4 = BudgetModel.Source(width: 3840, height: 2160, fps: 23.976)
