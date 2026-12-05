@@ -13,6 +13,7 @@
       "status": "resolved",
       "statusAt": "2026-11-29T18:54:42.042Z",
       "statusBy": "agent",
+      "statusName": "Claude Code",
       "messages": [
         {
           "id": "SzrqX14Qdl",
@@ -29,8 +30,34 @@
           "text": "已处理：用你给的账号直接登录了 Emby（没再依赖 Tigerest），截取了 9 段 BD Remux 片段完成复测。结果写进了第 2 节和新的《M 系列性能模型》文档。原来的「BD 补测」问题已替换为「24 分钟热机测试」。",
           "at": "2026-11-29T18:54:41.546Z"
         }
-      ],
-      "statusName": "Claude Code"
+      ]
+    },
+    {
+      "id": "cW1nN8u8FD",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "shell-route",
+          "demo-first",
+          "rife-route",
+          "thermal-test"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-11-29T19:28:36.138Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "RUKwWq325L",
+          "author": "human",
+          "name": "asashiki",
+          "avatar": "/api/avatar/gravatar/b73379b35eb303e7dce94909add08226128ada792bc0b63719738d1449ffd71f",
+          "text": "Submitted the answers",
+          "at": "2026-11-29T19:28:36.138Z"
+        }
+      ]
     }
   ]
 }

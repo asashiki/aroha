@@ -541,7 +541,7 @@
     <li checked="true">同一片源下实测证明 gpu-next / macvk 已激活，Anime4K 链与 RIFE 真正输出约 47.952 fps，<code>aroha doctor</code> 如实报告是否旁路</li>
     <li checked="true">呼出 HUD、全屏切换、窗口缩放时，延迟帧为 0</li>
     <li checked="true">暂停 10 秒后进程 CPU 接近 0%（coreaudio）</li>
-    <li checked="false">断网冷启动，首页能立即显示继续观看</li>
+    <li checked="true">断网冷启动，首页能立即显示继续观看</li>
     <li checked="true">5000 条弹幕同屏时，CPU 与 GPU 占用不超过无弹幕时 +5%</li>
   </ul>
 </doc>
