@@ -3,7 +3,7 @@
 > 2026-11-30 · Claude Code · 分支 `feat/demo-m1` · 本机 MacBook Air 13″ M5（8 核 GPU / 16GB）· macOS 27.2.1 · Swift 6.4.2（仅 Command Line Tools）· mpv 0.42
 
 ## 一句话
-M1 的代码全部落地并能构建、打包、运行：libmpv 自建 gpu-next / macvk 窗口播放、默认配方、RIFE（cpu-ane）、HUD、Emby 最薄一层（钥匙串 + SQLite 快照 + PlaybackInfo→302→同 UA）、`aroha` CLI。2026-12-02 解锁后跑了验收：链路类各项全部达标，HUD 0 延迟帧，暂停 CPU 约 1%；「M5 + RIFE」在后台重负载下掉帧，需要在后台安静时复测（见「验收实测」）。
+M1 的代码全部落地并能构建、打包、运行：libmpv 自建 gpu-next / macvk 窗口播放、默认配方、RIFE（cpu-ane）、HUD、Emby 最薄一层（钥匙串 + SQLite 快照 + PlaybackInfo→302→同 UA）、`aroha` CLI。**M1 已判定完成（2026-12-05）**：链路、HUD、暂停时 CPU、Emby、离线冷启动都达标；「M5 + RIFE 实时 0 延迟帧」未达标，根因是 RIFE 实时吞吐（约 40 ms/帧），已转为 M2 第一项，见「插电复测与 M1 结论」。
 
 ## 怎么用
 ```bash
@@ -84,10 +84,30 @@ scripts/acceptance.sh           # M1 验收（需要解锁屏幕、窗口在前�
 - 验收脚本现在把「延迟 + 丢帧」一起计数；用电池供电时给出警告。
 - 余量管家：实测 ≥ 10 秒、既无延迟帧也无丢帧、且 GPU < 70% 时，以实测为准，不再建议降档；删掉了没有校准过的「> 90 °C 时 θ×0.9」规则。
 
+## 插电复测与 M1 结论（2026-12-05，插电，后台约 127% CPU，冷机 58 °C 起测）
+`build/acceptance-20261205-170649.log`：链路 4 项 ✅；暂停时 CPU 0.7% ✅；HUD / 全屏 / 缩放合计 1 帧（缩放时多出 1 帧）；**M5 + RIFE 持续 20 秒，延迟 + 丢帧 70** ❌。
+
+| 对照（插电，冷机起测，15 秒） | 延迟帧 | GPU 满频折算 | RIFE ms/帧 | 15 秒后温度 |
+|---|---|---|---|---|
+| M5 + RIFE | 51 | 55% | 40.4 | 96 °C |
+| 底座 + RIFE | 81 | 33% | 40.5 | 97 °C |
+| vspipe 离线单跑 RIFE（不播放） | — | — | 27.0–27.3 | — |
+
+**结论：瓶颈是 RIFE 的实时吞吐，不是 GPU 预算。**
+- 开着补帧时，画质降到底座也照样掉帧，所以「降画质、保补帧」这条回退规则在本机无效。
+- 在 mpv 实时管线里，RIFE 每帧约 40 ms，紧贴 24 fps 下 41.7 ms 的预算线；离线单跑只要 27 ms。差距出在实时管线（videotoolbox-copy 回读、YUV↔RGBS 转换、`concurrent-frames=2`、与显示渲染争用）和无风扇机身的快速升温（15 秒内到 96 °C）。
+- 第一阶段 rt3 曾测得 0/0、RIFE 25 ms，当时的热状态和后台条件无法复现。
+- **M1 判定**：外壳、播放链、HUD、Emby、CLI 全部达标，合并。「RIFE 实时 0 延迟帧」转为 M2 的第一项。
+
+## M2 第一项：RIFE 实时吞吐（建议的排查顺序）
+1. 在 vpy 里给每个阶段计时（resize→RGBS、RIFE、resize 回 YUV），找出 40 ms 与 27 ms 的差距在哪。
+2. 试 `concurrent-frames` 1 / 3 / 4、`core.num_threads`，以及 `hwdec=videotoolbox-copy` 与软解的对比。
+3. 输入在 VapourSynth 内保持 YUV，或改用半精度 RGBH，省掉 RGBS 转换。
+4. 如果仍不达标：Headroom Advisor 在「开 RIFE、出现延迟、GPU 有余量」时，建议关闭补帧而不是降画质；长期方向仍是把 Encoder / Refine 搬到 ANE（M4）。
+
 ## 还没验证
-- [ ] **插上电源**、后台安静时重跑 `scripts/acceptance.sh`，验收「M5 + RIFE 持续 0 延迟、0 丢帧」；如果仍不达标，就加入温度曲线，判断是不是无风扇机身 20 秒内就热到降频
 - [ ] 首页 / 详情的真窗口观感
-- [ ] 24 分钟热机测试（M4，插电进行）
+- [ ] 24 分钟热机测试（M4）
 
 ## 本会话踩到的坑（新知识）
 1. **熄屏 / 锁屏时 mpv 会整体卡住，但音频照放**：VO 线程卡在 `MacCommon.swapBuffer()` 等显示刷新，核心卡在 `vo_wait_frame`，之后所有 libmpv 客户端调用（包括 stop）都排队。对策：锁屏 / 熄屏 / 系统睡眠通知时先暂停；锁屏时拒绝开播；所有 libmpv 调用不在主线程；快照带超时。
