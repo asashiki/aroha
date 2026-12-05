@@ -10,6 +10,8 @@
   - **B. 补帧预处理**：离线生成 48 fps 版本，播放时再叠加实时画质增强。任何设备都能用，弱机靠它同时拿到补帧和画质。
   - **C. 实时补帧**：设备能持续跑得动才默认开启；跑不动时自动退回，并提示改用预处理。
 - **本机（M5 无风扇 Air）测不了的路径也要做完**：判断逻辑用录制的设备档案和环境变量模拟来测；真实性能留给有风扇机型的用户跑 `aroha bench interp` 回报。
+- **不再研究 Tigerest。** 它的 RIFE 插件、模型和 shader 只是暂时借用的本机依赖，不参考它的界面、功能和设计，也不再调查它的私有接口。C 的长期目标是换成我们自己的补帧后端（见 C4），把这个依赖去掉。
+- **要尽快能看、能用。** 每个 PR 都要带一个主人能亲手打开看到的变化；性能排查一律限时，超时就记录结论，先往前走。
 - 不变的约束：凭据只进钥匙串；外部资产（shader、模型、片源）只从本机路径引用，不入库；重任务用 `nice`，不并发；性能测试前先 `pmset -g batt`，必须插电；锁屏时不开播；走分支 + PR，不直推 main。
 
 ## 1. 已知事实（决定方案的证据）
@@ -21,8 +23,7 @@
 | 第一阶段「RIFE 18–20 ms、0 掉帧」是 **5–7 秒短测、63–67 °C**；持续播放 15–25 秒就到 96 °C，RIFE 涨到约 40 ms | `phase1-lab/data/rife.log`、`rife_power.json`、M1 |
 | RIFE 的 Encoder/Refine 实际在 CPU 上跑（约 8 W），ANE 只有 0.2–0.3 W | 第一阶段 `rife_power.json` |
 | **假设**：实时补帧慢主要是无风扇机身持续负载下的降频，不是 mpv 接入开销（独立 mpv CLI 35 ms，与 App 的 40 ms 相近）。待 C0 证实 | 推断 |
-| Tigerest 的 Core ML 模型是 **4.25-lite，固定 1920×1080 输入，grid_scale 0.5**；插件还导出一个带 `session, factor, factor_den` 参数的函数（可能支持非整数倍，未验证） | 模型 `manifest.json`、插件导出字符串 |
-| Tigerest README：Mac/iPad 面向 1080p、≤30 fps SDR，**固定 2×**；可调目标帧率、120 fps 是 Windows + NVIDIA | Tigerest README |
+| Tigerest 的 Core ML 模型是 **4.25-lite，固定 1920×1080 输入，grid_scale 0.5** | 模型 `manifest.json`、插件导出字符串 |
 | 上游推荐完整 4.25；4.25-lite 伪影多、速度和完整版差不多；SVP 估计基础款 M4 约 720p 48 fps | `docs/surveys/raw/shader-rife.md` |
 | 本机已有：`ffmpeg`（含 `hevc_videotoolbox`）、`vspipe`、Tigerest 自带 ArtCNN（C4F16/C4F32 及 DS/DN）、FSRCNNX shader | 本机核查 |
 
@@ -30,13 +31,14 @@
 
 | 步 | 内容 | 本机可验证 | 预计 |
 |---|---|---|---|
-| C0 | 60 秒持续 RIFE 测试，确认降频假设 | 是 | 0.5 h |
+| 0 | 主人亲手打开 App 看样子：`open build/Aroha.app`（先 `scripts/build-app.sh`），把首页、详情、播放、HUD 截图，记录主人对观感的意见，作为后续界面调整的输入 | 是 | 0.5 h |
+| C0 | 60 秒持续 RIFE 测试（限时 30 分钟），确认降频假设 | 是 | 0.5 h |
 | A | 画质优先 + 按片源自动选档 + 余量管家新规则 | 是 | 1 个 PR |
 | C1–C2 | 补帧后端抽象、设备能力测试、运行时自动退回 | 判断逻辑可测，性能部分只能本机看「不通过」 | 1 个 PR |
 | B | 补帧预处理队列（本地缓存），播放时自动选用 | 是（最适合本机） | 1–2 个 PR |
 | C3 / D | rife-metal 等后端调研、主人 GitHub 收藏工具对照表 | 部分 | 时间盒 |
 
-A 和 B 改动的文件基本不重叠，可以开两个 worktree 并行；C1 依赖 A 的余量管家改动，排在 A 之后。
+A 完成后，原 M2 的产品功能（多服务器 + 跨服搜索、Visual Tinker 暂停帧 A/B）与 B、C 交替推进，不要让性能工作连续占满。A 和 B 改动的文件基本不重叠，可以开两个 worktree 并行；C1 依赖 A 的余量管家改动，排在 A 之后。
 
 ---
 
@@ -99,7 +101,7 @@ protocol InterpolationBackend {
 
 - 现有 `Rife.swift` 改成第一个实现 `tigerest-coreml`。可调项开放：`compute_policy`（cpu-ane / cpu-gpu）、`core.num_threads`、`concurrent-frames`、hwdec copy 与软解。
 - 预留第二个实现的位置，但 M2 不强求：`vs-mlrt`（Core ML 后端，可用完整 4.25 的 ONNX），装了就探测出来。
-- 非 2× 倍率（60/120 fps）：先用 `vspipe` 试插件那个 `factor, factor_den` 函数能否出非整数倍。能 → 记为后续功能（配 120 Hz 屏）；不能 → 写明 Mac 端只支持 2×。M2 不做 UI。
+- 非 2× 倍率（60/120 fps）留给自有后端，M2 不做。
 
 ### C2 设备能力测试 `aroha bench interp`
 
@@ -116,7 +118,7 @@ protocol InterpolationBackend {
 - 回差：本次播放内不自动重开；用户可手动再开。
 - 本机正好可以测这条：开补帧 20–30 秒内应自动退回，退回后 0 延迟帧。
 
-### C4 调研（时间盒，与 D 合并）
+### C4 自有补帧后端调研（时间盒，与 D 合并；目标是替换借用的 Tigerest 插件）
 
 - `cinemore/rife-metal`：原生 Metal、完整 4.25、半分辨率/四分之一分辨率光流档。评估能否包成 VapourSynth 插件，或在 Swift 侧直接处理解码帧。只写结论和接入成本，不在 M2 实现。
 - D：读取主人 GitHub 收藏（`gh api user/starred`，只读）里与补帧、超分相关的仓库，按「画质、速度、Mac 支持、维护状态、能否实时/离线」列对照表，写进 `docs/surveys/`。
