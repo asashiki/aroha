@@ -42,5 +42,19 @@ check(pick(1440, 1080, "h264", 4000) == "restore-s", "4:3 老片 → Restore S")
 check(pick(1920, 1080, "h264", 12000, interp: true) == "m5", "BD + 补帧 48 fps：ArtCNN 超预算自动降到 M5")
 check(pick(1280, 720, "h264", 2000, interp: true) == "restore-l", "720p + 补帧：Restore L 按像素打折仍可用")
 
+// per-show memory
+let memFile = FileManager.default.temporaryDirectory.appendingPathComponent("aroha-mem-\(UUID().uuidString).json")
+let mem = RecipeMemory(file: memFile)
+let kA = RecipeMemory.key(server: "s1", seriesId: "100", itemId: "101"), kB = RecipeMemory.key(server: "s1", seriesId: "100", itemId: "102")
+mem.remember(kA, recipe: "restore-l")
+check(mem.get(kB)?.recipe == "restore-l", "同一部番的另一集沿用手动选的档")
+mem.remember(kA, interp: false)
+check(RecipeMemory(file: memFile).get(kA) == .init(recipe: "restore-l", interp: false), "记忆落盘后重读一致")
+mem.remember(kA, recipe: "auto")
+check(mem.get(kA)?.recipe == nil, "选回自动即清除档位记忆")
+check(RecipeMemory.key(file: "/a/番/01.mkv") == RecipeMemory.key(file: "/a/番/02.mkv"), "本地文件按文件夹算同一部")
+try? FileManager.default.removeItem(at: memFile)
+
+
 print(failures == 0 ? "全部通过" : "\(failures) 项失败")
 exit(failures == 0 ? 0 : 1)
