@@ -1,9 +1,12 @@
 # Aroha 第一阶段大调查报告
 
+> **2026-12-05 更正：** 本文中关于 RIFE 补帧的结论已作废（短测误判，且漏掉了苹果系统自带的补帧接口）。补帧路线以 [`docs/APPLE_NATIVE_CHECK.md`](../APPLE_NATIVE_CHECK.md) 为准。
+
+
 2026-11-29 · Mac 本机 Agent（Claude）· 机器：MacBook Air M5 / 16GB / 60Hz / macOS 27.2.1 · mpv 0.42.0 + libplacebo 7.387 + MoltenVK 1.4.2
 
 > [!IMPORTANT]
-> **先说结论。**① 视频必须留在 mpv 自己的 `gpu-next / macvk` Metal 窗口里，SwiftUI 外壳做成贴附其上的子窗口 HUD。走 libmpv 的 OpenGL 嵌入会直接失去 ArtCNN / RAVU 这类 compute shader（ArtCNN 连旧版 vo_gpu 渲染器都不支持）。② 现有 M5 基线链路（Clamp + Restore M + Upscale M）在正常播放、RIFE 后 48 帧/秒、以及与 RIFE 同时推理三种情况下，实测都是 0 延迟帧，应保持为默认。**开着 RIFE 时没有余量升到 Restore L / ArtCNN**（L 链与 RIFE 同开会出现 17–31 个延迟帧；ArtCNN 在 48 fps 下即使不开 RIFE 也有 41–44 个），这两档只在不开补帧时提供。RIFE 必须用 `cpu-ane` 策略，并且需要补一层局部切镜检测。第二轮用 BD 源和满频稳健测速建立了跨芯片预算模型：本机 M5 链 + RIFE 预测占用 91%（关后台加风扇约 75%）；4K 片源开 Anime4K 成本约 3 倍、收益为 0，应自动关闭。③ 媒体库采用「每台服务器一个 SQLite + 首页快照先画、后台增量」，交互抄 Hills，缓存抄 Tsukimi / Infuse，番剧身份抄 Animeko。④ 身份中枢 L0 层可以直接用 bangumi-data（含 TMDB / AniDB → Bangumi）加 Fribb / anibridge 映射表。日语字幕优先接 Jimaku API，Kitsunekko 作为补充。
+> **先说结论。**① 视频必须留在 mpv 自己的 `gpu-next / macvk` Metal 窗口里，SwiftUI 外壳做成贴附其上的子窗口 HUD。走 libmpv 的 OpenGL 嵌入会直接失去 ArtCNN / RAVU 这类 compute shader（ArtCNN 连旧版 vo_gpu 渲染器都不支持）。② 现有 M5 基线链路（Clamp + Restore M + Upscale M）在 24 fps 正常播放时 0 延迟帧，应保持为默认；4K 片源开 Anime4K 成本约 3 倍、收益为 0，应自动关闭。③ 媒体库采用「每台服务器一个 SQLite + 首页快照先画、后台增量」，交互抄 Hills，缓存抄 Tsukimi / Infuse，番剧身份抄 Animeko。④ 身份中枢 L0 层可以直接用 bangumi-data（含 TMDB / AniDB → Bangumi）加 Fribb / anibridge 映射表。日语字幕优先接 Jimaku API，Kitsunekko 作为补充。
 
 配套的可交互图鉴：[Aroha 画质与 Shader 视觉百科图鉴](ryugi:document/shader-encyclopedia)（左右划像 A/B、200% 局部放大、逐 Pass 毫秒）。
 
@@ -11,10 +14,10 @@
 
 - **联网检索**：用本机 `deep-survey` 跑了 3 组 `deep` 调研（Codex web_search、Grok X 搜索、Google Grounding、GitHub 官方索引、HN），每组 5 路通道全部成功，并做了二阶段仓库真实性核验。原始报告见 `docs/surveys/raw/`。
 - **关键事实亲自复核**：mpv PR #18845（Render API 默认 gpu-next）与 #18788（AVFoundation 暂停忙循环修复）的合并状态，以及 `render.h` 的后端列表，都用 `gh` 直接核对过。
-- **本机实测**：测试片源为 B 站公开 1080p 片段，包括《葬送的芙莉莲》PV（0.42 Mbps，重压缩 Web 源）、《孤独摇滚》BD OP（1.5 Mbps）、《星际牛仔》1998 OP、《轻音少女》第二季 OP1。shader 取自 Tigerest 自带的全套 GLSL。RIFE 直接加载 Tigerest 的 `tigerest-rife-vs` 插件与 4.25-lite Core ML 模型。
+- **本机实测**：测试片源为 B 站公开 1080p 片段，包括《葬送的芙莉莲》PV（0.42 Mbps，重压缩 Web 源）、《孤独摇滚》BD OP（1.5 Mbps）、《星际牛仔》1998 OP、《轻音少女》第二季 OP1。shader 暂时借用本机 Tigerest 自带的开源 GLSL（之后改为从各开源仓库直接下载）。
 
 > [!WARNING]
-> **第二轮更新（2026-11-30）**：已经用 Emby 上的 BD Remux 完成复测，并改用不受降频和后台干扰的「进程级 GPU 时间 × 频率折算」测速法，搭建了跨 M 系列芯片的预算模型，详见 [M 系列性能模型](ryugi:document/m-series-performance)。仍然没做的：24 分钟真实窗口热机测试（需要全屏播放窗口持续在前台）。
+> **第二轮更新（2026-11-30）**：已经用 Emby 上的 BD Remux 完成复测，并改用不受降频和后台干扰的「进程级 GPU 时间 × 频率折算」测速法，搭建了跨 M 系列芯片的预算模型，原始测速材料已删除，可在 git 历史中找回。
 
 ## 1. 课题一：Emby / 动画播放器 UI 与缓存基准
 
@@ -67,23 +70,11 @@ flowchart LR
 
 | 问题 | 实测答案 |
 | --- | --- |
-| 现行 M5 基线（Clamp + Restore M + Upscale M）还能用吗？ | **能，作为默认。**满频成本 12.6 ms / 帧；BD 源上边缘锐度 +10%–19%，低码率源 +18%。本机预测占用：不开补帧 37%；开 RIFE 91%（边缘，关后台加风扇约 75%）。 |
+| 现行 M5 基线（Clamp + Restore M + Upscale M）还能用吗？ | **能，作为默认。**满频成本 12.6 ms / 帧；BD 源上边缘锐度 +10%–19%，低码率源 +18%。本机预测占用：不开补帧 37%。 |
 | 余量够不够升到 Restore L？ | **本机：不开补帧时够（50%），开补帧时不够（118%）。**换机后可升档：Pro 14 M5 87%、M6 70%、M5 Pro 20 核 47%。BD 上 L 并不比 M 更锐，升档的收益有限。 |
 | ArtCNN 值不值得引入？ | 画质取向更「干净」，但 C4F16 在 48 fps 下有 44 个延迟帧，C4F32 在 1× 就跑不动。**只作为「不开补帧」时的可选档。**它只能跑在 gpu-next 上。 |
 | UL / GAN / 激进链？ | UL 满频约 60 ms，是 M 的 7.7 倍，而 BD 上的锐度和 M 几乎相同；激进链约 110 ms，连 M5 Max 都需要 150%。都不值得。 |
-| RIFE 怎么配？ | **保持 **`cpu-ane`**（Tigerest 已是如此）。**和 M5 链同开时，每帧从 56 ms 降到 36 ms（预算 41.7 ms）。实测 ANE 只有 0.2–0.3 W，Encoder / Refine 实际是 CPU 在跑（约 8 W）。另外需要补一层局部切镜检测，并且 ≥4K 片源会被旁路。 |
-| 默认配方（建议） | `ewa_lanczos` / `mitchell` · antiring 0.8 · deband 1/24/12/6 · Clamp + Restore M + Upscale M（4K 片源关闭 Anime4K，老片可降为 Restore S）· RIFE 4.25-lite 2×（cpu-ane）· `ao=coreaudio` · 全屏时按面板原生分辨率输出 |
-
-**RIFE + shader 同开：RIFE 每帧耗时**
-
-| case | cpu-gpu | cpu-ane |
-| --- | --- | --- |
-| RIFE 单独 | 22.7 | 18.6 |
-| + M5 基线链 | 56.4 | 36.1 |
-| + Restore L 链 | 80.1 | 53.7 |
-
-> [!TIP]
-> **关于 Tigerest**：它的主程序在调用插件时传入的就是 `split-coarse-metal` + `cpu-ane`（vpy 里的 `cpu-gpu` 只是不传参时的默认值）。本次实测证明这是对的：同开 shader 时，cpu-gpu 会超出预算。**Aroha 应沿用 cpu-ane，并且绝不能回退到 cpu-gpu。**
+| 默认配方（建议） | `ewa_lanczos` / `mitchell` · antiring 0.8 · deband 1/24/12/6 · Clamp + Restore M + Upscale M（4K 片源关闭 Anime4K，老片可降为 Restore S）`ao=coreaudio` · 全屏时按面板原生分辨率输出 |
 
 ## 3. 课题三：macOS 外壳与播放内核集成
 
@@ -92,10 +83,10 @@ flowchart LR
 | 路线 | 能否用 gpu-next | compute shader（ArtCNN / RAVU） | 外壳自由度 | 结论 |
 | --- | --- | --- | --- | --- |
 | A. libmpv Render API → OpenGL（IINA 现状） | 0.42 发布版不能；11-22 合入 master 后可以 | **不能**：macOS 的 OpenGL 上限是 4.1，没有 compute | 最高，SwiftUI 直接嵌入 NSView | 会丢掉 ArtCNN / RAVU，并且绑死在已弃用的 OpenGL 上 |
-| B. mpv 自建窗口 gpu-next + macvk（Tigerest 现状、本次测试路径） | 能 | 能（本机实测 ArtCNN、RAVU 都正常出 Pass） | 中：外壳通过子窗口贴附 | **推荐给 Demo** |
+| B. mpv 自建窗口 gpu-next + macvk（本次测试路径） | 能 | 能（本机实测 ArtCNN、RAVU 都正常出 Pass） | 中：外壳通过子窗口贴附 | **推荐给 Demo** |
 | C. fork：macvk 接受宿主传入的 `CAMetalLayer` | 能 | 能 | 最高 | 长期目标；上游 0.41 / 0.42 的 `wid` 在 macOS 上没有定义 |
 
-**Demo 架构**：Swift 主进程通过 libmpv 客户端 API 启动 `vo=gpu-next`。mpv 自建的无边框 Metal 窗口作为「画面层」，SwiftUI 的毛玻璃 HUD 和媒体库放在 `NSPanel` 中，以 `addChildWindow` 贴附在画面窗口上方，跟随移动和全屏。这样视频管线和 Tigerest 完全一致，外壳也不会抢焦点导致掉帧。
+**Demo 架构**：Swift 主进程通过 libmpv 客户端 API 启动 `vo=gpu-next`。mpv 自建的无边框 Metal 窗口作为「画面层」，SwiftUI 的毛玻璃 HUD 和媒体库放在 `NSPanel` 中，以 `addChildWindow` 贴附在画面窗口上方，跟随移动和全屏。这样外壳也不会抢焦点导致掉帧。
 
 ### 3.2 本机实测发现的三个坑
 
@@ -144,12 +135,10 @@ flowchart LR
 
 - Demo 外壳采用 [recommended: mpv 自建 Metal 窗口 + SwiftUI 子窗口 HUD（推荐，画质零损失）]
 - Demo 第一个可玩版本优先做 [recommended: 播放内核 + HUD + Visual Tinker（先验证画质链与外壳）]
-- RIFE 的接入方式 [recommended: 复用 Tigerest 的 4.25-lite Core ML 插件（已验证可独立加载），默认 cpu-ane]
-- 热机测试：[recommended: 我离开电脑时，你跑 24 分钟全屏热机测试（Anime4K + RIFE 实时播放，记录功耗、温度、降频）]
 
 ### Demo 阶段的验收口径（建议）
 
-- [x] 同一片源下实测证明 gpu-next / macvk 已激活，Anime4K 链与 RIFE 真正输出约 47.952 fps，`aroha doctor` 如实报告是否旁路
+- [x] 同一片源下实测证明 gpu-next / macvk 已激活，Anime4K 链真正生效，`aroha doctor` 如实报告是否旁路
 - [x] 呼出 HUD、全屏切换、窗口缩放时，延迟帧为 0
 - [x] 暂停 10 秒后进程 CPU 接近 0%（coreaudio）
 - [ ] 断网冷启动，首页能立即显示继续观看
