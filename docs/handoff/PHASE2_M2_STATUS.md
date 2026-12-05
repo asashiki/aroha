@@ -50,4 +50,5 @@
 - 目标帧率 = 当前屏幕刷新率（mpv `display_fps`；60 Hz → 59.94/60，ProMotion → 120），不再固定 2×。整数 2×/4× 用 `VTLowLatencyFrameInterpolation`，其余倍率（24→60 = 2.5×）用 `VTFrameRateConversion`（需 RGhA，插件内用 `VTPixelTransferSession` 硬件转换）。
 - 本机（M5 Air，60 Hz）App 内 24→59.94、85 秒：丢帧 0，延迟帧 1，每对原帧 33 ms（p95 36–40，预算 41.7）；自动选档按 60 fps 预算降到 Restore S。
 - 自动退回：10 秒内迟到/丢帧 ≥ 8，或耗时超预算且已掉帧，或 thermalState ≥ serious → 关补帧，HUD 显示原因。强制 120 fps（`AROHA_INTERP_FPS=120`）本机每对原帧 78 ms，已验证自动关闭后 0 掉帧。
-- 未测：真实 120 Hz 屏、其他芯片；ArtCNN / Restore S 实际成本。
+- 未测：真实 120 Hz 屏、其他芯片。
+- ArtCNN / Restore S 实测（离线满频基准，bocchi_op + violet，按与 M5 链的比值换算）：Restore S 7.0 ms（M5 的 0.55×），ArtCNN 13.8 ms（1.10×）；同法换算 Restore L 得 17.4，与表内 17.2 一致。
