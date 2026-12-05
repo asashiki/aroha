@@ -39,7 +39,7 @@ struct HUDView: View {
             HStack(spacing: 6) {
                 chip("0 自动", on: p.autoLabel != nil) { m.onRecipe?("auto") }
                 ForEach(Array(Recipes.all.enumerated()), id: \.element.id) { i, rc in
-                    chip("\(i + 1) \(rc.label)", on: p.autoLabel == nil && p.recipe == rc.id) { m.onRecipe?(rc.id) }
+                    chip("\(i + 1) \(["base": "底座", "restore-s": "S", "m5": "M5", "artcnn": "Art", "restore-l": "L", "restore-vl": "VL"][rc.id] ?? rc.label)", on: p.autoLabel == nil && p.recipe == rc.id) { m.onRecipe?(rc.id) }
                 }
                 Spacer(minLength: 6)
                 chip("R 补帧", on: r.requested) { m.onRife?() }

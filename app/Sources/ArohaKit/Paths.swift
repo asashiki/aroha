@@ -1,6 +1,6 @@
 import Foundation
 
-/// Well-known on-disk locations. Nothing here holds secrets: tokens live in the Keychain.
+/// Well-known on-disk locations. Emby tokens live in support/credentials (0700 dir, 0600 files).
 public enum ArohaPaths {
     public static var support: URL {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
