@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         player = p
         player.onEvent = { [weak self] e in self?.handle(e) }
         player.onSnapshot = { [weak self] s in self?.snapshot(s) }
-        hud.model.onRecipe = { [weak self] id in _ = self?.player.setRecipe(id) }
+        hud.model.onRecipe = { [weak self] id in _ = self?.userSetRecipe(id) }
         hud.model.onRife = { [weak self] in self?.toggleRife() }
         library.onPlay = { [weak self] item in self?.playEmby(item) }
 
@@ -150,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func playFile(_ path: String) {
         if refuseIfDark() { return }
         reportEmby("stop"); emby = nil
+        applyShowMemory(RecipeMemory.key(file: path))
         player.play(PlayRequest(url: path, title: (path as NSString).lastPathComponent, source: "file"))
     }
 
@@ -162,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let pb = try await c.playback(itemId: item.Id)
                 emby = EmbySession(item: item, client: c, store: st, playSession: pb.playSessionId)
                 lastPosition = item.resumeSeconds
+                applyShowMemory(RecipeMemory.key(server: c.server.id, seriesId: item.SeriesId, itemId: item.Id))
                 player.play(PlayRequest(url: pb.url, title: titleFor(item), source: "emby:\(item.Id)",
                                         userAgent: pb.userAgent, start: item.resumeSeconds > 30 ? item.resumeSeconds : nil))
                 reportEmby("start")
@@ -281,9 +283,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if hud.shown { DispatchQueue.global().async { [player] in let s = player!.snapshot(); DispatchQueue.main.async { self.hud.model.snap = s } } }
     }
 
-    func toggleRife() {
-        let on = !hud.model.snap.pipeline.rife.requested
+    func toggleRife() { userSetRife(!hud.model.snap.pipeline.rife.requested) }
+
+    // MARK: per-show memory — hand-made choices stick to the show (series / folder)
+
+    var showKey: String?
+    var skipMemoryOnce = false
+
+    @discardableResult func userSetRecipe(_ id: String) -> Bool {
+        guard player.setRecipe(id) else { return false }
+        if let k = showKey { RecipeMemory.shared.remember(k, recipe: id) }
+        return true
+    }
+
+    func userSetRife(_ on: Bool) {
         player.setRife(on)
+        if let k = showKey { RecipeMemory.shared.remember(k, interp: on) }
+    }
+
+    /// Called right before a new show starts: restore what the user chose for it last time, else auto.
+    func applyShowMemory(_ k: String) {
+        showKey = k
+        if skipMemoryOnce { skipMemoryOnce = false; return }   // explicit CLI options win for this play
+        let c = RecipeMemory.shared.get(k)
+        _ = player.setRecipe(c?.recipe ?? "auto")
+        if let i = c?.interp { player.setRife(i) }
+        Log.info("[aroha] show memory \(k): recipe=\(c?.recipe ?? "auto") interp=\(c?.interp.map { $0 ? "on" : "off" } ?? "unchanged")")
     }
 
     // MARK: keys — mpv's Cocoa window has no keyDown handler when embedded; route them ourselves.
@@ -315,9 +340,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case "r": self.toggleRife()
                 case "q": self.player.stop()
                 case "0", "a":
-                    _ = self.player.setRecipe("auto")
+                    self.userSetRecipe("auto")
                 case let c? where ["1", "2", "3", "4", "5", "6"].contains(c):
-                    _ = self.player.setRecipe(Recipes.all[Int(c)! - 1].id)
+                    self.userSetRecipe(Recipes.all[Int(c)! - 1].id)
                 default: return ev
                 }
             }
@@ -344,8 +369,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard var t = a.first else { return IPCResponse(ok: false, error: "缺少目标") }
             if let why = presentationBlocker { return IPCResponse(ok: false, error: why) }
             for o in a.dropFirst() {
-                if o == "rife" { player.setRife(true) }
-                if o.hasPrefix("recipe="), !player.setRecipe(String(o.dropFirst(7))) { return IPCResponse(ok: false, error: "没有这个配方") }
+                if o == "rife" { player.setRife(true); skipMemoryOnce = true }
+                if o.hasPrefix("recipe=") {
+                    if !player.setRecipe(String(o.dropFirst(7))) { return IPCResponse(ok: false, error: "没有这个配方") }
+                    skipMemoryOnce = true
+                }
             }
             if a.contains("fs") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.player.setFullscreen(true) } }
             if t.hasPrefix("emby:") {
@@ -356,11 +384,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             playFile(t)
             return IPCResponse(ok: true, message: "正在播放 \((t as NSString).lastPathComponent)")
         case "recipe":
-            guard let n = a.first, player.setRecipe(n) else { return IPCResponse(ok: false, error: "没有这个配方：\(a.first ?? "")；可选 \(Recipes.all.map(\.id).joined(separator: " / "))") }
-            return IPCResponse(ok: true, message: "配方 → \(n)")
+            guard let n = a.first, userSetRecipe(n) else { return IPCResponse(ok: false, error: "没有这个配方：\(a.first ?? "")；可选 \(Recipes.all.map(\.id).joined(separator: " / "))") }
+            return IPCResponse(ok: true, message: "配方 → \(n)" + (showKey.map { "（本番已记住：\($0)）" } ?? ""))
         case "rife":
             let on = onOff(hud.model.snap.pipeline.rife.requested)
-            player.setRife(on)
+            userSetRife(on)
             return IPCResponse(ok: true, message: "补帧请求 → \(on ? "开" : "关")（是否真正生效看 aroha doctor）")
         case "pause":
             switch a.first { case "pause": player.setPause(true); case "resume": player.setPause(false); default: player.togglePause() }
