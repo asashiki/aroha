@@ -158,12 +158,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if refuseIfDark() { return }
         guard let c = library.client, let st = library.store else { return }
         reportEmby("stop")
+        // switch the show now: a key pressed while PlaybackInfo loads belongs to this show, not the last one
+        let key = RecipeMemory.key(server: c.server.id, seriesId: item.SeriesId, itemId: item.Id)
+        showKey = key
         Task {
             do {
                 let pb = try await c.playback(itemId: item.Id)
                 emby = EmbySession(item: item, client: c, store: st, playSession: pb.playSessionId)
                 lastPosition = item.resumeSeconds
-                applyShowMemory(RecipeMemory.key(server: c.server.id, seriesId: item.SeriesId, itemId: item.Id))
+                applyShowMemory(key)
                 player.play(PlayRequest(url: pb.url, title: titleFor(item), source: "emby:\(item.Id)",
                                         userAgent: pb.userAgent, start: item.resumeSeconds > 30 ? item.resumeSeconds : nil))
                 reportEmby("start")
@@ -415,7 +418,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let hs = library.searchHits { lines.append("搜索「\(library.searchText)」\(hs.count) 条：" + hs.prefix(6).map { "\($0.item.Name ?? "")@\($0.server.name)" }.joined(separator: "；")) }
             lines.append("媒体库 \(h.views?.count ?? 0) 个：" + (h.views ?? []).map { $0.Name ?? "" }.joined(separator: "；"))
             if let p = library.library { lines.append("媒体库页：\(p.view.Name ?? "") · 已载 \(p.items.count)/\(p.total.map(String.init) ?? "?") 部：" + p.items.prefix(5).map { $0.Name ?? "" }.joined(separator: "；")) }
-            if let d = library.detail { lines.append("详情页：\(d.series.Name ?? "") · \(d.seasons.count) 季 · \(d.episodes.values.reduce(0) { $0 + $1.count }) 集") }
+            if let d = library.detail {
+                let eps = d.seasons.flatMap { d.episodes[$0.Id] ?? [] } + (d.episodes["_"] ?? [])
+                lines.append("详情页：\(d.series.Name ?? "") · \(d.seasons.count) 季 · \(eps.count) 集：" + eps.prefix(3).map { "\($0.Name ?? "")[\($0.Id)]" }.joined(separator: "；"))
+            }
             return IPCResponse(ok: true, message: lines.joined(separator: "\n"))
         case "open-series":
             guard let id = a.first else { return IPCResponse(ok: false, error: "缺少 id") }

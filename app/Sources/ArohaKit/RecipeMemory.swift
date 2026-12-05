@@ -20,7 +20,32 @@ public final class RecipeMemory: @unchecked Sendable {
     }
 
     public static func key(server: String, seriesId: String?, itemId: String) -> String { "emby:\(server):\(seriesId ?? itemId)" }
-    public static func key(file path: String) -> String { "dir:" + (path as NSString).deletingLastPathComponent }
+    /// Local files: folder + show name guessed from the file name, so one downloads folder holding several
+    /// shows doesn't share one setting. Falls back to the folder when nothing name-like is left.
+    public static func key(file path: String) -> String {
+        let dir = (path as NSString).deletingLastPathComponent
+        let name = showName(fromFile: (path as NSString).lastPathComponent)
+        return name.isEmpty ? "dir:" + dir : "dir:\(dir)#\(name)"
+    }
+
+    /// "[Group] Bocchi the Rock! - 05 [1080p][HEVC].mkv" → "bocchi the rock!"
+    public static func showName(fromFile file: String) -> String {
+        var s = (file as NSString).deletingPathExtension
+        let rx: [String] = [
+            #"\[[^\]]*\]"#, #"【[^】]*】"#, #"\([^)]*\)"#,                         // [group] 【tag】 (info)
+            #"(?i)\bS\d{1,2}\s*E\d{1,4}\b.*$"#,                               // S01E02 …
+            #"(?i)\b(EP?|Episode)\s*\d{1,4}\b.*$"#,                            // EP02 / E02 …
+            #"第\s*\d{1,4}\s*[话話集].*$"#,                                       // 第02话 …
+            #"\s[-–]\s*\d{1,4}(v\d)?\b.*$"#,                                   // " - 02" …
+            #"(?i)\b(1080p|720p|2160p|4k|x26[45]|hevc|avc|web-?dl|bdrip|bluray)\b.*$"#,
+            #"[\s._-]+\d{1,4}(v\d)?$"#,                                          // trailing " 02"
+        ]
+        for r in rx { s = s.replacingOccurrences(of: r, with: " ", options: .regularExpression) }
+        s = s.replacingOccurrences(of: #"[._]+"#, with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        s = s.trimmingCharacters(in: CharacterSet(charactersIn: " -–")).lowercased()
+        return s.allSatisfy(\.isNumber) ? "" : s
+    }
 
     public func get(_ k: String) -> Choice? { lock.withLock { map[k] } }
 
