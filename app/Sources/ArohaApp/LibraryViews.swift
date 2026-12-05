@@ -186,9 +186,9 @@ struct LibraryGrid: View {
         Scroll {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Button { lib.library = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
+                    Button { lib.goBack() } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
                     Text(page.view.Name ?? "").font(.system(size: 22, weight: .semibold))
-                    Text(page.items.isEmpty ? "" : (page.items.count >= 500 ? "前 500 部" : "\(page.items.count) 部")).foregroundStyle(Theme.dim)
+                    Text(page.items.isEmpty ? "" : "\(page.total ?? page.items.count) 部").foregroundStyle(Theme.dim)
                     Spacer()
                 }
                 if page.items.isEmpty {
@@ -196,7 +196,9 @@ struct LibraryGrid: View {
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 170), spacing: Theme.cardGap, alignment: .top)],
                               alignment: .leading, spacing: 26) {
-                        ForEach(page.items) { it in PosterCard(item: it) }
+                        ForEach(Array(page.items.enumerated()), id: \.element.Id) { i, it in
+                            PosterCard(item: it).onAppear { if i >= page.items.count - 12 { lib.loadMore() } }
+                        }
                     }
                 }
             }
@@ -299,7 +301,7 @@ struct DetailView: View {
                     .padding(.horizontal, Theme.pagePad).padding(.bottom, 8)
                 }
                 .overlay(alignment: .topLeading) {
-                    Button { lib.detail = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
+                    Button { lib.goBack() } label: { Label(lib.library?.view.Name ?? "首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
                         .padding(.leading, Theme.pagePad).padding(.top, 40)
                 }
                 VStack(alignment: .leading, spacing: 14) {

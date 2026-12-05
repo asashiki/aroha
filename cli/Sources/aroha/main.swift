@@ -137,6 +137,8 @@ case "emby":
 case "library": check(send("library", [], launch: true))
 case "series": check(send("open-series", [args.first ?? ""]))
 case "lib": check(send("open-library", [args.first ?? ""]))
+case "back": check(send("back", []))
+case "more": check(send("scroll-library", []))
 case "refresh": check(send("refresh"))
 case "-h", "--help", "help": print(usage)
 default: die("未知命令 \(cmd)\n" + usage)

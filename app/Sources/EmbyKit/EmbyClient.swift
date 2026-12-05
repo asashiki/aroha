@@ -187,11 +187,11 @@ public final class EmbyClient: @unchecked Sendable {
         try JSONDecoder().decode(ItemsPage.self, from: try await get("/Users/\(server.userId)/Views")).Items
     }
 
-    public func libraryItems(_ parentId: String) async throws -> [EmbyItem] {
+    public func libraryItems(_ parentId: String, start: Int = 0, limit: Int = 200) async throws -> ItemsPage {
         try JSONDecoder().decode(ItemsPage.self, from: try await get("/Users/\(server.userId)/Items",
             ["ParentId": parentId, "Recursive": "true", "IncludeItemTypes": "Series,Movie",
-             "SortBy": "SortName", "SortOrder": "Ascending", "Limit": "500", "Fields": Self.fields]
-                .merging(Self.imageQ) { a, _ in a })).Items
+             "SortBy": "SortName", "SortOrder": "Ascending", "StartIndex": "\(start)", "Limit": "\(limit)", "Fields": Self.fields]
+                .merging(Self.imageQ) { a, _ in a }))
     }
 
     public func item(_ id: String) async throws -> EmbyItem {
