@@ -89,6 +89,9 @@ struct Sidebar: View {
                 row(Label(destination.label, systemImage: destination.systemImage), tab: .destination(destination))
                     .accessibilityIdentifier(destination.accessibilityId)
             }
+            #if os(macOS)
+            ArohaWatchingSidebarRow(app: app)
+            #endif
         }
         if let libraries, destinations.contains(.libraries) {
             let state = libraries.state.state

@@ -73,7 +73,10 @@ import kotlin.experimental.ExperimentalNativeApi
 class KeychainSecretStore internal constructor(private val service: String) : SecretStore {
     constructor() : this(SERVICE)
 
-    override suspend fun get(key: String): ByteArray? = withContext(Dispatchers.IO) {
+    // Aroha: ad-hoc signed Mac builds can't use the data protection keychain; secrets go to 0600 files instead.
+    private val file: FileSecretStore? = if (isMacOs) FileSecretStore() else null
+
+    override suspend fun get(key: String): ByteArray? = file?.get(key) ?: if (file != null) null else withContext(Dispatchers.IO) {
         memScoped {
             val result = alloc<CFTypeRefVar>()
             val status = withQuery(key, { returnDataOnce() }) { SecItemCopyMatching(it, result.ptr) }
@@ -93,7 +96,7 @@ class KeychainSecretStore internal constructor(private val service: String) : Se
         }
     }
 
-    override suspend fun put(key: String, value: ByteArray) = withContext(Dispatchers.IO) {
+    override suspend fun put(key: String, value: ByteArray) = if (file != null) file.put(key, value) else withContext(Dispatchers.IO) {
         // One writer per process, so an update that finds nothing and the add that follows don't race each other.
         lock.withLock {
             var status = update(key, value)
@@ -106,12 +109,12 @@ class KeychainSecretStore internal constructor(private val service: String) : Se
         }
     }
 
-    override suspend fun delete(key: String) = withContext(Dispatchers.IO) {
+    override suspend fun delete(key: String) = if (file != null) file.delete(key) else withContext(Dispatchers.IO) {
         val status = withQuery(key, {}) { SecItemDelete(it) }
         if (status != errSecSuccess && status != errSecItemNotFound) throw KeychainException("delete", status)
     }
 
-    override suspend fun deleteAll(prefix: String) = withContext(Dispatchers.IO) {
+    override suspend fun deleteAll(prefix: String) = if (file != null) file.deleteAll(prefix) else withContext(Dispatchers.IO) {
         val accounts = memScoped {
             val result = alloc<CFTypeRefVar>()
             val status = withQuery(null, {
@@ -134,7 +137,8 @@ class KeychainSecretStore internal constructor(private val service: String) : Se
      * Whether the Keychain holds any item of this store, synchronously. A Keychain that can't be asked counts as holding
      * some.
      */
-    fun hasAny(): Boolean = withQuery(null, { add(kSecMatchLimit, kSecMatchLimitOne) }) { SecItemCopyMatching(it, null) } != errSecItemNotFound
+    fun hasAny(): Boolean = file?.hasAny()
+        ?: (withQuery(null, { add(kSecMatchLimit, kSecMatchLimitOne) }) { SecItemCopyMatching(it, null) } != errSecItemNotFound)
 
     private fun update(key: String, value: ByteArray): Int {
         val attributes = dictionary { valueAndAccess(value) }

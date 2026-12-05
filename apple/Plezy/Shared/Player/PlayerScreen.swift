@@ -110,6 +110,8 @@ struct PlayerScreen: View {
                 commands: PlaybackCommands(state: state, store: store, pictureInPicture: playback.surface.pictureInPicture)
             )
             .environment(\.layoutDirection, .leftToRight)
+            // Aroha: danmaku, the quality HUD and their messages over the picture, under the controls.
+            ArohaVideoLayer(playback: playback)
             #else
             PlayerInputLayer(state: state, timeline: playback.videoTimeline, store: store, focus: $focus)
                 .environment(\.layoutDirection, .leftToRight)

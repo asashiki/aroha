@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Sprawdź aktualizacje…",
-    "launchFailed": "Nie udało się uruchomić aplikacji Plezy.",
+    "launchFailed": "Nie udało się uruchomić aplikacji Aroha.",
     "startup": {
       "database": "Otwieranie bazy danych…",
       "migration": "Aktualizowanie bazy danych…"
     },
-    "localNetworkUsage": "Plezy łączy się z serwerami multimediów w twojej sieci lokalnej."
+    "localNetworkUsage": "Aroha łączy się z serwerami multimediów w twojej sieci lokalnej."
   },
   "appIcon": {
     "title": "Ikona aplikacji",
@@ -17,8 +17,8 @@
     "locked": "W pakiecie motywów i ikon",
     "lockedHint": "Alternatywne ikony są dostępne w pakiecie motywów i ikon.",
     "changeFailed": "Nie udało się zmienić ikony aplikacji",
-    "launcherHint": "Nowa ikona pojawi się na ekranie głównym po opuszczeniu Plezy.",
-    "tvLauncherHint": "Nowy baner pojawi się po opuszczeniu Plezy. Android TV może wyświetlać stary baner, dopóki telewizor nie zostanie uruchomiony ponownie.",
+    "launcherHint": "Nowa ikona pojawi się na ekranie głównym po opuszczeniu Aroha.",
+    "tvLauncherHint": "Nowy baner pojawi się po opuszczeniu Aroha. Android TV może wyświetlać stary baner, dopóki telewizor nie zostanie uruchomiony ponownie.",
     "names": {
       "midnight": "Północ",
       "ember": "Żar",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "Oczekiwanie na zatwierdzenie…",
     "quickConnectCancel": "Anuluj",
     "quickConnectExpired": "Quick Connect wygasł. Spróbuj ponownie.",
-    "localDataRecoveryRequired": "Plezy nie mogło bezpiecznie odzyskać lokalnych danych logowania ani oczekujących danych odtwarzania. Zaloguj się ponownie."
+    "localDataRecoveryRequired": "Aroha nie mogło bezpiecznie odzyskać lokalnych danych logowania ani oczekujących danych odtwarzania. Zaloguj się ponownie."
   },
   "common": {
     "cancel": "Anuluj",
@@ -165,7 +165,7 @@
     "customTheme": "Własny motyw",
     "customThemeDescription": "Wybierz każdy kolor samodzielnie",
     "appIcons": "Ikony aplikacji",
-    "appIconsDescription": "Wybierz alternatywną ikonę Plezy",
+    "appIconsDescription": "Wybierz alternatywną ikonę Aroha",
     "buy": "Kup za ${price}",
     "loadingPrice": "Ładowanie ceny…",
     "restore": "Przywróć zakupy",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Przywróć preferencje z pliku",
     "importSettingsConfirm": "Bieżące ustawienia zostaną zastąpione. Kontynuować?",
     "importSettingsSuccess": "Ustawienia zaimportowane",
-    "importSettingsInvalidFile": "Ten plik nie jest prawidłowym eksportem Plezy",
+    "importSettingsInvalidFile": "Ten plik nie jest prawidłowym eksportem Aroha",
     "importSettingsNoUser": "Zaloguj się przed importem ustawień",
     "shortcutsReset": "Skróty przywrócone do domyślnych",
     "resetShortcutsConfirm": "Twoje własne skróty zostaną zastąpione domyślnymi. Kontynuować?",
@@ -444,7 +444,7 @@
     "forceTvMode": "Wymuś tryb TV",
     "forceTvModeDescription": "Wymuś układ telewizyjny na urządzeniach, które nie wykrywają go automatycznie. Wymaga ponownego uruchomienia.",
     "startInFullscreen": "Uruchom na pełnym ekranie",
-    "startInFullscreenDescription": "Otwiera Plezy w trybie pełnoekranowym przy uruchomieniu",
+    "startInFullscreenDescription": "Otwiera Aroha w trybie pełnoekranowym przy uruchomieniu",
     "exitFullscreenOnPlayerClose": "Wyjdź z pełnego ekranu przy zamykaniu odtwarzacza",
     "exitFullscreenOnPlayerCloseDescription": "Automatycznie wychodzi z trybu pełnoekranowego po zamknięciu odtwarzacza wideo",
     "showPlaybackInfoDescription": "Pokazuj szczegóły strumienia, obrazu, dźwięku i wydajności na filmie",
@@ -745,8 +745,8 @@
       "many": "W tym samym pliku przechowywanych jest jeszcze ${n} innych odcinków, które również zostaną usunięte:",
       "other": "W tym samym pliku przechowywany jest jeszcze ${n} innego odcinka, który również zostanie usunięty:"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy nie mogło sprawdzić, które pliki zostaną usunięte, więc może usunąć więcej niż element wymieniony powyżej. Anuluj i spróbuj ponownie albo usuń mimo to.",
-    "deleteScopeUnverifiedNoFileInfo": "Twój serwer nie podał informacji o plikach tego elementu, więc Plezy nie może sprawdzić, które pliki zostaną usunięte. Może usunąć więcej niż element wymieniony powyżej.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha nie mogło sprawdzić, które pliki zostaną usunięte, więc może usunąć więcej niż element wymieniony powyżej. Anuluj i spróbuj ponownie albo usuń mimo to.",
+    "deleteScopeUnverifiedNoFileInfo": "Twój serwer nie podał informacji o plikach tego elementu, więc Aroha nie może sprawdzić, które pliki zostaną usunięte. Może usunąć więcej niż element wymieniony powyżej.",
     "mediaDeletedSuccessfully": "Usunięto element multimedialny",
     "mediaFailedToDelete": "Nie udało się usunąć elementu multimedialnego",
     "mediaDeletionDisabledOnServer": "Usuwanie multimediów jest wyłączone na tym serwerze. Włącz opcję „Zezwalaj na usuwanie multimediów” w ustawieniach „Biblioteka” serwera.",
@@ -1075,14 +1075,14 @@
     "accessDeniedMany": "Odmowa dostępu dla tego konta na ${count} serwerach",
     "signInAgain": "Zaloguj się ponownie",
     "editMediaBrowserTitle": "Edytuj połączenie z ${product}",
-    "editMediaBrowserIntro": "Dodaj lub usuń adresy URL dla ${serverName}. Plezy będzie używać osiągalnego adresu URL o najniższym opóźnieniu."
+    "editMediaBrowserIntro": "Dodaj lub usuń adresy URL dla ${serverName}. Aroha będzie używać osiągalnego adresu URL o najniższym opóźnieniu."
   },
   "accountPreferences": {
     "sectionTitle": "Preferencje konta",
     "hubSubtitleSingle": "Opcje audio, napisów i biblioteki zapisane na koncie ${account}",
     "hubSubtitleMultiple": "Opcje audio, napisów i biblioteki zapisane na ${count} kontach",
     "pickAccount": "Każde konto przechowuje własne preferencje. Wybierz to, które chcesz edytować.",
-    "storedOnAccount": "Te opcje są zapisywane na samym koncie, więc używa ich każda aplikacja zalogowana na to konto — w tym Plezy na Twoich innych urządzeniach.",
+    "storedOnAccount": "Te opcje są zapisywane na samym koncie, więc używa ich każda aplikacja zalogowana na to konto — w tym Aroha na Twoich innych urządzeniach.",
     "noAccounts": "Brak kont do skonfigurowania",
     "noAccountsHint": "Zaloguj się do Plex albo połącz serwer Jellyfin lub Emby, a preferencje zapisane na tym koncie pojawią się tutaj.",
     "unavailable": "Nie można połączyć się z tym kontem",
@@ -1366,15 +1366,15 @@
     "uploadLogs": "Prześlij logi"
   },
   "startup": {
-    "failedTitle": "Nie udało się uruchomić Plezy",
+    "failedTitle": "Nie udało się uruchomić Aroha",
     "failedBody": "Coś poszło nie tak podczas uruchamiania. Poniższe szczegóły wskazują, co zawiodło.",
     "phaseLabel": "Krok",
     "copyDetails": "Kopiuj szczegóły",
     "uploadDetails": "Prześlij szczegóły",
-    "dataUnreadableTitle": "Plezy nie może odczytać zapisanych danych",
-    "dataUnreadableBody": "Dane zapisane przez Plezy na tym urządzeniu są uszkodzone lub pochodzą z innej wersji Plezy, więc aplikacja nie może się z nimi uruchomić.",
-    "dataNewerTitle": "Te dane wymagają nowszej wersji Plezy",
-    "dataNewerBody": "Dane na tym urządzeniu zapisała nowsza wersja Plezy. Zaktualizuj Plezy, aby nadal ich używać, lub zresetuj dane aplikacji, aby zacząć od nowa.",
+    "dataUnreadableTitle": "Aroha nie może odczytać zapisanych danych",
+    "dataUnreadableBody": "Dane zapisane przez Aroha na tym urządzeniu są uszkodzone lub pochodzą z innej wersji Aroha, więc aplikacja nie może się z nimi uruchomić.",
+    "dataNewerTitle": "Te dane wymagają nowszej wersji Aroha",
+    "dataNewerBody": "Dane na tym urządzeniu zapisała nowsza wersja Aroha. Zaktualizuj Aroha, aby nadal ich używać, lub zresetuj dane aplikacji, aby zacząć od nowa.",
     "resetData": "Zresetuj dane aplikacji",
     "resetConfirmTitle": "Zresetować dane aplikacji?",
     "resetExplanation": "Resetowanie usuwa serwery i profile, na które jesteś zalogowany, twoje ustawienia oraz pobrania wraz z ich plikami. Pliki w wybranym przez ciebie folderze pobierania zostają zachowane. Potem zalogujesz się ponownie.",
@@ -1791,7 +1791,7 @@
     "codeCopied": "Skopiowano kod pokoju",
     "shareInvite": "Udostępnij zaproszenie",
     "inviteCopied": "Skopiowano zaproszenie. Wklej je do wiadomości.",
-    "inviteMessage": "Dołącz do mojego pokoju „Oglądaj razem” w Plezy: otwórz „Oglądaj razem”, wybierz „Dołącz do pokoju” i wpisz kod ${code}.",
+    "inviteMessage": "Dołącz do mojego pokoju „Oglądaj razem” w Aroha: otwórz „Oglądaj razem”, wybierz „Dołącz do pokoju” i wpisz kod ${code}.",
     "openSessionControls": "Otwórz sterowanie sesją „Oglądaj razem”",
     "reconnecting": "Ponowne łączenie…",
     "reconnectingDescription": "Połączenie zostało przerwane. Ponowne dołączenie do pokoju nastąpi automatycznie.",
@@ -1817,7 +1817,7 @@
     "chooseAnotherCopy": "Wybierz inną kopię",
     "dontPlay": "Nie odtwarzaj",
     "unavailableTitle": "Nie masz tego wideo",
-    "unavailableDescription": "Plezy nie znalazło go w Twoich bibliotekach. Wybierz kopię samodzielnie lub wyszukaj ponownie.",
+    "unavailableDescription": "Aroha nie znalazło go w Twoich bibliotekach. Wybierz kopię samodzielnie lub wyszukaj ponownie.",
     "chooseCopy": "Wybierz kopię",
     "searchAgain": "Szukaj ponownie",
     "noCandidates": "Nie znaleziono żadnych kopii w Twoich bibliotekach.",
@@ -1919,7 +1919,7 @@
       "relayFull": "Funkcja „Oglądaj razem” jest teraz przeciążona. Spróbuj ponownie później.",
       "unreachable": "Nie udało się połączyć z serwerem pośredniczącym funkcji „Oglądaj razem”. Sprawdź połączenie.",
       "rateLimited": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.",
-      "clientBlocked": "Ta wersja Plezy nie może korzystać z serwera pośredniczącego. Zaktualizuj aplikację.",
+      "clientBlocked": "Ta wersja Aroha nie może korzystać z serwera pośredniczącego. Zaktualizuj aplikację.",
       "forbidden": "Tylko gospodarz może to zrobić.",
       "notInRoom": "Nie jesteś w pokoju.",
       "alreadyInRoom": "Jesteś już w pokoju.",
@@ -2020,14 +2020,14 @@
       "bannerAction": "Szczegóły",
       "sheetTitle": "Pobieranie w tle jest zablokowane",
       "sheetTitleDegraded": "Pobieranie w tle może być ograniczone",
-      "sheetIntro": "Android uniemożliwia Plezy niezawodne pobieranie plików w tle.",
-      "sheetIntroDegraded": "Twoje urządzenie ogranicza możliwość pobierania w tle przez Plezy.",
-      "reasonBackgroundRestricted": "Działanie Plezy w tle jest ograniczone. Ustaw użycie baterii lub działanie w tle na „Bez ograniczeń”.",
-      "reasonStandbyRestricted": "Android umieścił Plezy w ograniczonym trybie gotowości. Ustaw użycie baterii na „Bez ograniczeń”.",
+      "sheetIntro": "Android uniemożliwia Aroha niezawodne pobieranie plików w tle.",
+      "sheetIntroDegraded": "Twoje urządzenie ogranicza możliwość pobierania w tle przez Aroha.",
+      "reasonBackgroundRestricted": "Działanie Aroha w tle jest ograniczone. Ustaw użycie baterii lub działanie w tle na „Bez ograniczeń”.",
+      "reasonStandbyRestricted": "Android umieścił Aroha w ograniczonym trybie gotowości. Ustaw użycie baterii na „Bez ograniczeń”.",
       "reasonDownloadChannelBlocked": "Powiadomienia o pobieraniu są wyłączone, więc postęp i opcje sterowania mogą być niedostępne.",
       "reasonNotificationsDisabled": "Powiadomienia są wyłączone. W Android 13 lub nowszym są wymagane przy długim pobieraniu w tle.",
       "reasonDataSaver": "Oszczędzanie danych jest włączone, co blokuje pobieranie w tle przez mobilną transmisję danych. Pobieranie powinno nadal działać przez Wi-Fi.",
-      "reasonOemUnknown": "Pobieranie wielokrotnie przerywało się, gdy Plezy działało w tle. Sprawdź ustawienia baterii lub działania w tle dla Plezy.",
+      "reasonOemUnknown": "Pobieranie wielokrotnie przerywało się, gdy Aroha działało w tle. Sprawdź ustawienia baterii lub działania w tle dla Aroha.",
       "openSettings": "Otwórz ustawienia",
       "stillNotWorking": "Pomoc dla Twojego urządzenia",
       "stillNotWorkingDescription": "Zobacz instrukcje dla swojego urządzenia lub, jeśli problem nadal występuje, wyślij log przez Ustawienia › Pokaż logi.",
@@ -2082,7 +2082,7 @@
       "title": "Przesyłaj na",
       "thisDevice": "To urządzenie",
       "searching": "Szukanie urządzeń…",
-      "empty": "Nie znaleziono urządzeń. Otwórz Plezy na drugim urządzeniu, w tej samej sieci, z dozwolonym przesyłaniem.",
+      "empty": "Nie znaleziono urządzeń. Otwórz Aroha na drugim urządzeniu, w tej samej sieci, z dozwolonym przesyłaniem.",
       "playing": "Odtwarzanie ${title}",
       "connecting": "Łączenie…"
     },
@@ -2120,7 +2120,7 @@
     "settings": {
       "group": "Przesyłanie",
       "allow": "Zezwalaj na przesyłanie na to urządzenie",
-      "allowDescription": "Plezy na telefonach i komputerach może tu odtwarzać",
+      "allowDescription": "Aroha na telefonach i komputerach może tu odtwarzać",
       "rememberedDescription": "Przesyła tutaj bez pytania",
       "removeTitle": "Usunąć ${name}?",
       "removeMessage": "Ponowne przesyłanie tutaj będzie wymagać Twojej zgody.",
@@ -2267,11 +2267,11 @@
     "connected": "Połączono",
     "connectedAs": "Połączono jako @${username}",
     "disconnectConfirm": "Rozłączyć konto Trakt?",
-    "disconnectConfirmBody": "Plezy przestanie wysyłać zdarzenia do serwisu Trakt. Połączenie można przywrócić w dowolnym momencie.",
+    "disconnectConfirmBody": "Aroha przestanie wysyłać zdarzenia do serwisu Trakt. Połączenie można przywrócić w dowolnym momencie.",
     "scrobble": "Śledzenie odtwarzania w czasie rzeczywistym",
     "scrobbleDescription": "Wysyłaj do serwisu Trakt zdarzenia odtwarzania, wstrzymania i zatrzymania.",
     "watchedSync": "Synchronizuj stan obejrzenia",
-    "watchedSyncDescription": "Oznaczaj elementy jako obejrzane w Trakt po oznaczeniu ich w Plezy"
+    "watchedSyncDescription": "Oznaczaj elementy jako obejrzane w Trakt po oznaczeniu ich w Aroha"
   },
   "seerr": {
     "title": "Seerr",
@@ -2283,10 +2283,10 @@
     "signInWithEmby": "Zaloguj się przez Emby",
     "signInWithLocal": "Użyj konta lokalnego",
     "email": "E-mail",
-    "noSignInMethods": "Ta instancja Seerr nie oferuje metody logowania obsługiwanej przez Plezy.",
+    "noSignInMethods": "Ta instancja Seerr nie oferuje metody logowania obsługiwanej przez Aroha.",
     "instance": "Instancja",
     "disconnectConfirm": "Odłączyć Seerr?",
-    "disconnectConfirmBody": "Plezy zapomni tę instancję Seerr. Połącz ponownie w dowolnym momencie.",
+    "disconnectConfirmBody": "Aroha zapomni tę instancję Seerr. Połącz ponownie w dowolnym momencie.",
     "request": "Zamów",
     "request4k": "Zamów w 4K",
     "seasons": "Sezony",
@@ -2310,7 +2310,7 @@
     "statusProcessing": "Przetwarzanie",
     "statusBlocklisted": "Na liście blokowanych",
     "noInstanceAtUrl": "Pod adresem ${url} nie ma instancji Seerr (HTTP ${status})",
-    "behindAuthProxy": "Zamiast Seerr odpowiedział uwierzytelniający reverse proxy (SSO lub uwierzytelnianie HTTP). Plezy nie może się przez niego zalogować: pozwól, aby ścieżka /api/v1 Seerr omijała proxy dla tej aplikacji, albo użyj adresu, który dociera do Seerr bezpośrednio.",
+    "behindAuthProxy": "Zamiast Seerr odpowiedział uwierzytelniający reverse proxy (SSO lub uwierzytelnianie HTTP). Aroha nie może się przez niego zalogować: pozwól, aby ścieżka /api/v1 Seerr omijała proxy dla tej aplikacji, albo użyj adresu, który dociera do Seerr bezpośrednio.",
     "invalidUrl": "Wprowadź adres serwera, np. https://seerr.example.com",
     "quickConnectUnsupported": "Ta instancja Seerr nie obsługuje Quick Connect. Wymagany jest Seerr 3.4 lub nowszy.",
     "notInitialized": "Ta instancja Seerr nie ukończyła konfiguracji początkowej",
@@ -2333,7 +2333,7 @@
     "scrobble": "Automatycznie śledź postęp",
     "scrobbleDescription": "Aktualizuj swoją listę po ukończeniu odcinka lub filmu.",
     "disconnectConfirm": "Odłączyć ${service}?",
-    "disconnectConfirmBody": "Plezy przestanie aktualizować ${service}. Połącz ponownie w dowolnym momencie.",
+    "disconnectConfirmBody": "Aroha przestanie aktualizować ${service}. Połącz ponownie w dowolnym momencie.",
     "connectFailed": "Nie udało się połączyć z ${service}. Spróbuj ponownie.",
     "names": {
       "mal": "MyAnimeList",
@@ -2343,10 +2343,10 @@
     },
     "simklReconnect": {
       "title": "Połącz ponownie Simkl",
-      "subtitle": "Simkl wycofuje metodę logowania, z której korzysta to połączenie. Ponowne połączenie otworzy simkl.com, aby zatwierdzić Plezy — Plezy nigdy nie widzi Twojego hasła. Historia oglądania pozostanie w Simkl."
+      "subtitle": "Simkl wycofuje metodę logowania, z której korzysta to połączenie. Ponowne połączenie otworzy simkl.com, aby zatwierdzić Aroha — Aroha nigdy nie widzi Twojego hasła. Historia oglądania pozostanie w Simkl."
     },
     "deviceCode": {
-      "title": "Aktywuj Plezy w ${service}",
+      "title": "Aktywuj Aroha w ${service}",
       "instructions": "Zeskanuj kod QR albo przejdź pod poniższy adres i wprowadź ten kod:",
       "openToActivate": "Otwórz ${service}, aby aktywować",
       "copyCode": "Skopiuj kod aktywacyjny",
@@ -2428,7 +2428,7 @@
     "redirectUnsupportedEnterFinal": "Serwer przekierował do nieobsługiwanego adresu URL. Wprowadź bezpośrednio docelowy adres URL serwera ${product}."
   },
   "deepLinks": {
-    "invalid": "Ten link Plezy jest nieprawidłowy.",
+    "invalid": "Ten link Aroha jest nieprawidłowy.",
     "profileNotFound": "Brak profilu o nazwie „${profile}”.",
     "serverUnavailable": "Nie udało się połączyć z serwerem dla tego linku.",
     "notFound": "Nie znaleziono tego tytułu w Twoich bibliotekach.",

@@ -293,7 +293,7 @@ class ExternalPlayerService(
 
     companion object {
         /** The app's link scheme. */
-        const val SCHEME: String = "plezy"
+        const val SCHEME: String = "aroha"
 
         /** The host of the return links: `plezy://external-player/…`. */
         const val RETURN_HOST: String = "external-player"

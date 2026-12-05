@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Yangilanishlarni tekshirish…",
-    "launchFailed": "Plezy ishga tushmadi.",
+    "launchFailed": "Aroha ishga tushmadi.",
     "startup": {
       "database": "Maʼlumotlar bazasi ochilmoqda…",
       "migration": "Maʼlumotlar bazasi yangilanmoqda…"
     },
-    "localNetworkUsage": "Plezy mahalliy tarmogʻingizdagi media serverlaringizga ulanadi."
+    "localNetworkUsage": "Aroha mahalliy tarmogʻingizdagi media serverlaringizga ulanadi."
   },
   "appIcon": {
     "title": "Ilova belgisi",
@@ -17,8 +17,8 @@
     "locked": "Mavzu va belgilar toʻplamiga kiradi",
     "lockedHint": "Muqobil belgilar Mavzu va belgilar toʻplamiga kiradi.",
     "changeFailed": "Ilova belgisini oʻzgartirib boʻlmadi",
-    "launcherHint": "Yangi belgi Plezy-dan chiqqaningizdan soʻng bosh ekranda paydo boʻladi.",
-    "tvLauncherHint": "Yangi banner Plezy-dan chiqqaningizdan soʻng paydo boʻladi. Android TV televizor qayta ishga tushirilmaguncha eskisini koʻrsatishda davom etishi mumkin.",
+    "launcherHint": "Yangi belgi Aroha-dan chiqqaningizdan soʻng bosh ekranda paydo boʻladi.",
+    "tvLauncherHint": "Yangi banner Aroha-dan chiqqaningizdan soʻng paydo boʻladi. Android TV televizor qayta ishga tushirilmaguncha eskisini koʻrsatishda davom etishi mumkin.",
     "names": {
       "midnight": "Yarim tun",
       "ember": "Choʻgʻ",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "Tasdiq kutilmoqda…",
     "quickConnectCancel": "Bekor qilish",
     "quickConnectExpired": "Tezkor ulanish vaqti tugadi. Qaytadan urinib koʻring.",
-    "localDataRecoveryRequired": "Plezy mahalliy kirish maʼlumotlarini tiklay olmadi. Iltimos, qaytadan kiring."
+    "localDataRecoveryRequired": "Aroha mahalliy kirish maʼlumotlarini tiklay olmadi. Iltimos, qaytadan kiring."
   },
   "common": {
     "cancel": "Bekor qilish",
@@ -165,7 +165,7 @@
     "customTheme": "Shaxsiy mavzu",
     "customThemeDescription": "Har bir rangni oʻzingiz tanlang",
     "appIcons": "Ilova belgilari",
-    "appIconsDescription": "Muqobil Plezy belgisini tanlang",
+    "appIconsDescription": "Muqobil Aroha belgisini tanlang",
     "buy": "${price} evaziga sotib olish",
     "loadingPrice": "Narx yuklanmoqda…",
     "restore": "Xaridlarni tiklash",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Parametrlarni fayldan tiklang",
     "importSettingsConfirm": "Bu joriy sozlamalaringiz ustidan yoziladi. Davom etasizmi?",
     "importSettingsSuccess": "Sozlamalar import qilindi",
-    "importSettingsInvalidFile": "Ushbu fayl toʻgʻri Plezy sozlamalar fayli emas",
+    "importSettingsInvalidFile": "Ushbu fayl toʻgʻri Aroha sozlamalar fayli emas",
     "importSettingsNoUser": "Sozlamalarni import qilishdan oldin tizimga kiring",
     "shortcutsReset": "Tugmalar birlashmasi standart holatga qaytarildi",
     "resetShortcutsConfirm": "Bu oʻzingiz sozlagan tugmalar birlashmalarini standart holatga qaytaradi. Davom etasizmi?",
@@ -444,7 +444,7 @@
     "forceTvMode": "TV rejimini majburlash",
     "forceTvModeDescription": "TV interfeysini majburiy yoqish. Avtomatik aniqlanmaydigan qurilmalar uchun. Qayta ishga tushirish talab qilinadi.",
     "startInFullscreen": "Toʻliq ekranda boshlash",
-    "startInFullscreenDescription": "Plezy-ni ochganda toʻliq ekran rejimida ochish",
+    "startInFullscreenDescription": "Aroha-ni ochganda toʻliq ekran rejimida ochish",
     "exitFullscreenOnPlayerClose": "Pleyer yopilganda toʻliq ekrandan chiqish",
     "exitFullscreenOnPlayerCloseDescription": "Video pleyerni yopganda avtomatik ravishda toʻliq ekrandan chiqish",
     "showPlaybackInfoDescription": "Oqim, video, audio va unumdorlik tafsilotlarini video ustida koʻrsatish",
@@ -739,8 +739,8 @@
       "one": "Xuddi shu faylda yana ${n} qism saqlanadi va u ham oʻchiriladi:",
       "other": "Xuddi shu faylda yana ${n} qism saqlanadi va ular ham oʻchiriladi:"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy qaysi fayllar olib tashlanishini tekshira olmadi, shuning uchun u yuqorida koʻrsatilgan elementdan koʻproq narsani oʻchirishi mumkin. Bekor qilib qaytadan urining yoki baribir oʻchiring.",
-    "deleteScopeUnverifiedNoFileInfo": "Serveringiz ushbu element uchun fayl tafsilotlarini taqdim etmadi, shuning uchun Plezy qaysi fayllar olib tashlanishini tekshira olmaydi. U yuqorida koʻrsatilgan elementdan koʻproq narsani oʻchirishi mumkin.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha qaysi fayllar olib tashlanishini tekshira olmadi, shuning uchun u yuqorida koʻrsatilgan elementdan koʻproq narsani oʻchirishi mumkin. Bekor qilib qaytadan urining yoki baribir oʻchiring.",
+    "deleteScopeUnverifiedNoFileInfo": "Serveringiz ushbu element uchun fayl tafsilotlarini taqdim etmadi, shuning uchun Aroha qaysi fayllar olib tashlanishini tekshira olmaydi. U yuqorida koʻrsatilgan elementdan koʻproq narsani oʻchirishi mumkin.",
     "mediaDeletedSuccessfully": "Media elementi muvaffaqiyatli oʻchirildi",
     "mediaFailedToDelete": "Media elementini oʻchirib boʻlmadi",
     "mediaDeletionDisabledOnServer": "Bu serverda mediani oʻchirish imkoni oʻchirilgan. Serverning Kutubxona sozlamalarida \"Media oʻchirishga ruxsat berish\"ni yoqing.",
@@ -1067,14 +1067,14 @@
     "accessDeniedMany": "${count} ta server ushbu hisobga kirishni rad etdi",
     "signInAgain": "Qaytadan kirish",
     "editMediaBrowserTitle": "${product} ulanishini tahrirlash",
-    "editMediaBrowserIntro": "${serverName} uchun URL-larni qoʻshing yoki olib tashlang. Plezy eng kam kechikishga ega boʻlgan mavjud URL-dan foydalanadi."
+    "editMediaBrowserIntro": "${serverName} uchun URL-larni qoʻshing yoki olib tashlang. Aroha eng kam kechikishga ega boʻlgan mavjud URL-dan foydalanadi."
   },
   "accountPreferences": {
     "sectionTitle": "Hisob sozlamalari",
     "hubSubtitleSingle": "${account} hisobida saqlangan audio, subtitr va kutubxona parametrlari",
     "hubSubtitleMultiple": "${count} ta hisobda saqlangan audio, subtitr va kutubxona parametrlari",
     "pickAccount": "Har bir hisob oʻz sozlamalarini saqlaydi. Tahrirlash uchun birini tanlang.",
-    "storedOnAccount": "Bu parametrlar hisobning oʻzida saqlanadi — unga kirilgan har bir ilova ulardan foydalanadi, jumladan boshqa qurilmalaringizdagi Plezy ham.",
+    "storedOnAccount": "Bu parametrlar hisobning oʻzida saqlanadi — unga kirilgan har bir ilova ulardan foydalanadi, jumladan boshqa qurilmalaringizdagi Aroha ham.",
     "noAccounts": "Sozlanadigan hisoblar yoʻq",
     "noAccountsHint": "Plex-ga kiring yoki Jellyfin yoki Emby serverini ulang — shunda oʻsha hisobda saqlangan sozlamalar shu yerda koʻrinadi.",
     "unavailable": "Bu hisobga ulanib boʻlmadi",
@@ -1356,15 +1356,15 @@
     "uploadLogs": "Jurnallarni yuklash"
   },
   "startup": {
-    "failedTitle": "Plezy ishga tusha olmadi",
+    "failedTitle": "Aroha ishga tusha olmadi",
     "failedBody": "Ishga tushirish paytida nimadir xato ketdi. Quyidagi tafsilotlar aynan nima muvaffaqiyatsiz boʻlganini koʻrsatadi.",
     "phaseLabel": "Qadam",
     "copyDetails": "Tafsilotlarni nusxalash",
     "uploadDetails": "Tafsilotlarni yuklash",
-    "dataUnreadableTitle": "Plezy saqlangan maʼlumotlarini oʻqiy olmaydi",
-    "dataUnreadableBody": "Plezy ushbu qurilmada saqlagan maʼlumotlar shikastlangan yoki Plezy-ning boshqa versiyasiga tegishli, shuning uchun ilova ular bilan ishga tusha olmaydi.",
-    "dataNewerTitle": "Bu maʼlumotlar uchun Plezy-ning yangiroq versiyasi kerak",
-    "dataNewerBody": "Ushbu qurilmadagi maʼlumotlarni Plezy-ning yangiroq versiyasi saqlagan. Ulardan foydalanishni davom ettirish uchun Plezy-ni yangilang yoki boshidan boshlash uchun ilova maʼlumotlarini oʻchiring.",
+    "dataUnreadableTitle": "Aroha saqlangan maʼlumotlarini oʻqiy olmaydi",
+    "dataUnreadableBody": "Aroha ushbu qurilmada saqlagan maʼlumotlar shikastlangan yoki Aroha-ning boshqa versiyasiga tegishli, shuning uchun ilova ular bilan ishga tusha olmaydi.",
+    "dataNewerTitle": "Bu maʼlumotlar uchun Aroha-ning yangiroq versiyasi kerak",
+    "dataNewerBody": "Ushbu qurilmadagi maʼlumotlarni Aroha-ning yangiroq versiyasi saqlagan. Ulardan foydalanishni davom ettirish uchun Aroha-ni yangilang yoki boshidan boshlash uchun ilova maʼlumotlarini oʻchiring.",
     "resetData": "Ilova maʼlumotlarini oʻchirish",
     "resetConfirmTitle": "Ilova maʼlumotlari oʻchirilsinmi?",
     "resetExplanation": "Oʻchirish kirgan serverlaringiz va profillaringizni, sozlamalaringizni hamda yuklamalaringizni fayllari bilan birga olib tashlaydi. Oʻzingiz tanlagan yuklash jildidagi fayllar saqlanib qoladi. Shundan soʻng qaytadan kirasiz.",
@@ -1769,7 +1769,7 @@
     "codeCopied": "Xona kodi nusxalandi",
     "shareInvite": "Taklifni ulashish",
     "inviteCopied": "Taklif nusxalandi. Uni xabarga joylashtiring.",
-    "inviteMessage": "Plezy-dagi \"Birgalikda tomosha qilish\" xonamga qoʻshiling: \"Birgalikda tomosha qilish\" boʻlimini oching, \"Xonaga qoʻshilish\" tugmasini tanlang va ${code} kodini kiriting.",
+    "inviteMessage": "Aroha-dagi \"Birgalikda tomosha qilish\" xonamga qoʻshiling: \"Birgalikda tomosha qilish\" boʻlimini oching, \"Xonaga qoʻshilish\" tugmasini tanlang va ${code} kodini kiriting.",
     "openSessionControls": "Boshqaruv elementlarini ochish",
     "reconnecting": "Qayta ulanmoqda…",
     "reconnectingDescription": "Ulanish uzildi. Xonaga avtomatik ravishda qayta qoʻshilasiz.",
@@ -1795,7 +1795,7 @@
     "chooseAnotherCopy": "Boshqa nusxani tanlash",
     "dontPlay": "Ijro etmaslik",
     "unavailableTitle": "Sizda bu video yoʻq",
-    "unavailableDescription": "Plezy uni kutubxonalaringizdan topa olmadi. Nusxani oʻzingiz tanlang yoki qaytadan qidiring.",
+    "unavailableDescription": "Aroha uni kutubxonalaringizdan topa olmadi. Nusxani oʻzingiz tanlang yoki qaytadan qidiring.",
     "chooseCopy": "Nusxani tanlash",
     "searchAgain": "Qaytadan qidirish",
     "noCandidates": "Kutubxonalaringizda nusxalar topilmadi.",
@@ -1895,7 +1895,7 @@
       "relayFull": "Birgalikda tomosha qilish xizmati hozir band. Keyinroq qaytadan urinib koʻring.",
       "unreachable": "Birgalikda tomosha relesiga ulanib boʻlmadi. Ulanishni tekshiring.",
       "rateLimited": "Urinishlar juda koʻp. Biroz kuting va qaytadan urinib koʻring.",
-      "clientBlocked": "Plezy-ning bu versiyasi reledan foydalana olmaydi. Ilovani yangilang.",
+      "clientBlocked": "Aroha-ning bu versiyasi reledan foydalana olmaydi. Ilovani yangilang.",
       "forbidden": "Buni faqat tashkilotchi qila oladi.",
       "notInRoom": "Siz xonada emassiz.",
       "alreadyInRoom": "Siz allaqachon xonadasiz.",
@@ -1996,14 +1996,14 @@
       "bannerAction": "Batafsil",
       "sheetTitle": "Fondagi yuklamalar bloklangan",
       "sheetTitleDegraded": "Fondagi yuklamalar cheklangan boʻlishi mumkin",
-      "sheetIntro": "Android Plezy-ning fonda ishonchli yuklab olishiga toʻsqinlik qilmoqda.",
-      "sheetIntroDegraded": "Qurilmangiz Plezy fonda qachon yuklay olishini cheklamoqda.",
-      "reasonBackgroundRestricted": "Plezy-ning fondagi faoliyati cheklangan. Batareya yoki fondagi foydalanishni \"Cheklanmagan\" qilib belgilang.",
-      "reasonStandbyRestricted": "Android Plezy-ni cheklangan kutish holatiga oʻtkazdi. Batareya foydalanishini \"Cheklanmagan\" qilib belgilang.",
+      "sheetIntro": "Android Aroha-ning fonda ishonchli yuklab olishiga toʻsqinlik qilmoqda.",
+      "sheetIntroDegraded": "Qurilmangiz Aroha fonda qachon yuklay olishini cheklamoqda.",
+      "reasonBackgroundRestricted": "Aroha-ning fondagi faoliyati cheklangan. Batareya yoki fondagi foydalanishni \"Cheklanmagan\" qilib belgilang.",
+      "reasonStandbyRestricted": "Android Aroha-ni cheklangan kutish holatiga oʻtkazdi. Batareya foydalanishini \"Cheklanmagan\" qilib belgilang.",
       "reasonDownloadChannelBlocked": "Yuklash bildirishnomalari oʻchirilgan, shuning uchun jarayon koʻrsatkichi va boshqaruv elementlari mavjud boʻlmasligi mumkin.",
       "reasonNotificationsDisabled": "Bildirishnomalar oʻchirilgan. Android 13 va undan yangi versiyalarda uzoq davom etadigan fondagi yuklamalar uchun ular talab qilinadi.",
       "reasonDataSaver": "Trafik tejash yoqilgan, bu mobil internetda fondagi yuklamalarni bloklaydi. Wi-Fi orqali yuklamalar ishlashi kerak.",
-      "reasonOemUnknown": "Plezy fonda boʻlganida yuklamalar bir necha marta toʻxtadi. Plezy-ning batareya yoki fondagi foydalanish sozlamalarini tekshiring.",
+      "reasonOemUnknown": "Aroha fonda boʻlganida yuklamalar bir necha marta toʻxtadi. Aroha-ning batareya yoki fondagi foydalanish sozlamalarini tekshiring.",
       "openSettings": "Sozlamalarni ochish",
       "stillNotWorking": "Qurilmaga oid yordam",
       "stillNotWorkingDescription": "Qurilmangiz uchun qadamlarni koʻring yoki muammo davom etsa Sozlamalar › Jurnallarni koʻrish boʻlimidan jurnal yuboring.",
@@ -2058,7 +2058,7 @@
       "title": "Qayerga uzatish",
       "thisDevice": "Shu qurilma",
       "searching": "Qurilmalar qidirilmoqda…",
-      "empty": "Qurilmalar topilmadi. Boshqa qurilmada, shu tarmoqda Plezy-ni oching va uzatishga ruxsat bering.",
+      "empty": "Qurilmalar topilmadi. Boshqa qurilmada, shu tarmoqda Aroha-ni oching va uzatishga ruxsat bering.",
       "playing": "${title} ijro etilmoqda",
       "connecting": "Ulanmoqda…"
     },
@@ -2096,7 +2096,7 @@
     "settings": {
       "group": "Uzatish",
       "allow": "Shu qurilmaga uzatishga ruxsat berish",
-      "allowDescription": "Telefon va kompyuterlaringizdagi Plezy shu yerda ijro etishi mumkin",
+      "allowDescription": "Telefon va kompyuterlaringizdagi Aroha shu yerda ijro etishi mumkin",
       "rememberedDescription": "Soʻramasdan shu yerga uzatadi",
       "removeTitle": "${name} olib tashlansinmi?",
       "removeMessage": "Yana shu yerga uzatish uchun tasdigʻingiz kerak boʻladi.",
@@ -2243,11 +2243,11 @@
     "connected": "Ulandi",
     "connectedAs": "@${username} sifatida ulandi",
     "disconnectConfirm": "Trakt uzilsinmi?",
-    "disconnectConfirmBody": "Plezy Trakt-ga maʼlumot yuborishni toʻxtatadi.",
+    "disconnectConfirmBody": "Aroha Trakt-ga maʼlumot yuborishni toʻxtatadi.",
     "scrobble": "Real vaqt rejimida kuzatish",
     "scrobbleDescription": "Ijro paytida Trakt-ga maʼlumot yuborish.",
     "watchedSync": "Koʻrish holatini sinxronlash",
-    "watchedSyncDescription": "Plezy-da koʻrilgan deb belgilanganda Trakt-da ham koʻrilgan deb belgilansin"
+    "watchedSyncDescription": "Aroha-da koʻrilgan deb belgilanganda Trakt-da ham koʻrilgan deb belgilansin"
   },
   "seerr": {
     "title": "Seerr",
@@ -2262,7 +2262,7 @@
     "noSignInMethods": "Ushbu Seerr qoʻllab-quvvatlanadigan kirish usulini taklif qilmaydi.",
     "instance": "Instansiya",
     "disconnectConfirm": "Seerr uzilsinmi?",
-    "disconnectConfirmBody": "Plezy ushbu Seerr nusxasini unutadi. Istalgan vaqtda qayta ulanishingiz mumkin.",
+    "disconnectConfirmBody": "Aroha ushbu Seerr nusxasini unutadi. Istalgan vaqtda qayta ulanishingiz mumkin.",
     "request": "Soʻrov yuborish",
     "request4k": "4K soʻrov yuborish",
     "seasons": "Mavsumlar",
@@ -2286,7 +2286,7 @@
     "statusProcessing": "Ishlanmoqda",
     "statusBlocklisted": "Bloklangan roʻyxatda",
     "noInstanceAtUrl": "${url} manzilida Seerr nusxasi yoʻq (HTTP ${status})",
-    "behindAuthProxy": "Seerr oʻrniga autentifikatsiya qiluvchi teskari proksi (SSO yoki HTTP auth) javob berdi. Plezy uning orqali kira olmaydi: ushbu ilova uchun Seerrning /api/v1 yoʻli proksini aylanib oʻtishiga ruxsat bering yoki Seerrga toʻgʻridan-toʻgʻri yetadigan manzildan foydalaning.",
+    "behindAuthProxy": "Seerr oʻrniga autentifikatsiya qiluvchi teskari proksi (SSO yoki HTTP auth) javob berdi. Aroha uning orqali kira olmaydi: ushbu ilova uchun Seerrning /api/v1 yoʻli proksini aylanib oʻtishiga ruxsat bering yoki Seerrga toʻgʻridan-toʻgʻri yetadigan manzildan foydalaning.",
     "invalidUrl": "Server manzilini kiriting, masalan: https://seerr.example.com",
     "quickConnectUnsupported": "Bu Seerr nusxasi Tezkor ulanishni qoʻllab-quvvatlamaydi. Buning uchun Seerr 3.4 yoki undan yangi versiya kerak.",
     "notInitialized": "Bu Seerr nusxasining dastlabki sozlamasi yakunlanmagan",
@@ -2309,7 +2309,7 @@
     "scrobble": "Jarayonni avtomatik kuzatish",
     "scrobbleDescription": "Epizod yoki filmni tugatganingizda roʻyxatingizni yangilash.",
     "disconnectConfirm": "${service} uzilsinmi?",
-    "disconnectConfirmBody": "Plezy ${service} yangilashni toʻxtatadi. Istalgan vaqtda qayta ulanishingiz mumkin.",
+    "disconnectConfirmBody": "Aroha ${service} yangilashni toʻxtatadi. Istalgan vaqtda qayta ulanishingiz mumkin.",
     "connectFailed": "${service} ulana olmadi. Qaytadan urinib koʻring.",
     "names": {
       "mal": "MyAnimeList",
@@ -2319,10 +2319,10 @@
     },
     "simklReconnect": {
       "title": "Simkl-ni qayta ulash",
-      "subtitle": "Simkl bu ulanishda ishlatiladigan kirish usulini toʻxtatmoqda. Qayta ulanganda Plezy-ni tasdiqlash uchun simkl.com ochiladi — Plezy parolingizni hech qachon koʻrmaydi. Tomosha tarixingiz Simkl-da saqlanib qoladi."
+      "subtitle": "Simkl bu ulanishda ishlatiladigan kirish usulini toʻxtatmoqda. Qayta ulanganda Aroha-ni tasdiqlash uchun simkl.com ochiladi — Aroha parolingizni hech qachon koʻrmaydi. Tomosha tarixingiz Simkl-da saqlanib qoladi."
     },
     "deviceCode": {
-      "title": "Plezy-ni ${service} xizmatida faollashtiring",
+      "title": "Aroha-ni ${service} xizmatida faollashtiring",
       "instructions": "QR-kodni skanerlang yoki quyidagi manzilga oʻtib, bu kodni kiriting:",
       "openToActivate": "Faollashtirish uchun ${service} xizmatini oching",
       "copyCode": "Faollashtirish kodini nusxalash",
@@ -2404,7 +2404,7 @@
     "redirectUnsupportedEnterFinal": "Server qoʻllab-quvvatlanmaydigan URL-ga yoʻnaltirdi. Yakuniy ${product} URL-ini bevosita kiriting."
   },
   "deepLinks": {
-    "invalid": "Bu Plezy havolasi yaroqsiz.",
+    "invalid": "Bu Aroha havolasi yaroqsiz.",
     "profileNotFound": "\"${profile}\" ga mos profil yoʻq.",
     "serverUnavailable": "Bu havola uchun serverga ulanib boʻlmadi.",
     "notFound": "Bu nom kutubxonalaringizda topilmadi.",

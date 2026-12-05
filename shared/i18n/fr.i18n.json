@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Rechercher des mises à jour…",
-    "launchFailed": "Impossible de démarrer Plezy.",
+    "launchFailed": "Impossible de démarrer Aroha.",
     "startup": {
       "database": "Ouverture de la base de données…",
       "migration": "Mise à jour de la base de données…"
     },
-    "localNetworkUsage": "Plezy se connecte à vos serveurs multimédias sur votre réseau local."
+    "localNetworkUsage": "Aroha se connecte à vos serveurs multimédias sur votre réseau local."
   },
   "appIcon": {
     "title": "Icône de l’application",
@@ -17,8 +17,8 @@
     "locked": "Inclus dans le Pack de thèmes et d’icônes",
     "lockedHint": "Les icônes alternatives sont incluses dans le Pack de thèmes et d’icônes.",
     "changeFailed": "Impossible de changer l’icône de l’application",
-    "launcherHint": "La nouvelle icône apparaîtra sur votre écran d’accueil une fois que vous aurez quitté Plezy.",
-    "tvLauncherHint": "La nouvelle bannière apparaîtra une fois que vous aurez quitté Plezy. Android TV peut continuer à afficher l’ancienne jusqu’au redémarrage du téléviseur.",
+    "launcherHint": "La nouvelle icône apparaîtra sur votre écran d’accueil une fois que vous aurez quitté Aroha.",
+    "tvLauncherHint": "La nouvelle bannière apparaîtra une fois que vous aurez quitté Aroha. Android TV peut continuer à afficher l’ancienne jusqu’au redémarrage du téléviseur.",
     "names": {
       "midnight": "Minuit",
       "ember": "Braise",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "En attente d'approbation…",
     "quickConnectCancel": "Annuler",
     "quickConnectExpired": "Quick Connect a expiré. Réessayez.",
-    "localDataRecoveryRequired": "Plezy n’a pas pu récupérer en toute sécurité les données locales de connexion et de lecture en attente. Veuillez vous reconnecter."
+    "localDataRecoveryRequired": "Aroha n’a pas pu récupérer en toute sécurité les données locales de connexion et de lecture en attente. Veuillez vous reconnecter."
   },
   "common": {
     "cancel": "Annuler",
@@ -165,7 +165,7 @@
     "customTheme": "Thème personnalisé",
     "customThemeDescription": "Choisissez vous-même chaque couleur",
     "appIcons": "Icônes de l’application",
-    "appIconsDescription": "Choisissez une autre icône Plezy",
+    "appIconsDescription": "Choisissez une autre icône Aroha",
     "buy": "Acheter pour ${price}",
     "loadingPrice": "Chargement du prix…",
     "restore": "Restaurer les achats",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Restaurer les préférences depuis un fichier",
     "importSettingsConfirm": "Cela remplacera vos paramètres actuels. Continuer ?",
     "importSettingsSuccess": "Paramètres importés",
-    "importSettingsInvalidFile": "Ce fichier n’est pas une exportation valide des paramètres de Plezy",
+    "importSettingsInvalidFile": "Ce fichier n’est pas une exportation valide des paramètres de Aroha",
     "importSettingsNoUser": "Connectez-vous avant d’importer les paramètres",
     "shortcutsReset": "Raccourcis réinitialisés aux valeurs par défaut",
     "resetShortcutsConfirm": "Cela remplacera vos raccourcis personnalisés par les raccourcis par défaut. Continuer ?",
@@ -444,7 +444,7 @@
     "forceTvMode": "Forcer le mode TV",
     "forceTvModeDescription": "Forcer l’interface TV sur les appareils qui ne sont pas détectés automatiquement. Redémarrage requis.",
     "startInFullscreen": "Démarrer en plein écran",
-    "startInFullscreenDescription": "Ouvrir Plezy en mode plein écran au lancement",
+    "startInFullscreenDescription": "Ouvrir Aroha en mode plein écran au lancement",
     "exitFullscreenOnPlayerClose": "Quitter le plein écran à la fermeture du lecteur",
     "exitFullscreenOnPlayerCloseDescription": "Quitter automatiquement le plein écran lors de la fermeture du lecteur vidéo",
     "showPlaybackInfoDescription": "Afficher les détails du flux, de la vidéo, de l'audio et des performances sur la vidéo",
@@ -739,8 +739,8 @@
       "one": "${n} autre épisode est stocké dans le même fichier et sera également supprimé :",
       "other": "${n} autres épisodes sont stockés dans le même fichier et seront également supprimés :"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy n'a pas pu vérifier quels fichiers seront supprimés ; il risque donc d'en supprimer plus que l'élément nommé ci-dessus. Annulez et réessayez, ou supprimez quand même.",
-    "deleteScopeUnverifiedNoFileInfo": "Votre serveur n'a pas fourni les détails du fichier pour cet élément, Plezy ne peut donc pas vérifier quels fichiers seront supprimés. Il risque d'en supprimer plus que l'élément nommé ci-dessus.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha n'a pas pu vérifier quels fichiers seront supprimés ; il risque donc d'en supprimer plus que l'élément nommé ci-dessus. Annulez et réessayez, ou supprimez quand même.",
+    "deleteScopeUnverifiedNoFileInfo": "Votre serveur n'a pas fourni les détails du fichier pour cet élément, Aroha ne peut donc pas vérifier quels fichiers seront supprimés. Il risque d'en supprimer plus que l'élément nommé ci-dessus.",
     "mediaDeletedSuccessfully": "Élément média supprimé avec succès",
     "mediaFailedToDelete": "Échec de la suppression de l'élément média",
     "mediaDeletionDisabledOnServer": "La suppression de médias est désactivée sur ce serveur. Activez « Autoriser la suppression de médias » dans les paramètres Bibliothèque du serveur.",
@@ -1067,14 +1067,14 @@
     "accessDeniedMany": "${count} serveurs ont refusé l'accès à ce compte",
     "signInAgain": "Se reconnecter",
     "editMediaBrowserTitle": "Modifier la connexion ${product}",
-    "editMediaBrowserIntro": "Ajoutez ou retirez des URL pour ${serverName}. Plezy utilisera l'URL joignable avec la latence la plus faible."
+    "editMediaBrowserIntro": "Ajoutez ou retirez des URL pour ${serverName}. Aroha utilisera l'URL joignable avec la latence la plus faible."
   },
   "accountPreferences": {
     "sectionTitle": "Préférences du compte",
     "hubSubtitleSingle": "Options audio, sous-titres et bibliothèque enregistrées sur ${account}",
     "hubSubtitleMultiple": "Options audio, sous-titres et bibliothèque enregistrées sur ${count} comptes",
     "pickAccount": "Chaque compte enregistre ses propres préférences. Choisissez celui à modifier.",
-    "storedOnAccount": "Ces options sont enregistrées sur le compte lui-même : toutes les applications connectées les utilisent, y compris Plezy sur vos autres appareils.",
+    "storedOnAccount": "Ces options sont enregistrées sur le compte lui-même : toutes les applications connectées les utilisent, y compris Aroha sur vos autres appareils.",
     "noAccounts": "Aucun compte à configurer",
     "noAccountsHint": "Connectez-vous à Plex, ou connectez un serveur Jellyfin ou Emby : les préférences enregistrées sur ce compte apparaîtront ici.",
     "unavailable": "Impossible de joindre ce compte",
@@ -1356,15 +1356,15 @@
     "uploadLogs": "Envoyer les journaux"
   },
   "startup": {
-    "failedTitle": "Plezy n'a pas pu démarrer",
+    "failedTitle": "Aroha n'a pas pu démarrer",
     "failedBody": "Une erreur s'est produite au démarrage. Les détails ci-dessous identifient la cause.",
     "phaseLabel": "Étape",
     "copyDetails": "Copier les détails",
     "uploadDetails": "Téléverser les détails",
-    "dataUnreadableTitle": "Plezy ne peut pas lire ses données enregistrées",
-    "dataUnreadableBody": "Les données que Plezy a enregistrées sur cet appareil sont endommagées ou proviennent d'une autre version de Plezy. L'application ne peut donc pas démarrer avec ces données.",
-    "dataNewerTitle": "Ces données nécessitent un Plezy plus récent",
-    "dataNewerBody": "Une version plus récente de Plezy a enregistré les données sur cet appareil. Mettez Plezy à jour pour continuer à les utiliser, ou réinitialisez les données de l'application pour repartir de zéro.",
+    "dataUnreadableTitle": "Aroha ne peut pas lire ses données enregistrées",
+    "dataUnreadableBody": "Les données que Aroha a enregistrées sur cet appareil sont endommagées ou proviennent d'une autre version de Aroha. L'application ne peut donc pas démarrer avec ces données.",
+    "dataNewerTitle": "Ces données nécessitent un Aroha plus récent",
+    "dataNewerBody": "Une version plus récente de Aroha a enregistré les données sur cet appareil. Mettez Aroha à jour pour continuer à les utiliser, ou réinitialisez les données de l'application pour repartir de zéro.",
     "resetData": "Réinitialiser les données de l'application",
     "resetConfirmTitle": "Réinitialiser les données de l'application ?",
     "resetExplanation": "La réinitialisation supprime vos serveurs et profils connectés, vos paramètres, ainsi que vos téléchargements et leurs fichiers. Les fichiers d'un dossier de téléchargement que vous avez choisi vous-même sont conservés. Vous vous reconnecterez ensuite.",
@@ -1769,7 +1769,7 @@
     "codeCopied": "Code du salon copié",
     "shareInvite": "Partager l’invitation",
     "inviteCopied": "Invitation copiée. Collez-la dans un message.",
-    "inviteMessage": "Rejoignez mon salon Regarder ensemble dans Plezy : ouvrez « Regarder ensemble », choisissez « Rejoindre un salon » et saisissez ${code}.",
+    "inviteMessage": "Rejoignez mon salon Regarder ensemble dans Aroha : ouvrez « Regarder ensemble », choisissez « Rejoindre un salon » et saisissez ${code}.",
     "openSessionControls": "Ouvrir les commandes de la session Regarder ensemble",
     "reconnecting": "Reconnexion…",
     "reconnectingDescription": "La connexion a été interrompue. Vous rejoindrez le salon automatiquement.",
@@ -1795,7 +1795,7 @@
     "chooseAnotherCopy": "Choisir une autre copie",
     "dontPlay": "Ne pas lire",
     "unavailableTitle": "Vous n’avez pas cette vidéo",
-    "unavailableDescription": "Plezy ne l’a pas trouvée dans vos bibliothèques. Choisissez vous-même une copie ou relancez la recherche.",
+    "unavailableDescription": "Aroha ne l’a pas trouvée dans vos bibliothèques. Choisissez vous-même une copie ou relancez la recherche.",
     "chooseCopy": "Choisir une copie",
     "searchAgain": "Relancer la recherche",
     "noCandidates": "Aucune copie trouvée dans vos bibliothèques.",
@@ -1895,7 +1895,7 @@
       "relayFull": "Le service Regarder ensemble est saturé pour le moment. Réessayez plus tard.",
       "unreachable": "Impossible de joindre le relais Regarder ensemble. Vérifiez votre connexion.",
       "rateLimited": "Trop de tentatives. Patientez un instant, puis réessayez.",
-      "clientBlocked": "Cette version de Plezy ne peut pas utiliser le relais. Mettez l’application à jour.",
+      "clientBlocked": "Cette version de Aroha ne peut pas utiliser le relais. Mettez l’application à jour.",
       "forbidden": "Seul l’hôte peut faire cela.",
       "notInRoom": "Vous n’êtes pas dans un salon.",
       "alreadyInRoom": "Vous êtes déjà dans un salon.",
@@ -1996,14 +1996,14 @@
       "bannerAction": "Détails",
       "sheetTitle": "Les téléchargements en arrière-plan sont bloqués",
       "sheetTitleDegraded": "Les téléchargements en arrière-plan peuvent être limités",
-      "sheetIntro": "Android empêche Plezy de télécharger de façon fiable en arrière-plan.",
-      "sheetIntroDegraded": "Votre appareil limite les moments où Plezy peut télécharger en arrière-plan.",
-      "reasonBackgroundRestricted": "L’utilisation de Plezy en arrière-plan est restreinte. Dans les paramètres de batterie ou d’utilisation en arrière-plan, sélectionnez « Sans restriction ».",
-      "reasonStandbyRestricted": "Android a placé Plezy en veille restreinte. Réglez l’utilisation de la batterie sur « Sans restriction ».",
+      "sheetIntro": "Android empêche Aroha de télécharger de façon fiable en arrière-plan.",
+      "sheetIntroDegraded": "Votre appareil limite les moments où Aroha peut télécharger en arrière-plan.",
+      "reasonBackgroundRestricted": "L’utilisation de Aroha en arrière-plan est restreinte. Dans les paramètres de batterie ou d’utilisation en arrière-plan, sélectionnez « Sans restriction ».",
+      "reasonStandbyRestricted": "Android a placé Aroha en veille restreinte. Réglez l’utilisation de la batterie sur « Sans restriction ».",
       "reasonDownloadChannelBlocked": "Les notifications de téléchargement sont désactivées. La progression et les commandes peuvent donc être indisponibles.",
       "reasonNotificationsDisabled": "Les notifications sont désactivées. Sur Android 13 ou version ultérieure, elles sont nécessaires pour les longs téléchargements en arrière-plan.",
       "reasonDataSaver": "L’Économiseur de données est activé et bloque les téléchargements en arrière-plan via les données mobiles. Ils devraient toujours fonctionner en Wi-Fi.",
-      "reasonOemUnknown": "Les téléchargements se sont arrêtés plusieurs fois lorsque Plezy était en arrière-plan. Vérifiez les paramètres de batterie ou d’utilisation en arrière-plan de Plezy.",
+      "reasonOemUnknown": "Les téléchargements se sont arrêtés plusieurs fois lorsque Aroha était en arrière-plan. Vérifiez les paramètres de batterie ou d’utilisation en arrière-plan de Aroha.",
       "openSettings": "Ouvrir les paramètres",
       "stillNotWorking": "Aide spécifique à l’appareil",
       "stillNotWorkingDescription": "Consultez les étapes adaptées à votre appareil ou, si le problème persiste, envoyez un journal depuis Paramètres › Voir les journaux.",
@@ -2058,7 +2058,7 @@
       "title": "Diffuser vers",
       "thisDevice": "Cet appareil",
       "searching": "Recherche d’appareils…",
-      "empty": "Aucun appareil trouvé. Ouvrez Plezy sur l’autre appareil, sur le même réseau, avec la diffusion autorisée.",
+      "empty": "Aucun appareil trouvé. Ouvrez Aroha sur l’autre appareil, sur le même réseau, avec la diffusion autorisée.",
       "playing": "Lecture de ${title}",
       "connecting": "Connexion…"
     },
@@ -2096,7 +2096,7 @@
     "settings": {
       "group": "Diffusion",
       "allow": "Autoriser la diffusion vers cet appareil",
-      "allowDescription": "Plezy sur vos téléphones et ordinateurs peut lire ici",
+      "allowDescription": "Aroha sur vos téléphones et ordinateurs peut lire ici",
       "rememberedDescription": "Diffuse ici sans demander",
       "removeTitle": "Retirer ${name} ?",
       "removeMessage": "Il lui faudra à nouveau votre approbation pour diffuser ici.",
@@ -2243,11 +2243,11 @@
     "connected": "Connecté",
     "connectedAs": "Connecté en tant que @${username}",
     "disconnectConfirm": "Déconnecter le compte Trakt ?",
-    "disconnectConfirmBody": "Plezy cessera d’envoyer des événements à Trakt. Vous pourrez vous reconnecter à tout moment.",
+    "disconnectConfirmBody": "Aroha cessera d’envoyer des événements à Trakt. Vous pourrez vous reconnecter à tout moment.",
     "scrobble": "Scrobbling en temps réel",
     "scrobbleDescription": "Envoyer les événements de lecture, pause et arrêt à Trakt pendant la lecture.",
     "watchedSync": "Synchroniser le statut « vu »",
-    "watchedSyncDescription": "Marquer comme vus sur Trakt les éléments marqués comme tels dans Plezy."
+    "watchedSyncDescription": "Marquer comme vus sur Trakt les éléments marqués comme tels dans Aroha."
   },
   "seerr": {
     "title": "Seerr",
@@ -2259,10 +2259,10 @@
     "signInWithEmby": "Se connecter avec Emby",
     "signInWithLocal": "Utiliser un compte local",
     "email": "E-mail",
-    "noSignInMethods": "Cette instance Seerr ne propose aucune méthode de connexion prise en charge par Plezy.",
+    "noSignInMethods": "Cette instance Seerr ne propose aucune méthode de connexion prise en charge par Aroha.",
     "instance": "Instance",
     "disconnectConfirm": "Déconnecter Seerr ?",
-    "disconnectConfirmBody": "Plezy oubliera cette instance Seerr. Vous pourrez vous reconnecter à tout moment.",
+    "disconnectConfirmBody": "Aroha oubliera cette instance Seerr. Vous pourrez vous reconnecter à tout moment.",
     "request": "Demander",
     "request4k": "Demander en 4K",
     "seasons": "Saisons",
@@ -2286,7 +2286,7 @@
     "statusProcessing": "En cours de traitement",
     "statusBlocklisted": "Sur la liste de blocage",
     "noInstanceAtUrl": "Aucune instance Seerr à l’adresse ${url} (HTTP ${status})",
-    "behindAuthProxy": "Un proxy inverse avec authentification (SSO ou authentification HTTP) a répondu à la place de Seerr. Plezy ne peut pas se connecter à travers lui : laissez le chemin /api/v1 de Seerr contourner le proxy pour cette application, ou utilisez une adresse qui atteint Seerr directement.",
+    "behindAuthProxy": "Un proxy inverse avec authentification (SSO ou authentification HTTP) a répondu à la place de Seerr. Aroha ne peut pas se connecter à travers lui : laissez le chemin /api/v1 de Seerr contourner le proxy pour cette application, ou utilisez une adresse qui atteint Seerr directement.",
     "invalidUrl": "Saisissez une adresse de serveur comme https://seerr.example.com",
     "quickConnectUnsupported": "Cette instance Seerr ne prend pas en charge Quick Connect. Elle nécessite Seerr 3.4 ou version ultérieure.",
     "notInitialized": "La configuration initiale de cette instance Seerr n’est pas terminée",
@@ -2309,7 +2309,7 @@
     "scrobble": "Suivre la progression automatiquement",
     "scrobbleDescription": "Mettre à jour votre liste lorsque vous terminez un épisode ou un film.",
     "disconnectConfirm": "Déconnecter ${service} ?",
-    "disconnectConfirmBody": "Plezy cessera de mettre à jour ${service}. Vous pourrez vous reconnecter à tout moment.",
+    "disconnectConfirmBody": "Aroha cessera de mettre à jour ${service}. Vous pourrez vous reconnecter à tout moment.",
     "connectFailed": "Échec de la connexion à ${service}. Réessayez.",
     "names": {
       "mal": "MyAnimeList",
@@ -2319,10 +2319,10 @@
     },
     "simklReconnect": {
       "title": "Reconnecter Simkl",
-      "subtitle": "Simkl va retirer la méthode de connexion utilisée par cette liaison. La reconnexion ouvre simkl.com pour autoriser Plezy — Plezy n’a jamais accès à votre mot de passe. Votre historique de visionnage reste sur Simkl."
+      "subtitle": "Simkl va retirer la méthode de connexion utilisée par cette liaison. La reconnexion ouvre simkl.com pour autoriser Aroha — Aroha n’a jamais accès à votre mot de passe. Votre historique de visionnage reste sur Simkl."
     },
     "deviceCode": {
-      "title": "Activer Plezy sur ${service}",
+      "title": "Activer Aroha sur ${service}",
       "instructions": "Scannez le code QR ou accédez à l’adresse ci-dessous et saisissez ce code :",
       "openToActivate": "Ouvrir ${service} pour activer",
       "copyCode": "Copier le code d'activation",
@@ -2404,7 +2404,7 @@
     "redirectUnsupportedEnterFinal": "Le serveur a redirigé vers une URL non prise en charge. Saisissez directement l’URL finale du serveur ${product}."
   },
   "deepLinks": {
-    "invalid": "Ce lien Plezy n’est pas valide.",
+    "invalid": "Ce lien Aroha n’est pas valide.",
     "profileNotFound": "Aucun profil ne correspond à « ${profile} ».",
     "serverUnavailable": "Impossible de joindre le serveur pour ce lien.",
     "notFound": "Impossible de trouver ce titre dans vos bibliothèques.",

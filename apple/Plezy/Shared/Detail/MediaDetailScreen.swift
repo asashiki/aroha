@@ -73,6 +73,9 @@ struct MediaDetailScreen: View {
                 model.store.messageShown()
             }
             .leavesWhenGone(state.gone, route: route, app: app)
+            #if os(macOS)
+            .environment(\.arohaDetailRoute, route)
+            #endif
         }
     }
 }

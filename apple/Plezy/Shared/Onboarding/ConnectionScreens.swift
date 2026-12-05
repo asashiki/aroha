@@ -293,6 +293,21 @@ struct AddMediaBrowserScreen: View {
                     }
                 }
             }
+            #if os(macOS)
+            if !state.busy, let (saved, token) = ArohaEmby.server() {
+                Section {
+                    Button {
+                        store.signInWithToken(baseUrl: saved.url, userId: saved.userId, userName: saved.userName ?? "", token: token)
+                    } label: {
+                        Label("使用 Aroha 已保存的登录（\(saved.name ?? saved.url) · \(saved.userName ?? "")）", systemImage: "key.fill")
+                    }
+                    .formRowButtonStyle()
+                    .accessibilityIdentifier("addserver.aroha")
+                } footer: {
+                    Text("不用再输入密码：用本机 Aroha 之前登录时保存的令牌。")
+                }
+            }
+            #endif
             if let error = state.error {
                 Section { ErrorLine(text: error).accessibilityIdentifier("addserver.error") }
             }

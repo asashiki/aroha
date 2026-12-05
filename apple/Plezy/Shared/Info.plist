@@ -113,7 +113,7 @@ when to check.
 #endif
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>plezy</string>
+				<string>aroha</string>
 			</array>
 		</dict>
 	</array>

@@ -60,6 +60,10 @@ struct DetailHeadline: View {
                         RatingsStrip(ratings: hero.ratings, weight: .semibold, alignment: alignment)
                             .foregroundStyle(Palette.onBackground)
                     }
+                    #if os(macOS)
+                    ArohaBangumiLine(state: state, hero: hero)
+                        .foregroundStyle(Palette.onBackground)
+                    #endif
                 }
                 DetailActionRow(actions: state.actions, kind: state.kind, store: store, menu: menu, download: state.download)
                 if state.tracks != nil || state.tracksLoading {

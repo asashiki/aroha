@@ -90,7 +90,7 @@ sealed interface DeepLink {
     }
 
     companion object {
-        const val SCHEME = "plezy"
+        const val SCHEME = "aroha"
         private const val OPEN = "open"
         private const val PLAY = "play"
         private const val LIVE = "live"

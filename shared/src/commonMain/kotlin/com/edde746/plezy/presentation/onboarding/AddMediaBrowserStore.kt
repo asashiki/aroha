@@ -183,6 +183,14 @@ class AddMediaBrowserStore(
         }
     }
 
+    /** Aroha: signs in with the token of an earlier Aroha sign-in ([JellyfinAuthService.connectionFromToken]). */
+    fun signInWithToken(baseUrl: String, userId: String, userName: String, token: String) {
+        if (mutableState.value.busy) return
+        run(errorText = { e -> T.addServer.signInFailed("${localizedErrorReason(e)}（${e::class.simpleName}: ${e.message?.take(160)}）") }) {
+            persist(profiles.jellyfinAuth(dialect).connectionFromToken(baseUrl, userId, userName, token))
+        }
+    }
+
     fun startQuickConnect() {
         if (mutableState.value.busy || endpoint == null) return
         run(errorText = ::quickConnectError) { startQuickConnectNow() }

@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "アップデートを確認…",
-    "launchFailed": "Plezyを起動できませんでした。",
+    "launchFailed": "Arohaを起動できませんでした。",
     "startup": {
       "database": "データベースを開いています…",
       "migration": "データベースを更新しています…"
     },
-    "localNetworkUsage": "Plezyはローカルネットワーク上のメディアサーバーに接続します。"
+    "localNetworkUsage": "Arohaはローカルネットワーク上のメディアサーバーに接続します。"
   },
   "appIcon": {
     "title": "アプリアイコン",
@@ -17,8 +17,8 @@
     "locked": "テーマ＆アイコンパックに含まれます",
     "lockedHint": "別のアイコンはテーマ＆アイコンパックに含まれます。",
     "changeFailed": "アプリアイコンを変更できませんでした",
-    "launcherHint": "Plezyを離れると、ホーム画面に新しいアイコンが表示されます。",
-    "tvLauncherHint": "Plezyを離れると、新しいバナーが表示されます。Android TVでは、テレビを再起動するまで古いバナーが表示され続ける場合があります。",
+    "launcherHint": "Arohaを離れると、ホーム画面に新しいアイコンが表示されます。",
+    "tvLauncherHint": "Arohaを離れると、新しいバナーが表示されます。Android TVでは、テレビを再起動するまで古いバナーが表示され続ける場合があります。",
     "names": {
       "midnight": "ミッドナイト",
       "ember": "残り火",
@@ -165,7 +165,7 @@
     "customTheme": "カスタムテーマ",
     "customThemeDescription": "すべての色を自分で選択",
     "appIcons": "アプリアイコン",
-    "appIconsDescription": "Plezyの別のアイコンを選択",
+    "appIconsDescription": "Arohaの別のアイコンを選択",
     "buy": "${price}で購入",
     "loadingPrice": "価格を読み込み中…",
     "restore": "購入を復元",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "ファイルから設定を復元",
     "importSettingsConfirm": "現在の設定を置き換えます。続行しますか？",
     "importSettingsSuccess": "設定をインポートしました",
-    "importSettingsInvalidFile": "このファイルは有効なPlezyの設定エクスポートではありません",
+    "importSettingsInvalidFile": "このファイルは有効なArohaの設定エクスポートではありません",
     "importSettingsNoUser": "設定をインポートする前にサインインしてください",
     "shortcutsReset": "ショートカットをデフォルトにリセットしました",
     "resetShortcutsConfirm": "カスタムショートカットがデフォルトに置き換えられます。続行しますか？",
@@ -444,7 +444,7 @@
     "forceTvMode": "TVモードを強制",
     "forceTvModeDescription": "TVレイアウトを強制します。自動検出しないデバイス向けです。再起動が必要です。",
     "startInFullscreen": "全画面表示で起動",
-    "startInFullscreenDescription": "起動時にPlezyを全画面モードで開きます",
+    "startInFullscreenDescription": "起動時にArohaを全画面モードで開きます",
     "exitFullscreenOnPlayerClose": "プレイヤーを閉じたときに全画面を終了",
     "exitFullscreenOnPlayerCloseDescription": "ビデオプレイヤーを閉じたときに自動的に全画面モードを終了します",
     "showPlaybackInfoDescription": "ストリーム、映像、音声、パフォーマンスの詳細を映像の上に表示",
@@ -736,8 +736,8 @@
     "deleteSharedFileHeading": {
       "other": "同じファイルに保存されている他の${n}エピソードも削除されます："
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezyは削除対象のファイルを確認できなかったため、上記のアイテム以上に削除される可能性があります。キャンセルして再試行するか、それでも削除してください。",
-    "deleteScopeUnverifiedNoFileInfo": "サーバーがこのアイテムのファイル情報を提供しなかったため、Plezyは削除対象のファイルを確認できません。上記のアイテム以上に削除される可能性があります。",
+    "deleteScopeUnverifiedProbeFailed": "Arohaは削除対象のファイルを確認できなかったため、上記のアイテム以上に削除される可能性があります。キャンセルして再試行するか、それでも削除してください。",
+    "deleteScopeUnverifiedNoFileInfo": "サーバーがこのアイテムのファイル情報を提供しなかったため、Arohaは削除対象のファイルを確認できません。上記のアイテム以上に削除される可能性があります。",
     "mediaDeletedSuccessfully": "メディアアイテムを正常に削除しました",
     "mediaFailedToDelete": "メディアアイテムの削除に失敗しました",
     "mediaDeletionDisabledOnServer": "このサーバーではメディアの削除がオフになっています。サーバーのライブラリ設定で「メディアの削除を許可」をオンにしてください。",
@@ -1063,14 +1063,14 @@
     "accessDeniedMany": "${count} 台のサーバーがこのアカウントへのアクセスを拒否しました",
     "signInAgain": "再度サインイン",
     "editMediaBrowserTitle": "${product}接続を編集",
-    "editMediaBrowserIntro": "${serverName}のURLを追加または削除します。Plezyは到達可能なURLのうち、レイテンシーが最も低いものを使用します。"
+    "editMediaBrowserIntro": "${serverName}のURLを追加または削除します。Arohaは到達可能なURLのうち、レイテンシーが最も低いものを使用します。"
   },
   "accountPreferences": {
     "sectionTitle": "アカウント設定",
     "hubSubtitleSingle": "音声・字幕・ライブラリのオプションは${account}に保存されています",
     "hubSubtitleMultiple": "音声・字幕・ライブラリのオプションは${count}個のアカウントに保存されています",
     "pickAccount": "各アカウントに独自の設定が保存されています。編集するアカウントを選択してください。",
-    "storedOnAccount": "これらのオプションはアカウント自体に保存されるため、サインインしているすべてのアプリ（他のデバイスのPlezyを含む）で使用されます。",
+    "storedOnAccount": "これらのオプションはアカウント自体に保存されるため、サインインしているすべてのアプリ（他のデバイスのArohaを含む）で使用されます。",
     "noAccounts": "設定できるアカウントがありません",
     "noAccountsHint": "Plexにサインインするか、JellyfinまたはEmbyサーバーに接続すると、そのアカウントに保存された設定がここに表示されます。",
     "unavailable": "このアカウントにアクセスできません",
@@ -1351,15 +1351,15 @@
     "uploadLogs": "ログをアップロード"
   },
   "startup": {
-    "failedTitle": "Plezyを起動できませんでした",
+    "failedTitle": "Arohaを起動できませんでした",
     "failedBody": "起動中に問題が発生しました。以下の詳細に失敗の原因が示されています。",
     "phaseLabel": "ステップ",
     "copyDetails": "詳細をコピー",
     "uploadDetails": "詳細をアップロード",
-    "dataUnreadableTitle": "Plezyが保存済みデータを読み取れません",
-    "dataUnreadableBody": "このデバイスにPlezyが保存したデータは破損しているか、別のバージョンのPlezyのものであるため、そのデータではアプリを起動できません。",
-    "dataNewerTitle": "このデータには新しいPlezyが必要です",
-    "dataNewerBody": "このデバイスのデータは、より新しいバージョンのPlezyが保存しました。そのまま使うにはPlezyをアップデートするか、最初からやり直すためにアプリデータをリセットしてください。",
+    "dataUnreadableTitle": "Arohaが保存済みデータを読み取れません",
+    "dataUnreadableBody": "このデバイスにArohaが保存したデータは破損しているか、別のバージョンのArohaのものであるため、そのデータではアプリを起動できません。",
+    "dataNewerTitle": "このデータには新しいArohaが必要です",
+    "dataNewerBody": "このデバイスのデータは、より新しいバージョンのArohaが保存しました。そのまま使うにはArohaをアップデートするか、最初からやり直すためにアプリデータをリセットしてください。",
     "resetData": "アプリデータをリセット",
     "resetConfirmTitle": "アプリデータをリセットしますか？",
     "resetExplanation": "リセットすると、サインインしているサーバーとプロフィール、設定、ダウンロードがファイルごと削除されます。自分で選んだダウンロードフォルダ内のファイルは保持されます。その後は再度サインインする必要があります。",
@@ -1758,7 +1758,7 @@
     "codeCopied": "ルームコードをコピーしました",
     "shareInvite": "招待を共有",
     "inviteCopied": "招待をコピーしました。メッセージに貼り付けてください。",
-    "inviteMessage": "Plezyの「一緒に見る」ルームに参加しませんか？「一緒に見る」を開いて「ルームに参加」を選び、${code}を入力してください。",
+    "inviteMessage": "Arohaの「一緒に見る」ルームに参加しませんか？「一緒に見る」を開いて「ルームに参加」を選び、${code}を入力してください。",
     "openSessionControls": "「一緒に見る」セッションのコントロールを開く",
     "reconnecting": "再接続中…",
     "reconnectingDescription": "接続が切断されました。自動的にルームに再参加します。",
@@ -1784,7 +1784,7 @@
     "chooseAnotherCopy": "別のコピーを選択",
     "dontPlay": "再生しない",
     "unavailableTitle": "この動画がありません",
-    "unavailableDescription": "Plezyはライブラリでこの動画を見つけられませんでした。自分でコピーを選ぶか、もう一度検索してください。",
+    "unavailableDescription": "Arohaはライブラリでこの動画を見つけられませんでした。自分でコピーを選ぶか、もう一度検索してください。",
     "chooseCopy": "コピーを選択",
     "searchAgain": "再検索",
     "noCandidates": "ライブラリにコピーが見つかりません。",
@@ -1883,7 +1883,7 @@
       "relayFull": "「一緒に見る」は現在混み合っています。しばらくしてからもう一度お試しください。",
       "unreachable": "「一緒に見る」のリレーサーバーに接続できませんでした。接続を確認してください。",
       "rateLimited": "試行回数が多すぎます。しばらく待ってからもう一度お試しください。",
-      "clientBlocked": "このバージョンのPlezyではリレーサーバーを使用できません。アプリをアップデートしてください。",
+      "clientBlocked": "このバージョンのArohaではリレーサーバーを使用できません。アプリをアップデートしてください。",
       "forbidden": "その操作はホストのみ可能です。",
       "notInRoom": "ルームに参加していません。",
       "alreadyInRoom": "すでにルームに参加しています。",
@@ -1984,14 +1984,14 @@
       "bannerAction": "詳細",
       "sheetTitle": "バックグラウンドダウンロードはブロックされています",
       "sheetTitleDegraded": "バックグラウンドダウンロードが制限される場合があります",
-      "sheetIntro": "Androidにより、Plezyはバックグラウンドで安定してダウンロードできません。",
-      "sheetIntroDegraded": "端末により、Plezyがバックグラウンドでダウンロードできるタイミングが制限されています。",
-      "reasonBackgroundRestricted": "Plezyのバックグラウンド使用が制限されています。バッテリー使用量またはバックグラウンド使用を「制限なし」に設定してください。",
-      "reasonStandbyRestricted": "Androidにより、Plezyが制限付きのスタンバイ状態に設定されています。バッテリー使用量を「制限なし」に設定してください。",
+      "sheetIntro": "Androidにより、Arohaはバックグラウンドで安定してダウンロードできません。",
+      "sheetIntroDegraded": "端末により、Arohaがバックグラウンドでダウンロードできるタイミングが制限されています。",
+      "reasonBackgroundRestricted": "Arohaのバックグラウンド使用が制限されています。バッテリー使用量またはバックグラウンド使用を「制限なし」に設定してください。",
+      "reasonStandbyRestricted": "Androidにより、Arohaが制限付きのスタンバイ状態に設定されています。バッテリー使用量を「制限なし」に設定してください。",
       "reasonDownloadChannelBlocked": "ダウンロード通知がオフのため、進行状況や操作ボタンを利用できない場合があります。",
       "reasonNotificationsDisabled": "通知がオフです。Android 13以降では、長時間のバックグラウンドダウンロードに通知が必要です。",
       "reasonDataSaver": "データセーバーがオンのため、モバイルデータ通信ではバックグラウンドダウンロードがブロックされます。Wi-Fiでは引き続きダウンロードできるはずです。",
-      "reasonOemUnknown": "Plezyがバックグラウンドで動作中に、ダウンロードが繰り返し停止しました。Plezyのバッテリー使用量またはバックグラウンド使用の設定を確認してください。",
+      "reasonOemUnknown": "Arohaがバックグラウンドで動作中に、ダウンロードが繰り返し停止しました。Arohaのバッテリー使用量またはバックグラウンド使用の設定を確認してください。",
       "openSettings": "設定を開く",
       "stillNotWorking": "端末別のヘルプ",
       "stillNotWorkingDescription": "お使いの端末向けの手順を確認してください。問題が続く場合は、設定 › ログを表示 からログを送信してください。",
@@ -2046,7 +2046,7 @@
       "title": "キャスト先",
       "thisDevice": "このデバイス",
       "searching": "デバイスを検索中…",
-      "empty": "デバイスが見つかりません。同じネットワークで、キャストを許可した状態で、もう一方のデバイスでPlezyを開いてください。",
+      "empty": "デバイスが見つかりません。同じネットワークで、キャストを許可した状態で、もう一方のデバイスでArohaを開いてください。",
       "playing": "${title}を再生中",
       "connecting": "接続中…"
     },
@@ -2084,7 +2084,7 @@
     "settings": {
       "group": "キャスト",
       "allow": "このデバイスへのキャストを許可",
-      "allowDescription": "スマートフォンやパソコンのPlezyからここで再生できます",
+      "allowDescription": "スマートフォンやパソコンのArohaからここで再生できます",
       "rememberedDescription": "承認なしでキャストできます",
       "removeTitle": "${name}を削除しますか？",
       "removeMessage": "次にキャストするには、再度あなたの承認が必要になります。",
@@ -2231,11 +2231,11 @@
     "connected": "接続済み",
     "connectedAs": "@${username}として接続済み",
     "disconnectConfirm": "Traktアカウントとの接続を解除しますか？",
-    "disconnectConfirmBody": "PlezyはTraktへのイベント送信を停止します。いつでも再接続できます。",
+    "disconnectConfirmBody": "ArohaはTraktへのイベント送信を停止します。いつでも再接続できます。",
     "scrobble": "リアルタイムのスクロブル",
     "scrobbleDescription": "再生中に再生・一時停止・停止の各イベントをTraktに送信します。",
     "watchedSync": "視聴済みステータスを同期",
-    "watchedSyncDescription": "Plezyで項目を視聴済みにすると、Traktでも視聴済みにします"
+    "watchedSyncDescription": "Arohaで項目を視聴済みにすると、Traktでも視聴済みにします"
   },
   "seerr": {
     "title": "Seerr",
@@ -2247,10 +2247,10 @@
     "signInWithEmby": "Embyでサインイン",
     "signInWithLocal": "ローカルアカウントを使う",
     "email": "メールアドレス",
-    "noSignInMethods": "この Seerr インスタンスには Plezy が対応しているサインイン方法がありません。",
+    "noSignInMethods": "この Seerr インスタンスには Aroha が対応しているサインイン方法がありません。",
     "instance": "インスタンス",
     "disconnectConfirm": "Seerr の接続を解除しますか？",
-    "disconnectConfirmBody": "Plezy はこの Seerr インスタンスの情報を削除します。いつでも再接続できます。",
+    "disconnectConfirmBody": "Aroha はこの Seerr インスタンスの情報を削除します。いつでも再接続できます。",
     "request": "リクエスト",
     "request4k": "4K でリクエスト",
     "seasons": "シーズン",
@@ -2274,7 +2274,7 @@
     "statusProcessing": "処理中",
     "statusBlocklisted": "ブロックリスト登録済み",
     "noInstanceAtUrl": "${url}にSeerrインスタンスがありません（HTTP ${status}）",
-    "behindAuthProxy": "Seerrではなく、認証が必要なリバースプロキシ（SSOまたはHTTP認証）が応答しました。Plezyはこれを通じてサインインできません。このアプリではSeerrの/api/v1パスをプロキシから除外するか、Seerrに直接到達するアドレスを使用してください。",
+    "behindAuthProxy": "Seerrではなく、認証が必要なリバースプロキシ（SSOまたはHTTP認証）が応答しました。Arohaはこれを通じてサインインできません。このアプリではSeerrの/api/v1パスをプロキシから除外するか、Seerrに直接到達するアドレスを使用してください。",
     "invalidUrl": "https://seerr.example.comのようなサーバーアドレスを入力してください",
     "quickConnectUnsupported": "このSeerrインスタンスはQuick Connectに対応していません。Seerr 3.4以降が必要です。",
     "notInitialized": "このSeerrインスタンスでは初回セットアップが完了していません",
@@ -2297,7 +2297,7 @@
     "scrobble": "進捗を自動で記録",
     "scrobbleDescription": "エピソードや映画を見終えたときにリストを更新します。",
     "disconnectConfirm": "${service} の接続を解除しますか？",
-    "disconnectConfirmBody": "Plezyは${service}の更新を停止します。いつでも再接続できます。",
+    "disconnectConfirmBody": "Arohaは${service}の更新を停止します。いつでも再接続できます。",
     "connectFailed": "${service} に接続できませんでした。もう一度お試しください。",
     "names": {
       "mal": "MyAnimeList",
@@ -2307,10 +2307,10 @@
     },
     "simklReconnect": {
       "title": "Simklに再接続",
-      "subtitle": "Simklはこの接続で使用しているサインイン方法を廃止します。再接続するとsimkl.comが開き、Plezyを承認できます。Plezyがパスワードを知ることはありません。視聴履歴はSimklに残ります。"
+      "subtitle": "Simklはこの接続で使用しているサインイン方法を廃止します。再接続するとsimkl.comが開き、Arohaを承認できます。Arohaがパスワードを知ることはありません。視聴履歴はSimklに残ります。"
     },
     "deviceCode": {
-      "title": "${service} で Plezy を有効化",
+      "title": "${service} で Aroha を有効化",
       "instructions": "QRコードをスキャンするか、以下のアドレスにアクセスしてこのコードを入力してください:",
       "openToActivate": "${service} を開いて有効化",
       "copyCode": "アクティベーションコードをコピー",
@@ -2392,7 +2392,7 @@
     "redirectUnsupportedEnterFinal": "サーバーからサポートされていないURLにリダイレクトされました。最終的な${product}のURLを直接入力してください。"
   },
   "deepLinks": {
-    "invalid": "このPlezyリンクは無効です。",
+    "invalid": "このArohaリンクは無効です。",
     "profileNotFound": "「${profile}」に一致するプロフィールがありません。",
     "serverUnavailable": "このリンクのサーバーに接続できませんでした。",
     "notFound": "ライブラリでこのタイトルが見つかりませんでした。",

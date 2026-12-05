@@ -394,6 +394,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// back at its end. libplacebo renders them on vo_avfoundation; it skips them for Dolby Vision frames, a Core Image
     /// zoom, picture in picture with composited subtitles and while the app is inactive.
     func setShaders(paths: [String]) {
+        #if os(macOS)
+        // Aroha: its quality tier replaces Plezy's shader preset while it is on (`ArohaPlayback.shaderPaths`).
+        let paths = ArohaPlayback.shared.shaderPaths(plezy: paths)
+        #endif
         queue.async { [self] in
             command(["change-list", "glsl-shaders", "clr", ""])
             for path in paths { command(["change-list", "glsl-shaders", "append", path]) }
@@ -715,6 +719,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private func destroy() {
         guard let mpv else { return }
         self.mpv = nil
+        #if os(macOS)
+        ArohaPlayback.shared.detach(engine: self)
+        #endif
         // After this returns no wakeup callback is running or can start (libmpv takes the same lock).
         mpv_set_wakeup_callback(mpv, nil, nil)
         mpv_terminate_destroy(mpv)
@@ -790,6 +797,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         }, target.toOpaque())
         mpv = handle
         wakeupTarget = target
+        #if os(macOS)
+        // Aroha: the quality chain and danmaku read and write through their own client of this handle.
+        ArohaPlayback.shared.attach(engine: self, client: mpv_create_client(handle, "aroha"))
+        #endif
         #if DEBUG && os(macOS)
         debug.handleCreated()
         #endif

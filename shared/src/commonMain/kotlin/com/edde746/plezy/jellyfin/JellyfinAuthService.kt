@@ -3,6 +3,7 @@ package com.edde746.plezy.jellyfin
 import com.edde746.plezy.backend.MediaServerAuthException
 import com.edde746.plezy.backend.MediaServerHttpException
 import com.edde746.plezy.backend.MediaServerTimeouts
+import com.edde746.plezy.backend.MediaServerUrlException
 import com.edde746.plezy.backend.net.MediaServerHttpClient
 import com.edde746.plezy.backend.net.MediaServerResponse
 import com.edde746.plezy.backend.net.throwIfHttpError
@@ -252,6 +253,40 @@ class JellyfinAuthService(
     }
 
     /** One row per user per server: id `{machineId}/{userId}`; a detected dialect beats the one the user picked. */
+    /**
+     * Aroha: a connection from an access token an earlier Aroha build signed in with (its 0600 credentials file), so
+     * the owner's server opens without typing the password again. The token is checked against the server first.
+     */
+    suspend fun connectionFromToken(baseUrl: String, userId: String, userName: String, token: String): JellyfinConnection {
+        val normalized = JellyfinEndpointDiscovery.normalizeBaseUrl(baseUrl)
+        // The owner's server sometimes leaves a request hanging: three tries before giving up.
+        var info: JellyfinServerInfo? = null
+        for (attempt in 1..3) {
+            try {
+                info = probe(normalized)
+                break
+            } catch (e: MediaServerUrlException) {
+                if (attempt == 3) throw e
+            }
+        }
+        checkNotNull(info)
+        val at = now()
+        return JellyfinConnection(
+            id = "${info.machineId}/$userId",
+            baseUrl = normalized,
+            baseUrls = listOf(normalized),
+            serverName = info.serverName,
+            serverMachineId = info.machineId,
+            userId = userId,
+            userName = userName,
+            accessToken = token,
+            deviceId = identity.deviceId,
+            dialect = info.dialect ?: dialect,
+            createdAt = at,
+            lastAuthenticatedAt = at,
+        )
+    }
+
     private fun buildConnection(
         info: JellyfinServerInfo,
         baseUrl: String,

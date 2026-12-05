@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Controleren op updates…",
-    "launchFailed": "Plezy kon niet worden gestart.",
+    "launchFailed": "Aroha kon niet worden gestart.",
     "startup": {
       "database": "Database openen…",
       "migration": "Database bijwerken…"
     },
-    "localNetworkUsage": "Plezy maakt verbinding met je mediaservers op je lokale netwerk."
+    "localNetworkUsage": "Aroha maakt verbinding met je mediaservers op je lokale netwerk."
   },
   "appIcon": {
     "title": "App-icoon",
@@ -17,8 +17,8 @@
     "locked": "Onderdeel van het Thema- en iconenpakket",
     "lockedHint": "Alternatieve iconen zijn onderdeel van het Thema- en iconenpakket.",
     "changeFailed": "Het app-icoon kon niet worden gewijzigd",
-    "launcherHint": "Het nieuwe icoon verschijnt op je beginscherm zodra je Plezy verlaat.",
-    "tvLauncherHint": "De nieuwe banner verschijnt zodra je Plezy verlaat. Android TV kan de oude blijven tonen totdat de tv opnieuw is opgestart.",
+    "launcherHint": "Het nieuwe icoon verschijnt op je beginscherm zodra je Aroha verlaat.",
+    "tvLauncherHint": "De nieuwe banner verschijnt zodra je Aroha verlaat. Android TV kan de oude blijven tonen totdat de tv opnieuw is opgestart.",
     "names": {
       "midnight": "Middernacht",
       "ember": "Sintel",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "Wachten op goedkeuring…",
     "quickConnectCancel": "Annuleren",
     "quickConnectExpired": "Quick Connect is verlopen. Probeer opnieuw.",
-    "localDataRecoveryRequired": "Plezy kon lokale aanmeldings- en openstaande afspeelgegevens niet veilig herstellen. Meld je opnieuw aan."
+    "localDataRecoveryRequired": "Aroha kon lokale aanmeldings- en openstaande afspeelgegevens niet veilig herstellen. Meld je opnieuw aan."
   },
   "common": {
     "cancel": "Annuleren",
@@ -165,7 +165,7 @@
     "customTheme": "Aangepast thema",
     "customThemeDescription": "Kies elke kleur zelf",
     "appIcons": "App-iconen",
-    "appIconsDescription": "Kies een alternatief Plezy-icoon",
+    "appIconsDescription": "Kies een alternatief Aroha-icoon",
     "buy": "Kopen voor ${price}",
     "loadingPrice": "Prijs laden…",
     "restore": "Aankopen herstellen",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Voorkeuren herstellen vanuit een bestand",
     "importSettingsConfirm": "Hiermee worden je huidige instellingen vervangen. Doorgaan?",
     "importSettingsSuccess": "Instellingen geïmporteerd",
-    "importSettingsInvalidFile": "Dit bestand is geen geldige Plezy-export",
+    "importSettingsInvalidFile": "Dit bestand is geen geldige Aroha-export",
     "importSettingsNoUser": "Meld je aan voordat je instellingen importeert",
     "shortcutsReset": "Sneltoetsen gereset naar standaard",
     "resetShortcutsConfirm": "Hiermee worden je aangepaste sneltoetsen vervangen door de standaardinstellingen. Doorgaan?",
@@ -444,7 +444,7 @@
     "forceTvMode": "Tv-modus afdwingen",
     "forceTvModeDescription": "Dwing de tv-indeling af op apparaten zonder automatische detectie. Herstart vereist.",
     "startInFullscreen": "Starten in volledig scherm",
-    "startInFullscreenDescription": "Open Plezy bij het starten in volledig scherm",
+    "startInFullscreenDescription": "Open Aroha bij het starten in volledig scherm",
     "exitFullscreenOnPlayerClose": "Volledig scherm verlaten bij sluiten van speler",
     "exitFullscreenOnPlayerCloseDescription": "Verlaat automatisch de volledigschermmodus wanneer de videospeler wordt gesloten",
     "showPlaybackInfoDescription": "Details over stream, video, audio en prestaties over de video tonen",
@@ -739,8 +739,8 @@
       "one": "${n} andere aflevering staat in hetzelfde bestand en wordt ook verwijderd:",
       "other": "${n} andere afleveringen staan in hetzelfde bestand en worden ook verwijderd:"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy kon niet controleren welke bestanden hiermee worden verwijderd, dus het kan meer verwijderen dan het hierboven genoemde item. Annuleer en probeer het opnieuw, of verwijder toch.",
-    "deleteScopeUnverifiedNoFileInfo": "Je server heeft geen bestandsgegevens voor dit item verstrekt, dus Plezy kan niet controleren welke bestanden hiermee worden verwijderd. Het kan meer verwijderen dan het hierboven genoemde item.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha kon niet controleren welke bestanden hiermee worden verwijderd, dus het kan meer verwijderen dan het hierboven genoemde item. Annuleer en probeer het opnieuw, of verwijder toch.",
+    "deleteScopeUnverifiedNoFileInfo": "Je server heeft geen bestandsgegevens voor dit item verstrekt, dus Aroha kan niet controleren welke bestanden hiermee worden verwijderd. Het kan meer verwijderen dan het hierboven genoemde item.",
     "mediaDeletedSuccessfully": "Media-item succesvol verwijderd",
     "mediaFailedToDelete": "Verwijderen van media-item mislukt",
     "mediaDeletionDisabledOnServer": "Het verwijderen van media is uitgeschakeld op deze server. Schakel \"Media verwijderen toestaan\" in bij de bibliotheekinstellingen van de server.",
@@ -1067,14 +1067,14 @@
     "accessDeniedMany": "${count} servers weigerden toegang voor dit account",
     "signInAgain": "Opnieuw aanmelden",
     "editMediaBrowserTitle": "${product}-verbinding bewerken",
-    "editMediaBrowserIntro": "Voeg URL's toe aan ${serverName} of verwijder ze. Plezy gebruikt de bereikbare URL met de laagste latentie."
+    "editMediaBrowserIntro": "Voeg URL's toe aan ${serverName} of verwijder ze. Aroha gebruikt de bereikbare URL met de laagste latentie."
   },
   "accountPreferences": {
     "sectionTitle": "Accountvoorkeuren",
     "hubSubtitleSingle": "Audio-, ondertitel- en bibliotheekopties opgeslagen op ${account}",
     "hubSubtitleMultiple": "Audio-, ondertitel- en bibliotheekopties opgeslagen op ${count} accounts",
     "pickAccount": "Elk account slaat zijn eigen voorkeuren op. Kies het account dat je wilt bewerken.",
-    "storedOnAccount": "Deze opties worden op het account zelf opgeslagen, zodat elke app die ermee is aangemeld ze gebruikt — ook Plezy op je andere apparaten.",
+    "storedOnAccount": "Deze opties worden op het account zelf opgeslagen, zodat elke app die ermee is aangemeld ze gebruikt — ook Aroha op je andere apparaten.",
     "noAccounts": "Geen accounts om te configureren",
     "noAccountsHint": "Log in bij Plex of verbind een Jellyfin- of Emby-server en de voorkeuren die op dat account zijn opgeslagen, verschijnen hier.",
     "unavailable": "Dit account is niet bereikbaar",
@@ -1356,15 +1356,15 @@
     "uploadLogs": "Logbestanden uploaden"
   },
   "startup": {
-    "failedTitle": "Plezy kon niet starten",
+    "failedTitle": "Aroha kon niet starten",
     "failedBody": "Er is iets misgegaan tijdens het opstarten. De onderstaande details laten zien wat er misging.",
     "phaseLabel": "Stap",
     "copyDetails": "Details kopiëren",
     "uploadDetails": "Details uploaden",
-    "dataUnreadableTitle": "Plezy kan zijn opgeslagen gegevens niet lezen",
-    "dataUnreadableBody": "De gegevens die Plezy op dit apparaat heeft opgeslagen, zijn beschadigd of afkomstig van een andere versie van Plezy. De app kan er daarom niet mee starten.",
-    "dataNewerTitle": "Deze gegevens hebben een nieuwere Plezy nodig",
-    "dataNewerBody": "Een nieuwere versie van Plezy heeft de gegevens op dit apparaat opgeslagen. Werk Plezy bij om ze te blijven gebruiken, of reset de appgegevens om opnieuw te beginnen.",
+    "dataUnreadableTitle": "Aroha kan zijn opgeslagen gegevens niet lezen",
+    "dataUnreadableBody": "De gegevens die Aroha op dit apparaat heeft opgeslagen, zijn beschadigd of afkomstig van een andere versie van Aroha. De app kan er daarom niet mee starten.",
+    "dataNewerTitle": "Deze gegevens hebben een nieuwere Aroha nodig",
+    "dataNewerBody": "Een nieuwere versie van Aroha heeft de gegevens op dit apparaat opgeslagen. Werk Aroha bij om ze te blijven gebruiken, of reset de appgegevens om opnieuw te beginnen.",
     "resetData": "Appgegevens resetten",
     "resetConfirmTitle": "Appgegevens resetten?",
     "resetExplanation": "Bij het resetten worden je aangemelde servers en profielen, je instellingen en je downloads met hun bestanden verwijderd. Bestanden in een downloadmap die je zelf hebt gekozen, blijven behouden. Daarna meld je je opnieuw aan.",
@@ -1769,7 +1769,7 @@
     "codeCopied": "Kamercode gekopieerd",
     "shareInvite": "Uitnodiging delen",
     "inviteCopied": "Uitnodiging gekopieerd. Plak deze in een bericht.",
-    "inviteMessage": "Neem deel aan mijn Samen kijken-kamer in Plezy: open Samen kijken, kies \"Deelnemen aan kamer\" en voer ${code} in.",
+    "inviteMessage": "Neem deel aan mijn Samen kijken-kamer in Aroha: open Samen kijken, kies \"Deelnemen aan kamer\" en voer ${code} in.",
     "openSessionControls": "Bediening voor Samen kijken openen",
     "reconnecting": "Opnieuw verbinden…",
     "reconnectingDescription": "De verbinding is verbroken. Je neemt automatisch weer deel aan de kamer.",
@@ -1795,7 +1795,7 @@
     "chooseAnotherCopy": "Andere kopie kiezen",
     "dontPlay": "Niet afspelen",
     "unavailableTitle": "Je hebt deze video niet",
-    "unavailableDescription": "Plezy kon hem niet vinden in je bibliotheken. Kies zelf een kopie of zoek opnieuw.",
+    "unavailableDescription": "Aroha kon hem niet vinden in je bibliotheken. Kies zelf een kopie of zoek opnieuw.",
     "chooseCopy": "Kopie kiezen",
     "searchAgain": "Opnieuw zoeken",
     "noCandidates": "Geen kopieën gevonden in je bibliotheken.",
@@ -1895,7 +1895,7 @@
       "relayFull": "Samen kijken is momenteel druk. Probeer het later opnieuw.",
       "unreachable": "Kan de relay voor Samen kijken niet bereiken. Controleer je verbinding.",
       "rateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
-      "clientBlocked": "Deze versie van Plezy kan de relay niet gebruiken. Werk de app bij.",
+      "clientBlocked": "Deze versie van Aroha kan de relay niet gebruiken. Werk de app bij.",
       "forbidden": "Alleen de host kan dat doen.",
       "notInRoom": "Je zit niet in een kamer.",
       "alreadyInRoom": "Je zit al in een kamer.",
@@ -1996,14 +1996,14 @@
       "bannerAction": "Details",
       "sheetTitle": "Downloads op de achtergrond zijn geblokkeerd",
       "sheetTitleDegraded": "Downloads op de achtergrond kunnen beperkt zijn",
-      "sheetIntro": "Android verhindert dat Plezy betrouwbaar op de achtergrond downloadt.",
-      "sheetIntroDegraded": "Je apparaat beperkt wanneer Plezy op de achtergrond kan downloaden.",
-      "reasonBackgroundRestricted": "Het achtergrondgebruik van Plezy is beperkt. Stel het batterij- of achtergrondgebruik in op \"Onbeperkt\".",
-      "reasonStandbyRestricted": "Android heeft Plezy in een beperkte stand-bymodus geplaatst. Stel het batterijgebruik in op \"Onbeperkt\".",
+      "sheetIntro": "Android verhindert dat Aroha betrouwbaar op de achtergrond downloadt.",
+      "sheetIntroDegraded": "Je apparaat beperkt wanneer Aroha op de achtergrond kan downloaden.",
+      "reasonBackgroundRestricted": "Het achtergrondgebruik van Aroha is beperkt. Stel het batterij- of achtergrondgebruik in op \"Onbeperkt\".",
+      "reasonStandbyRestricted": "Android heeft Aroha in een beperkte stand-bymodus geplaatst. Stel het batterijgebruik in op \"Onbeperkt\".",
       "reasonDownloadChannelBlocked": "Downloadmeldingen zijn uitgeschakeld, waardoor voortgang en bediening mogelijk niet beschikbaar zijn.",
       "reasonNotificationsDisabled": "Meldingen zijn uitgeschakeld. Op Android 13 of nieuwer zijn ze vereist voor langdurige downloads op de achtergrond.",
       "reasonDataSaver": "Databesparing is ingeschakeld en blokkeert downloads op de achtergrond via mobiele data. Via Wi-Fi zouden downloads nog wel moeten werken.",
-      "reasonOemUnknown": "Downloads zijn herhaaldelijk gestopt terwijl Plezy op de achtergrond draaide. Controleer de instellingen voor het batterij- of achtergrondgebruik van Plezy.",
+      "reasonOemUnknown": "Downloads zijn herhaaldelijk gestopt terwijl Aroha op de achtergrond draaide. Controleer de instellingen voor het batterij- of achtergrondgebruik van Aroha.",
       "openSettings": "Instellingen openen",
       "stillNotWorking": "Apparaatspecifieke hulp",
       "stillNotWorkingDescription": "Bekijk de stappen voor je apparaat of stuur een logbestand vanuit Instellingen › Logbestanden bekijken als het probleem aanhoudt.",
@@ -2058,7 +2058,7 @@
       "title": "Casten naar",
       "thisDevice": "Dit apparaat",
       "searching": "Apparaten zoeken…",
-      "empty": "Geen apparaten gevonden. Open Plezy op het andere apparaat, op hetzelfde netwerk, met casten toegestaan.",
+      "empty": "Geen apparaten gevonden. Open Aroha op het andere apparaat, op hetzelfde netwerk, met casten toegestaan.",
       "playing": "${title} wordt afgespeeld",
       "connecting": "Verbinden…"
     },
@@ -2096,7 +2096,7 @@
     "settings": {
       "group": "Casten",
       "allow": "Casten naar dit apparaat toestaan",
-      "allowDescription": "Plezy op je telefoons en computers kan hier afspelen",
+      "allowDescription": "Aroha op je telefoons en computers kan hier afspelen",
       "rememberedDescription": "Cast hier zonder te vragen",
       "removeTitle": "${name} verwijderen?",
       "removeMessage": "Het heeft je goedkeuring weer nodig om hierheen te casten.",
@@ -2243,11 +2243,11 @@
     "connected": "Verbonden",
     "connectedAs": "Verbonden als @${username}",
     "disconnectConfirm": "Trakt-account loskoppelen?",
-    "disconnectConfirmBody": "Plezy stuurt geen gebeurtenissen meer naar Trakt. Je kunt op elk moment opnieuw verbinding maken.",
+    "disconnectConfirmBody": "Aroha stuurt geen gebeurtenissen meer naar Trakt. Je kunt op elk moment opnieuw verbinding maken.",
     "scrobble": "Realtime scrobblen",
     "scrobbleDescription": "Stuur tijdens het afspelen gebeurtenissen voor afspelen, pauzeren en stoppen naar Trakt.",
     "watchedSync": "Kijkstatus synchroniseren",
-    "watchedSyncDescription": "Markeer items op Trakt als bekeken wanneer je dat in Plezy doet"
+    "watchedSyncDescription": "Markeer items op Trakt als bekeken wanneer je dat in Aroha doet"
   },
   "seerr": {
     "title": "Seerr",
@@ -2259,10 +2259,10 @@
     "signInWithEmby": "Inloggen met Emby",
     "signInWithLocal": "Een lokaal account gebruiken",
     "email": "E-mail",
-    "noSignInMethods": "Deze Seerr-instantie biedt geen inlogmethode die Plezy ondersteunt.",
+    "noSignInMethods": "Deze Seerr-instantie biedt geen inlogmethode die Aroha ondersteunt.",
     "instance": "Instantie",
     "disconnectConfirm": "Seerr loskoppelen?",
-    "disconnectConfirmBody": "Plezy vergeet deze Seerr-instantie. Je kunt altijd opnieuw verbinden.",
+    "disconnectConfirmBody": "Aroha vergeet deze Seerr-instantie. Je kunt altijd opnieuw verbinden.",
     "request": "Aanvragen",
     "request4k": "Aanvragen in 4K",
     "seasons": "Seizoenen",
@@ -2286,7 +2286,7 @@
     "statusProcessing": "Verwerken",
     "statusBlocklisted": "Op de blokkeerlijst",
     "noInstanceAtUrl": "Geen Seerr-instantie op ${url} (HTTP ${status})",
-    "behindAuthProxy": "Een authenticerende reverse proxy (SSO of HTTP-auth) heeft geantwoord in plaats van Seerr. Plezy kan hierdoor niet inloggen: laat het /api/v1-pad van Seerr de proxy omzeilen voor deze app, of gebruik een adres dat Seerr direct bereikt.",
+    "behindAuthProxy": "Een authenticerende reverse proxy (SSO of HTTP-auth) heeft geantwoord in plaats van Seerr. Aroha kan hierdoor niet inloggen: laat het /api/v1-pad van Seerr de proxy omzeilen voor deze app, of gebruik een adres dat Seerr direct bereikt.",
     "invalidUrl": "Voer een serveradres in, zoals https://seerr.example.com",
     "quickConnectUnsupported": "Deze Seerr-instantie ondersteunt Quick Connect niet. Hiervoor is Seerr 3.4 of nieuwer nodig.",
     "notInitialized": "De eerste configuratie van deze Seerr-instantie is niet voltooid",
@@ -2309,7 +2309,7 @@
     "scrobble": "Voortgang automatisch volgen",
     "scrobbleDescription": "Werk je lijst bij wanneer je een aflevering of film afrondt.",
     "disconnectConfirm": "${service} loskoppelen?",
-    "disconnectConfirmBody": "Plezy werkt ${service} niet meer bij. Je kunt op elk moment opnieuw verbinding maken.",
+    "disconnectConfirmBody": "Aroha werkt ${service} niet meer bij. Je kunt op elk moment opnieuw verbinding maken.",
     "connectFailed": "Verbinding maken met ${service} is mislukt. Probeer het opnieuw.",
     "names": {
       "mal": "MyAnimeList",
@@ -2319,10 +2319,10 @@
     },
     "simklReconnect": {
       "title": "Simkl opnieuw verbinden",
-      "subtitle": "Simkl stopt met de aanmeldmethode die deze verbinding gebruikt. Bij opnieuw verbinden wordt simkl.com geopend om Plezy goed te keuren — Plezy ziet je wachtwoord nooit. Je kijkgeschiedenis blijft op Simkl."
+      "subtitle": "Simkl stopt met de aanmeldmethode die deze verbinding gebruikt. Bij opnieuw verbinden wordt simkl.com geopend om Aroha goed te keuren — Aroha ziet je wachtwoord nooit. Je kijkgeschiedenis blijft op Simkl."
     },
     "deviceCode": {
-      "title": "Plezy activeren op ${service}",
+      "title": "Aroha activeren op ${service}",
       "instructions": "Scan de QR-code of ga naar het onderstaande adres en voer deze code in:",
       "openToActivate": "Open ${service} om te activeren",
       "copyCode": "Activeringscode kopiëren",
@@ -2404,7 +2404,7 @@
     "redirectUnsupportedEnterFinal": "De server heeft doorgestuurd naar een niet-ondersteunde URL. Voer de uiteindelijke ${product}-URL rechtstreeks in."
   },
   "deepLinks": {
-    "invalid": "Deze Plezy-link is niet geldig.",
+    "invalid": "Deze Aroha-link is niet geldig.",
     "profileNotFound": "Geen profiel komt overeen met \"${profile}\".",
     "serverUnavailable": "Kon de server voor deze link niet bereiken.",
     "notFound": "Kon deze titel niet vinden in je bibliotheken.",

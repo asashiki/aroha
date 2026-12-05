@@ -236,6 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// (`GamepadInput`).
     func applicationDidFinishLaunching(_ notification: Notification) {
         TitleBarDoubleClick.install()
+        #if os(macOS) && DEBUG
+        ArohaTestHooks.install()
+        #endif
         // Before WindowBack, which then goes between the window and it: Escape comes to WindowBack right after the window.
         ArrowFocus.install()
         WindowBack.install()

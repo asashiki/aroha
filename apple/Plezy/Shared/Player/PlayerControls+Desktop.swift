@@ -136,6 +136,10 @@ private struct ControlBar: View {
                         Spacer(minLength: 8)
                     }
                     PlayerWatchIndicator(state: state, store: store)
+                    #if os(macOS)
+                    ArohaDanmakuButton(store: store)
+                    ArohaQualityButton()
+                    #endif
                     PlayerMenuBar(playback: playback, state: state)
                     PlayerIconButton(
                         systemImage: state.fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",

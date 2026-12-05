@@ -38,6 +38,15 @@ struct ManageLibrariesScreen: View {
                                 id: id
                             ) { model.store.setHidden(globalKey: library.globalKey, hide: !$0) }
                             .contextMenu { menu(model.store, library, index: index, count: libraries.count, id: id) }
+                            #if os(macOS)
+                            // Aroha: a Form's onMove takes no mouse drag on macOS; each row drags its key onto another's place.
+                            .draggable(library.globalKey)
+                            .dropDestination(for: String.self) { keys, _ in
+                                guard let key = keys.first, key != library.globalKey else { return false }
+                                model.store.moveLibrary(globalKey: key, toIndex: Int32(index))
+                                return true
+                            }
+                            #endif
                         }
                         #if !os(tvOS)
                         .onMove { from, to in

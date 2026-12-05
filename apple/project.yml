@@ -53,8 +53,10 @@ packages:
   # MPVKit is mpv-build's Apple distribution: libmpv, FFmpeg and libass as XCFrameworks, and in its resource bundle
   # (MPVKit__MPVKit.bundle, which the apps embed) the licence texts of every component it links.
   MPVKit:
-    url: https://github.com/edde746/mpv-build
-    revision: 101582ab6a0d162e57e8eac29dd00eadf42a18c3 # mpv-build pin
+    # Aroha: mpv-build at the pin below plus the vtinterp filter, its libmpv built locally (../../aroha-mpv-build).
+    # url: https://github.com/edde746/mpv-build
+    # revision: 101582ab6a0d162e57e8eac29dd00eadf42a18c3 # mpv-build pin
+    path: ../../aroha-mpv-build
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke
@@ -76,10 +78,10 @@ targetTemplates:
     type: application
     settings:
       base:
-        PRODUCT_NAME: Plezy
+        PRODUCT_NAME: Aroha
         PRODUCT_MODULE_NAME: Plezy
         # One bundle ID for all three apps' releases; the Mac's Debug build has its own (Plezy-macOS below).
-        PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy
+        PRODUCT_BUNDLE_IDENTIFIER: win.aroha.player
         INFOPLIST_FILE: Plezy/Shared/Info.plist
         # The one Info.plist goes through the C preprocessor, in traditional mode, where two slashes start no comment
         # (Sparkle's feed URL), and without the warning for each apostrophe in its comment, which C would read as an
@@ -87,7 +89,7 @@ targetTemplates:
         # PLEZY_TVOS, PLEZY_MACOS).
         INFOPLIST_PREPROCESS: YES
         INFOPLIST_OTHER_PREPROCESSOR_FLAGS: -traditional -Wno-invalid-pp-token
-        INFOPLIST_KEY_CFBundleDisplayName: Plezy
+        INFOPLIST_KEY_CFBundleDisplayName: Aroha
         # The local network prompt's purpose (iPhone, iPad; the Mac from macOS 15): reaching a media server at home. This English text is the key's base value; the prompt shows i18n's app.localNetworkUsage in
         # the app's language, from the InfoPlist.strings the Kotlin phase below copies in.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Plezy connects to your media servers on your local network.
@@ -319,7 +321,7 @@ targets:
         # data on the same Mac. Debug builds (the UI tests') get their own ID and data; iPhone, iPad and Apple TV apps
         # keep theirs in their own containers on each device.
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy.dev
+          PRODUCT_BUNDLE_IDENTIFIER: win.aroha.player.dev
     scheme:
       testTargets: [Plezy-macOS-UITests]
 

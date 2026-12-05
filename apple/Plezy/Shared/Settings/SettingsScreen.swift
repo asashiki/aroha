@@ -368,8 +368,11 @@ private struct AboutHeader: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Text(verbatim: "Plezy")
+            Text(verbatim: "Aroha")
                 .font(.largeTitle.bold())
+            Text(verbatim: "基于 Plezy（edde746/plezy）· GPL-3.0")
+                .font(.footnote)
+                .mutedForeground()
             ForEach(Array(header.split(separator: "\n").enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.subheadline)

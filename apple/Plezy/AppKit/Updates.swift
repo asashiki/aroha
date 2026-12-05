@@ -27,7 +27,7 @@ final class AppUpdater {
         #if DEBUG
         started = false
         #else
-        started = updater == .native
+        started = false // Aroha: never Plezy's update feed
         #endif
         controller = SPUStandardUpdaterController(startingUpdater: started, updaterDelegate: nil, userDriverDelegate: nil)
         log.notice("updater \(String(describing: self.updater), privacy: .public) for \(bundle, privacy: .public); Sparkle \(self.started ? "started" : "not started", privacy: .public)")

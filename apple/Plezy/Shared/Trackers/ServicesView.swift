@@ -45,6 +45,9 @@ struct ServicesView: View {
                         }
                     }
                     SeerrServiceRowView(app: app)
+                    #if os(macOS)
+                    ArohaBangumiServiceRow(app: app)
+                    #endif
                 } header: {
                     Text(state.subtitle).textCase(nil)
                 }

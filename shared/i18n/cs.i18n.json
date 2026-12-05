@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Zkontrolovat aktualizace…",
-    "launchFailed": "Plezy se nepodařilo spustit.",
+    "launchFailed": "Aroha se nepodařilo spustit.",
     "startup": {
       "database": "Otevírání databáze…",
       "migration": "Aktualizace databáze…"
     },
-    "localNetworkUsage": "Plezy se připojuje k vašim mediálním serverům v místní síti."
+    "localNetworkUsage": "Aroha se připojuje k vašim mediálním serverům v místní síti."
   },
   "appIcon": {
     "title": "Ikona aplikace",
@@ -17,8 +17,8 @@
     "locked": "Součást Balíčku motivů a ikon",
     "lockedHint": "Alternativní ikony jsou součástí Balíčku motivů a ikon.",
     "changeFailed": "Ikonu aplikace se nepodařilo změnit",
-    "launcherHint": "Nová ikona se na domovské obrazovce objeví po opuštění Plezy.",
-    "tvLauncherHint": "Nový banner se objeví po opuštění Plezy. Android TV může starý banner zobrazovat, dokud se televizor nerestartuje.",
+    "launcherHint": "Nová ikona se na domovské obrazovce objeví po opuštění Aroha.",
+    "tvLauncherHint": "Nový banner se objeví po opuštění Aroha. Android TV může starý banner zobrazovat, dokud se televizor nerestartuje.",
     "names": {
       "midnight": "Půlnoc",
       "ember": "Žhavé uhlíky",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "Čekání na schválení…",
     "quickConnectCancel": "Zrušit",
     "quickConnectExpired": "Platnost Quick Connect vypršela. Zkuste to znovu.",
-    "localDataRecoveryRequired": "Plezy se nepodařilo bezpečně obnovit místní přihlašovací údaje a čekající data o přehrávání. Přihlaste se prosím znovu."
+    "localDataRecoveryRequired": "Aroha se nepodařilo bezpečně obnovit místní přihlašovací údaje a čekající data o přehrávání. Přihlaste se prosím znovu."
   },
   "common": {
     "cancel": "Zrušit",
@@ -165,7 +165,7 @@
     "customTheme": "Vlastní motiv",
     "customThemeDescription": "Vyberte si každou barvu sami",
     "appIcons": "Ikony aplikace",
-    "appIconsDescription": "Vyberte si alternativní ikonu Plezy",
+    "appIconsDescription": "Vyberte si alternativní ikonu Aroha",
     "buy": "Koupit za ${price}",
     "loadingPrice": "Načítání ceny…",
     "restore": "Obnovit nákupy",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Obnoví předvolby ze souboru",
     "importSettingsConfirm": "Tím nahradíte své aktuální nastavení. Pokračovat?",
     "importSettingsSuccess": "Nastavení bylo importováno",
-    "importSettingsInvalidFile": "Tento soubor není platný export nastavení Plezy",
+    "importSettingsInvalidFile": "Tento soubor není platný export nastavení Aroha",
     "importSettingsNoUser": "Před importem nastavení se přihlaste",
     "shortcutsReset": "Zkratky byly obnoveny na výchozí",
     "resetShortcutsConfirm": "Tím nahradíte své vlastní zkratky výchozími. Pokračovat?",
@@ -444,7 +444,7 @@
     "forceTvMode": "Vynutit režim TV",
     "forceTvModeDescription": "Vynutí rozvržení pro TV. Pro zařízení, která se nerozpoznají automaticky. Vyžaduje restart.",
     "startInFullscreen": "Spouštět na celou obrazovku",
-    "startInFullscreenDescription": "Otevře Plezy po spuštění na celou obrazovku",
+    "startInFullscreenDescription": "Otevře Aroha po spuštění na celou obrazovku",
     "exitFullscreenOnPlayerClose": "Po zavření přehrávače ukončit celou obrazovku",
     "exitFullscreenOnPlayerCloseDescription": "Po zavření přehrávače videa automaticky ukončí režim celé obrazovky",
     "showPlaybackInfoDescription": "Zobrazí podrobnosti o streamu, videu, zvuku a výkonu přes video",
@@ -745,8 +745,8 @@
       "many": "Dalších ${n} epizod je uloženo ve stejném souboru a bude také smazáno:",
       "other": "Dalších ${n} epizod je uloženo ve stejném souboru a bude také smazáno:"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy nemohlo zkontrolovat, které soubory se tím odstraní, takže může smazat víc než výše uvedenou položku. Zrušte akci a zkuste to znovu, nebo přesto smažte.",
-    "deleteScopeUnverifiedNoFileInfo": "Server k této položce neposkytl informace o souborech, takže Plezy nemůže zkontrolovat, které soubory se tím odstraní. Může smazat víc než výše uvedenou položku.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha nemohlo zkontrolovat, které soubory se tím odstraní, takže může smazat víc než výše uvedenou položku. Zrušte akci a zkuste to znovu, nebo přesto smažte.",
+    "deleteScopeUnverifiedNoFileInfo": "Server k této položce neposkytl informace o souborech, takže Aroha nemůže zkontrolovat, které soubory se tím odstraní. Může smazat víc než výše uvedenou položku.",
     "mediaDeletedSuccessfully": "Mediální položka byla smazána",
     "mediaFailedToDelete": "Mediální položku se nepodařilo smazat",
     "mediaDeletionDisabledOnServer": "Mazání médií je na tomto serveru vypnuto. Zapněte „Povolit mazání médií“ v nastavení Knihovny serveru.",
@@ -1075,14 +1075,14 @@
     "accessDeniedMany": "Servery, které odepřely přístup pro tento účet: ${count}",
     "signInAgain": "Přihlásit se znovu",
     "editMediaBrowserTitle": "Upravit připojení ${product}",
-    "editMediaBrowserIntro": "Přidejte nebo odeberte adresy URL serveru ${serverName}. Plezy použije dostupnou adresu s nejnižší latencí."
+    "editMediaBrowserIntro": "Přidejte nebo odeberte adresy URL serveru ${serverName}. Aroha použije dostupnou adresu s nejnižší latencí."
   },
   "accountPreferences": {
     "sectionTitle": "Předvolby účtu",
     "hubSubtitleSingle": "Možnosti zvuku, titulků a knihovny uložené v účtu ${account}",
     "hubSubtitleMultiple": "Možnosti zvuku, titulků a knihovny uložené v účtech: ${count}",
     "pickAccount": "Každý účet ukládá vlastní předvolby. Vyberte ten, který chcete upravit.",
-    "storedOnAccount": "Tyto možnosti jsou uloženy přímo v účtu, takže je používá každá aplikace přihlášená k tomuto účtu — včetně Plezy na vašich ostatních zařízeních.",
+    "storedOnAccount": "Tyto možnosti jsou uloženy přímo v účtu, takže je používá každá aplikace přihlášená k tomuto účtu — včetně Aroha na vašich ostatních zařízeních.",
     "noAccounts": "Žádné účty k nastavení",
     "noAccountsHint": "Přihlaste se k Plexu nebo připojte server Jellyfin či Emby a předvolby uložené v tomto účtu se zobrazí zde.",
     "unavailable": "Tento účet je nedostupný",
@@ -1366,15 +1366,15 @@
     "uploadLogs": "Nahrát protokoly"
   },
   "startup": {
-    "failedTitle": "Plezy se nepodařilo spustit",
+    "failedTitle": "Aroha se nepodařilo spustit",
     "failedBody": "Při spouštění se něco pokazilo. Podrobnosti níže ukazují, co selhalo.",
     "phaseLabel": "Krok",
     "copyDetails": "Kopírovat podrobnosti",
     "uploadDetails": "Nahrát podrobnosti",
-    "dataUnreadableTitle": "Plezy nemůže přečíst svá uložená data",
-    "dataUnreadableBody": "Data, která Plezy uložilo v tomto zařízení, jsou poškozená nebo pocházejí z jiné verze Plezy, takže s nimi aplikaci nelze spustit.",
-    "dataNewerTitle": "Tato data vyžadují novější Plezy",
-    "dataNewerBody": "Data v tomto zařízení uložila novější verze Plezy. Chcete-li je dál používat, aktualizujte Plezy, nebo data aplikace resetujte a začněte znovu.",
+    "dataUnreadableTitle": "Aroha nemůže přečíst svá uložená data",
+    "dataUnreadableBody": "Data, která Aroha uložilo v tomto zařízení, jsou poškozená nebo pocházejí z jiné verze Aroha, takže s nimi aplikaci nelze spustit.",
+    "dataNewerTitle": "Tato data vyžadují novější Aroha",
+    "dataNewerBody": "Data v tomto zařízení uložila novější verze Aroha. Chcete-li je dál používat, aktualizujte Aroha, nebo data aplikace resetujte a začněte znovu.",
     "resetData": "Resetovat data aplikace",
     "resetConfirmTitle": "Resetovat data aplikace?",
     "resetExplanation": "Reset odstraní vaše přihlášené servery a profily, nastavení a stažený obsah včetně souborů. Soubory ve složce stahování, kterou jste zvolili sami, zůstanou zachovány. Poté se budete muset znovu přihlásit.",
@@ -1791,7 +1791,7 @@
     "codeCopied": "Kód místnosti byl zkopírován",
     "shareInvite": "Sdílet pozvánku",
     "inviteCopied": "Pozvánka byla zkopírována. Vložte ji do zprávy.",
-    "inviteMessage": "Připojte se k mé místnosti Společného sledování v Plezy: otevřete Společné sledování, zvolte Připojit se k místnosti a zadejte ${code}.",
+    "inviteMessage": "Připojte se k mé místnosti Společného sledování v Aroha: otevřete Společné sledování, zvolte Připojit se k místnosti a zadejte ${code}.",
     "openSessionControls": "Otevřít ovládání relace Společného sledování",
     "reconnecting": "Opětovné připojování…",
     "reconnectingDescription": "Připojení bylo přerušeno. K místnosti se znovu připojíte automaticky.",
@@ -1817,7 +1817,7 @@
     "chooseAnotherCopy": "Vybrat jinou kopii",
     "dontPlay": "Nepřehrávat",
     "unavailableTitle": "Toto video nemáte",
-    "unavailableDescription": "Plezy je ve vašich knihovnách nenašlo. Vyberte kopii sami nebo hledejte znovu.",
+    "unavailableDescription": "Aroha je ve vašich knihovnách nenašlo. Vyberte kopii sami nebo hledejte znovu.",
     "chooseCopy": "Vybrat kopii",
     "searchAgain": "Hledat znovu",
     "noCandidates": "Ve vašich knihovnách nebyly nalezeny žádné kopie.",
@@ -1919,7 +1919,7 @@
       "relayFull": "Společné sledování je teď vytížené. Zkuste to později.",
       "unreachable": "Relay Společného sledování se nepodařilo kontaktovat. Zkontrolujte připojení.",
       "rateLimited": "Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu.",
-      "clientBlocked": "Tato verze Plezy nemůže relay používat. Aktualizujte aplikaci.",
+      "clientBlocked": "Tato verze Aroha nemůže relay používat. Aktualizujte aplikaci.",
       "forbidden": "To může udělat pouze hostitel.",
       "notInRoom": "Nejste v žádné místnosti.",
       "alreadyInRoom": "V místnosti již jste.",
@@ -2020,14 +2020,14 @@
       "bannerAction": "Podrobnosti",
       "sheetTitle": "Stahování na pozadí je blokováno",
       "sheetTitleDegraded": "Stahování na pozadí může být omezeno",
-      "sheetIntro": "Android brání Plezy ve spolehlivém stahování na pozadí.",
-      "sheetIntroDegraded": "Vaše zařízení omezuje, kdy může Plezy stahovat na pozadí.",
-      "reasonBackgroundRestricted": "Využití Plezy na pozadí je omezeno. Nastavte jeho využití baterie nebo pozadí na „Bez omezení“.",
-      "reasonStandbyRestricted": "Android přepnul Plezy do omezeného pohotovostního stavu. Nastavte jeho využití baterie na „Bez omezení“.",
+      "sheetIntro": "Android brání Aroha ve spolehlivém stahování na pozadí.",
+      "sheetIntroDegraded": "Vaše zařízení omezuje, kdy může Aroha stahovat na pozadí.",
+      "reasonBackgroundRestricted": "Využití Aroha na pozadí je omezeno. Nastavte jeho využití baterie nebo pozadí na „Bez omezení“.",
+      "reasonStandbyRestricted": "Android přepnul Aroha do omezeného pohotovostního stavu. Nastavte jeho využití baterie na „Bez omezení“.",
       "reasonDownloadChannelBlocked": "Oznámení o stahování jsou vypnutá, takže průběh a ovládací prvky nemusí být dostupné.",
       "reasonNotificationsDisabled": "Oznámení jsou vypnutá. V Androidu 13 nebo novějším jsou pro dlouhá stahování na pozadí nutná.",
       "reasonDataSaver": "Spořič dat je zapnutý, což blokuje stahování na pozadí přes mobilní data. Přes Wi-Fi by stahování mělo stále fungovat.",
-      "reasonOemUnknown": "Stahování se opakovaně zastavilo, když bylo Plezy na pozadí. Zkontrolujte nastavení baterie nebo využití pozadí pro Plezy.",
+      "reasonOemUnknown": "Stahování se opakovaně zastavilo, když bylo Aroha na pozadí. Zkontrolujte nastavení baterie nebo využití pozadí pro Aroha.",
       "openSettings": "Otevřít nastavení",
       "stillNotWorking": "Nápověda pro vaše zařízení",
       "stillNotWorkingDescription": "Postupy pro vaše zařízení najdete zde. Pokud potíže přetrvávají, odešlete protokol z Nastavení › Zobrazit protokoly.",
@@ -2082,7 +2082,7 @@
       "title": "Odeslat na",
       "thisDevice": "Toto zařízení",
       "searching": "Hledání zařízení…",
-      "empty": "Nebyla nalezena žádná zařízení. Otevřete Plezy na druhém zařízení ve stejné síti a s povoleným odesíláním.",
+      "empty": "Nebyla nalezena žádná zařízení. Otevřete Aroha na druhém zařízení ve stejné síti a s povoleným odesíláním.",
       "playing": "Přehrává se ${title}",
       "connecting": "Připojování…"
     },
@@ -2120,7 +2120,7 @@
     "settings": {
       "group": "Odesílání",
       "allow": "Povolit odesílání na toto zařízení",
-      "allowDescription": "Plezy na vašich telefonech a počítačích zde může přehrávat",
+      "allowDescription": "Aroha na vašich telefonech a počítačích zde může přehrávat",
       "rememberedDescription": "Odesílá sem bez dotazu",
       "removeTitle": "Odebrat ${name}?",
       "removeMessage": "Aby sem bylo možné znovu odesílat, bude potřeba váš souhlas.",
@@ -2267,11 +2267,11 @@
     "connected": "Připojeno",
     "connectedAs": "Připojeno jako @${username}",
     "disconnectConfirm": "Odpojit účet Trakt?",
-    "disconnectConfirmBody": "Plezy přestane odesílat události do Traktu. Kdykoli se můžete znovu připojit.",
+    "disconnectConfirmBody": "Aroha přestane odesílat události do Traktu. Kdykoli se můžete znovu připojit.",
     "scrobble": "Scrobblování v reálném čase",
     "scrobbleDescription": "Během přehrávání odesílá do Traktu události přehrání, pozastavení a zastavení.",
     "watchedSync": "Synchronizovat stav zhlédnutí",
-    "watchedSyncDescription": "Položky označené v Plezy se označí jako zhlédnuté i v Traktu"
+    "watchedSyncDescription": "Položky označené v Aroha se označí jako zhlédnuté i v Traktu"
   },
   "seerr": {
     "title": "Seerr",
@@ -2283,10 +2283,10 @@
     "signInWithEmby": "Přihlásit se přes Emby",
     "signInWithLocal": "Použít místní účet",
     "email": "E-mail",
-    "noSignInMethods": "Tato instance Seerr nenabízí žádný způsob přihlášení, který Plezy podporuje.",
+    "noSignInMethods": "Tato instance Seerr nenabízí žádný způsob přihlášení, který Aroha podporuje.",
     "instance": "Instance",
     "disconnectConfirm": "Odpojit Seerr?",
-    "disconnectConfirmBody": "Plezy zapomene tuto instanci Seerr. Kdykoli se můžete znovu připojit.",
+    "disconnectConfirmBody": "Aroha zapomene tuto instanci Seerr. Kdykoli se můžete znovu připojit.",
     "request": "Požádat",
     "request4k": "Požádat ve 4K",
     "seasons": "Sezóny",
@@ -2310,7 +2310,7 @@
     "statusProcessing": "Zpracovává se",
     "statusBlocklisted": "Na seznamu zablokovaných",
     "noInstanceAtUrl": "Na adrese ${url} není žádná instance Seerr (HTTP ${status})",
-    "behindAuthProxy": "Místo Seerr odpověděl ověřující reverzní proxy (SSO nebo HTTP auth). Plezy se přes něj přihlásit nemůže: nechte cestu /api/v1 Seerr pro tuto aplikaci obejít proxy, nebo použijte adresu, která Seerr zpřístupňuje přímo.",
+    "behindAuthProxy": "Místo Seerr odpověděl ověřující reverzní proxy (SSO nebo HTTP auth). Aroha se přes něj přihlásit nemůže: nechte cestu /api/v1 Seerr pro tuto aplikaci obejít proxy, nebo použijte adresu, která Seerr zpřístupňuje přímo.",
     "invalidUrl": "Zadejte adresu serveru ve tvaru https://seerr.example.com",
     "quickConnectUnsupported": "Tato instance Seerr nepodporuje Quick Connect. Vyžaduje Seerr 3.4 nebo novější.",
     "notInitialized": "Tato instance Seerr nedokončila úvodní nastavení",
@@ -2333,7 +2333,7 @@
     "scrobble": "Sledovat průběh automaticky",
     "scrobbleDescription": "Po dokončení epizody nebo filmu aktualizuje váš seznam.",
     "disconnectConfirm": "Odpojit službu ${service}?",
-    "disconnectConfirmBody": "Plezy přestane aktualizovat službu ${service}. Kdykoli se můžete znovu připojit.",
+    "disconnectConfirmBody": "Aroha přestane aktualizovat službu ${service}. Kdykoli se můžete znovu připojit.",
     "connectFailed": "K službě ${service} se nepodařilo připojit. Zkuste to znovu.",
     "names": {
       "mal": "MyAnimeList",
@@ -2343,10 +2343,10 @@
     },
     "simklReconnect": {
       "title": "Znovu připojit Simkl",
-      "subtitle": "Simkl ruší způsob přihlášení, který toto připojení používá. Opětovné připojení otevře simkl.com ke schválení Plezy — Plezy nikdy nevidí vaše heslo. Vaše historie sledování na Simklu zůstane zachována."
+      "subtitle": "Simkl ruší způsob přihlášení, který toto připojení používá. Opětovné připojení otevře simkl.com ke schválení Aroha — Aroha nikdy nevidí vaše heslo. Vaše historie sledování na Simklu zůstane zachována."
     },
     "deviceCode": {
-      "title": "Aktivovat Plezy ve službě ${service}",
+      "title": "Aktivovat Aroha ve službě ${service}",
       "instructions": "Naskenujte QR kód, nebo přejděte na níže uvedenou adresu a zadejte tento kód:",
       "openToActivate": "Otevřít ${service} a aktivovat",
       "copyCode": "Kopírovat aktivační kód",
@@ -2428,7 +2428,7 @@
     "redirectUnsupportedEnterFinal": "Server přesměroval na nepodporovanou adresu. Zadejte přímo konečnou adresu ${product}."
   },
   "deepLinks": {
-    "invalid": "Tento odkaz na Plezy není platný.",
+    "invalid": "Tento odkaz na Aroha není platný.",
     "profileNotFound": "Žádný profil neodpovídá „${profile}“.",
     "serverUnavailable": "Server pro tento odkaz se nepodařilo kontaktovat.",
     "notFound": "Tento titul se ve vašich knihovnách nepodařilo najít.",

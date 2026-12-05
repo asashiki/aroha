@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "检查更新…",
-    "launchFailed": "Plezy 无法启动。",
+    "launchFailed": "Aroha 无法启动。",
     "startup": {
       "database": "正在打开数据库…",
       "migration": "正在更新数据库…"
     },
-    "localNetworkUsage": "Plezy 会连接到您局域网上的媒体服务器。"
+    "localNetworkUsage": "Aroha 会连接到您局域网上的媒体服务器。"
   },
   "appIcon": {
     "title": "应用图标",
@@ -17,8 +17,8 @@
     "locked": "包含在主题与图标包中",
     "lockedHint": "备用图标包含在主题与图标包中。",
     "changeFailed": "无法更改应用图标",
-    "launcherHint": "离开 Plezy 后，新图标将显示在主屏幕上。",
-    "tvLauncherHint": "离开 Plezy 后将显示新横幅。在电视重启之前，Android TV 可能仍会显示旧横幅。",
+    "launcherHint": "离开 Aroha 后，新图标将显示在主屏幕上。",
+    "tvLauncherHint": "离开 Aroha 后将显示新横幅。在电视重启之前，Android TV 可能仍会显示旧横幅。",
     "names": {
       "midnight": "午夜",
       "ember": "余烬",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "等待批准…",
     "quickConnectCancel": "取消",
     "quickConnectExpired": "Quick Connect 已过期。请重试。",
-    "localDataRecoveryRequired": "Plezy 无法安全恢复本地登录状态和待处理的播放数据。请重新登录。"
+    "localDataRecoveryRequired": "Aroha 无法安全恢复本地登录状态和待处理的播放数据。请重新登录。"
   },
   "common": {
     "cancel": "取消",
@@ -165,7 +165,7 @@
     "customTheme": "自定义主题",
     "customThemeDescription": "自行挑选每种颜色",
     "appIcons": "应用图标",
-    "appIconsDescription": "选择备用 Plezy 图标",
+    "appIconsDescription": "选择备用 Aroha 图标",
     "buy": "以 ${price} 购买",
     "loadingPrice": "正在加载价格…",
     "restore": "恢复购买",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "从文件恢复偏好设置",
     "importSettingsConfirm": "这将替换您当前的设置。继续吗？",
     "importSettingsSuccess": "设置已导入",
-    "importSettingsInvalidFile": "此文件不是有效的 Plezy 设置导出",
+    "importSettingsInvalidFile": "此文件不是有效的 Aroha 设置导出",
     "importSettingsNoUser": "导入设置前请先登录",
     "shortcutsReset": "快捷键已重置为默认值",
     "resetShortcutsConfirm": "这将用默认快捷键替换你的自定义快捷键。继续吗？",
@@ -382,7 +382,7 @@
     "discordRichPresence": "Discord 动态状态",
     "discordRichPresenceDescription": "在 Discord 上显示您正在观看的内容",
     "services": "服务",
-    "servicesDescription": "连接 Trakt、MyAnimeList、Seerr 等",
+    "servicesDescription": "连接 Bangumi、Trakt、MyAnimeList、Seerr 等",
     "manageLibrariesDescription": "重新排序和隐藏媒体库",
     "autoPip": "自动画中画",
     "autoPipDescription": "播放期间离开时进入画中画模式",
@@ -444,7 +444,7 @@
     "forceTvMode": "强制 TV 模式",
     "forceTvModeDescription": "强制 TV 布局。适用于无法自动检测的设备。需要重启。",
     "startInFullscreen": "以全屏模式启动",
-    "startInFullscreenDescription": "启动时以全屏模式打开 Plezy",
+    "startInFullscreenDescription": "启动时以全屏模式打开 Aroha",
     "exitFullscreenOnPlayerClose": "关闭播放器时退出全屏",
     "exitFullscreenOnPlayerCloseDescription": "关闭视频播放器时自动退出全屏模式",
     "showPlaybackInfoDescription": "在视频上显示流、视频、音频和性能详情",
@@ -736,8 +736,8 @@
     "deleteSharedFileHeading": {
       "other": "另外 ${n} 集存储在同一个文件中，也会一并删除："
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy 无法确认此操作会删除哪些文件，因此删除范围可能超出上面提到的项目。请取消后重试，或仍然删除。",
-    "deleteScopeUnverifiedNoFileInfo": "你的服务器没有提供此项目的文件详情，因此 Plezy 无法确认此操作会删除哪些文件。删除范围可能超出上面提到的项目。",
+    "deleteScopeUnverifiedProbeFailed": "Aroha 无法确认此操作会删除哪些文件，因此删除范围可能超出上面提到的项目。请取消后重试，或仍然删除。",
+    "deleteScopeUnverifiedNoFileInfo": "你的服务器没有提供此项目的文件详情，因此 Aroha 无法确认此操作会删除哪些文件。删除范围可能超出上面提到的项目。",
     "mediaDeletedSuccessfully": "媒体项已成功删除",
     "mediaFailedToDelete": "删除媒体项失败",
     "mediaDeletionDisabledOnServer": "此服务器已关闭媒体删除功能。请在服务器的媒体库设置中开启“允许删除媒体”。",
@@ -1063,14 +1063,14 @@
     "accessDeniedMany": "${count} 台服务器拒绝此账户访问",
     "signInAgain": "重新登录",
     "editMediaBrowserTitle": "编辑 ${product} 连接",
-    "editMediaBrowserIntro": "为 ${serverName} 添加或移除 URL。Plezy 会使用延迟最低且可访问的 URL。"
+    "editMediaBrowserIntro": "为 ${serverName} 添加或移除 URL。Aroha 会使用延迟最低且可访问的 URL。"
   },
   "accountPreferences": {
     "sectionTitle": "账户偏好",
     "hubSubtitleSingle": "音频、字幕和媒体库选项已保存在 ${account} 上",
     "hubSubtitleMultiple": "音频、字幕和媒体库选项已保存在 ${count} 个账户上",
     "pickAccount": "每个账户都保存自己的偏好设置。选择要编辑的账户。",
-    "storedOnAccount": "这些选项保存在账户本身，因此所有登录该账户的应用都会使用它们——包括你其他设备上的 Plezy。",
+    "storedOnAccount": "这些选项保存在账户本身，因此所有登录该账户的应用都会使用它们——包括你其他设备上的 Aroha。",
     "noAccounts": "没有可配置的账户",
     "noAccountsHint": "登录 Plex，或连接 Jellyfin 或 Emby 服务器，该账户上保存的偏好设置就会显示在这里。",
     "unavailable": "无法访问此账户",
@@ -1351,15 +1351,15 @@
     "uploadLogs": "上传日志"
   },
   "startup": {
-    "failedTitle": "Plezy 无法启动",
+    "failedTitle": "Aroha 无法启动",
     "failedBody": "启动过程中出现问题。以下详情指出了失败的原因。",
     "phaseLabel": "步骤",
     "copyDetails": "复制详情",
     "uploadDetails": "上传详情",
-    "dataUnreadableTitle": "Plezy 无法读取其保存的数据",
-    "dataUnreadableBody": "Plezy 保存在此设备上的数据已损坏，或来自其他版本的 Plezy，因此应用无法使用这些数据启动。",
-    "dataNewerTitle": "这些数据需要更新版本的 Plezy",
-    "dataNewerBody": "此设备上的数据由更新版本的 Plezy 保存。请更新 Plezy 以继续使用这些数据，或重置应用数据以重新开始。",
+    "dataUnreadableTitle": "Aroha 无法读取其保存的数据",
+    "dataUnreadableBody": "Aroha 保存在此设备上的数据已损坏，或来自其他版本的 Aroha，因此应用无法使用这些数据启动。",
+    "dataNewerTitle": "这些数据需要更新版本的 Aroha",
+    "dataNewerBody": "此设备上的数据由更新版本的 Aroha 保存。请更新 Aroha 以继续使用这些数据，或重置应用数据以重新开始。",
     "resetData": "重置应用数据",
     "resetConfirmTitle": "要重置应用数据吗？",
     "resetExplanation": "重置将删除你登录的服务器和用户资料、你的设置，以及你的下载内容及其文件。你自行选择的下载文件夹中的文件会保留。之后你需要重新登录。",
@@ -1758,7 +1758,7 @@
     "codeCopied": "房间代码已复制",
     "shareInvite": "分享邀请",
     "inviteCopied": "邀请已复制。请将其粘贴到消息中。",
-    "inviteMessage": "加入我在 Plezy 中的“一起看”房间：打开“一起看”，选择“加入房间”，然后输入 ${code}。",
+    "inviteMessage": "加入我在 Aroha 中的“一起看”房间：打开“一起看”，选择“加入房间”，然后输入 ${code}。",
     "openSessionControls": "打开“一起看”会话控制",
     "reconnecting": "正在重新连接…",
     "reconnectingDescription": "连接已中断。你将自动重新加入房间。",
@@ -1784,7 +1784,7 @@
     "chooseAnotherCopy": "选择其他副本",
     "dontPlay": "不播放",
     "unavailableTitle": "你没有此视频",
-    "unavailableDescription": "Plezy 在你的媒体库中找不到它。请自行选择副本或重新搜索。",
+    "unavailableDescription": "Aroha 在你的媒体库中找不到它。请自行选择副本或重新搜索。",
     "chooseCopy": "选择副本",
     "searchAgain": "重新搜索",
     "noCandidates": "在你的媒体库中未找到副本。",
@@ -1883,7 +1883,7 @@
       "relayFull": "“一起看”当前繁忙。请稍后再试。",
       "unreachable": "无法连接到“一起看”中继服务器。请检查网络连接。",
       "rateLimited": "尝试次数过多。请稍等片刻后重试。",
-      "clientBlocked": "此版本的 Plezy 无法使用该中继服务器。请更新应用。",
+      "clientBlocked": "此版本的 Aroha 无法使用该中继服务器。请更新应用。",
       "forbidden": "只有主持人可以执行此操作。",
       "notInRoom": "你不在房间中。",
       "alreadyInRoom": "你已在房间中。",
@@ -1984,14 +1984,14 @@
       "bannerAction": "详情",
       "sheetTitle": "后台下载已被阻止",
       "sheetTitleDegraded": "后台下载可能受限",
-      "sheetIntro": "Android 正在阻止 Plezy 在后台稳定下载。",
-      "sheetIntroDegraded": "你的设备限制了 Plezy 在后台下载的时机。",
-      "reasonBackgroundRestricted": "Plezy 的后台使用受到限制。请将其电池用量或后台使用设置为“不受限制”。",
-      "reasonStandbyRestricted": "Android 已将 Plezy 置于受限待机状态。请将其电池用量设为“不受限制”。",
+      "sheetIntro": "Android 正在阻止 Aroha 在后台稳定下载。",
+      "sheetIntroDegraded": "你的设备限制了 Aroha 在后台下载的时机。",
+      "reasonBackgroundRestricted": "Aroha 的后台使用受到限制。请将其电池用量或后台使用设置为“不受限制”。",
+      "reasonStandbyRestricted": "Android 已将 Aroha 置于受限待机状态。请将其电池用量设为“不受限制”。",
       "reasonDownloadChannelBlocked": "下载通知已关闭，因此可能无法查看进度或进行控制。",
       "reasonNotificationsDisabled": "通知已关闭。在 Android 13 或更高版本中，长时间后台下载需要开启通知。",
       "reasonDataSaver": "流量节省程序已开启，会阻止使用移动数据进行后台下载。使用 Wi-Fi 时下载应仍可进行。",
-      "reasonOemUnknown": "Plezy 在后台时，下载曾多次停止。请检查 Plezy 的电池用量或后台使用设置。",
+      "reasonOemUnknown": "Aroha 在后台时，下载曾多次停止。请检查 Aroha 的电池用量或后台使用设置。",
       "openSettings": "打开设置",
       "stillNotWorking": "设备专属帮助",
       "stillNotWorkingDescription": "查看适用于你设备的操作步骤；如果问题仍然存在，请通过设置 › 查看日志发送日志。",
@@ -2046,7 +2046,7 @@
       "title": "投屏到",
       "thisDevice": "此设备",
       "searching": "正在查找设备…",
-      "empty": "未找到设备。请在其他设备上打开 Plezy，确保其处于同一网络，并允许投屏。",
+      "empty": "未找到设备。请在其他设备上打开 Aroha，确保其处于同一网络，并允许投屏。",
       "playing": "正在播放 ${title}",
       "connecting": "正在连接…"
     },
@@ -2084,7 +2084,7 @@
     "settings": {
       "group": "投屏",
       "allow": "允许向此设备投屏",
-      "allowDescription": "你的手机和电脑上的 Plezy 可在此处播放",
+      "allowDescription": "你的手机和电脑上的 Aroha 可在此处播放",
       "rememberedDescription": "无需询问即可向此处投屏",
       "removeTitle": "移除 ${name}？",
       "removeMessage": "它将需要你的批准才能再次向此处投屏。",
@@ -2231,11 +2231,11 @@
     "connected": "已连接",
     "connectedAs": "已以 @${username} 身份连接",
     "disconnectConfirm": "断开 Trakt 账户？",
-    "disconnectConfirmBody": "Plezy 将停止向 Trakt 发送事件。你可随时重新连接。",
+    "disconnectConfirmBody": "Aroha 将停止向 Trakt 发送事件。你可随时重新连接。",
     "scrobble": "实时同步播放状态",
     "scrobbleDescription": "播放期间将播放、暂停和停止事件发送到 Trakt。",
     "watchedSync": "同步已观看状态",
-    "watchedSyncDescription": "在 Plezy 中将内容标记为已观看时，也在 Trakt 上标记"
+    "watchedSyncDescription": "在 Aroha 中将内容标记为已观看时，也在 Trakt 上标记"
   },
   "seerr": {
     "title": "Seerr",
@@ -2247,10 +2247,10 @@
     "signInWithEmby": "使用 Emby 登录",
     "signInWithLocal": "使用本地账户",
     "email": "邮箱",
-    "noSignInMethods": "此 Seerr 实例未提供 Plezy 支持的登录方式。",
+    "noSignInMethods": "此 Seerr 实例未提供 Aroha 支持的登录方式。",
     "instance": "实例",
     "disconnectConfirm": "断开 Seerr 连接？",
-    "disconnectConfirmBody": "Plezy 将忘记此 Seerr 实例。可随时重新连接。",
+    "disconnectConfirmBody": "Aroha 将忘记此 Seerr 实例。可随时重新连接。",
     "request": "请求",
     "request4k": "请求 4K",
     "seasons": "季",
@@ -2274,7 +2274,7 @@
     "statusProcessing": "处理中",
     "statusBlocklisted": "已加入屏蔽列表",
     "noInstanceAtUrl": "${url} 上没有 Seerr 实例（HTTP ${status}）",
-    "behindAuthProxy": "响应来自需要身份验证的反向代理（SSO 或 HTTP 认证），而非 Seerr。Plezy 无法通过它登录：请让 Seerr 的 /api/v1 路径为此应用绕过代理，或使用可直接访问 Seerr 的地址。",
+    "behindAuthProxy": "响应来自需要身份验证的反向代理（SSO 或 HTTP 认证），而非 Seerr。Aroha 无法通过它登录：请让 Seerr 的 /api/v1 路径为此应用绕过代理，或使用可直接访问 Seerr 的地址。",
     "invalidUrl": "输入服务器地址，例如 https://seerr.example.com",
     "quickConnectUnsupported": "此 Seerr 实例不支持 Quick Connect。需要 Seerr 3.4 或更高版本。",
     "notInitialized": "此 Seerr 实例尚未完成首次运行设置",
@@ -2297,7 +2297,7 @@
     "scrobble": "自动记录进度",
     "scrobbleDescription": "观看完一集或一部电影后更新你的列表。",
     "disconnectConfirm": "断开 ${service} 连接？",
-    "disconnectConfirmBody": "Plezy 将停止更新 ${service}。可随时重新连接。",
+    "disconnectConfirmBody": "Aroha 将停止更新 ${service}。可随时重新连接。",
     "connectFailed": "无法连接到 ${service}。请重试。",
     "names": {
       "mal": "MyAnimeList",
@@ -2307,10 +2307,10 @@
     },
     "simklReconnect": {
       "title": "重新连接 Simkl",
-      "subtitle": "Simkl 即将停用此连接所使用的登录方式。重新连接将打开 simkl.com 以授权 Plezy — Plezy 永远不会看到你的密码。你的观看记录仍保留在 Simkl 上。"
+      "subtitle": "Simkl 即将停用此连接所使用的登录方式。重新连接将打开 simkl.com 以授权 Aroha — Aroha 永远不会看到你的密码。你的观看记录仍保留在 Simkl 上。"
     },
     "deviceCode": {
-      "title": "在 ${service} 上激活 Plezy",
+      "title": "在 ${service} 上激活 Aroha",
       "instructions": "扫描二维码，或访问下方地址并输入此代码：",
       "openToActivate": "打开 ${service} 以激活",
       "copyCode": "复制激活代码",
@@ -2364,7 +2364,7 @@
     "addConnectionTitleScoped": "添加到 ${name}",
     "signInWithPlexCard": "使用 Plex 登录",
     "signInWithPlexCardSubtitle": "授权此设备。共享服务器会被添加。",
-    "signInWithPlexCardSubtitleScoped": "授权一个 Plex 账户。Plex Home 用户将成为 Plezy 用户资料。",
+    "signInWithPlexCardSubtitleScoped": "授权一个 Plex 账户。Plex Home 用户将成为 Aroha 用户资料。",
     "connectToMediaBrowserCard": "连接到 ${product}",
     "connectToMediaBrowserCardSubtitle": "输入你的服务器 URL、用户名和密码。",
     "borrowFromAnotherProfile": "使用其他用户资料的连接",
@@ -2392,7 +2392,7 @@
     "redirectUnsupportedEnterFinal": "服务器重定向到了不受支持的 URL。请直接输入最终的 ${product} URL。"
   },
   "deepLinks": {
-    "invalid": "此 Plezy 链接无效。",
+    "invalid": "此 Aroha 链接无效。",
     "profileNotFound": "没有与“${profile}”匹配的用户资料。",
     "serverUnavailable": "无法连接到此链接的服务器。",
     "notFound": "在你的媒体库中找不到此标题。",

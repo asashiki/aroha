@@ -46,6 +46,8 @@ final class ThemeState {
         #if os(macOS)
         // The window's title bar and toolbar, its sheets, alerts and panels, the menus: the theme's appearance.
         NSApp?.appearance = colorScheme.map { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) } ?? nil
+        // Aroha: the windows inherit it (SwiftUI's preferredColorScheme going back to nil left a palette's in place).
+        for window in NSApp?.windows ?? [] { window.appearance = nil }
         #else
         styleWindows()
         #endif
@@ -360,8 +362,8 @@ private struct ThemeModifier: ViewModifier {
             .tint(Palette.primary)
             .onAppear { ThemeState.shared.styleWindows() }
         #else
+        // Aroha: the appearance is NSApp's (`ThemeState.apply`), which System (nil) returns to the system's.
         content
-            .preferredColorScheme(ThemeState.shared.colorScheme)
             .tint(Palette.primary)
         #endif
     }

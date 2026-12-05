@@ -1,14 +1,14 @@
 {
   "app": {
-    "title": "Plezy",
-    "name": "Plezy",
+    "title": "Aroha",
+    "name": "Aroha",
     "checkForUpdates": "Yenilənmələri yoxla…",
-    "launchFailed": "Plezy başlaya bilmədi.",
+    "launchFailed": "Aroha başlaya bilmədi.",
     "startup": {
       "database": "Verilənlər bazası açılır…",
       "migration": "Verilənlər bazası yenilənir…"
     },
-    "localNetworkUsage": "Plezy yerli şəbəkənizdəki media serverlərinə qoşulur."
+    "localNetworkUsage": "Aroha yerli şəbəkənizdəki media serverlərinə qoşulur."
   },
   "appIcon": {
     "title": "Tətbiq ikonu",
@@ -17,8 +17,8 @@
     "locked": "Mövzu və ikon paketinə daxildir",
     "lockedHint": "Alternativ ikonlar Mövzu və ikon paketinə daxildir.",
     "changeFailed": "Tətbiq ikonu dəyişdirilə bilmədi",
-    "launcherHint": "Plezy-dən çıxdıqdan sonra yeni ikon ana ekranınızda görünəcək.",
-    "tvLauncherHint": "Plezy-dən çıxdıqdan sonra yeni banner görünəcək. Android TV televizor yenidən başladılana qədər köhnəsini göstərə bilər.",
+    "launcherHint": "Aroha-dən çıxdıqdan sonra yeni ikon ana ekranınızda görünəcək.",
+    "tvLauncherHint": "Aroha-dən çıxdıqdan sonra yeni banner görünəcək. Android TV televizor yenidən başladılana qədər köhnəsini göstərə bilər.",
     "names": {
       "midnight": "Gecəyarısı",
       "ember": "Köz",
@@ -61,7 +61,7 @@
     "quickConnectWaiting": "Təsdiq gözlənilir…",
     "quickConnectCancel": "Ləğv et",
     "quickConnectExpired": "Sürətli Qoşulmanın vaxtı bitdi. Təzədən cəhd edin.",
-    "localDataRecoveryRequired": "Plezy yerli daxil olma və gözləyən oxutma məlumatlarını təhlükəsiz bərpa edə bilmədi. Lütfən təzədən daxil olun."
+    "localDataRecoveryRequired": "Aroha yerli daxil olma və gözləyən oxutma məlumatlarını təhlükəsiz bərpa edə bilmədi. Lütfən təzədən daxil olun."
   },
   "common": {
     "cancel": "Ləğv et",
@@ -165,7 +165,7 @@
     "customTheme": "Xüsusi mövzu",
     "customThemeDescription": "Bütün rəngləri özünüz seçin",
     "appIcons": "Tətbiq ikonları",
-    "appIconsDescription": "Alternativ Plezy ikonu seçin",
+    "appIconsDescription": "Alternativ Aroha ikonu seçin",
     "buy": "${price} qiymətinə al",
     "loadingPrice": "Qiymət yüklənir…",
     "restore": "Alışları bərpa et",
@@ -317,7 +317,7 @@
     "importSettingsDescription": "Seçimləri fayldan bərpa edin",
     "importSettingsConfirm": "Bu cari tənzimləmələrinizin üzərinə yazacaq. Davam edilsin?",
     "importSettingsSuccess": "Tənzimləmələr idxal edildi",
-    "importSettingsInvalidFile": "Bu fayl düzgün Plezy tənzimləmələr faylı deyil",
+    "importSettingsInvalidFile": "Bu fayl düzgün Aroha tənzimləmələr faylı deyil",
     "importSettingsNoUser": "Tənzimləmələri idxal etməzdən əvvəl daxil olun",
     "shortcutsReset": "Qısayollar defolt vəziyyətə sıfırlandı",
     "resetShortcutsConfirm": "Bu, xüsusi qısayollarınızı defolt qısayollarla əvəz edəcək. Davam edilsin?",
@@ -444,7 +444,7 @@
     "forceTvMode": "TV rejimini məcburi et",
     "forceTvModeDescription": "TV interfeysini məcburi et. Avtomatik təyin etməyən cihazlar üçündür. Yenidən başlatma tələb olunur.",
     "startInFullscreen": "Tam ekranda başlat",
-    "startInFullscreenDescription": "Plezy-ni açılışda tam ekran rejimində aç",
+    "startInFullscreenDescription": "Aroha-ni açılışda tam ekran rejimində aç",
     "exitFullscreenOnPlayerClose": "Oynadıcı bağlandıqda tam ekrandan çıx",
     "exitFullscreenOnPlayerCloseDescription": "Video oynadıcını bağlayarkən avtomatik tam ekrandan çıx",
     "showPlaybackInfoDescription": "Yayım, video, səs və məhsuldarlıq təfərrüatlarını videonun üzərində göstər",
@@ -739,8 +739,8 @@
       "one": "Eyni faylda saxlanılan ${n} başqa seriya da silinəcək:",
       "other": "Eyni faylda saxlanılan ${n} başqa seriya da silinəcək:"
     },
-    "deleteScopeUnverifiedProbeFailed": "Plezy bunun hansı faylları siləcəyini yoxlaya bilmədi, ona görə də yuxarıda adı çəkilən elementdən daha çoxunu silə bilər. Ləğv edib təzədən cəhd edin və ya yenə də silin.",
-    "deleteScopeUnverifiedNoFileInfo": "Serveriniz bu element üçün fayl təfərrüatlarını təqdim etmədi, ona görə Plezy bunun hansı faylları siləcəyini yoxlaya bilmir. Yuxarıda adı çəkilən elementdən daha çoxunu silə bilər.",
+    "deleteScopeUnverifiedProbeFailed": "Aroha bunun hansı faylları siləcəyini yoxlaya bilmədi, ona görə də yuxarıda adı çəkilən elementdən daha çoxunu silə bilər. Ləğv edib təzədən cəhd edin və ya yenə də silin.",
+    "deleteScopeUnverifiedNoFileInfo": "Serveriniz bu element üçün fayl təfərrüatlarını təqdim etmədi, ona görə Aroha bunun hansı faylları siləcəyini yoxlaya bilmir. Yuxarıda adı çəkilən elementdən daha çoxunu silə bilər.",
     "mediaDeletedSuccessfully": "Media elementi uğurla silindi",
     "mediaFailedToDelete": "Media elementi silinə bilmədi",
     "mediaDeletionDisabledOnServer": "Bu serverdə media elementlərinin silinməsi söndürülüb. Serverin Kitabxana tənzimləmələrində \"Medianın silinməsinə icazə ver\" seçimini yandırın.",
@@ -1067,14 +1067,14 @@
     "accessDeniedMany": "${count} server bu hesaba girişi rədd etdi",
     "signInAgain": "Yenidən daxil ol",
     "editMediaBrowserTitle": "${product} qoşulmasını düzəliş et",
-    "editMediaBrowserIntro": "${serverName} üçün URL-lər əlavə edin və ya silin. Plezy əlçatan olan ən aşağı gecikməli URL-i istifadə edəcək."
+    "editMediaBrowserIntro": "${serverName} üçün URL-lər əlavə edin və ya silin. Aroha əlçatan olan ən aşağı gecikməli URL-i istifadə edəcək."
   },
   "accountPreferences": {
     "sectionTitle": "Hesab tərcihləri",
     "hubSubtitleSingle": "${account} hesabında saxlanılan səs, altyazı və kitabxana seçimləri",
     "hubSubtitleMultiple": "${count} hesabda saxlanılan səs, altyazı və kitabxana seçimləri",
     "pickAccount": "Hər hesab öz tərcihlərini saxlayır. Düzəliş etmək üçün birini seçin.",
-    "storedOnAccount": "Bu seçimlər hesabın özündə saxlanılır, ona görə də ona daxil olan hər tətbiq onlardan istifadə edir — digər cihazlarınızdakı Plezy də daxil olmaqla.",
+    "storedOnAccount": "Bu seçimlər hesabın özündə saxlanılır, ona görə də ona daxil olan hər tətbiq onlardan istifadə edir — digər cihazlarınızdakı Aroha də daxil olmaqla.",
     "noAccounts": "Konfiqurasiya ediləcək hesab yoxdur",
     "noAccountsHint": "Plex-ə daxil olun və ya Jellyfin və ya Emby serverinə qoşulun; o hesabda saxlanılan tərcihlər burada görünəcək.",
     "unavailable": "Bu hesaba çatmaq olmur",
@@ -1356,15 +1356,15 @@
     "uploadLogs": "Jurnalları yüklə"
   },
   "startup": {
-    "failedTitle": "Plezy başlaya bilmədi",
+    "failedTitle": "Aroha başlaya bilmədi",
     "failedBody": "Başlatma zamanı nəsə səhv getdi. Aşağıdakı təfərrüatlar nəyin uğursuz olduğunu göstərir.",
     "phaseLabel": "Addım",
     "copyDetails": "Təfərrüatları kopyala",
     "uploadDetails": "Təfərrüatları yüklə",
-    "dataUnreadableTitle": "Plezy yadda saxlanmış məlumatlarını oxuya bilmir",
-    "dataUnreadableBody": "Plezy-nin bu cihazda yadda saxladığı məlumatlar zədələnib və ya Plezy-nin başqa versiyasına aiddir, buna görə tətbiq onlarla başlaya bilmir.",
-    "dataNewerTitle": "Bu məlumatlar üçün daha yeni Plezy lazımdır",
-    "dataNewerBody": "Bu cihazdakı məlumatları Plezy-nin daha yeni versiyası yadda saxlayıb. Onlardan istifadəni davam etdirmək üçün Plezy-ni yeniləyin və ya yenidən başlamaq üçün tətbiq məlumatlarını sıfırlayın.",
+    "dataUnreadableTitle": "Aroha yadda saxlanmış məlumatlarını oxuya bilmir",
+    "dataUnreadableBody": "Aroha-nin bu cihazda yadda saxladığı məlumatlar zədələnib və ya Aroha-nin başqa versiyasına aiddir, buna görə tətbiq onlarla başlaya bilmir.",
+    "dataNewerTitle": "Bu məlumatlar üçün daha yeni Aroha lazımdır",
+    "dataNewerBody": "Bu cihazdakı məlumatları Aroha-nin daha yeni versiyası yadda saxlayıb. Onlardan istifadəni davam etdirmək üçün Aroha-ni yeniləyin və ya yenidən başlamaq üçün tətbiq məlumatlarını sıfırlayın.",
     "resetData": "Tətbiq məlumatlarını sıfırla",
     "resetConfirmTitle": "Tətbiq məlumatları sıfırlansın?",
     "resetExplanation": "Sıfırlama daxil olduğunuz serverləri və profilləri, tənzimləmələrinizi, həmçinin yükləmələrinizi faylları ilə birlikdə silir. Özünüz seçdiyiniz yükləmə qovluğundakı fayllar saxlanılır. Sonra yenidən daxil olacaqsınız.",
@@ -1769,7 +1769,7 @@
     "codeCopied": "Otaq kodu kopyalandı",
     "shareInvite": "Dəvəti paylaş",
     "inviteCopied": "Dəvət kopyalandı. Onu mesaja yapışdırın.",
-    "inviteMessage": "Plezy-də Birlikdə İzlə otağıma qoşul: Birlikdə İzlə bölməsini aç, \"Otağa qoşul\" düyməsinə bas və ${code} kodunu daxil et.",
+    "inviteMessage": "Aroha-də Birlikdə İzlə otağıma qoşul: Birlikdə İzlə bölməsini aç, \"Otağa qoşul\" düyməsinə bas və ${code} kodunu daxil et.",
     "openSessionControls": "Birlikdə İzlə seans idarəetmələrini aç",
     "reconnecting": "Yenidən qoşulunur…",
     "reconnectingDescription": "Əlaqə kəsildi. Otağa avtomatik olaraq yenidən qoşulacaqsınız.",
@@ -1795,7 +1795,7 @@
     "chooseAnotherCopy": "Başqa nüsxə seç",
     "dontPlay": "Oynatma",
     "unavailableTitle": "Bu video sizdə yoxdur",
-    "unavailableDescription": "Plezy onu kitabxanalarınızda tapa bilmədi. Nüsxəni özünüz seçin və ya yenidən axtarın.",
+    "unavailableDescription": "Aroha onu kitabxanalarınızda tapa bilmədi. Nüsxəni özünüz seçin və ya yenidən axtarın.",
     "chooseCopy": "Nüsxə seç",
     "searchAgain": "Yenidən axtar",
     "noCandidates": "Kitabxanalarınızda nüsxə tapılmadı.",
@@ -1895,7 +1895,7 @@
       "relayFull": "Birlikdə İzlə hazırda məşğuldur. Sonra yenidən cəhd edin.",
       "unreachable": "Birlikdə İzlə relesinə qoşulmaq mümkün olmadı. Bağlantınızı yoxlayın.",
       "rateLimited": "Həddindən çox cəhd. Bir az gözləyib yenidən cəhd edin.",
-      "clientBlocked": "Plezy-nin bu versiyası releni istifadə edə bilmir. Tətbiqi yeniləyin.",
+      "clientBlocked": "Aroha-nin bu versiyası releni istifadə edə bilmir. Tətbiqi yeniləyin.",
       "forbidden": "Bunu yalnız təşkilatçı edə bilər.",
       "notInRoom": "Siz otaqda deyilsiniz.",
       "alreadyInRoom": "Siz artıq otaqdasınız.",
@@ -1996,14 +1996,14 @@
       "bannerAction": "Ətraflı",
       "sheetTitle": "Arxa fonda yükləmələr bloklanıb",
       "sheetTitleDegraded": "Arxa fonda yükləmələr məhdudlaşdırıla bilər",
-      "sheetIntro": "Android Plezy-nin arxa fonda etibarlı şəkildə yükləməsinə mane olur.",
-      "sheetIntroDegraded": "Cihazınız Plezy-nin arxa fonda nə vaxt yükləyə biləcəyini məhdudlaşdırır.",
-      "reasonBackgroundRestricted": "Plezy-nin arxa fon istifadəsi məhdudlaşdırılıb. Batareya və ya arxa fon istifadəsini \"Məhdudiyyətsiz\" edin.",
-      "reasonStandbyRestricted": "Android Plezy-ni məhdud gözləmə rejiminə salıb. Batareya istifadəsini \"Məhdudiyyətsiz\" edin.",
+      "sheetIntro": "Android Aroha-nin arxa fonda etibarlı şəkildə yükləməsinə mane olur.",
+      "sheetIntroDegraded": "Cihazınız Aroha-nin arxa fonda nə vaxt yükləyə biləcəyini məhdudlaşdırır.",
+      "reasonBackgroundRestricted": "Aroha-nin arxa fon istifadəsi məhdudlaşdırılıb. Batareya və ya arxa fon istifadəsini \"Məhdudiyyətsiz\" edin.",
+      "reasonStandbyRestricted": "Android Aroha-ni məhdud gözləmə rejiminə salıb. Batareya istifadəsini \"Məhdudiyyətsiz\" edin.",
       "reasonDownloadChannelBlocked": "Yükləmə bildirişləri söndürülüb, ona görə gedişat və idarəetmələr əlçatan olmaya bilər.",
       "reasonNotificationsDisabled": "Bildirişlər söndürülüb. Android 13 və daha yeni versiyalarda uzun arxa fon yükləmələri üçün onlar tələb olunur.",
       "reasonDataSaver": "Data Saver aktivdir və bu, mobil internetdə arxa fon yükləmələrini bloklayır. Wi-Fi ilə yükləmələr işləməlidir.",
-      "reasonOemUnknown": "Plezy arxa fonda olarkən yükləmələr dəfələrlə dayandı. Plezy-nin batareya və ya arxa fon istifadəsi tənzimləmələrini yoxlayın.",
+      "reasonOemUnknown": "Aroha arxa fonda olarkən yükləmələr dəfələrlə dayandı. Aroha-nin batareya və ya arxa fon istifadəsi tənzimləmələrini yoxlayın.",
       "openSettings": "Tənzimləmələri aç",
       "stillNotWorking": "Cihaza özəl kömək",
       "stillNotWorkingDescription": "Cihazınız üçün addımlara baxın və ya problem davam edərsə Tənzimləmələr › Jurnallara bax bölməsindən jurnal göndərin.",
@@ -2058,7 +2058,7 @@
       "title": "Hara ötürülsün",
       "thisDevice": "Bu cihaz",
       "searching": "Cihazlar axtarılır…",
-      "empty": "Cihaz tapılmadı. Digər cihazda, eyni şəbəkədə Plezy-ni açın və ötürməyə icazə verin.",
+      "empty": "Cihaz tapılmadı. Digər cihazda, eyni şəbəkədə Aroha-ni açın və ötürməyə icazə verin.",
       "playing": "${title} oynadılır",
       "connecting": "Qoşulunur…"
     },
@@ -2096,7 +2096,7 @@
     "settings": {
       "group": "Başqa cihaza ötürmə",
       "allow": "Bu cihaza ötürməyə icazə ver",
-      "allowDescription": "Telefon və kompüterlərinizdəki Plezy burada oynada bilər",
+      "allowDescription": "Telefon və kompüterlərinizdəki Aroha burada oynada bilər",
       "rememberedDescription": "Soruşmadan bura ötürür",
       "removeTitle": "${name} silinsin?",
       "removeMessage": "Bura yenidən ötürmək üçün təsdiqiniz lazım olacaq.",
@@ -2243,11 +2243,11 @@
     "connected": "Qoşuldu",
     "connectedAs": "@${username} olaraq qoşuldu",
     "disconnectConfirm": "Trakt hesabı ayırılsın?",
-    "disconnectConfirmBody": "Plezy Trakt-a məlumat göndərməyi dayandıracaq.",
+    "disconnectConfirmBody": "Aroha Trakt-a məlumat göndərməyi dayandıracaq.",
     "scrobble": "Real vaxt rejimində izləmə",
     "scrobbleDescription": "Oynatma zamanı Trakt-a məlumat göndər.",
     "watchedSync": "Baxış statusunu eyniləşdir",
-    "watchedSyncDescription": "Plezy-də baxıldı işarələdikdə Trakt-da da baxıldı işarələnsin"
+    "watchedSyncDescription": "Aroha-də baxıldı işarələdikdə Trakt-da da baxıldı işarələnsin"
   },
   "seerr": {
     "title": "Seerr",
@@ -2262,7 +2262,7 @@
     "noSignInMethods": "Bu Seerr dəstəklənən daxil olma üsulu təklif etmir.",
     "instance": "Nüsxə",
     "disconnectConfirm": "Seerr ayırılsın?",
-    "disconnectConfirmBody": "Plezy bu Seerr serverini unudacaq. İstənilən vaxt yenidən qoşula bilərsiniz.",
+    "disconnectConfirmBody": "Aroha bu Seerr serverini unudacaq. İstənilən vaxt yenidən qoşula bilərsiniz.",
     "request": "Sorğu göndər",
     "request4k": "4K sorğu göndər",
     "seasons": "Mövsümlər",
@@ -2286,7 +2286,7 @@
     "statusProcessing": "Emal edilir",
     "statusBlocklisted": "Bloklanmış",
     "noInstanceAtUrl": "${url} ünvanında Seerr instansiyası yoxdur (HTTP ${status})",
-    "behindAuthProxy": "Seerr əvəzinə autentifikasiya edən tərs proksi (SSO və ya HTTP auth) cavab verdi. Plezy onun vasitəsilə daxil ola bilmir: bu tətbiq üçün Seerr-in /api/v1 yolunun proksini yan keçməsinə icazə verin və ya Seerr-ə birbaşa çatan ünvan istifadə edin.",
+    "behindAuthProxy": "Seerr əvəzinə autentifikasiya edən tərs proksi (SSO və ya HTTP auth) cavab verdi. Aroha onun vasitəsilə daxil ola bilmir: bu tətbiq üçün Seerr-in /api/v1 yolunun proksini yan keçməsinə icazə verin və ya Seerr-ə birbaşa çatan ünvan istifadə edin.",
     "invalidUrl": "https://seerr.example.com kimi server ünvanı daxil edin",
     "quickConnectUnsupported": "Bu Seerr nüsxəsi Sürətli Qoşulmanı dəstəkləmir. Seerr 3.4 və ya daha yeni versiya tələb olunur.",
     "notInitialized": "Bu Seerr instansiyasının ilkin quraşdırılması tamamlanmayıb",
@@ -2309,7 +2309,7 @@
     "scrobble": "Tərəqqini avtomatik izlə",
     "scrobbleDescription": "Bir epizodu və ya filmi bitirdikdə siyahınızı yeniləyin.",
     "disconnectConfirm": "${service} ayırılsın?",
-    "disconnectConfirmBody": "Plezy ${service} yeniləməyi dayandıracaq. İstənilən vaxt yenidən qoşula bilərsiniz.",
+    "disconnectConfirmBody": "Aroha ${service} yeniləməyi dayandıracaq. İstənilən vaxt yenidən qoşula bilərsiniz.",
     "connectFailed": "${service} qoşula bilmədi. Təzədən cəhd edin.",
     "names": {
       "mal": "MyAnimeList",
@@ -2319,10 +2319,10 @@
     },
     "simklReconnect": {
       "title": "Simkl-ə yenidən qoşul",
-      "subtitle": "Simkl bu bağlantının istifadə etdiyi daxil olma üsulunu ləğv edir. Yenidən qoşulduqda Plezy-ni təsdiqləmək üçün simkl.com açılır — Plezy parolunuzu heç vaxt görmür. Baxış tarixçəniz Simkl-də qalır."
+      "subtitle": "Simkl bu bağlantının istifadə etdiyi daxil olma üsulunu ləğv edir. Yenidən qoşulduqda Aroha-ni təsdiqləmək üçün simkl.com açılır — Aroha parolunuzu heç vaxt görmür. Baxış tarixçəniz Simkl-də qalır."
     },
     "deviceCode": {
-      "title": "Plezy-ni ${service} üzərində aktivləşdirin",
+      "title": "Aroha-ni ${service} üzərində aktivləşdirin",
       "instructions": "QR kodunu skan edin və ya aşağıdakı ünvana keçib bu kodu daxil edin:",
       "openToActivate": "Aktivləşdirmək üçün ${service} açın",
       "copyCode": "Aktivləşdirmə kodunu kopyala",
@@ -2404,7 +2404,7 @@
     "redirectUnsupportedEnterFinal": "Server dəstəklənməyən URL-ə yönləndirdi. Son ${product} URL-ni birbaşa daxil edin."
   },
   "deepLinks": {
-    "invalid": "Bu Plezy linki etibarlı deyil.",
+    "invalid": "Bu Aroha linki etibarlı deyil.",
     "profileNotFound": "\"${profile}\" ilə uyğun profil yoxdur.",
     "serverUnavailable": "Bu link üçün serverə çatmaq olmadı.",
     "notFound": "Bu başlıq kitabxanalarınızda tapılmadı.",
