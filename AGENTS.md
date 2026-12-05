@@ -11,4 +11,4 @@ Rules (2026-12-05):
 - Do **not** study, copy, or reference Tigerest Theater (its UI or internals). Shaders currently borrowed from its local install are to be re-downloaded from their own open-source repos.
 - Before choosing any media technique, first check what Apple ships (SDK headers + developer docs), then third-party options.
 - Every step must end with something the owner can open and see; performance investigation is time-boxed.
-- Credentials only in Keychain; perf tests only on AC power (`pmset -g batt`); never start playback while the screen is locked; work on branches + PRs, never push to main.
+- Credentials only in Keychain; never start playback while the screen is locked; work on branches + PRs, never push to main.
