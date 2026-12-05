@@ -12,8 +12,14 @@ final class LibraryModel: ObservableObject {
     @Published var refreshing = false
     @Published var offline = false
     @Published var lastError: String?
-    @Published var detail: SeriesDetail?
-    @Published var library: LibraryPage?
+    @Published var detail: SeriesDetail? { didSet { if detail == nil { wantedSeries = nil } } }
+    private var wantedSeries: String?
+    @Published var library: LibraryPage? { didSet { if library?.view.Id != oldValue?.view.Id { wantedSeries = nil } } }
+
+    /// One step back: a shown or still-loading detail first, then the library page.
+    func goBack() {
+        if detail != nil || wantedSeries != nil { detail = nil; wantedSeries = nil } else { library = nil }
+    }
     @Published var detailLoading = false
     @Published var hovered: EmbyItem?
     @Published var showLogin = false
@@ -136,24 +142,39 @@ final class LibraryModel: ObservableObject {
         library = st.get("lib:\(v.Id)", as: LibraryPage.self) ?? LibraryPage(view: v, items: [])
         guard let c = client else { return }
         Task {
-            if let items = try? await c.libraryItems(v.Id) {
-                let p = LibraryPage(view: v, items: items)
+            if let pg = try? await c.libraryItems(v.Id) {
+                let p = LibraryPage(view: v, items: pg.Items, total: pg.TotalRecordCount)
                 st.put("lib:\(v.Id)", p)
                 if self.library?.view.Id == v.Id { self.library = p }
             } else if self.library?.items.isEmpty ?? true { self.lastError = "无法加载媒体库（离线且没有缓存）" }
         }
     }
 
+    private var loadingMore = false
+    /// Next page when the grid nears its end. Only the first page is cached on disk.
+    func loadMore() {
+        guard let p = library, let c = client, !loadingMore, p.items.count < (p.total ?? 0) else { return }
+        loadingMore = true
+        Task {
+            if let pg = try? await c.libraryItems(p.view.Id, start: p.items.count), self.library?.view.Id == p.view.Id {
+                self.library?.items += pg.Items
+                self.library?.total = pg.TotalRecordCount ?? p.total
+            }
+            self.loadingMore = false
+        }
+    }
+
     func openSeries(_ id: String) {
         guard let st = store else { return }
         detail = st.get("series:\(id)", as: SeriesDetail.self)
+        wantedSeries = id
         detailLoading = true
         guard let c = client else { detailLoading = false; return }
         Task {
             if let d = try? await c.seriesDetail(id) {
                 st.put("series:\(id)", d)
-                if self.detail == nil || self.detail?.series.Id == id { self.detail = d }
-            } else if self.detail == nil { self.lastError = "无法加载详情（离线且没有缓存）" }
+                if self.wantedSeries == id { self.detail = d }
+            } else if self.wantedSeries == id && self.detail == nil { self.lastError = "无法加载详情（离线且没有缓存）" }
             self.detailLoading = false
         }
     }

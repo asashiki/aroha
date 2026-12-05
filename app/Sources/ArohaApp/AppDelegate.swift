@@ -385,12 +385,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          "继续观看 \(h.resume.count) 项：" + h.resume.prefix(5).map { "\($0.displayTitle)[\($0.Id)] \(Int($0.progress * 100))%" }.joined(separator: "；"),
                          "最近添加 \(h.latest.count) 项：" + h.latest.prefix(5).map { "\($0.Name ?? "")[\($0.Id)]" }.joined(separator: "；")]
             lines.append("媒体库 \(h.views?.count ?? 0) 个：" + (h.views ?? []).map { $0.Name ?? "" }.joined(separator: "；"))
-            if let p = library.library { lines.append("媒体库页：\(p.view.Name ?? "") · \(p.items.count) 部：" + p.items.prefix(5).map { $0.Name ?? "" }.joined(separator: "；")) }
+            if let p = library.library { lines.append("媒体库页：\(p.view.Name ?? "") · 已载 \(p.items.count)/\(p.total.map(String.init) ?? "?") 部：" + p.items.prefix(5).map { $0.Name ?? "" }.joined(separator: "；")) }
             if let d = library.detail { lines.append("详情页：\(d.series.Name ?? "") · \(d.seasons.count) 季 · \(d.episodes.values.reduce(0) { $0 + $1.count }) 集") }
             return IPCResponse(ok: true, message: lines.joined(separator: "\n"))
         case "open-series":
             guard let id = a.first else { return IPCResponse(ok: false, error: "缺少 id") }
             library.openSeries(id); return IPCResponse(ok: true, message: "打开详情 \(id)")
+        case "back":
+            library.goBack()
+            return IPCResponse(ok: true, message: library.library.map { "回到媒体库 \($0.view.Name ?? "")" } ?? "回到首页")
+        case "scroll-library":
+            library.loadMore(); return IPCResponse(ok: true, message: "加载下一页")
         case "open-library":
             guard let k = a.first, let v = library.home.views?.first(where: { $0.Id == k || $0.Name == k })
             else { return IPCResponse(ok: false, error: "没有这个媒体库") }

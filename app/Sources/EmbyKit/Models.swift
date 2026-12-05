@@ -81,7 +81,8 @@ public struct HomeSnapshot: Codable, Sendable {
 public struct LibraryPage: Codable, Sendable {
     public var view: EmbyItem
     public var items: [EmbyItem]
-    public init(view: EmbyItem, items: [EmbyItem]) { self.view = view; self.items = items }
+    public var total: Int?
+    public init(view: EmbyItem, items: [EmbyItem], total: Int? = nil) { self.view = view; self.items = items; self.total = total }
 }
 
 public struct SeriesDetail: Codable, Sendable {
