@@ -225,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func snapshot(_ s: PerfSnapshot) {
-        if hud.shown { hud.model.snap = s }
+        if hud.shown { hud.model.snap = s; DispatchQueue.main.async { [hud] in if abs((hud.contentView?.fittingSize.height ?? 0) - hud.frame.height) > 1 { hud.layoutInHost() } } }
         // Only trust a real playback position (time-pos can read 0 before the resume seek lands).
         if s.playing, s.media.position > 1, !s.stalled { lastPosition = s.media.position }
         if emby != nil, s.playing, !s.media.paused, !s.stalled, s.media.position > 1, Date().timeIntervalSince(lastReport) > 10 {
@@ -309,6 +309,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 switch ev.charactersIgnoringModifiers?.lowercased() {
                 case "f": self.player.toggleFullscreen()
                 case "i": self.toggleHUD()
+                case "d":
+                    self.hud.model.detailed.toggle(); self.toggleHUD(true)
+                    DispatchQueue.main.async { self.hud.layoutInHost() }
                 case "r": self.toggleRife()
                 case "q": self.player.stop()
                 case "0", "a":

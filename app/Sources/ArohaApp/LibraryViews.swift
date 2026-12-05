@@ -47,9 +47,11 @@ struct AuraBackground: View {
         ZStack {
             Theme.obsidian
             if let h = lib.hovered ?? lib.detail?.series {
-                CachedImage(ref: h.backdrop(780) ?? h.poster(360))
-                    .saturation(0.72).blur(radius: 90).opacity(0.42).scaleEffect(1.25)
-                    .id(h.Id).transition(.opacity)
+                // overlay on a flexible clear view: the image must never drive the window's layout size
+                Color.clear.overlay(
+                    CachedImage(ref: h.backdrop(780) ?? h.poster(360))
+                        .saturation(0.72).blur(radius: 90).opacity(0.42).scaleEffect(1.25)
+                ).clipped().id(h.Id).transition(.opacity)
             }
             LinearGradient(colors: [Theme.obsidian.opacity(0.15), Theme.obsidian.opacity(0.85)], startPoint: .top, endPoint: .bottom)
         }
@@ -207,39 +209,74 @@ struct DetailView: View {
     var seasonId: String? { season ?? lib.nextUp(d)?.SeasonId ?? d.seasons.first?.Id }
 
     var body: some View {
+        GeometryReader { g in content(width: g.size.width) }
+            .ignoresSafeArea(edges: .top)
+            .onAppear { lib.hovered = nil }
+    }
+
+    func content(width: CGFloat) -> some View {
         Scroll {
             VStack(alignment: .leading, spacing: 22) {
-                Button { lib.detail = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
-                HStack(alignment: .top, spacing: 28) {
-                    CachedImage(ref: d.series.poster()).frame(width: 200, height: 300).clipShape(RoundedRectangle(cornerRadius: 8))
-                        .shadow(color: .black.opacity(0.6), radius: 20, y: 10)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(d.series.Name ?? "").font(.system(size: 40, weight: .bold))
-                        Text([d.series.ProductionYear.map(String.init), "\(d.episodes.values.reduce(0) { $0 + $1.count }) 集"].compactMap { $0 }.joined(separator: " · "))
-                            .font(Theme.mono(12)).foregroundStyle(Theme.dim)
-                        Text(d.series.Overview ?? "").font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.8)).lineSpacing(4).lineLimit(6)
-                        if let n = lib.nextUp(d) {
-                            Button { lib.onPlay?(n) } label: {
-                                Label((n.resumeSeconds > 0 ? "继续播放" : "播放") + " 第 \(n.IndexNumber ?? 1) 话", systemImage: "play.fill")
-                            }.buttonStyle(AmberButton()).padding(.top, 6)
+                ZStack(alignment: .bottomLeading) {
+                    // Hero: the show's backdrop fading into the room's obsidian.
+                    Color.clear.frame(height: 420).frame(maxWidth: .infinity)
+                        .overlay(CachedImage(ref: d.series.backdrop(1600) ?? d.series.poster(720)))
+                        .clipped()
+                        .overlay(LinearGradient(colors: [Theme.obsidian.opacity(0.25), Theme.obsidian.opacity(0.55), Theme.obsidian],
+                                                startPoint: .top, endPoint: .bottom))
+                        .overlay(LinearGradient(colors: [Theme.obsidian.opacity(0.85), .clear], startPoint: .leading, endPoint: .trailing))
+                    HStack(alignment: .bottom, spacing: 28) {
+                        CachedImage(ref: d.series.poster()).frame(width: 180, height: 270).clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairlineStrong))
+                            .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(d.series.Name ?? "").font(.system(size: 40, weight: .bold)).lineLimit(2)
+                            Text([d.series.ProductionYear.map(String.init), "\(d.episodes.values.reduce(0) { $0 + $1.count }) 集"].compactMap { $0 }.joined(separator: " · "))
+                                .font(Theme.mono(12)).foregroundStyle(Theme.dim)
+                            Text(d.series.Overview ?? "").font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.82)).lineSpacing(4).lineLimit(4)
+                                .frame(maxWidth: 720, alignment: .leading)
+                            if let n = lib.nextUp(d) {
+                                Button { lib.onPlay?(n) } label: {
+                                    Label((n.resumeSeconds > 0 ? "继续播放" : "播放") + " 第 \(n.IndexNumber ?? 1) 话", systemImage: "play.fill")
+                                }.buttonStyle(AmberButton()).padding(.top, 4)
+                            }
                         }
                     }
+                    .padding(.horizontal, Theme.pagePad).padding(.bottom, 8)
                 }
-                if d.seasons.count > 1 {
-                    HStack(spacing: 8) {
-                        ForEach(d.seasons) { s in
-                            Button(s.Name ?? "季") { season = s.Id }.buttonStyle(ChipButton(on: s.Id == seasonId))
+                .overlay(alignment: .topLeading) {
+                    Button { lib.detail = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
+                        .padding(.leading, Theme.pagePad).padding(.top, 40)
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    if d.seasons.count > 1 {
+                        HStack(spacing: 8) {
+                            ForEach(d.seasons) { s in
+                                Button(s.Name ?? "季") { season = s.Id }.buttonStyle(ChipButton(on: s.Id == seasonId))
+                            }
                         }
                     }
+                    VStack(spacing: 2) {
+                        ForEach((d.episodes[seasonId ?? "_"] ?? d.episodes.values.first ?? [])) { e in EpisodeRow(e: e) }
+                    }
                 }
-                VStack(spacing: 2) {
-                    ForEach((d.episodes[seasonId ?? "_"] ?? d.episodes.values.first ?? [])) { e in EpisodeRow(e: e) }
-                }
+                .padding(.horizontal, Theme.pagePad - 10)
             }
-            .padding(.horizontal, Theme.pagePad).padding(.top, 44).padding(.bottom, 32)
+            .padding(.bottom, 32)
+            .frame(width: width, alignment: .leading)
         }
-        .onAppear { lib.hovered = nil }
     }
+}
+
+/// Episode names that only repeat the number or are a release file name carry no information — hide them.
+func cleanEpisodeName(_ name: String?, _ index: Int?) -> String? {
+    guard let n = name?.trimmingCharacters(in: .whitespaces), !n.isEmpty else { return nil }
+    let lower = n.lowercased()
+    let junk = ["1080p", "720p", "2160p", "web-dl", "webrip", "bdrip", "x264", "x265", "h.264", "h.265", "hevc", "aac", ".mkv", ".mp4"]
+    if junk.contains(where: { lower.contains($0) }) { return nil }
+    if lower.range(of: #"s\d{1,2}e\d{1,3}"#, options: .regularExpression) != nil { return nil }
+    if let i = index, [ "第 \(i) 集", "第\(i)集", "第 \(i) 话", "第\(i)话", "episode \(i)", "ep\(i)", "\(i)"].contains(lower) { return nil }
+    return n
 }
 
 struct EpisodeRow: View {
@@ -257,7 +294,9 @@ struct EpisodeRow: View {
                 }.clipShape(RoundedRectangle(cornerRadius: 6))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("第 \(e.IndexNumber ?? 0) 话").font(Theme.mono(11.5)).foregroundStyle(Theme.amber.opacity(0.85))
-                    Text(e.Name ?? "").font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                    if let name = cleanEpisodeName(e.Name, e.IndexNumber) {
+                        Text(name).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                    }
                     Text(e.Overview ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.dim).lineLimit(2)
                 }
                 Spacer()
@@ -285,7 +324,7 @@ struct LoginSheet: View {
             TextField("服务器地址（https://emby.example.com）", text: $url).textFieldStyle(.roundedBorder)
             TextField("用户名", text: $user).textFieldStyle(.roundedBorder)
             SecureField("密码", text: $pw).textFieldStyle(.roundedBorder)
-            Text("令牌只保存在 macOS 钥匙串里。").font(.caption).foregroundStyle(.secondary)
+            Text("令牌只保存在本机，只有你的账户能读取。").font(.caption).foregroundStyle(.secondary)
             if let e = err { Text(e).font(.caption).foregroundStyle(Theme.bad) }
             HStack {
                 Spacer()
