@@ -1,32 +1,41 @@
 import Foundation
 import Security
 
-/// Emby access tokens live only in the macOS Keychain (login keychain, default ACL: this app only).
-///
-/// M1 note: Aroha is ad-hoc signed (no Developer ID), so every new build is a new code identity and macOS
-/// asks once per build whether Aroha may read the item ("始终允许"). Reads never block the UI: callers use
-/// `get(account:timeout:)`, and while the prompt is pending the library keeps showing the local snapshot.
+/// Emby access tokens. Stored in a per-user file (~/Library/Application Support/Aroha/credentials/, dir 0700,
+/// files 0600) so that rebuilding the ad-hoc signed app does not trigger a Keychain prompt on every build.
+/// Tokens saved by older builds are read from the Keychain once (one prompt), then migrated to the file.
 public enum Keychain {
     static let service = "win.aroha.emby"
     static func acct(_ a: String) -> String { a }
 
+    static var dir: URL {
+        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Aroha/credentials", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return u
+    }
+    static func file(_ account: String) -> URL {
+        let safe = account.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" }
+        return dir.appendingPathComponent(String(safe))
+    }
+
     public static func set(_ secret: String, account: String) -> Bool {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                   kSecAttrService as String: service, kSecAttrAccount as String: acct(account)]
-        var add = base
-        add[kSecValueData as String] = Data(secret.utf8)
-        add[kSecAttrLabel as String] = "Aroha · Emby token"
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        let f = file(account)
+        guard FileManager.default.createFile(atPath: f.path, contents: Data(secret.utf8), attributes: [.posixPermissions: 0o600]) else { return false }
+        return true
     }
 
     public static func get(account: String) -> String? {
+        if let d = FileManager.default.contents(atPath: file(account).path), let v = String(data: d, encoding: .utf8), !v.isEmpty { return v }
+        // One-time migration from the Keychain (older builds).
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: acct(account), kSecReturnData as String: true,
-                                kSecMatchLimit as String: kSecMatchLimitOne,
-                                kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail]
+                                kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data,
+              let v = String(data: d, encoding: .utf8) else { return nil }
+        _ = set(v, account: account)
+        return v
     }
 
     /// Writes can block too (e.g. the login keychain locked while the screen is locked). nil = timed out.
@@ -47,6 +56,7 @@ public enum Keychain {
     }
 
     public static func delete(account: String) {
+        try? FileManager.default.removeItem(at: file(account))
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                        kSecAttrAccount as String: acct(account),
                        kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail] as CFDictionary)

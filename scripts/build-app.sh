@@ -11,6 +11,11 @@ APP=build/Aroha.app
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
 cp "$BIN/ArohaApp" "$APP/Contents/MacOS/Aroha"
 cp "$BIN/aroha" "$APP/Contents/Helpers/aroha"
+# Our VapourSynth plugin for 2x interpolation (Apple VideoToolbox).
+mkdir -p "$APP/Contents/PlugIns"
+VSINC=$(dirname "$(find /opt/homebrew/opt/vapoursynth/ -name VapourSynth4.h 2>/dev/null | head -1)")
+clang -fobjc-arc -O2 -dynamiclib -I"$VSINC" app/Plugins/vtinterp/vtinterp.m -o "$APP/Contents/PlugIns/aroha-vtinterp.dylib" \
+  -framework Foundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo
 VERSION=$(git describe --tags --always 2>/dev/null || echo dev)
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

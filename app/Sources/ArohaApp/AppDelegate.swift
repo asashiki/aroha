@@ -311,7 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case "i": self.toggleHUD()
                 case "r": self.toggleRife()
                 case "q": self.player.stop()
-                case let c? where ["1", "2", "3", "4"].contains(c):
+                case "0", "a":
+                    _ = self.player.setRecipe("auto")
+                case let c? where ["1", "2", "3", "4", "5", "6"].contains(c):
                     _ = self.player.setRecipe(Recipes.all[Int(c)! - 1].id)
                 default: return ev
                 }
@@ -356,7 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "rife":
             let on = onOff(hud.model.snap.pipeline.rife.requested)
             player.setRife(on)
-            return IPCResponse(ok: true, message: "RIFE 请求 → \(on ? "开" : "关")（是否真正生效看 aroha doctor）")
+            return IPCResponse(ok: true, message: "补帧请求 → \(on ? "开" : "关")（是否真正生效看 aroha doctor）")
         case "pause":
             switch a.first { case "pause": player.setPause(true); case "resume": player.setPause(false); default: player.togglePause() }
             return IPCResponse(ok: true)
@@ -407,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return IPCResponse(ok: true, message: "已渲染到 \(dir)")
         case "rife-check":
             let why = Rife.prepare()
-            return IPCResponse(ok: why == nil, error: why, message: why == nil ? "RIFE 就绪：插件 \(ArohaPaths.rife.path)，模型 4.25-lite，VSScript \(Rife.vsscript ?? "?")" : nil)
+            return IPCResponse(ok: why == nil, error: why, message: why == nil ? "补帧就绪：系统补帧（VideoToolbox），VSScript \(Rife.vsscript ?? "?")" : nil)
         case "seek":
             player.seek(Double(a.first ?? "0") ?? 0); return IPCResponse(ok: true)
         default:
