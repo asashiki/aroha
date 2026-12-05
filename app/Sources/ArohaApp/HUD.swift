@@ -6,6 +6,7 @@ final class HUDModel: ObservableObject {
     @Published var snap = PerfSnapshot()
     var onRecipe: ((String) -> Void)?
     var onRife: (() -> Void)?
+    @Published var detailed = false          // D: engineering rows (链路 / GPU / Pass / 余量)
 }
 
 /// Camera-OSD style frosted HUD. Tabular digits everywhere. Anchored top-left so it never covers subtitles.
@@ -21,20 +22,25 @@ struct HUDView: View {
                 Text("\(tc(s.media.position)) / \(tc(s.media.duration))").font(Theme.mono(12)).foregroundStyle(Theme.dim)
                 if s.media.paused { Image(systemName: "pause.fill").font(.system(size: 10)).foregroundStyle(Theme.amber) }
             }
-            Divider().overlay(Theme.hairline)
-            row("链路", "\(p.vo) · \(p.gpuContext) · \(p.hwdec.isEmpty ? "sw" : p.hwdec)")
+            progress(s.media.position, s.media.duration)
             row("画质", (p.autoLabel.map { "自动 · \($0)" } ?? (Recipes.named(p.recipe)?.label ?? p.recipe)) + (p.anime4kNote != nil ? " · CNN 已自动关闭" : ""),
                 color: Theme.text)
             rifeRow(r)
-            row("帧率", "输出 \(f(s.fps.output, 2)) fps · 显示 \(f(s.fps.display, 0)) Hz")
-            row("帧", "丢帧 \(s.frames.dropped) · 延迟帧 \(s.frames.delayed) · 近 10 秒 \(s.frames.delayed10s)",
-                color: s.frames.delayed10s > 0 ? Theme.bad : Theme.text)
-            row("GPU", "满频折算 \(pct(s.gpu.processFullClock)) · \(f(s.gpu.freqMHz, 0)) MHz · \(f(s.gpu.tempC, 1)) °C"
-                + (s.gpu.gpuW != nil ? " · \(f(s.gpu.gpuW, 1)) W" : ""))
-            row("Pass", s.visible || !s.passes.isEmpty ? "合计 \(f(s.passTotalMs, 2)) ms · \(s.passes.count) 个" : "窗口不可见，无数据")
-            if let h = s.headroom {
-                row("余量", "预测 U \(pct(h.predictedU)) \(h.level.rawValue) — \(h.message)",
-                    color: h.level == .roomy ? Theme.ok : (h.level == .tight ? Theme.warn : Theme.bad))
+            if m.detailed || s.frames.delayed10s + s.frames.dropped10s > 0 {
+                row("帧", "丢帧 \(s.frames.dropped) · 延迟帧 \(s.frames.delayed) · 近 10 秒 \(s.frames.delayed10s + s.frames.dropped10s)",
+                    color: s.frames.delayed10s + s.frames.dropped10s > 0 ? Theme.bad : Theme.text)
+            }
+            if m.detailed {
+                Divider().overlay(Theme.hairline)
+                row("链路", "\(p.vo) · \(p.gpuContext) · \(p.hwdec.isEmpty ? "sw" : p.hwdec)")
+                row("帧率", "输出 \(f(s.fps.output, 2)) fps · 显示 \(f(s.fps.display, 0)) Hz")
+                row("GPU", "满频折算 \(pct(s.gpu.processFullClock)) · \(f(s.gpu.freqMHz, 0)) MHz · \(f(s.gpu.tempC, 1)) °C"
+                    + (s.gpu.gpuW != nil ? " · \(f(s.gpu.gpuW, 1)) W" : ""))
+                row("Pass", s.visible || !s.passes.isEmpty ? "合计 \(f(s.passTotalMs, 2)) ms · \(s.passes.count) 个" : "窗口不可见，无数据")
+                if let h = s.headroom {
+                    row("余量", "预测 U \(pct(h.predictedU)) \(h.level.rawValue) — \(h.message)",
+                        color: h.level == .roomy ? Theme.ok : (h.level == .tight ? Theme.warn : Theme.bad))
+                }
             }
             HStack(spacing: 6) {
                 chip("0 自动", on: p.autoLabel != nil) { m.onRecipe?("auto") }
@@ -44,17 +50,17 @@ struct HUDView: View {
                 Spacer(minLength: 6)
                 chip("R 补帧", on: r.requested) { m.onRife?() }
             }.padding(.top, 2)
-            Text("Tab 呼出 · Space 暂停 · F 全屏 · ←→ 快退/快进 · 0 自动 · 1–6 档位 · R 补帧").font(.system(size: 10)).foregroundStyle(Theme.dim)
+            Text("Space 暂停 · F 全屏 · ←→ 快退/快进 · 0–6 画质 · R 补帧 · D \(m.detailed ? "收起" : "详细")").font(.system(size: 10)).foregroundStyle(Theme.faint)
         }
         .foregroundStyle(Theme.text)
         .padding(.vertical, 18).padding(.horizontal, 20)
-        .frame(width: 452, alignment: .leading)
+        .frame(width: 420, alignment: .leading)
     }
 
     @ViewBuilder func rifeRow(_ r: PerfSnapshot.Rife) -> some View {
         if r.requested || r.filterLoaded {
             if r.effective {
-                row("补帧", "● 系统补帧 → \(f(m.snap.fps.output)) fps · 合成率 \(pct(r.synthRatio)) · 每对原帧 \(f(r.msMean)) ms", color: Theme.ok)
+                row("补帧", "● \(f(m.snap.fps.container, 0)) → \(f(m.snap.fps.output, 0)) fps" + (m.detailed ? " · 合成率 \(pct(r.synthRatio)) · 每对原帧 \(f(r.msMean)) ms" : ""), color: Theme.ok)
             } else {
                 row("补帧", "○ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
             }
@@ -72,12 +78,21 @@ struct HUDView: View {
 
     func chip(_ t: String, on: Bool, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
-            Text(t).font(.system(size: 10.5, weight: on ? .semibold : .regular))
+            Text(t).font(.system(size: 10.5, weight: on ? .semibold : .regular)).lineLimit(1).fixedSize()
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(on ? Theme.amber.opacity(0.22) : Color.white.opacity(0.06), in: Capsule())
                 .overlay(Capsule().stroke(on ? Theme.amber.opacity(0.7) : Theme.hairline, lineWidth: 0.8))
                 .foregroundStyle(on ? Theme.amber : Theme.text)
         }.buttonStyle(.plain)
+    }
+
+    func progress(_ pos: Double, _ dur: Double) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.10))
+                Capsule().fill(Theme.amber).frame(width: dur > 0 ? g.size.width * min(1, pos / dur) : 0)
+            }
+        }.frame(height: 3).padding(.vertical, 4)
     }
 
     func f(_ v: Double?, _ d: Int = 1) -> String { v.map { String(format: "%.\(d)f", $0) } ?? "—" }
