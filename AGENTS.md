@@ -12,3 +12,4 @@ Rules (2026-12-05):
 - Before choosing any media technique, first check what Apple ships (SDK headers + developer docs), then third-party options.
 - Every step must end with something the owner can open and see; performance investigation is time-boxed.
 - Credentials only in Keychain; never start playback while the screen is locked; work on branches + PRs, never push to main.
+- Keep replies to the owner short: result in a few lines, no long write-ups or extra rules for small changes. Do not invent preconditions (e.g. "must be plugged in") the owner did not ask for.
