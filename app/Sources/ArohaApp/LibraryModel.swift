@@ -23,6 +23,52 @@ final class LibraryModel: ObservableObject {
     @Published var detailLoading = false
     @Published var hovered: EmbyItem?
     @Published var showLogin = false
+    @Published var searchText = ""
+    @Published var searchHits: [SearchHit]? = nil      // nil = not searching
+    @Published var searching = false
+    private var pendingOpen: EmbyItem?
+    private var searchTask: Task<Void, Never>?
+
+    struct SearchHit: Identifiable { let server: EmbyServer; let item: EmbyItem; var id: String { server.id + "/" + item.Id } }
+    var servers: [EmbyServer] { ServerRegistry.shared.servers }
+
+    /// Searches every connected server at once; a server that is slow or offline just contributes nothing.
+    func search(_ term: String) {
+        searchTask?.cancel()
+        let t = term.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { searchHits = nil; searching = false; return }
+        searching = true
+        let list = servers, cur = client
+        searchTask = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)   // debounce typing
+            if Task.isCancelled { return }
+            let hits = await withTaskGroup(of: [SearchHit].self) { g -> [SearchHit] in
+                for s in list {
+                    g.addTask {
+                        let c: EmbyClient?
+                        if let cur, cur.server.id == s.id { c = cur }
+                        else if case .ok(let x) = ServerRegistry.shared.client(for: s, timeout: 2) { c = x } else { c = nil }
+                        guard let c, let items = try? await c.search(t) else { return [] }
+                        return items.map { SearchHit(server: s, item: $0) }
+                    }
+                }
+                var all: [SearchHit] = []
+                for await h in g { all += h }
+                return all
+            }
+            if Task.isCancelled { return }
+            // current server first; inside a server keep Emby's own relevance order
+            let cur = self.server?.id
+            self.searchHits = hits.enumerated().sorted { ($0.element.server.id == cur ? 0 : 1, $0.offset) < ($1.element.server.id == cur ? 0 : 1, $1.offset) }.map(\.element)
+            self.searching = false
+        }
+    }
+
+    func clearSearch() { searchTask?.cancel(); searchText = ""; searchHits = nil; searching = false }
+
+    func openHit(_ h: SearchHit) {
+        if h.server.id == server?.id { open(h.item) } else { pendingOpen = h.item; select(h.server) }
+    }
 
     private(set) var client: EmbyClient?
     var store: LibraryStore? { server.map { ServerRegistry.shared.store(for: $0) } }
@@ -37,7 +83,7 @@ final class LibraryModel: ObservableObject {
         client = nil
         // 1) draw the local snapshot immediately (no token, no network)
         home = ServerRegistry.shared.store(for: s).get("home", as: HomeSnapshot.self) ?? HomeSnapshot()
-        detail = nil; library = nil
+        detail = nil; library = nil; searchHits = nil; searchText = ""
         // 2) fetch the token off the main thread, then refresh in the background
         Task.detached {
             var st = ServerRegistry.shared.client(for: s)
@@ -49,7 +95,9 @@ final class LibraryModel: ObservableObject {
             await MainActor.run {
                 guard self.server?.id == s.id else { return }
                 switch state {
-                case .ok(let c): self.client = c; self.lastError = nil; self.refresh()
+                case .ok(let c):
+                    self.client = c; self.lastError = nil; self.refresh()
+                    if let p = self.pendingOpen { self.pendingOpen = nil; self.open(p) }
                 case .missing: self.offline = true; self.lastError = "钥匙串里没有可用的令牌，请重新登录"
                 case .waitingForPermission: self.offline = true; self.lastError = "钥匙串授权超时，请重新登录"
                 }

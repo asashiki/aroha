@@ -384,6 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          "快照时间：\(h.updated.map { df.string(from: $0) } ?? "无")",
                          "继续观看 \(h.resume.count) 项：" + h.resume.prefix(5).map { "\($0.displayTitle)[\($0.Id)] \(Int($0.progress * 100))%" }.joined(separator: "；"),
                          "最近添加 \(h.latest.count) 项：" + h.latest.prefix(5).map { "\($0.Name ?? "")[\($0.Id)]" }.joined(separator: "；")]
+            if let hs = library.searchHits { lines.append("搜索「\(library.searchText)」\(hs.count) 条：" + hs.prefix(6).map { "\($0.item.Name ?? "")@\($0.server.name)" }.joined(separator: "；")) }
             lines.append("媒体库 \(h.views?.count ?? 0) 个：" + (h.views ?? []).map { $0.Name ?? "" }.joined(separator: "；"))
             if let p = library.library { lines.append("媒体库页：\(p.view.Name ?? "") · 已载 \(p.items.count)/\(p.total.map(String.init) ?? "?") 部：" + p.items.prefix(5).map { $0.Name ?? "" }.joined(separator: "；")) }
             if let d = library.detail { lines.append("详情页：\(d.series.Name ?? "") · \(d.seasons.count) 季 · \(d.episodes.values.reduce(0) { $0 + $1.count }) 集") }
@@ -391,6 +392,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "open-series":
             guard let id = a.first else { return IPCResponse(ok: false, error: "缺少 id") }
             library.openSeries(id); return IPCResponse(ok: true, message: "打开详情 \(id)")
+        case "search":
+            library.searchText = a.joined(separator: " "); library.search(library.searchText)
+            return IPCResponse(ok: true, message: "搜索 \(library.searchText)")
         case "back":
             library.goBack()
             return IPCResponse(ok: true, message: library.library.map { "回到媒体库 \($0.view.Name ?? "")" } ?? "回到首页")

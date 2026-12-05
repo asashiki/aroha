@@ -194,6 +194,12 @@ public final class EmbyClient: @unchecked Sendable {
                 .merging(Self.imageQ) { a, _ in a }))
     }
 
+    public func search(_ term: String, limit: Int = 40) async throws -> [EmbyItem] {
+        try JSONDecoder().decode(ItemsPage.self, from: try await get("/Users/\(server.userId)/Items",
+            ["SearchTerm": term, "Recursive": "true", "IncludeItemTypes": "Series,Movie",
+             "Limit": "\(limit)", "Fields": Self.fields].merging(Self.imageQ) { a, _ in a })).Items
+    }
+
     public func item(_ id: String) async throws -> EmbyItem {
         try JSONDecoder().decode(EmbyItem.self, from: try await get("/Users/\(server.userId)/Items/\(id)", ["Fields": Self.fields]))
     }

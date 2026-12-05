@@ -108,11 +108,23 @@ struct HomeView: View {
         Scroll {
             VStack(alignment: .leading, spacing: Theme.sectionGap) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(lib.server?.name ?? "").font(.system(size: 22, weight: .semibold))
+                    if lib.servers.count > 1 && !off {
+                        Menu {
+                            ForEach(lib.servers, id: \.id) { sv in
+                                Button { lib.select(sv) } label: {
+                                    if sv.id == lib.server?.id { Label(sv.name, systemImage: "checkmark") } else { Text(sv.name) }
+                                }
+                            }
+                        } label: { Text(lib.server?.name ?? "").font(.system(size: 22, weight: .semibold)) }
+                            .menuStyle(.borderlessButton).fixedSize()
+                    } else {
+                        Text(lib.server?.name ?? "").font(.system(size: 22, weight: .semibold))
+                    }
                     Text(lib.server?.userName ?? "").foregroundStyle(Theme.dim)
                     if lib.offline { Label("离线 · 显示本地快照", systemImage: "wifi.slash").font(.caption).foregroundStyle(Theme.warn) }
                     else if lib.refreshing { ProgressView().controlSize(.small) }
                     Spacer()
+                    SearchField()
                     Button("打开文件…", action: openFile).buttonStyle(GhostButton())
                     if !off { Menu {
                         Button("刷新") { lib.refresh() }
@@ -121,6 +133,9 @@ struct HomeView: View {
                         Button("退出登录") { lib.logout() }
                     } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).frame(width: 28) }
                 }
+                if let hits = lib.searchHits {
+                    SearchResults(hits: hits)
+                } else {
                 if let v = lib.home.views, !v.isEmpty {
                     Section(title: "媒体库") {
                         ForEach(v) { it in LibraryCard(item: it) }
@@ -139,6 +154,7 @@ struct HomeView: View {
                 if lib.home.resume.isEmpty && lib.home.latest.isEmpty {
                     Text(lib.refreshing ? "正在同步…" : (lib.lastError ?? "这里还没有内容")).foregroundStyle(Theme.dim).padding(.top, 60)
                 }
+                }
             }
             .padding(.horizontal, Theme.pagePad).padding(.top, 44).padding(.bottom, 40)
         }
@@ -153,6 +169,47 @@ struct Section<C: View>: View {
             Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text.opacity(0.9))
             Scroll(axis: .horizontal) {
                 HStack(alignment: .top, spacing: Theme.cardGap) { content }.padding(.vertical, 10)
+            }
+        }
+    }
+}
+
+struct SearchField: View {
+    @EnvironmentObject var lib: LibraryModel
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: lib.searching ? "hourglass" : "magnifyingglass").foregroundStyle(Theme.dim).font(.system(size: 12))
+            TextField(lib.servers.count > 1 ? "搜索全部服务器" : "搜索", text: $lib.searchText)
+                .textFieldStyle(.plain).frame(width: 180)
+                .onChange(of: lib.searchText) { _, v in lib.search(v) }
+                .onExitCommand { lib.clearSearch() }
+            if !lib.searchText.isEmpty {
+                Button { lib.clearSearch() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.dim) }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline))
+    }
+}
+
+struct SearchResults: View {
+    let hits: [LibraryModel.SearchHit]
+    @EnvironmentObject var lib: LibraryModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(hits.isEmpty ? (lib.searching ? "正在搜索…" : "没有找到") : "搜索结果 \(hits.count)")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text.opacity(0.9))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 170), spacing: Theme.cardGap, alignment: .top)],
+                      alignment: .leading, spacing: 26) {
+                ForEach(hits) { h in
+                    VStack(alignment: .leading, spacing: 2) {
+                        PosterCard(item: h.item, action: { lib.openHit(h) })
+                        if lib.servers.count > 1 {
+                            Text(h.server.name).font(.system(size: 10.5)).foregroundStyle(Theme.amber.opacity(0.8))
+                        }
+                    }
+                }
             }
         }
     }
@@ -236,10 +293,11 @@ struct ResumeCard: View {
 
 struct PosterCard: View {
     let item: EmbyItem
+    var action: (() -> Void)? = nil
     @EnvironmentObject var lib: LibraryModel
     @Local private var hover = false
     var body: some View {
-        Button { lib.open(item) } label: {
+        Button { if let action { action() } else { lib.open(item) } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 CachedImage(ref: item.poster()).frame(width: 160, height: 240)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
