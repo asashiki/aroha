@@ -178,8 +178,20 @@ public final class EmbyClient: @unchecked Sendable {
         var s = HomeSnapshot()
         s.resume = try JSONDecoder().decode(ItemsPage.self, from: try await r).Items
         s.latest = try JSONDecoder().decode([EmbyItem].self, from: try await l)
+        s.views = try? await views()
         s.updated = Date()
         return s
+    }
+
+    public func views() async throws -> [EmbyItem] {
+        try JSONDecoder().decode(ItemsPage.self, from: try await get("/Users/\(server.userId)/Views")).Items
+    }
+
+    public func libraryItems(_ parentId: String) async throws -> [EmbyItem] {
+        try JSONDecoder().decode(ItemsPage.self, from: try await get("/Users/\(server.userId)/Items",
+            ["ParentId": parentId, "Recursive": "true", "IncludeItemTypes": "Series,Movie",
+             "SortBy": "SortName", "SortOrder": "Ascending", "Limit": "500", "Fields": Self.fields]
+                .merging(Self.imageQ) { a, _ in a })).Items
     }
 
     public func item(_ id: String) async throws -> EmbyItem {

@@ -71,6 +71,8 @@ struct LibraryRoot: View {
                 Welcome(openFile: openFile)
             } else if let d = lib.detail {
                 DetailView(d: d)
+            } else if let p = lib.library {
+                LibraryGrid(page: p)
             } else {
                 HomeView(openFile: openFile)
             }
@@ -119,6 +121,11 @@ struct HomeView: View {
                         Button("退出登录") { lib.logout() }
                     } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).frame(width: 28) }
                 }
+                if let v = lib.home.views, !v.isEmpty {
+                    Section(title: "媒体库") {
+                        ForEach(v) { it in LibraryCard(item: it) }
+                    }
+                }
                 if !lib.home.resume.isEmpty {
                     Section(title: "继续观看") {
                         ForEach(lib.home.resume) { it in ResumeCard(item: it) }
@@ -147,6 +154,53 @@ struct Section<C: View>: View {
             Scroll(axis: .horizontal) {
                 HStack(alignment: .top, spacing: Theme.cardGap) { content }.padding(.vertical, 10)
             }
+        }
+    }
+}
+
+struct LibraryCard: View {
+    let item: EmbyItem
+    @EnvironmentObject var lib: LibraryModel
+    @Local private var hover = false
+    var body: some View {
+        Button { lib.openLibrary(item) } label: {
+            ZStack(alignment: .bottomLeading) {
+                CachedImage(ref: item.poster(480))
+                    .frame(width: 220, height: 124)
+            }
+            .frame(width: 220, height: 124)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(hover ? Theme.amber.opacity(0.6) : Theme.hairline))
+        }
+        .buttonStyle(.plain)
+        .help(item.Name ?? "")
+        .scaleEffect(hover ? 1.03 : 1).animation(.easeOut(duration: 0.2), value: hover)
+        .onHover { hover = $0 }
+    }
+}
+
+struct LibraryGrid: View {
+    let page: LibraryPage
+    @EnvironmentObject var lib: LibraryModel
+    var body: some View {
+        Scroll {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Button { lib.library = nil } label: { Label("首页", systemImage: "chevron.left") }.buttonStyle(GhostButton())
+                    Text(page.view.Name ?? "").font(.system(size: 22, weight: .semibold))
+                    Text(page.items.isEmpty ? "" : (page.items.count >= 500 ? "前 500 部" : "\(page.items.count) 部")).foregroundStyle(Theme.dim)
+                    Spacer()
+                }
+                if page.items.isEmpty {
+                    Text("正在加载…").foregroundStyle(Theme.dim).padding(.top, 40)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 170), spacing: Theme.cardGap, alignment: .top)],
+                              alignment: .leading, spacing: 26) {
+                        ForEach(page.items) { it in PosterCard(item: it) }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.pagePad).padding(.top, 44).padding(.bottom, 40)
         }
     }
 }

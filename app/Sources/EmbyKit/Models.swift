@@ -73,8 +73,15 @@ public struct ItemsPage: Codable, Sendable { public var Items: [EmbyItem]; publi
 public struct HomeSnapshot: Codable, Sendable {
     public var resume: [EmbyItem] = []
     public var latest: [EmbyItem] = []
+    public var views: [EmbyItem]?          // 媒体库入口（旧快照没有这个键）
     public var updated: Date?
     public init() {}
+}
+
+public struct LibraryPage: Codable, Sendable {
+    public var view: EmbyItem
+    public var items: [EmbyItem]
+    public init(view: EmbyItem, items: [EmbyItem]) { self.view = view; self.items = items }
 }
 
 public struct SeriesDetail: Codable, Sendable {

@@ -136,6 +136,7 @@ case "emby":
     check(send("emby-import", [URL(fileURLWithPath: args[1]).standardizedFileURL.path], launch: true))
 case "library": check(send("library", [], launch: true))
 case "series": check(send("open-series", [args.first ?? ""]))
+case "lib": check(send("open-library", [args.first ?? ""]))
 case "refresh": check(send("refresh"))
 case "-h", "--help", "help": print(usage)
 default: die("未知命令 \(cmd)\n" + usage)
