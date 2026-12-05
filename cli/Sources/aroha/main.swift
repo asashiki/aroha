@@ -11,8 +11,8 @@ let usage = """
 用法：
   aroha play <文件路径 | emby-item-id> [--rife] [--recipe <名>] [--fs]
   aroha doctor [--json] [--watch]       读取正在播放实例的性能快照（与 HUD 同源）
-  aroha recipe list | set <名>          画质档位：\(Recipes.all.map(\.id).joined(separator: " / "))
-  aroha rife on|off                     RIFE 补帧（cpu-ane）
+  aroha recipe list | set <名>          画质档位：auto / \(Recipes.all.map(\.id).joined(separator: " / "))
+  aroha rife on|off                     补帧 2×（苹果系统补帧）
   aroha pause | resume | toggle | stop
   aroha fullscreen [on|off]   aroha hud [on|off]   aroha seek <±秒>
   aroha status
@@ -59,15 +59,15 @@ func render(_ s: PerfSnapshot) -> String {
     o.append("▍\(s.media.title)  [\(s.media.source)]  \(tc(s.media.position)) / \(tc(s.media.duration))\(s.media.paused ? "  ⏸ 暂停" : "")")
     o.append("链路     vo=\(p.vo) · ctx=\(p.gpuContext) · api=\(p.gpuApi) · hwdec=\(p.hwdec.isEmpty ? "no" : p.hwdec) · ICC 自动=\(p.iccAuto ? "开" : "关") · sync=\(p.videoSync)")
     o.append("片源     \(s.media.width)×\(s.media.height) @ \(f(s.fps.container, 3)) fps")
-    var a4k = "配方 \(p.recipe)：已载入 \(p.shadersActive.count) 个 shader，实际出 Pass \(p.anime4kPasses) 个（Anime4K）"
+    var a4k = (p.autoLabel.map { "自动 · \($0) · " } ?? "") + "配方 \(p.recipe)：已载入 \(p.shadersActive.count) 个 shader，实际出 CNN Pass \(p.anime4kPasses) 个"
     if let n = p.anime4kNote { a4k += " — \(n)" }
     o.append("画质     " + a4k)
     if r.requested || r.filterLoaded {
         let state = r.effective ? "✅ 生效" : "⛔ 未生效"
-        var line = "RIFE     \(state) · \(r.policy) · 合成率 \(pct(r.synthRatio)) · 每帧 \(f(r.msMean)) ms (p95 \(f(r.msP95)))"
+        var line = "补帧     \(state) · \(r.policy) · 合成率 \(pct(r.synthRatio)) · 每帧 \(f(r.msMean)) ms (p95 \(f(r.msP95)))"
         if let b = r.bypassReason { line += " — 旁路原因：\(b)" }
         o.append(line)
-    } else { o.append("RIFE     关") }
+    } else { o.append("补帧     关") }
     o.append("帧率     输出 \(f(s.fps.output, 2)) fps · 显示 \(f(s.fps.display, 2)) Hz")
     o.append("帧       丢帧 \(s.frames.dropped) · 延迟帧 \(s.frames.delayed) · 失准 \(s.frames.mistimed) │ 近 10 秒：延迟 \(s.frames.delayed10s) · 丢 \(s.frames.dropped10s)")
     if s.visible || !s.passes.isEmpty {

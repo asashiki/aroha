@@ -1,15 +1,22 @@
 import Foundation
 import ArohaKit
 
-/// RIFE 4.25-lite via Tigerest's VapourSynth plugin, loaded through mpv's `vf=vapoursynth`.
-/// Nothing is copied into the repo: at first use we copy the two dylibs from the locally installed
-/// Tigerest Theater into Application Support, patch the install name and re-sign them ad hoc.
+/// Frame interpolation (2x) with Apple's VideoToolbox frame processor (VTLowLatencyFrameInterpolation),
+/// via our own VapourSynth plugin `aroha-vtinterp.dylib` (source: app/Plugins/vtinterp), loaded through
+/// mpv's `vf=vapoursynth`. No model download, no third-party plugin. The enum keeps its historic name.
 public enum Rife {
-    public static let policy = "cpu-ane"
-    public static let pipeline = "split-coarse-metal"
-    public static var vpyPath: String { ArohaPaths.rife.appendingPathComponent("aroha_rife.vpy").path }
+    public static let policy = "videotoolbox"
+    public static let pipeline = "vt-lowlatency"
+    public static var vpyPath: String { ArohaPaths.rife.appendingPathComponent("aroha_interp.vpy").path }
     public static var statsPath: String { ArohaPaths.rife.appendingPathComponent("stats.json").path }
-    static var plugin: String { ArohaPaths.rife.appendingPathComponent("tigerest-rife-vs.dylib").path }
+    /// Bundled next to the app executable (Contents/PlugIns); AROHA_VTINTERP overrides for development.
+    static var plugin: String? {
+        if let e = ProcessInfo.processInfo.environment["AROHA_VTINTERP"], !e.isEmpty { return e }
+        let exe = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+        for c in [exe.appendingPathComponent("../PlugIns/aroha-vtinterp.dylib"), exe.appendingPathComponent("aroha-vtinterp.dylib")]
+        where FileManager.default.fileExists(atPath: c.standardizedFileURL.path) { return c.standardizedFileURL.path }
+        return nil
+    }
 
     /// The VSScript library that brew's mpv dlopens; exported through VSSCRIPT_PATH before mpv starts.
     public static var vsscript: String? {
@@ -23,39 +30,18 @@ public enum Rife {
         return nil
     }
 
-    /// Returns nil when ready, otherwise a human-readable reason why RIFE cannot run.
+    /// Returns nil when ready, otherwise a human-readable reason why interpolation cannot run.
     public static func prepare() -> String? {
         guard vsscript != nil else { return "未找到 VapourSynth（brew install vapoursynth）" }
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: ArohaPaths.rifeModel) else { return "未找到 Tigerest 的 RIFE 4.25-lite 模型" }
-        try? fm.createDirectory(at: ArohaPaths.rife, withIntermediateDirectories: true)
-        try? script.write(toFile: vpyPath, atomically: true, encoding: .utf8)
-        if fm.fileExists(atPath: plugin) { return nil }
-        let src = ArohaPaths.tigerestApp + "/Contents/Frameworks/"
-        let dst = ArohaPaths.rife.path + "/"
-        for lib in ["tigerest-rife-vs.dylib", "libtigerest-rife.dylib"] {
-            guard fm.fileExists(atPath: src + lib) else { return "未找到 Tigerest 的 RIFE 插件（\(lib)）" }
-            try? fm.removeItem(atPath: dst + lib)
-            do { try fm.copyItem(atPath: src + lib, toPath: dst + lib) } catch { return "复制 RIFE 插件失败" }
-        }
-        let steps: [[String]] = [
-            ["/usr/bin/install_name_tool", "-change", "@executable_path/../Frameworks/libtigerest-rife.dylib",
-             "@loader_path/libtigerest-rife.dylib", dst + "tigerest-rife-vs.dylib"],
-            ["/usr/bin/install_name_tool", "-id", "@loader_path/libtigerest-rife.dylib", dst + "libtigerest-rife.dylib"],
-            ["/usr/bin/codesign", "-f", "-s", "-", dst + "libtigerest-rife.dylib"],
-            ["/usr/bin/codesign", "-f", "-s", "-", dst + "tigerest-rife-vs.dylib"],
-        ]
-        for s in steps {
-            let p = Process(); p.executableURL = URL(fileURLWithPath: s[0]); p.arguments = Array(s.dropFirst())
-            p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-            do { try p.run(); p.waitUntilExit() } catch { return "处理 RIFE 插件失败（\(s[0])）" }
-            if p.terminationStatus != 0 { try? fm.removeItem(atPath: plugin); return "处理 RIFE 插件失败（\((s[0] as NSString).lastPathComponent)）" }
-        }
+        guard let plugin else { return "未找到补帧插件 aroha-vtinterp.dylib" }
+        try? FileManager.default.createDirectory(at: ArohaPaths.rife, withIntermediateDirectories: true)
+        let body = script.replacingOccurrences(of: "@PLUGIN@", with: plugin)
+        do { try body.write(toFile: vpyPath, atomically: true, encoding: .utf8) } catch { return "写入补帧脚本失败" }
         return nil
     }
 
     public static func filterString() -> String {
-        "vapoursynth=file=\(vpyPath):buffered-frames=6:concurrent-frames=2"
+        "vapoursynth=file=\(vpyPath):buffered-frames=4:concurrent-frames=2"
     }
 
     public struct Stats { public var frames = 0, synth = 0; public var ms: [Double] = []; public var reasons: [String: Int] = [:]; public var mtime = Date.distantPast }
@@ -73,20 +59,15 @@ public enum Rife {
         return s
     }
 
-    /// Adapted from docs/surveys/phase1-lab/scripts/rife_rt.vpy. The plugin needs the frame props its
-    /// own mpv bridge normally sets (`_TigerestLastFrame`, `_Range=1`, …) and an explicit CFR clock.
     static let script = #"""
-# Aroha · real-time RIFE 4.25-lite inside mpv (vf=vapoursynth). Generated by Aroha — edits are overwritten.
+# Aroha · real-time 2x interpolation (Apple VideoToolbox) inside mpv. Generated by Aroha — edits are overwritten.
 import vapoursynth as vs, os, json, time
 core = vs.core
-core.num_threads = 2
+core.num_threads = 4
 core.max_cache_size = 256
-HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.expanduser("~/Library/Application Support/Aroha/rife")
-if not any(p.identifier == "io.github.tigerest.rife" for p in core.plugins()):
-    core.std.LoadPlugin(path=os.path.join(HERE, "tigerest-rife-vs.dylib"))
-MODEL = "/Applications/Tigerest Theater.app/Contents/Resources/rife/model"
-POLICY = "cpu-ane"
-SPATH = os.path.join(HERE, "stats.json")
+if not any(p.namespace == "aroha" for p in core.plugins()):
+    core.std.LoadPlugin(path="@PLUGIN@")
+SPATH = os.path.expanduser("~/Library/Application Support/Aroha/rife/stats.json")
 src = globals()['video_in']
 cfps = float(globals().get("container_fps", 0) or 0)
 if abs(cfps - 23.976) < 0.01: fn, fd = 24000, 1001
@@ -95,31 +76,24 @@ elif abs(cfps - 59.94) < 0.01: fn, fd = 60000, 1001
 elif cfps > 0: fn, fd = int(round(cfps * 1000)), 1000
 else: fn, fd = 24000, 1001
 src = core.std.AssumeFPS(src, fpsnum=fn, fpsden=fd)
-def tag(n, f):
-    o = f.copy(); p = o.props
-    p["_TigerestLastFrame"] = 0; p["_TigerestColorKnown"] = 1; p["_TigerestRifeTimingAvailable"] = 1
-    p["_Matrix"] = 0; p["_Transfer"] = 1; p["_Primaries"] = 1; p["_Range"] = 1; p["_FieldBased"] = 0
-    p["_DurationNum"] = fd; p["_DurationDen"] = fn
-    return o
-rgb = core.resize.Bicubic(src, format=vs.RGBS, matrix_in_s="709", range_in_s="limited", range_s="full")
-rgb = core.std.ModifyFrame(rgb, rgb, tag)
-native = core.tigerest.RIFE(rgb, model_path=MODEL, fps_num=fn, fps_den=fd, compute_policy=POLICY, pipeline="split-coarse-metal",
-                            generation=0, streaming=1, content_width=src.width, content_height=src.height)
+if src.format.id != vs.YUV420P8:
+    src = core.resize.Bicubic(src, format=vs.YUV420P8, dither_type="ordered")
+out = core.aroha.VTInterp(src)
 STATS = {"frames": 0, "synth": 0, "ms": [], "reasons": {}, "t0": time.time(), "fps_in": fn / fd}
 def stat(n, f):
     p = f.props; STATS["frames"] += 1
-    r = p.get("_TigerestRifeReason", b""); r = r.decode() if isinstance(r, bytes) else str(r)
+    r = p.get("_ArohaReason", b""); r = r.decode() if isinstance(r, bytes) else str(r)
+    r = "synthesized" if r == "synth" else r
     STATS["reasons"][r] = STATS["reasons"].get(r, 0) + 1
-    if p.get("_TigerestRifeSynthesized"):
-        STATS["synth"] += 1; STATS["ms"].append(round(float(p.get("_TigerestRifeTimeMs", 0)), 2))
+    if p.get("_ArohaSynth"):
+        STATS["synth"] += 1; STATS["ms"].append(round(float(p.get("_ArohaMs", 0)), 2))
         if len(STATS["ms"]) > 480: del STATS["ms"][:240]
     if STATS["frames"] % 24 == 0:
         tmp = SPATH + ".tmp"
         with open(tmp, "w") as fh: json.dump({**STATS, "elapsed": time.time() - STATS["t0"]}, fh)
         os.replace(tmp, SPATH)
     return f
-native = core.std.ModifyFrame(native, native, stat)
-out = core.resize.Bicubic(native, format=src.format.id, matrix_s="709", range_in_s="full", range_s="limited")
+out = core.std.ModifyFrame(out, out, stat)
 out.set_output()
 """#
 }

@@ -35,3 +35,12 @@
 2. 退回策略：按每对源帧实际耗时判断，画质优先持续超预算 → 先降到低功耗档 → 仍不行恢复原帧并提示。与我们 C3 的思路一致，可加一级「降档」再关闭。
 3. 切镜与静止画面不补，直接重复原帧（避免鬼影）。
 4. 补帧直接吃硬解帧（零拷贝），开补帧时不用 copy-back。
+
+## 第 1–4 步结果（2026-12-05）
+
+| 项 | 结果 |
+|---|---|
+| 补帧 | 改用苹果系统补帧（`VTLowLatencyFrameInterpolation`），自写 VapourSynth 插件 `app/Plugins/vtinterp`，由 `build-app.sh` 编进 `Contents/PlugIns`。独立测试 1080p 每帧 10.5 ms，60 秒不降频（电池供电）。App 内 M5 链 + 补帧 60 秒：47.95 fps，丢帧 0，延迟帧 4，每帧 14.4 ms |
+| Tigerest | 代码已无依赖。shader 由 `scripts/fetch-shaders.sh` 从 Anime4K v4.0.1 / ArtCNN 上游下载到 `~/Library/Application Support/Aroha/shaders` |
+| 自动选档 | 默认 `auto`（`SourceClassifier`）：4K/HDR → 底座，1080p 高码率 → ArtCNN，1080p 网络源 → M5，720p → Restore L，SD/4:3 → Restore S；开补帧按 48 fps 预算自动降档。App 内四个分支实测正确，自检 20 项通过 |
+| 未测 | ArtCNN、Restore S 的真实 GPU 成本（现为估算）；Emby 片源（重签名后钥匙串弹窗待点「始终允许」）；补帧跟不上时自动退回（未做） |

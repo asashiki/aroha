@@ -7,7 +7,7 @@ import Foundation
 public struct BudgetModel: Codable, Sendable {
     public var C: Double
     public var theta: Double
-    public var rifeCost: Double = 6.0
+    public var rifeCost: Double = 3.0   // VideoToolbox 2x interpolation, GPU share per synthesized frame (estimate)
 
     public init(C: Double = 1.0, theta: Double = 0.82) { self.C = C; self.theta = theta }
 
@@ -68,7 +68,7 @@ public enum HeadroomAdvisor {
         var msg: String
         var suggest: String?
         if source.is4KOrLarger {
-            msg = "4K 片源：Anime4K 已自动关闭" + (rife ? "，RIFE 旁路" : "")
+            msg = "4K 片源：Anime4K 已自动关闭" + (rife ? "，补帧旁路" : "")
         } else if lvl == .over {
             let lower = Recipes.all[..<idx].reversed().first { model.utilization($0, source, rife: rife) <= tightMax }
             if let l = lower { suggest = l.id; msg = "超出持续预算，建议降到「\(l.label)」并保留补帧" }

@@ -23,8 +23,8 @@ struct HUDView: View {
             }
             Divider().overlay(Theme.hairline)
             row("链路", "\(p.vo) · \(p.gpuContext) · \(p.hwdec.isEmpty ? "sw" : p.hwdec)")
-            row("画质", "\(Recipes.named(p.recipe)?.label ?? p.recipe) · Anime4K 出 Pass \(p.anime4kPasses)" + (p.anime4kNote != nil ? " · 已自动关闭" : ""),
-                color: p.anime4kNote != nil ? Theme.warn : Theme.text)
+            row("画质", (p.autoLabel.map { "自动 · \($0)" } ?? (Recipes.named(p.recipe)?.label ?? p.recipe)) + (p.anime4kNote != nil ? " · CNN 已自动关闭" : ""),
+                color: Theme.text)
             rifeRow(r)
             row("帧率", "输出 \(f(s.fps.output, 2)) fps · 显示 \(f(s.fps.display, 0)) Hz")
             row("帧", "丢帧 \(s.frames.dropped) · 延迟帧 \(s.frames.delayed) · 近 10 秒 \(s.frames.delayed10s)",
@@ -37,13 +37,14 @@ struct HUDView: View {
                     color: h.level == .roomy ? Theme.ok : (h.level == .tight ? Theme.warn : Theme.bad))
             }
             HStack(spacing: 6) {
+                chip("0 自动", on: p.autoLabel != nil) { m.onRecipe?("auto") }
                 ForEach(Array(Recipes.all.enumerated()), id: \.element.id) { i, rc in
-                    chip("\(i + 1) \(rc.label)", on: p.recipe == rc.id) { m.onRecipe?(rc.id) }
+                    chip("\(i + 1) \(rc.label)", on: p.autoLabel == nil && p.recipe == rc.id) { m.onRecipe?(rc.id) }
                 }
                 Spacer(minLength: 6)
                 chip("R 补帧", on: r.requested) { m.onRife?() }
             }.padding(.top, 2)
-            Text("Tab 呼出 · Space 暂停 · F 全屏 · ←→ 快退/快进 · 1–4 档位 · R 补帧").font(.system(size: 10)).foregroundStyle(Theme.dim)
+            Text("Tab 呼出 · Space 暂停 · F 全屏 · ←→ 快退/快进 · 0 自动 · 1–6 档位 · R 补帧").font(.system(size: 10)).foregroundStyle(Theme.dim)
         }
         .foregroundStyle(Theme.text)
         .padding(.vertical, 18).padding(.horizontal, 20)
@@ -53,12 +54,12 @@ struct HUDView: View {
     @ViewBuilder func rifeRow(_ r: PerfSnapshot.Rife) -> some View {
         if r.requested || r.filterLoaded {
             if r.effective {
-                row("RIFE", "● 生效 · \(r.policy) · 合成率 \(pct(r.synthRatio)) · \(f(r.msMean)) ms", color: Theme.ok)
+                row("补帧", "● 系统补帧 2× · 合成率 \(pct(r.synthRatio)) · \(f(r.msMean)) ms", color: Theme.ok)
             } else {
-                row("RIFE", "○ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
+                row("补帧", "○ 未生效 — \(r.bypassReason ?? "等待首个合成帧")", color: Theme.warn)
             }
         } else {
-            row("RIFE", "关", color: Theme.dim)
+            row("补帧", "关", color: Theme.dim)
         }
     }
 

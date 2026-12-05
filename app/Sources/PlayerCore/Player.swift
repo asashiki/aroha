@@ -37,7 +37,10 @@ public final class ArohaPlayer: @unchecked Sendable {
     public var onEvent: ((PlayerEvent) -> Void)?
 
     // State (guarded by `sampler` queue unless noted)
-    private var recipe = Recipes.named(Recipes.defaultID)!
+    private var recipe = Recipes.named("m5")!
+    private var autoRecipe = true                     // recipe = auto (SourceClassifier + budget gate)
+    private var autoLabel: String?
+    private var codec = "", hdr = false, bitrateKbps: Double?, bitrateChecked = false, autoTicks = 0
     private var rifeRequested = false
     private var rifeBypass: String?
     private var rifeReady: String?? = .none           // nil = not checked yet; .some(nil) = ready
@@ -123,8 +126,9 @@ public final class ArohaPlayer: @unchecked Sendable {
     public func setHUDVisible(_ v: Bool) { sampler.async { self.hudVisible = v; self.updateTimer() } }
 
     public func setRecipe(_ id: String) -> Bool {
+        if id == "auto" { sampler.async { self.autoRecipe = true; self.applyPipeline() }; return true }
         guard let r = Recipes.named(id) else { return false }
-        sampler.async { self.recipe = r; self.applyPipeline() }
+        sampler.async { self.autoRecipe = false; self.recipe = r; self.applyPipeline() }
         return true
     }
 
@@ -161,13 +165,14 @@ public final class ArohaPlayer: @unchecked Sendable {
 
     private func applyPipeline() {
         // runs on `sampler`
+        if autoRecipe && source.width > 0 { resolveAuto() }
         var shaders = recipe.shaders
         anime4kNote = nil
         if source.is4KOrLarger && recipe.usesAnime4K {
             shaders = []; anime4kNote = "片源 ≥ 4K：Anime4K 已自动关闭（缩小显示无收益，成本约 3 倍）"
         }
         let dir = ArohaPaths.shaderDir
-        if dir == nil && !shaders.isEmpty { anime4kNote = "未找到本机 shader 目录（Tigerest profile 或 AROHA_SHADERS）"; shaders = [] }
+        if dir == nil && !shaders.isEmpty { anime4kNote = "未找到 shader 目录（运行 scripts/fetch-shaders.sh）"; shaders = [] }
         let list = shaders.map { "\(dir!)/\($0)" }.joined(separator: ":")
 
         // RIFE gate: honest bypass reasons.
@@ -176,7 +181,7 @@ public final class ArohaPlayer: @unchecked Sendable {
         if wantRife {
             if case .none = rifeReady { rifeReady = .some(Rife.prepare()) }
             if case .some(let reason?) = rifeReady { rifeBypass = reason; wantRife = false }
-            else if source.width > 1920 || source.height > 1088 { rifeBypass = "片源 \(source.width)×\(source.height) 超出 RIFE 模型上限 1920×1080"; wantRife = false }
+            else if source.width > 1920 || source.height > 1088 { rifeBypass = "片源 \(source.width)×\(source.height) 超出系统补帧上限 1920×1080"; wantRife = false }
             else if source.fps > 0 && !Self.isStandardCFR(source.fps) { rifeBypass = String(format: "帧率 %.3f 无法确认为恒定帧率", source.fps); wantRife = false }
         }
         let haveVideo = source.width > 0
@@ -194,6 +199,15 @@ public final class ArohaPlayer: @unchecked Sendable {
                 self.mpv.set("hwdec", "videotoolbox")
             }
         }
+    }
+
+    private func resolveAuto() {
+        let theta = (macmon.latest?.hasFans ?? false) ? 1.0 : 0.82
+        let interp = rifeRequested && source.width <= 1920 && source.height <= 1088
+        let input = SourceClassifier.Input(width: source.width, height: source.height, fps: source.fps,
+                                           codec: codec, bitrateKbps: bitrateKbps, hdr: hdr)
+        let (r, label) = SourceClassifier.pick(input, model: BudgetModel(C: 1.0, theta: theta), interp: interp)
+        recipe = r; autoLabel = label
     }
 
     static func isStandardCFR(_ f: Double) -> Bool {
@@ -215,8 +229,14 @@ public final class ArohaPlayer: @unchecked Sendable {
             let w = mpv.int("current-tracks/video/demux-w") ?? 0
             let h = mpv.int("current-tracks/video/demux-h") ?? 0
             let fps = mpv.double("container-fps") ?? 0
+            let codec = mpv.string("current-tracks/video/codec") ?? ""
+            let gamma = mpv.string("current-tracks/video/demux-colormatrix") ?? ""
+            let size = mpv.double("file-size"), dur = mpv.double("duration")
             let src = sampler.sync { () -> String in
                 self.source = .init(width: w, height: h, fps: fps)
+                self.codec = codec; self.hdr = gamma.contains("2020")
+                self.bitrateKbps = (size != nil && (dur ?? 0) > 0) ? size! * 8 / dur! / 1000 : nil
+                self.bitrateChecked = false; self.autoTicks = 0
                 self.playing = true
                 self.applyPipeline()
                 self.updateTimer()
@@ -292,6 +312,7 @@ public final class ArohaPlayer: @unchecked Sendable {
         p.gpuApi = m.string("gpu-api") ?? ""
         p.hwdec = m.string("hwdec-current") ?? ""
         p.recipe = recipe.id
+        p.autoLabel = autoRecipe ? autoLabel : nil
         p.shadersRequested = recipe.shaders.map { ($0 as NSString).lastPathComponent }
         let active = (m.string("glsl-shaders") ?? "").split(separator: ":").map { (String($0) as NSString).lastPathComponent }.filter { !$0.isEmpty }
         p.shadersActive = active.filter { $0.hasSuffix(".glsl") }
@@ -304,6 +325,15 @@ public final class ArohaPlayer: @unchecked Sendable {
         var countSum = 0
         // Reading vo-passes is a synchronous round-trip into the VO thread; AROHA_PASS_EVERY throttles it (seconds).
         passTick += 1
+        // Auto recipe: refine once with the demuxer's real video bitrate / transfer function when they show up.
+        autoTicks += 1
+        if autoRecipe && !bitrateChecked && autoTicks >= 3 {
+            bitrateChecked = true
+            if let vb = m.double("video-bitrate"), vb > 0 { bitrateKbps = vb / 1000 }
+            if let g = m.string("video-params/gamma"), ["pq", "hlg"].contains(g) { hdr = true }
+            let before = recipe.id; resolveAuto()
+            if recipe.id != before { applyPipeline() }
+        }
         let passEvery = Int(ProcessInfo.processInfo.environment["AROHA_PASS_EVERY"] ?? "1") ?? 1
         if passEvery > 0, passTick % passEvery == 0, let vp = m.json("vo-passes") as? [String: Any], let fresh = vp["fresh"] as? [[String: Any]] {
             for f in fresh {
@@ -318,7 +348,7 @@ public final class ArohaPlayer: @unchecked Sendable {
         }
         s.passes = passes
         s.passTotalMs = passes.reduce(0) { $0 + $1.avgMs }
-        p.anime4kPasses = passes.filter { $0.desc.localizedCaseInsensitiveContains("anime4k") }.count
+        p.anime4kPasses = passes.filter { $0.desc.localizedCaseInsensitiveContains("anime4k") || $0.desc.localizedCaseInsensitiveContains("artcnn") }.count
         s.visible = paused ? (latest.visible) : (countSum != lastPassCount && !passes.isEmpty)
         lastPassCount = countSum
 
@@ -354,11 +384,11 @@ public final class ArohaPlayer: @unchecked Sendable {
             let doubled = (s.fps.output ?? 0) > (s.fps.container ?? 24) * 1.8
             r.effective = fresh && st.synth > 0 && doubled
             if !r.effective && r.bypassReason == nil {
-                let top = st.reasons.filter { !$0.key.isEmpty && $0.key != "synthesized" }.max { $0.value < $1.value }?.key
-                r.bypassReason = top.map { "插件报告：\($0)" } ?? (doubled ? "RIFE 尚未产出合成帧" : "输出帧率未翻倍")
+                let top = st.reasons.filter { !["", "synthesized", "source", "scene", "end"].contains($0.key) }.max { $0.value < $1.value }?.key
+                r.bypassReason = top.map { "插件报告：\($0)" } ?? (doubled ? "补帧尚未产出合成帧" : "输出帧率未翻倍")
             }
         } else if rifeRequested && r.bypassReason == nil {
-            r.bypassReason = "RIFE 滤镜未加载"
+            r.bypassReason = "补帧滤镜未加载"
         }
         p.rife = r
         s.pipeline = p
