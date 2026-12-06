@@ -243,6 +243,8 @@ final class ArohaPlayerState {
     var recipeReason = ""
     var interpTarget: Double?
     var interpNote = ""
+    /// Set while a speed above 1× has the clarity recipe paused (`ArohaPlayback.apply`).
+    var speedBypassNote = ""
     var isPreInterpolated = false
     var source: ArohaSource?
     var displayFps: Double = 0
@@ -292,8 +294,10 @@ final class ArohaPlayerState {
 
     /// Concise live explanation for the quality popover.
     var liveExplanation: String {
-        guard let f = activeFilter else { return clarityExplanation }
-        return clarityExplanation + "滤镜「\(f.label)」。"
+        var text = clarityExplanation
+        if let f = activeFilter { text += "滤镜「\(f.label)」。" }
+        if !speedBypassNote.isEmpty && !compare { text += "\n" + speedBypassNote }
+        return text
     }
 
     private var clarityExplanation: String {
@@ -859,6 +863,9 @@ final class ArohaPlayback: @unchecked Sendable {
     private static let testMute = ProcessInfo.processInfo.environment["AROHA_TEST_MUTE"] != nil
     #endif
 
+    /// mpv's `speed`: frames to render per second scale with it, which the clarity recipe's budget has to cover.
+    private var playbackSpeed = 1.0
+
     private func readClock() {
         #if DEBUG
         if Self.testMute, getFlag("mute") != true { setPropertyAsync("mute", "yes") }
@@ -866,6 +873,10 @@ final class ArohaPlayback: @unchecked Sendable {
         let pos = getDouble("time-pos")
         let paused = (getFlag("pause") ?? true) || (getFlag("seeking") ?? false) || (getFlag("paused-for-cache") ?? false)
         let speed = getDouble("speed") ?? 1
+        if abs(speed - playbackSpeed) > 0.001 {
+            playbackSpeed = speed
+            if lastSource != nil { apply(force: false) }
+        }
         let duration = ticks % 5 == 0 ? getDouble("duration") : nil
         lock.lock()
         clockValue = Clock(position: pos ?? clockValue.position, paused: paused || pos == nil, speed: speed,
@@ -983,6 +994,20 @@ final class ArohaPlayback: @unchecked Sendable {
             recipe = ArohaRecipes.named(c.tier) ?? ArohaRecipes.named("base")
             reason = "手动"
         }
+        // Above 1× the shaders render speed × fps frames a second. A recipe that cannot keep up makes the picture
+        // trail the sound (frames enqueued past their display time, then dropped), worst right after a seek; pause it
+        // until the speed comes back down.
+        var speedBypassNote = ""
+        if playbackSpeed > 1.01, c.qualityEnabled, !c.compare, let r = recipe, !r.shaders.isEmpty {
+            let renderFps = (target ?? (source.fps > 0 ? source.fps : 23.976)) * playbackSpeed
+            let load = budget.shaderCost(r, source) * renderFps / (1000 * budget.C * budget.theta)
+            if load > 1 {
+                speedBypassNote = String(format: "%g× 倍速下每秒需渲染 %.0f 帧，「%@」跟不上会导致音画不同步，已暂停清晰度增强；回到 1× 自动恢复。",
+                                         playbackSpeed, renderFps, r.label)
+                recipe = ArohaRecipes.named("base")
+                shaders = []
+            }
+        }
         if let recipe, shaders == nil, c.tier != "plezy", c.qualityEnabled {
             shaders = bundledPaths(recipe.shaders)
         }
@@ -1020,6 +1045,7 @@ final class ArohaPlayback: @unchecked Sendable {
             s.recipeReason = reason
             s.interpTarget = target
             s.interpNote = note
+            s.speedBypassNote = speedBypassNote
             s.isPreInterpolated = preInterp
             s.source = source
             s.displayFps = display
