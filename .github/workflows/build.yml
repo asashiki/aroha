@@ -267,7 +267,7 @@ jobs:
             plezy-amazon.apk
 
       - name: Upload APKs
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-apk
           path: |
@@ -277,21 +277,21 @@ jobs:
 
       # For the Play Console only; not attached to the release.
       - name: Upload Play bundle
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-aab
           path: plezy-android.aab
 
       # For the Amazon Appstore only; not attached to the release.
       - name: Upload Amazon APK
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-amazon
           path: plezy-amazon.apk
 
       # Not attached to the release: a report's debug_meta names the UUID of the mapping that retraces it.
       - name: Upload R8 mappings
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-r8-mappings
           path: r8-mappings/
@@ -381,7 +381,7 @@ jobs:
           subject-path: ${{ matrix.ipa }}
 
       - name: Upload IPA
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.ipa }}
@@ -598,7 +598,7 @@ jobs:
 
       # The signature files are absent without SPARKLE_PRIVATE_KEY; the appcast then has no macOS enclosure.
       - name: Upload macOS DMG
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-dmg
           path: |
@@ -694,7 +694,7 @@ jobs:
         run: tools/upload_symbols.sh windows desktop/app/build/compose/binaries/main-release/app/Plezy
 
       - name: Upload the sideloaded app image
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-${{ matrix.arch }}-sideloaded
           path: desktop/app/build/compose/binaries/main-release/app/Plezy/
@@ -707,7 +707,7 @@ jobs:
         run: ./gradlew --console=plain :app-desktop:createReleaseDistributable
 
       - name: Upload the store app image
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-${{ matrix.arch }}-store
           path: desktop/app/build/compose/binaries/main-release/app/Plezy/
@@ -787,20 +787,20 @@ jobs:
             plezy-windows.msixbundle
 
       - name: Upload x64 portable
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64-portable
           path: plezy-windows-x64-portable.7z
 
       - name: Upload arm64 portable
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-arm64-portable
           path: plezy-windows-arm64-portable.7z
 
       # The signature files are absent without SPARKLE_PRIVATE_KEY; the appcast then has no Windows enclosure.
       - name: Upload installer
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer
           path: |
@@ -811,7 +811,7 @@ jobs:
       # Not attached to the GitHub release in create-release: a Store-identity package cannot be installed without the
       # Store's signature, so it is only a Partner Center upload.
       - name: Upload Store package
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-msix
           path: plezy-windows.msixbundle
@@ -989,7 +989,7 @@ jobs:
             plezy-linux-${{ matrix.arch }}.AppImage.zsync
 
       - name: Upload Linux ${{ matrix.arch }} artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ matrix.arch }}
           path: |
