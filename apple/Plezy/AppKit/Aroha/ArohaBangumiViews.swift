@@ -238,7 +238,7 @@ final class ArohaShell {
 /// The modules: everything beyond browsing and playing the library, each switched on or off as a whole. Off, a module
 /// leaves no button, row or page behind.
 enum ArohaModule: String, CaseIterable, Identifiable {
-    case quality, danmaku, bangumi, preinterp, watchTogether, downloads
+    case quality, danmaku, danmakuSimplified, bangumi, preinterp, watchTogether, downloads
 
     var id: String { rawValue }
 
@@ -246,6 +246,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
         switch self {
         case .quality: "画质增强"
         case .danmaku: "弹弹play 弹幕"
+        case .danmakuSimplified: "弹幕繁转简"
         case .bangumi: "Bangumi 追番"
         case .preinterp: "离线预补帧"
         case .watchTogether: "一起看"
@@ -257,6 +258,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
         switch self {
         case .quality: "按片源和这台 Mac 的性能自动选超分与修复配方，可补帧到屏幕刷新率"
         case .danmaku: "自动匹配剧集并加载弹幕，支持避让字幕与手动搜索"
+        case .danmakuSimplified: "把繁体弹幕即时转换成简体，开关立即生效，不用重新加载"
         case .bangumi: "看完自动在 Bangumi 标记，详情页显示评分和进度，追番列表直达媒体库"
         case .preinterp: "提前对选定动画单集用苹果系统补帧离线处理并缓存，播放时零卡顿低发热"
         case .watchTogether: "和朋友同步播放同一部片"
@@ -264,12 +266,13 @@ enum ArohaModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var hasSettings: Bool { true }
+    var hasSettings: Bool { self != .danmakuSimplified }
 
     var symbol: String {
         switch self {
         case .quality: "sparkles.tv"
         case .danmaku: "text.bubble"
+        case .danmakuSimplified: "character.textbox.zh"
         case .bangumi: "star.square.on.square"
         case .preinterp: "film.stack"
         case .watchTogether: "person.2"
@@ -281,6 +284,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
         switch self {
         case .quality: Color(red: 0.30, green: 0.64, blue: 1.0)
         case .danmaku: Color(red: 0.36, green: 0.80, blue: 0.86)
+        case .danmakuSimplified: Color(red: 0.40, green: 0.74, blue: 0.80)
         case .bangumi: Color(red: 0.96, green: 0.52, blue: 0.62)
         case .preinterp: Color(red: 0.35, green: 0.72, blue: 0.96)
         case .watchTogether: Color(red: 0.62, green: 0.52, blue: 0.98)
@@ -299,6 +303,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
         nonmutating set {
             UserDefaults.standard.set(newValue, forKey: key)
             ArohaModuleState.shared.version += 1
+            if self == .danmakuSimplified { ArohaDanmaku.shared.refreshConversion() }
         }
     }
 }
@@ -989,6 +994,8 @@ private struct ArohaModuleConfigSheet: View {
                     ProgressView().controlSize(.small)
                 }
             }
+        case .danmakuSimplified:
+            configCard(title: "弹幕繁转简", note: "开启后，已加载和之后加载的繁体弹幕都会转换成简体；关闭即恢复原文。") { EmptyView() }
         case .downloads:
             configCard(title: "离线下载设置", note: "管理离线缓存目录与自动清理规则；关闭模块后不再占用侧栏或首页。") {
                 VStack(alignment: .leading, spacing: 10) {
