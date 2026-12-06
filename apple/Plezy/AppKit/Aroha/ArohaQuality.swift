@@ -17,11 +17,13 @@ enum ArohaRecipes {
 
     static let baseCost = 3.6
 
+    // No Anime4K_Clamp_Highlights: under vo_avfoundation its STATSMAX lands misaligned with the PREKERNEL pass, and the
+    // clamp then subtracts a dark neighbour's luma from bright skin in linear light (blue hits 0: yellow patches at edges).
     static let all: [ArohaRecipe] = [
         ArohaRecipe(id: "base", label: "原画", shaders: [], cost: baseCost, note: "不加载超分与修复滤镜"),
-        ArohaRecipe(id: "restore-s", label: "老片柔化", shaders: [a + "Clamp_Highlights.glsl", a + "Restore_CNN_Soft_S.glsl", a + "Upscale_CNN_x2_S.glsl"],
+        ArohaRecipe(id: "restore-s", label: "老片柔化", shaders: [a + "Restore_CNN_Soft_S.glsl", a + "Upscale_CNN_x2_S.glsl"],
                     cost: 7.0, note: "480p / 老番去噪柔化"),
-        ArohaRecipe(id: "m5", label: "动漫修复", shaders: [a + "Clamp_Highlights.glsl", a + "Restore_CNN_M.glsl", a + "Upscale_CNN_x2_M.glsl"],
+        ArohaRecipe(id: "m5", label: "动漫修复", shaders: [a + "Restore_CNN_M.glsl", a + "Upscale_CNN_x2_M.glsl"],
                     cost: 12.6, note: "720p / 1080p 去压缩与拉线"),
         ArohaRecipe(id: "artcnn", label: "纯净放大", shaders: ["artcnn/ArtCNN_C4F16.glsl"],
                     cost: 13.8, note: "高码率蓝光锐利放大不改色"),
@@ -35,6 +37,33 @@ enum ArohaRecipes {
         }
         return nil
     }
+}
+
+/// A look applied after the clarity recipe: one shader, chosen on its own. `style` filters repaint the picture and only
+/// show while the 更多滤镜 module is on.
+struct ArohaFilter: Equatable, Sendable {
+    let id: String
+    let label: String
+    let note: String
+    /// File under the bundled `shaders` folder; nil for none.
+    let shader: String?
+    let style: Bool
+}
+
+enum ArohaFilters {
+    private static let f = "aroha-filters/Aroha_"
+
+    static let all: [ArohaFilter] = [
+        ArohaFilter(id: "none", label: "默认", note: "不加滤镜", shader: nil, style: false),
+        ArohaFilter(id: "vivid", label: "鲜明", note: "轻微对比与自然饱和", shader: f + "Vivid.glsl", style: false),
+        ArohaFilter(id: "warm", label: "暖调胶片", note: "偏暖、黑位微抬", shader: f + "Warm.glsl", style: false),
+        ArohaFilter(id: "cool", label: "清透冷调", note: "偏冷、通透", shader: f + "Cool.glsl", style: false),
+        ArohaFilter(id: "mono", label: "黑白", note: "只留明暗", shader: f + "Mono.glsl", style: false),
+        ArohaFilter(id: "oil", label: "油画", note: "笔触化 · 吃 GPU", shader: f + "OilPaint.glsl", style: true),
+        ArohaFilter(id: "cel", label: "赛璐璐", note: "色阶分层 + 描边", shader: f + "Cel.glsl", style: true),
+    ]
+
+    static func named(_ id: String) -> ArohaFilter? { all.first { $0.id == id } }
 }
 
 struct ArohaSource: Equatable, Sendable {

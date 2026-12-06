@@ -67,6 +67,19 @@ final class ArohaPlayerState {
             ArohaPlayback.shared.choicesChanged()
         }
     }
+    /// The look on top of the clarity recipe (`ArohaFilters`), global rather than per show.
+    var filter: String = UserDefaults.standard.string(forKey: "aroha.filter") ?? "none" {
+        didSet {
+            UserDefaults.standard.set(filter, forKey: "aroha.filter")
+            ArohaPlayback.shared.choicesChanged()
+        }
+    }
+    /// The filter that is actually on: none while comparing, with the module off, or for a style filter without 更多滤镜.
+    var activeFilter: ArohaFilter? {
+        guard !compare, ArohaModule.quality.isOn, let f = ArohaFilters.named(filter), f.shader != nil else { return nil }
+        if f.style && !ArohaModule.moreFilters.isOn { return nil }
+        return f
+    }
     /// A/B: the untouched picture (no shaders, no interpolation) while on.
     var compare = false {
         didSet { ArohaPlayback.shared.choicesChanged() }
@@ -279,6 +292,11 @@ final class ArohaPlayerState {
 
     /// Concise live explanation for the quality popover.
     var liveExplanation: String {
+        guard let f = activeFilter else { return clarityExplanation }
+        return clarityExplanation + "滤镜「\(f.label)」。"
+    }
+
+    private var clarityExplanation: String {
         if compare {
             return "原画对比中，已暂停滤镜与补帧（按 C 切回）。"
         }
@@ -367,7 +385,7 @@ final class ArohaPlayback: @unchecked Sendable {
     private var lastSource: ArohaSource?
     private var cachedMainDisplayFps = 60.0
 
-    struct Choices: Equatable, Sendable { var tier = "auto"; var interp = true; var toDisplay = false; var compare = false; var qualityEnabled = true }
+    struct Choices: Equatable, Sendable { var tier = "auto"; var interp = true; var toDisplay = false; var compare = false; var qualityEnabled = true; var filterShader: String? = nil }
 
     /// The playback clock the danmaku layer follows: mpv's `time-pos` as last read (5 Hz interpolated smoothly) and when.
     struct Clock: Sendable { var position: Double = 0; var paused = true; var speed = 1.0; var at: Double = 0; var live = false; var duration: Double = 0 }
@@ -449,7 +467,7 @@ final class ArohaPlayback: @unchecked Sendable {
     @MainActor func choicesChanged() {
         let s = ArohaPlayerState.shared
         let c = Choices(tier: s.tier, interp: s.interpolation, toDisplay: s.interpToDisplay, compare: s.compare,
-                        qualityEnabled: ArohaModule.quality.isOn)
+                        qualityEnabled: ArohaModule.quality.isOn, filterShader: s.activeFilter?.shader)
         let screenFps = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
         queue.async { [self] in
             cachedMainDisplayFps = screenFps
@@ -968,8 +986,10 @@ final class ArohaPlayback: @unchecked Sendable {
         if let recipe, shaders == nil, c.tier != "plezy", c.qualityEnabled {
             shaders = bundledPaths(recipe.shaders)
         }
+        let filterPaths = c.qualityEnabled && !c.compare ? bundledPaths(c.filterShader.map { [$0] } ?? []) : []
 
         lock.lock()
+        if !filterPaths.isEmpty { shaders = (shaders ?? plezyShaders) + filterPaths }
         arohaShaders = shaders
         let plezy = plezyShaders
         let engine = self.engine

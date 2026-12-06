@@ -90,9 +90,29 @@ private struct ArohaQualityPopover: View {
                 .padding(.vertical, 8)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
+            // Look: one filter on top of the clarity recipe; style filters come with the 更多滤镜 module.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("滤镜")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Spacer()
+                    if !ArohaModule.moreFilters.isOn {
+                        Text("风格化滤镜可在模块「更多滤镜」开启")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                    ForEach(ArohaFilters.all.filter { !$0.style || ArohaModule.moreFilters.isOn }, id: \.id) { f in
+                        filterButton(f)
+                    }
+                }
+            }
+
             // Shader recipe selector: full-width Auto + symmetric 2x2 grid of 4 recipes
             VStack(alignment: .leading, spacing: 6) {
-                Text("画面增强")
+                Text("清晰度（去噪 · 线条修复 · 超分）")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
                 recipeButton(id: "auto", name: "自动（推荐）", desc: "按片源分辨率与码率匹配配方")
@@ -139,6 +159,39 @@ private struct ArohaQualityPopover: View {
         }
         .padding(14)
         .frame(width: 372)
+    }
+
+    private func filterButton(_ f: ArohaFilter) -> some View {
+        let selected = (state.activeFilter?.id ?? "none") == f.id && !state.compare
+        return Button {
+            state.filter = f.id
+            state.compare = false
+        } label: {
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(f.label)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(f.note)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                selected ? Color.white.opacity(0.16) : Color.white.opacity(0.04),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Color.white.opacity(0.38) : Color.white.opacity(0.10), lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(f.note)
     }
 
     private func recipeButton(id: String, name: String, desc: String) -> some View {

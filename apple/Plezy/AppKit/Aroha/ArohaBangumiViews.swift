@@ -238,13 +238,14 @@ final class ArohaShell {
 /// The modules: everything beyond browsing and playing the library, each switched on or off as a whole. Off, a module
 /// leaves no button, row or page behind.
 enum ArohaModule: String, CaseIterable, Identifiable {
-    case quality, danmaku, danmakuSimplified, bangumi, preinterp, watchTogether, downloads
+    case quality, moreFilters, danmaku, danmakuSimplified, bangumi, preinterp, watchTogether, downloads
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .quality: "画质增强"
+        case .moreFilters: "更多滤镜"
         case .danmaku: "弹弹play 弹幕"
         case .danmakuSimplified: "弹幕繁转简"
         case .bangumi: "Bangumi 追番"
@@ -257,6 +258,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
     var summary: String {
         switch self {
         case .quality: "按片源和这台 Mac 的性能自动选超分与修复配方，可补帧到屏幕刷新率"
+        case .moreFilters: "在画质面板的滤镜里加入油画、赛璐璐等风格化滤镜；更多风格还在研究中"
         case .danmaku: "自动匹配剧集并加载弹幕，支持避让字幕与手动搜索"
         case .danmakuSimplified: "把繁体弹幕即时转换成简体，开关立即生效，不用重新加载"
         case .bangumi: "看完自动在 Bangumi 标记，详情页显示评分和进度，追番列表直达媒体库"
@@ -271,6 +273,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .quality: "sparkles.tv"
+        case .moreFilters: "camera.filters"
         case .danmaku: "text.bubble"
         case .danmakuSimplified: "character.textbox.zh"
         case .bangumi: "star.square.on.square"
@@ -283,6 +286,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .quality: Color(red: 0.30, green: 0.64, blue: 1.0)
+        case .moreFilters: Color(red: 0.95, green: 0.62, blue: 0.30)
         case .danmaku: Color(red: 0.36, green: 0.80, blue: 0.86)
         case .danmakuSimplified: Color(red: 0.40, green: 0.74, blue: 0.80)
         case .bangumi: Color(red: 0.96, green: 0.52, blue: 0.62)
@@ -304,6 +308,7 @@ enum ArohaModule: String, CaseIterable, Identifiable {
             UserDefaults.standard.set(newValue, forKey: key)
             ArohaModuleState.shared.version += 1
             if self == .danmakuSimplified { ArohaDanmaku.shared.refreshConversion() }
+            if self == .moreFilters { ArohaPlayback.shared.choicesChanged() }
         }
     }
 }
@@ -992,6 +997,17 @@ private struct ArohaModuleConfigSheet: View {
                     }
                 } else {
                     ProgressView().controlSize(.small)
+                }
+            }
+        case .moreFilters:
+            configCard(title: "风格化滤镜", note: "开启后，播放时画质面板的「滤镜」里会多出风格化选项：油画（笔触化，较吃 GPU）、赛璐璐（色阶分层加描边）。更多风格（素描、水彩、像素、CRT 等）还在检索评估，之后会陆续加入。") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(ArohaFilters.all.filter(\.style), id: \.id) { f in
+                        HStack(spacing: 8) {
+                            Text(f.label).font(.system(size: 12, weight: .medium))
+                            Text(f.note).font(.system(size: 11.5)).foregroundStyle(Palette.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         case .danmakuSimplified:
