@@ -38,7 +38,7 @@ jobs:
           java-version: |
             25
             27
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # build-logic is an included build: the root `check` doesn't reach its tests (string generator validation).
       - name: Build and test
         run: >
@@ -83,7 +83,7 @@ jobs:
           java-version: |
             25
             27
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build and test
         run: ./gradlew --console=plain :shared:jvmTest :shared:licenseTest :ui-compose:jvmTest :mpv-jvm:test :app-desktop:test
       - name: Test reports
@@ -112,7 +112,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # The runner has 7 GB of memory, less than the heaps gradle.properties gives Gradle (6 GB) and the Kotlin daemon
       # (4 GB) for local builds; the user home's gradle.properties overrides the project's.
       - name: Fit the Gradle heaps to the runner
@@ -149,7 +149,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # The runner has 7 GB of memory, less than the project's local heaps: as in apple-ios-tests.
       - name: Fit the Gradle heaps to the runner
         run: |
@@ -184,7 +184,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # The runner has 7 GB of memory, less than the project's local heaps: as in apple-ios-tests.
       - name: Fit the Gradle heaps to the runner
         run: |
