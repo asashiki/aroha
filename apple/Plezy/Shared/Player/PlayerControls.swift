@@ -786,7 +786,8 @@ struct PlayerTransport: View {
 
     #if os(macOS)
     /// A video with chapters: the chapter buttons show.
-    private var showsChapters: Bool { state.mode == .video && !state.chapters.isEmpty }
+    // Aroha: no chapter buttons beside play (the timeline marks the chapters).
+    private var showsChapters: Bool { false }
 
     /// The previous or the next chapter's button (`player.previousChapter`, `player.nextChapter`), its tooltip the
     /// chapter it goes to; off while a watch-together room keeps seeking from this device. The system's skip symbols
@@ -1107,7 +1108,8 @@ private struct MacTimelineKeys: ViewModifier {
             content
                 .focusable()
                 .focused(focus, equals: .scrub)
-                .focusRing(radius: 8)
+                // Aroha: no ring around the timeline after a click on it.
+                .focusEffectDisabled()
                 .onKeyPress(phases: .all) { press in
                     handle(press, focus: focus) ? .handled : .ignored
                 }

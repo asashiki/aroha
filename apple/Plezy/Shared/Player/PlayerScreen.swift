@@ -271,6 +271,8 @@ struct PlayerScreen: View {
                 _ = store.onInput(event: InputEventPointerExit.shared)
             } onPointerMove: {
                 _ = store.onInput(event: InputEventPointerMove.shared)
+            } onClosePlayer: {
+                store.dispatch(command: PlayerCommandClose.shared)
             }
         }
         // A menu of the controls is open while AppKit tracks it: the store opens its menu (the button the pointer was

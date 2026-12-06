@@ -135,10 +135,21 @@ private struct ControlBar: View {
                             .padding(.leading, PlayerMetrics.liveLabelGap)
                         Spacer(minLength: 8)
                     }
-                    PlayerWatchIndicator(state: state, store: store)
                     #if os(macOS)
-                    ArohaDanmakuButton(store: store)
-                    ArohaQualityButton()
+                    if ArohaModule.watchTogether.isOn { PlayerWatchIndicator(state: state, store: store) }
+                    if ArohaModule.danmaku.isOn { ArohaDanmakuButton(store: store) }
+                    if state.showsSeekButtons { ArohaSpeedButton(state: state, store: store) }
+                    if ArohaModule.quality.isOn { ArohaQualityButton(store: store) }
+                    PlayerIconButton(
+                        systemImage: "camera",
+                        label: "截图",
+                        id: "aroha.screenshot",
+                        tooltip: "截图 (⌘⇧S)"
+                    ) {
+                        ArohaPlayback.shared.captureScreenshot()
+                    }
+                    #else
+                    PlayerWatchIndicator(state: state, store: store)
                     #endif
                     PlayerMenuBar(playback: playback, state: state)
                     PlayerIconButton(
@@ -193,6 +204,7 @@ private struct VolumeControl: View {
                 )
             )
             .controlSize(.mini)
+            .focusEffectDisabled()
             .frame(width: PlayerMetrics.volumeWidth)
             .background {
                 if volume.maxPercent > 100 {

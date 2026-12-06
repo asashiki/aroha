@@ -80,7 +80,9 @@ final class ThemeState {
 /// darker on a light one, each a step further with Increase Contrast.
 struct ThemeColors {
     let background: Color
+    let sidebar: Color
     let onBackground: Color
+    let onSurfaceSecondary: Color
     let onSurfaceVariant: Color
     let primary: Color
     let onPrimary: Color
@@ -99,8 +101,8 @@ extension ThemeColors {
     init(_ theme: AppTheme) {
         switch theme.mode {
         case .system: self = .system
-        case .oled: self = .dark
-        case .dark: self = .dark.over(Color(argb: PlezyKit.Palette.companion.DARK.bg))
+        case .oled: self = .dark.over(.black)
+        case .dark: self = .dark
         case .light: self = .light
         default:
             guard let palette = theme.palette else {
@@ -113,13 +115,15 @@ extension ThemeColors {
 
     /// The app's own dark palette.
     static let dark = ThemeColors(
-        background: .black,
+        background: Color(rgb: 0x111113),
+        sidebar: Color(rgb: 0x161618, increased: 0x1C1C1F),
         onBackground: .white,
+        onSurfaceSecondary: Color(Color(rgb: 0xEBEBF5).opacity(0.78), increased: Color(rgb: 0xEBEBF5).opacity(0.9)),
         onSurfaceVariant: Color(Color(rgb: 0xEBEBF5).opacity(0.6), increased: Color(rgb: 0xEBEBF5).opacity(0.7)),
         primary: .white,
         onPrimary: .black,
         outline: Color(rgb: 0x38383A, increased: 0x545456),
-        surfaceContainerLow: Color(rgb: 0x0F0F0F),
+        surfaceContainerLow: Color(rgb: 0x151517),
         surfaceContainer: Color(rgb: 0x1C1C1E, increased: 0x242426),
         surfaceContainerHigh: Color(rgb: 0x2C2C2E, increased: 0x363638),
         surfaceContainerHighest: Color(rgb: 0x3A3A3C, increased: 0x444446),
@@ -131,12 +135,14 @@ extension ThemeColors {
     /// reads 3.3:1 on the grouped background, so it takes the label's Increase Contrast level, 80 % (90 % with it on),
     /// at least 4.5:1 on the background and every surface step.
     static let light = ThemeColors(
-        background: Color(rgb: 0xF2F2F7, increased: 0xEBEBF0),
+        background: Color(rgb: 0xF5F5F7, increased: 0xEBEBF0),
+        sidebar: Color(rgb: 0xECECEF, increased: 0xE2E2E7),
         onBackground: .black,
-        onSurfaceVariant: Color(Color(rgb: 0x3C3C43).opacity(0.8), increased: Color(rgb: 0x3C3C43).opacity(0.9)),
+        onSurfaceSecondary: Color(Color(rgb: 0x1C1C1E).opacity(0.84), increased: .black),
+        onSurfaceVariant: Color(Color(rgb: 0x3C3C43).opacity(0.78), increased: Color(rgb: 0x3C3C43).opacity(0.9)),
         primary: .black,
         onPrimary: .white,
-        outline: Color(rgb: 0xC6C6C8, increased: 0xA6A6AA),
+        outline: Color(rgb: 0xD2D2D7, increased: 0xAEAEB4),
         surfaceContainerLow: Color(rgb: 0xF7F7FA),
         surfaceContainer: .white,
         surfaceContainerHigh: Color(rgb: 0xE5E5EA, increased: 0xD8D8DC),
@@ -150,7 +156,9 @@ extension ThemeColors {
         let light = ThemeColors.light, dark = ThemeColors.dark
         return ThemeColors(
             background: Color(light: light.background, dark: dark.background),
+            sidebar: Color(light: light.sidebar, dark: dark.sidebar),
             onBackground: Color(light: light.onBackground, dark: dark.onBackground),
+            onSurfaceSecondary: Color(light: light.onSurfaceSecondary, dark: dark.onSurfaceSecondary),
             onSurfaceVariant: Color(light: light.onSurfaceVariant, dark: dark.onSurfaceVariant),
             primary: Color(light: light.primary, dark: dark.primary),
             onPrimary: Color(light: light.onPrimary, dark: dark.onPrimary),
@@ -167,7 +175,8 @@ extension ThemeColors {
     /// These surfaces and text with `palette`'s accent.
     private func accented(_ palette: PlezyKit.Palette) -> ThemeColors {
         ThemeColors(
-            background: background, onBackground: onBackground, onSurfaceVariant: onSurfaceVariant,
+            background: background, sidebar: sidebar, onBackground: onBackground,
+            onSurfaceSecondary: onSurfaceSecondary, onSurfaceVariant: onSurfaceVariant,
             primary: Color(argb: palette.accent), onPrimary: Color(argb: palette.onAccent), outline: outline,
             surfaceContainerLow: surfaceContainerLow, surfaceContainer: surfaceContainer,
             surfaceContainerHigh: surfaceContainerHigh, surfaceContainerHighest: surfaceContainerHighest, error: error,
@@ -178,7 +187,8 @@ extension ThemeColors {
     /// These colours on `background` instead.
     private func over(_ background: Color) -> ThemeColors {
         ThemeColors(
-            background: background, onBackground: onBackground, onSurfaceVariant: onSurfaceVariant,
+            background: background, sidebar: sidebar, onBackground: onBackground,
+            onSurfaceSecondary: onSurfaceSecondary, onSurfaceVariant: onSurfaceVariant,
             primary: primary, onPrimary: onPrimary, outline: outline,
             surfaceContainerLow: surfaceContainerLow, surfaceContainer: surfaceContainer,
             surfaceContainerHigh: surfaceContainerHigh, surfaceContainerHighest: surfaceContainerHighest, error: error,
@@ -194,7 +204,9 @@ extension ThemeColors {
         }
         self.init(
             background: Color(argb: palette.bg),
+            sidebar: Color(argb: Self.mix(palette.bg, surface, 0.35)),
             onBackground: Color(argb: text),
+            onSurfaceSecondary: Color(argb: Self.mix(text, palette.textMuted, 0.45)),
             onSurfaceVariant: Color(argb: palette.textMuted),
             primary: Color(argb: palette.accent),
             onPrimary: Color(argb: palette.onAccent),
@@ -226,8 +238,12 @@ enum Palette {
 
     /// Screens, bars and the areas behind grouped rows.
     @MainActor static var background: Color { colors.background }
+    /// Sidebar column surface.
+    @MainActor static var sidebar: Color { colors.sidebar }
     /// Text and icons on `background`.
     @MainActor static var onBackground: Color { colors.onBackground }
+    /// Mid-emphasis text: inactive nav labels, secondary metadata.
+    @MainActor static var onSurfaceSecondary: Color { colors.onSurfaceSecondary }
     /// Secondary text: hints, status lines, captions.
     @MainActor static var onSurfaceVariant: Color { colors.onSurfaceVariant }
     /// Secondary text over a backdrop picture (the detail page's facts, its episode rows): the text colour a little

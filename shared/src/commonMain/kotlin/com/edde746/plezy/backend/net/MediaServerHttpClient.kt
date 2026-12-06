@@ -82,6 +82,9 @@ fun throwIfHttpError(response: MediaServerResponse) {
     }
 }
 
+/** Aroha: how long a GET waits for its headers before it is sent again. */
+private val AROHA_GET_DEADLINE: Duration = 8.seconds
+
 /**
  * The request layer every media-server client sends through, over the app's [http] client.
  *
@@ -220,6 +223,10 @@ open class MediaServerHttpClient(
             MediaServerResponse(status, data, responseHeaders, uri, effective, plain)
         }
 
+    /**
+     * Aroha: a GET whose headers don't come within [AROHA_GET_DEADLINE] is sent again, up to three times in all: some
+     * servers leave one request in three hanging, which otherwise waited out the whole response timeout.
+     */
     private suspend fun <T> perform(
         method: HttpMethod,
         url: String,
@@ -228,6 +235,32 @@ open class MediaServerHttpClient(
         body: Any?,
         timeout: Duration?,
         operation: String,
+        consume: suspend (HttpResponse, Url) -> T,
+    ): T {
+        if (method != HttpMethod.Get || timeout != null) {
+            return performOnce(method, url, query, headers, body, timeout, operation, null, consume)
+        }
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                return performOnce(method, url, query, headers, body, null, operation, AROHA_GET_DEADLINE, consume)
+            } catch (e: MediaServerHttpException) {
+                if (attempt >= 3 || e.type != MediaServerHttpErrorType.CONNECTION_TIMEOUT) throw e
+                Log.d(TAG) { "$operation retry $attempt after timeout" }
+            }
+        }
+    }
+
+    private suspend fun <T> performOnce(
+        method: HttpMethod,
+        url: String,
+        query: Map<String, Any?>?,
+        headers: Map<String, String>?,
+        body: Any?,
+        timeout: Duration?,
+        operation: String,
+        headerDeadline: Duration?,
         consume: suspend (HttpResponse, Url) -> T,
     ): T = onDispatcher {
         val uri = resolveUri(url, query)
@@ -275,7 +308,7 @@ open class MediaServerHttpClient(
                 }
                 try {
                     try {
-                        withTimeout(timeout ?: (connectTimeout + responseTimeout)) {
+                        withTimeout(headerDeadline ?: timeout ?: (connectTimeout + responseTimeout)) {
                             select<Unit> {
                                 headersArrived.onAwait {}
                                 work.onJoin {}

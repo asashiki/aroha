@@ -230,7 +230,14 @@ private struct SettingsRowsContent: View {
                         }
                     }
                     #endif
+                    #if !os(macOS)
                     if page == .hub { SettingsProfileSection(app: app) }
+                    #else
+                    if page == .hub {
+                        ArohaMacServersSection(app: app)
+                        ArohaMacScreenshotSection()
+                    }
+                    #endif
                     if let header = state.header {
                         Section {
                             if page == .about { AboutHeader(header: header) } else { SettingsNote(text: header) }
@@ -262,9 +269,6 @@ private struct SettingsRowsContent: View {
             }
         }
         .modifier(SettingsEvents(app: app, events: store.events, store: store))
-        #if os(macOS)
-        .modifier(DownloadLocationOverlay(model: page == .hub ? app.session.downloadLocation : nil))
-        #endif
         .task { await model.state.observe() }
         .onAppear {
             if model.appeared { store.resumed() }
@@ -285,10 +289,33 @@ private struct SettingsRowsContent: View {
     /// The groups with the rows that show: a slot row whose provider draws nothing is left out, and a group left
     /// without rows with it, so the grouped corners stay right.
     private func shownGroups(_ state: SettingsPageUiState) -> [ShownGroup] {
-        state.groups.compactMap { group in
+        #if os(macOS)
+        let singleProfile = app.userMenu.state.profiles.isEmpty
+        let moduleOwnedGroups: Set<String> = ["logout", "downloads"]
+        let moduleOwnedRows: Set<String> = [
+            "supporter", "donate", "account_preferences", "add_connection", "services",
+            "watch_together_relay", "download_location", "download_on_wifi_only", "auto_remove_watched_downloads"
+        ]
+        #endif
+        return state.groups.compactMap { group in
+            #if os(macOS)
+            if page == .hub && moduleOwnedGroups.contains(group.id) { return nil }
+            #endif
             let rows = group.rows.filter { row in
-                guard let slot = row as? SettingSlotRow else { return true }
-                return SettingsSlots.shown(slot.slot, app: app)
+                if let slot = row as? SettingSlotRow {
+                    return SettingsSlots.shown(slot.slot, app: app)
+                }
+                #if os(macOS)
+                if page == .hub {
+                    if moduleOwnedRows.contains(row.id) {
+                        return false
+                    }
+                    if row.id == "profiles" && singleProfile {
+                        return false
+                    }
+                }
+                #endif
+                return true
             }
             return rows.isEmpty ? nil : ShownGroup(group: group, rows: rows)
         }
@@ -312,6 +339,7 @@ struct SettingsNote: View {
     }
 }
 
+#if !os(macOS)
 /// The hub's first section, the running profile in one row (as iOS Settings' account card): its avatar, its name with a
 /// lock where a PIN guards it, Switch Profile under it and a chevron; the row opens the profile picker (the hub's Manage
 /// profiles row opens it too, to manage them); off while a switch runs. Identifier `settings.profile.switch`.
@@ -361,24 +389,225 @@ private struct SettingsProfileSection: View {
         }
     }
 }
+#else
+private struct ArohaEmbyServerEntry: Decodable, Identifiable {
+    let id: String
+    let url: String
+    let name: String?
+    let userName: String?
+
+    var hostLabel: String {
+        URL(string: url)?.host ?? url
+    }
+
+    static func loadAll() -> [ArohaEmbyServerEntry] {
+        let file = ArohaFiles.dir.appendingPathComponent("servers.json")
+        guard let data = try? Data(contentsOf: file),
+              let list = try? JSONDecoder().decode([ArohaEmbyServerEntry].self, from: data) else {
+            return []
+        }
+        return list
+    }
+}
+
+private struct ArohaServerDisplayItem: Identifiable {
+    let id: String
+    let name: String
+    let subtitle: String
+    let online: Bool
+}
+
+private struct ArohaMacServersSection: View {
+    let app: AppModel
+    @State private var connections: [StoredConnection] = []
+    @State private var serverState: StoreObserver<MultiServerState>
+    @State private var libraries: StoreModel<LibrariesScreenStore, LibrariesUiState>?
+    @State private var legacyServers: [ArohaEmbyServerEntry] = ArohaEmbyServerEntry.loadAll()
+
+    init(app: AppModel) {
+        self.app = app
+        _serverState = State(initialValue: StoreObserver(app.session.servers.store.state))
+        _libraries = State(initialValue: StoreModel(app.session.libraries()) { $0.state })
+    }
+
+    private var displayServers: [ArohaServerDisplayItem] {
+        let libs = libraries?.state.state.libraries ?? []
+        let libCounts = Dictionary(grouping: libs, by: { $0.serverId ?? "" }).mapValues(\.count)
+        let multiState = serverState.state
+
+        var items: [ArohaServerDisplayItem] = []
+        var seenServerIds: Set<String> = []
+        var seenNames: Set<String> = []
+
+        for conn in connections {
+            if let mb = conn.mediaBrowser() {
+                let count = libCounts[mb.serverMachineId] ?? 0
+                let online = multiState.isServerOnline(serverId: mb.serverId) || count > 0
+                var parts = [mb.displaySubtitle]
+                if count > 0 { parts.append("\(count) 个媒体库") }
+                items.append(ArohaServerDisplayItem(
+                    id: "mb:\(mb.id)",
+                    name: mb.serverName,
+                    subtitle: parts.joined(separator: " · "),
+                    online: online
+                ))
+                seenServerIds.insert(mb.serverMachineId)
+                seenNames.insert(mb.serverName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+            } else if let plex = conn.plexAccount() {
+                for server in plex.servers {
+                    let count = libCounts[server.clientIdentifier] ?? 0
+                    let online = multiState.isServerOnline(serverId: server.serverId) || count > 0
+                    var parts = [plex.accountLabel]
+                    if count > 0 { parts.append("\(count) 个媒体库") }
+                    items.append(ArohaServerDisplayItem(
+                        id: "plex:\(server.clientIdentifier)",
+                        name: server.name,
+                        subtitle: parts.joined(separator: " · "),
+                        online: online
+                    ))
+                    seenServerIds.insert(server.clientIdentifier)
+                    seenNames.insert(server.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+            }
+        }
+
+        // Fall back to any library-known server that isn't covered by connections yet.
+        for lib in libs {
+            guard let sid = lib.serverId, !sid.isEmpty, !seenServerIds.contains(sid) else { continue }
+            let name = lib.serverName ?? sid
+            let count = libCounts[sid] ?? 0
+            items.append(ArohaServerDisplayItem(
+                id: "lib:\(sid)",
+                name: name,
+                subtitle: count > 0 ? "\(count) 个媒体库" : "已载入媒体库",
+                online: true
+            ))
+            seenServerIds.insert(sid)
+            seenNames.insert(name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        }
+
+        // Merge legacy servers.json entries only when not already represented by PlezyKit connections.
+        for srv in legacyServers {
+            let label = srv.name ?? srv.hostLabel
+            let key = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if seenServerIds.contains(srv.id) || seenNames.contains(key) { continue }
+            let count = libCounts[srv.id] ?? 0
+            var parts = [srv.hostLabel, srv.userName].compactMap { $0 }
+            if count > 0 { parts.append("\(count) 个媒体库") }
+            items.append(ArohaServerDisplayItem(
+                id: "legacy:\(srv.id)",
+                name: label,
+                subtitle: parts.joined(separator: " · "),
+                online: true
+            ))
+            seenServerIds.insert(srv.id)
+            seenNames.insert(key)
+        }
+
+        return items
+    }
+
+    var body: some View {
+        Section {
+            ForEach(displayServers) { srv in
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(srv.online ? Color(light: Color(rgb: 0x169B5D), dark: Color(rgb: 0x4ADE9B)) : Palette.onSurfaceVariant.opacity(0.4))
+                        .frame(width: 8, height: 8)
+                        .padding(.horizontal, 10)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(srv.name)
+                            .font(.headline)
+                        Text(srv.subtitle)
+                            .font(.footnote)
+                            .mutedForeground()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(srv.online ? "已连接" : "离线")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Palette.onSurfaceVariant)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Palette.onBackground.opacity(srv.online ? 0.06 : 0.04), in: Capsule())
+                }
+                .padding(.vertical, 2)
+            }
+            SettingsLinkRow(
+                title: "添加 Emby 服务器",
+                subtitle: "各服务器相互独立，仅跨服搜索时聚合结果",
+                systemImage: "plus.circle",
+                id: "settings.row.add_connection"
+            ) {
+                app.session.onboarding.addConnection()
+            }
+            SettingsLinkRow(
+                title: "管理已连接服务器",
+                subtitle: "切换默认服务器或移除旧连接",
+                systemImage: "server.rack",
+                id: "settings.row.manage_servers"
+            ) {
+                app.navigator.navigate(route: RouteProfilePicker(required: false, manage: true))
+            }
+        } header: {
+            Text("Emby 服务器")
+        }
+        .task { await serverState.observe() }
+        .task { await libraries?.state.observe() }
+        .task {
+            legacyServers = ArohaEmbyServerEntry.loadAll()
+            for await updated in app.session.servers.connections.observe() {
+                connections = updated
+            }
+        }
+    }
+}
+
+private struct ArohaMacScreenshotSection: View {
+    @AppStorage("aroha.shot.watermark") private var watermark = true
+    @AppStorage("aroha.shot.watermarkStyle") private var watermarkStyle = "corner"
+    @AppStorage("aroha.shot.includeSubs") private var includeSubs = true
+
+    var body: some View {
+        Section {
+            Toggle("截图附带 Aroha 水印", isOn: $watermark)
+                .accessibilityIdentifier("settings.row.shot_watermark")
+            if watermark {
+                Picker("水印样式", selection: $watermarkStyle) {
+                    Text("角落压印").tag("corner")
+                    Text("底部影院相框").tag("frame")
+                }
+                .accessibilityIdentifier("settings.row.shot_watermark_style")
+            }
+            Toggle("截图包含字幕", isOn: $includeSubs)
+                .accessibilityIdentifier("settings.row.shot_include_subs")
+        } header: {
+            Text("截图")
+        } footer: {
+            Text("播放时按 ⌘⇧S 或点击截图按钮，自动保存至「图片/Aroha」")
+        }
+    }
+}
+#endif
 
 /// The About page's head: the app's name over the store's `header` (its version, then what it is), centred.
 private struct AboutHeader: View {
     let header: String
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
+            #if os(macOS)
+            Image("logo.plezy").resizable().frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            #endif
             Text(verbatim: "Aroha")
                 .font(.largeTitle.bold())
-            Text(verbatim: "基于 Plezy（edde746/plezy）· GPL-3.0")
+            Text(verbatim: "为看番做的 Emby 播放器 · 版本 0.1（预览）")
+                .font(.subheadline)
+                .mutedForeground()
+            // GPL-3.0: the work it is built on, named.
+            Text(verbatim: "基于开源项目 Plezy（edde746/plezy）修改，遵循 GPL-3.0")
                 .font(.footnote)
                 .mutedForeground()
-            ForEach(Array(header.split(separator: "\n").enumerated()), id: \.offset) { _, line in
-                Text(line)
-                    .font(.subheadline)
-                    .mutedForeground()
-                    .multilineTextAlignment(.center)
-            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)

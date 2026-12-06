@@ -47,6 +47,14 @@ struct HomeShortcuts: View {
         _shown = State(initialValue: settled)
     }
 
+    #if os(macOS)
+    private static var watchTogetherShown: Bool { ArohaModule.watchTogether.isOn }
+    private static var downloadsShown: Bool { ArohaModule.downloads.isOn }
+    #else
+    private static let watchTogetherShown = true
+    private static let downloadsShown = true
+    #endif
+
     var body: some View {
         SideScroll {
             HStack(spacing: formFactor == .tv ? 16 : 8) {
@@ -57,23 +65,25 @@ struct HomeShortcuts: View {
                     .shortcutFocus(focus, Self.liveTvKey)
                 }
                 let room = app.watchToolbar.state
-                ShortcutChip(
-                    title: room.badge.map { "\(room.label) · \($0)" } ?? room.label,
-                    systemImage: room.inSession ? "person.2.fill" : "person.2", id: "home.watchTogether"
-                ) {
-                    app.navigator.navigate(route: RouteWatchTogether.shared)
+                if Self.watchTogetherShown {
+                    ShortcutChip(
+                        title: room.badge.map { "\(room.label) · \($0)" } ?? room.label,
+                        systemImage: room.inSession ? "person.2.fill" : "person.2", id: "home.watchTogether"
+                    ) {
+                        app.navigator.navigate(route: RouteWatchTogether.shared)
+                    }
+                    .shortcutFocus(focus, Self.watchTogetherKey)
                 }
-                .shortcutFocus(focus, Self.watchTogetherKey)
                 ForEach(Array(shownLibraries.enumerated()), id: \.element.globalKey) { index, library in
                     ShortcutChip(
                         title: library.serverName.map { "\(library.title) · \($0)" } ?? library.title,
-                        systemImage: library.kind.librarySymbol, id: "home.library.\(index)"
+                        systemImage: Self.symbol(library), id: "home.library.\(index)"
                     ) {
                         onOpenLibrary(library.globalKey)
                     }
                     .shortcutFocus(focus, Self.libraryKey(library.globalKey))
                 }
-                if app.session.downloads != nil {
+                if app.session.downloads != nil, Self.downloadsShown {
                     ShortcutChip(title: T.shared.navigation.downloads, systemImage: "arrow.down.circle", id: "home.downloads") {
                         app.session.shell.openAtRoot(destination: .downloads)
                     }
@@ -125,6 +135,14 @@ struct HomeShortcuts: View {
 
     /// The libraries the row has a chip for: none where the sidebar lists them.
     private var shownLibraries: [LibraryShortcutUi] { sidebarListsLibraries ? [] : libraries }
+
+    private static func symbol(_ library: LibraryShortcutUi) -> String {
+        #if os(macOS)
+        ArohaLibrarySymbol.of(library.title, fallback: library.kind.librarySymbol)
+        #else
+        library.kind.librarySymbol
+        #endif
+    }
 
     /// The first chip's key in Home's focus: Live TV, else Watch Together.
     private var firstKey: String {

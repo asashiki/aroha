@@ -13,7 +13,11 @@ enum SettingsSlots {
     static func shown(_ slot: SettingSlot, app: AppModel) -> Bool {
         switch slot {
         case .supporter:
+            #if os(macOS)
+            return false
+            #else
             return app.session.supporterSheet.canOpen || app.session.donationUrl != nil
+            #endif
         case .appIcon:
             #if os(macOS)
             return false
@@ -21,11 +25,8 @@ enum SettingsSlots {
             return app.session.appIconPicker.state.value.shown
             #endif
         case .downloadLocation:
-            #if os(macOS)
-            return app.session.downloadLocation != nil
-            #else
+            // Aroha: on macOS, download location lives inside the 离线下载 module config sheet.
             return false
-            #endif
         case .backgroundDownloads:
             // Android's background-run warning (the hub lists it on Android phones only).
             return false
@@ -37,7 +38,11 @@ enum SettingsSlots {
     static func row(_ slot: SettingSlot, app: AppModel, id: String) -> some View {
         switch slot {
         case .supporter:
+            #if os(macOS)
+            EmptyView()
+            #else
             SupporterTile(app: app)
+            #endif
         case .appIcon:
             #if os(macOS)
             EmptyView()
@@ -46,7 +51,7 @@ enum SettingsSlots {
             #endif
         case .downloadLocation:
             #if os(macOS)
-            if let model = app.session.downloadLocation { DownloadLocationRow(model: model, id: id) }
+            EmptyView()
             #else
             EmptyView()
             #endif
@@ -61,7 +66,10 @@ enum SettingsSlots {
         case .services: app.navigator.navigate(route: RouteServices.shared)
         case .profiles: app.navigator.navigate(route: RouteProfilePicker(required: false, manage: true))
         case .addConnection: app.session.onboarding.addConnection()
-        case .donate: if let url = app.session.donationUrl { app.session.openUrl(url: url) }
+        case .donate:
+            #if !os(macOS)
+            if let url = app.session.donationUrl { app.session.openUrl(url: url) }
+            #endif
         case .supporter: break
         case .logout: app.session.userMenu.act(action: .logout)
         }

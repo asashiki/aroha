@@ -2,6 +2,12 @@ import Foundation
 import Libmpv
 import os
 import PlezyKit
+#if os(macOS)
+import AVFoundation
+import CoreImage
+import ImageIO
+import QuartzCore
+#endif
 
 private let log = EngineLog(tag: "mpv")
 
@@ -244,7 +250,11 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
 
     func load(request: LoadRequest) -> Int64 {
         let id = lifecycle.nextLoadId()
+        #if os(macOS)
+        let url = ArohaPreInterp.shared.localURL(forMediaKey: request.url)?.path ?? request.url
+        #else
         let url = request.url
+        #endif
         let decodingOptions = MpvLoad.shared.decodingOptions(options: request.options, live: request.live)
         let headerFields = MpvLoad.shared.headerFields(headers: request.headers)
         #if os(iOS)
@@ -602,6 +612,73 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             onResult(KotlinBoolean(value: mpv_command(mpv, &argv) >= 0))
         }
     }
+
+    #if os(macOS)
+    /// Captures the current displayed video frame (with optional subtitles) without writing a file to disk yet,
+    /// using `FrameCapture` for VideoToolbox frames and `screenshot-to-file` for software-decoded streams.
+    func captureArohaRawImage(includeSubtitles: Bool, completion: @escaping @Sendable (CGImage?) -> Void) {
+        queue.async { [self] in
+            if let hwdec = lifecycle.state.hwdec, hwdec == "no", let mpv {
+                let tmpURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("aroha-shot-\(UUID().uuidString).png")
+                let mode = includeSubtitles ? "subtitles" : "video"
+                let args = ["screenshot-to-file", tmpURL.path, mode]
+                let cStrings = args.map { strdup($0) }
+                defer { cStrings.forEach { free($0) } }
+                var argv: [UnsafePointer<CChar>?] = cStrings.map { UnsafePointer($0) }
+                argv.append(nil)
+                let rc = mpv_command(mpv, &argv)
+                if rc >= 0,
+                   let source = CGImageSourceCreateWithURL(tmpURL as CFURL, nil),
+                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+                    try? FileManager.default.removeItem(at: tmpURL)
+                    completion(image)
+                    return
+                }
+                try? FileManager.default.removeItem(at: tmpURL)
+            }
+            DispatchQueue.main.async { [surface] in
+                let captured = MainActor.assumeIsolated { () -> UncheckedBox<CGImage?> in
+                    let img = includeSubtitles
+                        ? FrameCapture.image(displayLayer: surface.renderLayer)
+                        : Self.captureDisplayLayerVideoOnly(displayLayer: surface.renderLayer)
+                    return UncheckedBox(img)
+                }
+                completion(captured.value)
+            }
+        }
+    }
+
+    @MainActor
+    private static func captureDisplayLayerVideoOnly(displayLayer layer: CALayer) -> CGImage? {
+        guard #available(macOS 14.4, *),
+              let displayLayer = layer as? AVSampleBufferDisplayLayer,
+              let buffer = displayLayer.sampleBufferRenderer.displayedPixelBuffer(),
+              let raw = ciContext.createCGImage(
+                  CIImage(cvPixelBuffer: buffer),
+                  from: CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+              )
+        else { return FrameCapture.image(displayLayer: layer) }
+        var width = CGFloat(CVPixelBufferGetWidth(buffer))
+        let height = CGFloat(CVPixelBufferGetHeight(buffer))
+        if let aspect = CVBufferCopyAttachment(buffer, kCVImageBufferPixelAspectRatioKey, nil) as? [CFString: Int],
+           let across = aspect[kCVImageBufferPixelAspectRatioHorizontalSpacingKey],
+           let down = aspect[kCVImageBufferPixelAspectRatioVerticalSpacingKey],
+           across > 0, down > 0 {
+            width = (width * CGFloat(across) / CGFloat(down)).rounded()
+        }
+        if Int(width) == raw.width && Int(height) == raw.height { return raw }
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                  data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0,
+                  space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              ) else { return raw }
+        ctx.draw(raw, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return ctx.makeImage() ?? raw
+    }
+
+    private static let ciContext = CIContext()
+    #endif
 
     #if !os(tvOS)
     /// Where screenshots go: the user's Pictures on the Mac, as on the desktops; on iPhone and iPad the app's Documents,

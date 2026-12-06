@@ -43,7 +43,7 @@ new file mode 100644
 index 0000000..85d220f
 --- /dev/null
 +++ b/video/filter/vf_vtinterp.m
-@@ -0,0 +1,644 @@
+@@ -0,0 +1,719 @@
 +/*
 + * Aroha: frame interpolation with Apple's VideoToolbox frame processors.
 + *
@@ -52,7 +52,7 @@ index 0000000..85d220f
 + * Takes VideoToolbox (hwdec) frames as they are, zero-copy, and outputs frames on a fixed grid of `fps` per second.
 + * A grid point that lands on a source frame reuses it; every other one is synthesized from the surrounding pair.
 + * Exact 2x / 4x use VTLowLatencyFrameInterpolation, any other ratio (24 -> 59.94 = 2.5x) VTFrameRateConversion.
-+ * Scene cuts (large mean luma change) repeat the nearer source frame instead of synthesizing.
++ * Scene cuts (large combined Y + CbCr change) repeat the previous source frame until the next frame instead of synthesizing.
 + * Frames it can't take (software decode, > 1080p for the low-latency processor, Dolby Vision) pass through unchanged.
 + *
 + * vf-metadata/<label>: aroha-mode (ll|frc|off), aroha-ms (mean processor ms per source pair), aroha-last-ms,
@@ -93,7 +93,7 @@ index 0000000..85d220f
 +
 +static const struct f_opts f_opts_def = {
 +    .fps = 60,
-+    .scene = 40,
++    .scene = 20,
 +};
 +
 +#define MAX_OUT 16
@@ -117,6 +117,7 @@ index 0000000..85d220f
 +    CVPixelBufferPoolRef in_pool, out_pool, back_pool;
 +    OSType back_fmt;
 +    VTPixelTransferSessionRef xfer;
++    bool cut_reset;
 +
 +    bool off;
 +    char reason[80];
@@ -258,6 +259,7 @@ index 0000000..85d220f
 +        p->cfg_h = h;
 +        p->cfg_n = n;
 +        p->low_latency = ll;
++        p->cut_reset = true;
 +        [cfg release];
 +        MP_VERBOSE(f, "%s %dx%d ratio %.3f\n", ll ? "low-latency" : "frame-rate-conversion", w, h, ratio);
 +        return p->in_pool && p->out_pool && p->xfer && (p->dst_fmt == back_fmt || p->back_pool);
@@ -266,41 +268,109 @@ index 0000000..85d220f
 +    return false;
 +}
 +
-+// Mean absolute luma difference on a sparse grid, 0..255.
-+static double luma_diff(CVPixelBufferRef a, CVPixelBufferRef b)
++static bool is_8bit_biplanar(OSType fmt)
++{
++    return fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ||
++           fmt == kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_422YpCbCr8BiPlanarFullRange ||
++           fmt == kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_444YpCbCr8BiPlanarFullRange;
++}
++
++static bool is_10bit_biplanar(OSType fmt)
++{
++    return fmt == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange ||
++           fmt == kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_422YpCbCr10BiPlanarFullRange ||
++           fmt == kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange ||
++           fmt == kCVPixelFormatType_444YpCbCr10BiPlanarFullRange;
++}
++
++// Combined mean absolute Y luma + CbCr chroma difference on a sparse grid.
++static double scene_diff(CVPixelBufferRef a, CVPixelBufferRef b)
 +{
 +    OSType fa = CVPixelBufferGetPixelFormatType(a);
-+    bool wide = fa == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange ||
-+                fa == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange;
++    OSType fb = CVPixelBufferGetPixelFormatType(b);
++    bool wide_a = is_10bit_biplanar(fa);
++    bool wide_b = is_10bit_biplanar(fb);
++    if ((!wide_a && !is_8bit_biplanar(fa)) || (!wide_b && !is_8bit_biplanar(fb)))
++        return 0;
 +    if (CVPixelBufferLockBaseAddress(a, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess)
 +        return 0;
 +    if (CVPixelBufferLockBaseAddress(b, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) {
 +        CVPixelBufferUnlockBaseAddress(a, kCVPixelBufferLock_ReadOnly);
 +        return 0;
 +    }
-+    const uint8_t *pa = CVPixelBufferGetBaseAddressOfPlane(a, 0), *pb = CVPixelBufferGetBaseAddressOfPlane(b, 0);
-+    size_t sa = CVPixelBufferGetBytesPerRowOfPlane(a, 0), sb = CVPixelBufferGetBytesPerRowOfPlane(b, 0);
-+    int w = (int)CVPixelBufferGetWidthOfPlane(a, 0), h = (int)CVPixelBufferGetHeightOfPlane(a, 0);
-+    long sum = 0, n = 0;
-+    if (pa && pb) {
-+        for (int y = 0; y < h; y += 16) {
-+            for (int x = 0; x < w; x += 16) {
-+                int va, vb;
-+                if (wide) {
-+                    va = ((const uint16_t *)(pa + y * sa))[x] >> 8;
-+                    vb = ((const uint16_t *)(pb + y * sb))[x] >> 8;
-+                } else {
-+                    va = pa[y * sa + x];
-+                    vb = pb[y * sb + x];
++    const uint8_t *pa0 = CVPixelBufferGetBaseAddressOfPlane(a, 0);
++    const uint8_t *pb0 = CVPixelBufferGetBaseAddressOfPlane(b, 0);
++    size_t sa0 = CVPixelBufferGetBytesPerRowOfPlane(a, 0);
++    size_t sb0 = CVPixelBufferGetBytesPerRowOfPlane(b, 0);
++    int wa0 = (int)CVPixelBufferGetWidthOfPlane(a, 0);
++    int ha0 = (int)CVPixelBufferGetHeightOfPlane(a, 0);
++    int wb0 = (int)CVPixelBufferGetWidthOfPlane(b, 0);
++    int hb0 = (int)CVPixelBufferGetHeightOfPlane(b, 0);
++    int w0 = wa0 < wb0 ? wa0 : wb0;
++    int h0 = ha0 < hb0 ? ha0 : hb0;
++    long y_sum = 0, y_n = 0;
++    if (pa0 && pb0) {
++        for (int y = 0; y < h0; y += 16) {
++            for (int x = 0; x < w0; x += 16) {
++                int va = wide_a ? ((const uint16_t *)(pa0 + y * sa0))[x] >> 8 : pa0[y * sa0 + x];
++                int vb = wide_b ? ((const uint16_t *)(pb0 + y * sb0))[x] >> 8 : pb0[y * sb0 + x];
++                y_sum += abs(va - vb);
++                y_n++;
++            }
++        }
++    }
++    long c_sum = 0, c_n = 0;
++    if (CVPixelBufferGetPlaneCount(a) >= 2 && CVPixelBufferGetPlaneCount(b) >= 2) {
++        const uint8_t *pa1 = CVPixelBufferGetBaseAddressOfPlane(a, 1);
++        const uint8_t *pb1 = CVPixelBufferGetBaseAddressOfPlane(b, 1);
++        size_t sa1 = CVPixelBufferGetBytesPerRowOfPlane(a, 1);
++        size_t sb1 = CVPixelBufferGetBytesPerRowOfPlane(b, 1);
++        int wa1 = (int)CVPixelBufferGetWidthOfPlane(a, 1);
++        int ha1 = (int)CVPixelBufferGetHeightOfPlane(a, 1);
++        int wb1 = (int)CVPixelBufferGetWidthOfPlane(b, 1);
++        int hb1 = (int)CVPixelBufferGetHeightOfPlane(b, 1);
++        int w1 = wa1 < wb1 ? wa1 : wb1;
++        int h1 = ha1 < hb1 ? ha1 : hb1;
++        int step_x = (w0 > 0 && w1 > 0) ? (16 * w1 + w0 - 1) / w0 : 8;
++        int step_y = (h0 > 0 && h1 > 0) ? (16 * h1 + h0 - 1) / h0 : 8;
++        if (step_x < 1) step_x = 1;
++        if (step_y < 1) step_y = 1;
++        if (pa1 && pb1) {
++            for (int y = 0; y < h1; y += step_y) {
++                for (int x = 0; x < w1; x += step_x) {
++                    int cba, cra, cbb, crb;
++                    if (wide_a) {
++                        const uint16_t *ra = (const uint16_t *)(pa1 + y * sa1);
++                        cba = ra[2 * x] >> 8;
++                        cra = ra[2 * x + 1] >> 8;
++                    } else {
++                        cba = pa1[y * sa1 + 2 * x];
++                        cra = pa1[y * sa1 + 2 * x + 1];
++                    }
++                    if (wide_b) {
++                        const uint16_t *rb = (const uint16_t *)(pb1 + y * sb1);
++                        cbb = rb[2 * x] >> 8;
++                        crb = rb[2 * x + 1] >> 8;
++                    } else {
++                        cbb = pb1[y * sb1 + 2 * x];
++                        crb = pb1[y * sb1 + 2 * x + 1];
++                    }
++                    c_sum += abs(cba - cbb) + abs(cra - crb);
++                    c_n += 2;
 +                }
-+                sum += abs(va - vb);
-+                n++;
 +            }
 +        }
 +    }
 +    CVPixelBufferUnlockBaseAddress(b, kCVPixelBufferLock_ReadOnly);
 +    CVPixelBufferUnlockBaseAddress(a, kCVPixelBufferLock_ReadOnly);
-+    return n ? (double)sum / n : 0;
++    double y_diff = y_n ? (double)y_sum / y_n : 0;
++    double c_diff = c_n ? (double)c_sum / c_n : 0;
++    return y_diff + c_diff;
 +}
 +
 +// A source buffer in a format the processor takes: the decoder's own when it fits, else a hardware conversion.
@@ -361,12 +431,17 @@ index 0000000..85d220f
 +                    params = [[[VTLowLatencyFrameInterpolationParameters alloc] initWithSourceFrame:fb previousFrame:fa
 +                                  interpolationPhase:ph destinationFrames:dst] autorelease];
 +                } else {
++                    VTFrameRateConversionParametersSubmissionMode mode = p->cut_reset
++                        ? VTFrameRateConversionParametersSubmissionModeRandom
++                        : VTFrameRateConversionParametersSubmissionModeSequential;
 +                    params = [[[VTFrameRateConversionParameters alloc] initWithSourceFrame:fa nextFrame:fb opticalFlow:nil
-+                                  interpolationPhase:ph submissionMode:VTFrameRateConversionParametersSubmissionModeSequential
++                                  interpolationPhase:ph submissionMode:mode
 +                                  destinationFrames:dst] autorelease];
 +                }
 +                NSError *err = nil;
 +                ok = fa && fb && params && [(VTFrameProcessor *)p->proc processWithParameters:params error:&err];
++                if (!p->low_latency && ok)
++                    p->cut_reset = false;
 +                if (!ok && err)
 +                    MP_WARN(f, "process: %s\n", [[err description] UTF8String]);
 +            }
@@ -456,6 +531,7 @@ index 0000000..85d220f
 +            queue_out(p, ref_at(a, ta));
 +        p->anchor = tb;
 +        p->next_k = 0;
++        p->cut_reset = true;
 +        return;
 +    }
 +
@@ -466,6 +542,7 @@ index 0000000..85d220f
 +            queue_out(p, ref_at(a, ta));
 +        p->anchor = tb;
 +        p->next_k = 0;
++        p->cut_reset = true;
 +        return;
 +    }
 +
@@ -475,7 +552,7 @@ index 0000000..85d220f
 +    struct mp_image *plan[MAX_OUT] = {0}; // source refs, NULL = synthesized slot
 +    int slot_of[MAX_OUT];
 +    int n = 0;
-+    bool scene = false, scene_checked = false;
++    bool scene = scene_diff((CVPixelBufferRef)a->planes[3], (CVPixelBufferRef)cur->planes[3]) > p->opts->scene;
 +
 +    for (; n < MAX_OUT; p->next_k++) {
 +        double t = p->anchor + p->next_k * T;
@@ -484,17 +561,9 @@ index 0000000..85d220f
 +            break;
 +        if (ph < -0.02) // grid behind this pair (after a rate change): skip
 +            continue;
-+        if (ph <= 0.02) {
++        if (scene || ph <= 0.02) {
++            // On a scene cut, strictly hold `a` for all grid points in [ta, tb) so `cur` starts cleanly at tb.
 +            plan[n] = a;
-+            times[n++] = t;
-+            continue;
-+        }
-+        if (!scene_checked) {
-+            scene = luma_diff((CVPixelBufferRef)a->planes[3], (CVPixelBufferRef)cur->planes[3]) > p->opts->scene;
-+            scene_checked = true;
-+        }
-+        if (scene) {
-+            plan[n] = ph < 0.5 ? a : cur;
 +            times[n++] = t;
 +            continue;
 +        }
@@ -503,6 +572,8 @@ index 0000000..85d220f
 +        plan[n] = NULL;
 +        times[n++] = t;
 +    }
++    if (scene)
++        p->cut_reset = true;
 +
 +    CVPixelBufferRef outs[MAX_OUT] = {0};
 +    bool ok = true;
@@ -518,8 +589,10 @@ index 0000000..85d220f
 +            p->ms_last = ms;
 +            p->ms_avg = p->ms_avg ? p->ms_avg * 0.9 + ms * 0.1 : ms;
 +        }
-+        if (!ok)
++        if (!ok) {
 +            p->fails++;
++            p->cut_reset = true;
++        }
 +    }
 +    int si = 0;
 +    for (int i = 0; i < n; i++) {
@@ -592,6 +665,7 @@ index 0000000..85d220f
 +        }
 +        if (!p->off && !usable(cur))
 +            snprintf(p->reason, sizeof(p->reason), "%s", cur->imgfmt != IMGFMT_VIDEOTOOLBOX ? "not-hwdec" : "frame");
++        p->cut_reset = true;
 +        queue_out(p, cur);
 +        mp_filter_internal_mark_progress(f);
 +        return;
@@ -624,6 +698,7 @@ index 0000000..85d220f
 +    p->num_out = 0;
 +    p->next_k = 0;
 +    p->eof_pending = false;
++    p->cut_reset = true;
 +}
 +
 +static void f_destroy(struct mp_filter *f)

@@ -109,6 +109,11 @@ struct DestinationPicker: Equatable {
     @MainActor
     func search() {
         guard !session.offline else { return }
+        #if os(macOS)
+        // Aroha: the search field is the sidebar's.
+        NotificationCenter.default.post(name: .arohaFocusSearch, object: nil)
+        return
+        #endif
         shell.select(destination: .search)
         session.search(route: RouteSearch.shared)?.focusField()
     }

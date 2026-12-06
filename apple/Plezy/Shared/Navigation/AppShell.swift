@@ -61,6 +61,10 @@ struct AppShell: View {
     @State private var macPlayer: MacPlayerModel?
     /// The sidebar's width, which the playback bar keeps clear of.
     @State private var sidebarWidth: CGFloat = 200
+    /// Aroha page (`追番` / `模块`) to return to when popping a detail route opened from it.
+    @State private var returnToPage: ArohaShell.Page? = nil
+    /// Immediate back-stack screens mirrored synchronously on sidebar navigation so `RouteStack` never flashes stale detail routes.
+    @State private var pendingStack: [any Route]? = nil
     #endif
 
     #if !os(macOS)
@@ -210,9 +214,21 @@ struct AppShell: View {
             .task { for await value in app.session.notice { if let value { app.notice = value } } }
             .task { await music.observe() }
             .task { await libraries?.state.observe() }
-            .onChange(of: shell.selected) { pickedTab = nil }
+            .onChange(of: shell.selected) {
+                pickedTab = nil
+                #if os(macOS)
+                returnToPage = nil
+                ArohaShell.shared.page = nil
+                #endif
+            }
             .modifier(LibrarySelectionWatch(libraries: libraries) { pickedTab = nil })
             .onChange(of: highlightedTab(shell, screens: screens)) { pickedTab = nil }
+            .onChange(of: screens.map(RouteKey.init)) {
+                pickedTab = nil
+                #if os(macOS)
+                pendingStack = nil
+                #endif
+            }
             #if !os(tvOS)
             // The menus' destinations (`AppCommands`), but while the player is up.
             .focusedSceneValue(\.destinationPicker, playerShown ? nil : DestinationPicker(
@@ -319,12 +335,14 @@ struct AppShell: View {
         let keep = app.appearance.state.alwaysKeepSidebarOpen
         #if os(macOS)
         let covered = screens.last is RoutePlayer
+        let effectiveScreens = pendingStack ?? screens
         #else
         let covered = false
+        let effectiveScreens = screens
         #endif
         return NavigationSplitView(columnVisibility: $columns) {
             Sidebar(
-                app: app, destinations: shell.destinations, libraries: libraries, selection: selectionBinding(shell, screens: screens),
+                app: app, destinations: shell.destinations, libraries: libraries, selection: selectionBinding(shell, screens: effectiveScreens),
                 covered: covered
             )
             .toolbar(removing: keep ? .sidebarToggle : nil)
@@ -334,7 +352,40 @@ struct AppShell: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 230)
             #endif
         } detail: {
+            #if os(macOS)
+            ZStack {
+                RouteStack(app: app, stack: effectiveScreens, toasts: toasts)
+                if let page = ArohaShell.shared.page, !covered {
+                    ArohaPageHost(app: app, page: page)
+                }
+            }
+            // A newly pushed screen (a detail opened, the player) takes the column back from Aroha's page;
+            // popping back to root restores `returnToPage` if the detail was opened from an Aroha page.
+            .onChange(of: ArohaShell.shared.page) { oldPage, newPage in
+                if let oldPage, newPage == nil, app.navigator.backStack.value.last is RouteMediaDetail {
+                    returnToPage = oldPage
+                } else if newPage != nil {
+                    returnToPage = nil
+                }
+            }
+            .onChange(of: screens.count) { oldCount, newCount in
+                if oldCount <= 1 && newCount > 1 {
+                    if let page = ArohaShell.shared.page {
+                        returnToPage = page
+                        ArohaShell.shared.page = nil
+                    }
+                } else if oldCount > 1 && newCount <= 1 {
+                    if let back = returnToPage {
+                        returnToPage = nil
+                        if ArohaShell.shared.page == nil {
+                            ArohaShell.shared.page = back
+                        }
+                    }
+                }
+            }
+            #else
             RouteStack(app: app, stack: screens, toasts: toasts)
+            #endif
         }
         #if os(macOS)
         .macMusicPlayer(macPlayer, chrome: music, sidebarWidth: columns == .detailOnly ? 0 : sidebarWidth, nowPlaying: nowPlaying)
@@ -582,40 +633,81 @@ struct AppShell: View {
     /// More opens its menu and leaves the selection as it was. The picked tab holds until the shell's state follows
     /// (`pickedTab`): handed the old selection meanwhile, Apple TV's tab bar switched back and forth and its focus fell
     /// into the new tab's screen.
+    private func currentSelection(_ shell: ShellUiState, screens: [any Route]) -> ShellTab {
+        #if os(iOS)
+        let sidebar = sidebarShown
+        #elseif os(macOS)
+        let sidebar = true
+        #else
+        let sidebar = false
+        #endif
+        if sidebar, let highlighted = highlightedTab(shell, screens: screens) { return highlighted }
+        if sidebar, shell.selected == .libraries,
+           let key = libraries?.state.state.selected?.globalKey {
+            return .library(key)
+        }
+        #if os(tvOS)
+        if nowPlayingTab, music.state.state.railItem { return .nowPlaying }
+        if castingTab, app.cast.senderState.state.casting { return .casting }
+        #endif
+        if moreHeld(shell).contains(shell.selected) { return .more }
+        return .destination(shell.selected)
+    }
+
     private func selectionBinding(_ shell: ShellUiState, screens: [any Route]) -> Binding<ShellTab> {
         Binding(
             get: {
-                if let pickedTab { return pickedTab }
-                #if os(iOS)
-                let sidebar = sidebarShown
-                #elseif os(macOS)
-                let sidebar = true
-                #else
-                let sidebar = false
-                #endif
-                if sidebar, let highlighted = highlightedTab(shell, screens: screens) { return highlighted }
-                if sidebar, shell.selected == .libraries,
-                   let key = libraries?.state.state.selected?.globalKey {
-                    return .library(key)
-                }
-                #if os(tvOS)
-                if nowPlayingTab, music.state.state.railItem { return .nowPlaying }
-                if castingTab, app.cast.senderState.state.casting { return .casting }
-                #endif
-                if moreHeld(shell).contains(shell.selected) { return .more }
-                return .destination(shell.selected)
+                pickedTab ?? currentSelection(shell, screens: screens)
             },
             set: { tab in
+                #if os(macOS)
+                returnToPage = nil
+                #endif
                 #if os(tvOS)
                 nowPlayingTab = tab == .nowPlaying
                 castingTab = tab == .casting
                 #endif
-                if tab != .nowPlaying, tab != .casting, tab != .more { pickedTab = tab }
+                let current = currentSelection(shell, screens: screens)
+                let accepted: Bool = switch tab {
+                case .destination(let d): shell.destinations.contains(d)
+                case .library: shell.destinations.contains(.libraries)
+                case .more, .nowPlaying, .casting: false
+                }
+                if accepted, tab != current { pickedTab = tab }
                 switch tab {
                 case .destination(let destination):
+                    #if os(macOS)
+                    if let pushed = app.navigator.backStack.value.dropFirst().first {
+                        _ = app.navigator.pop(route: pushed)
+                    }
+                    if shell.selected == destination && screens.count <= 1 {
+                        app.session.shell.select(destination: destination)
+                    } else {
+                        app.session.shell.openAtRoot(destination: destination)
+                    }
+                    let target = BackStackLayout.companion.of(backStack: app.navigator.backStack.value).screens
+                    let mirroredScreens = BackStackLayout.companion.of(backStack: app.backStack).screens
+                    pendingStack = target.map(RouteKey.init) == mirroredScreens.map(RouteKey.init) ? nil : target
+                    ArohaShell.shared.page = nil
+                    #else
                     app.session.shell.select(destination: destination)
+                    #endif
                 case .library(let key):
+                    #if os(macOS)
+                    if let pushed = app.navigator.backStack.value.dropFirst().first {
+                        _ = app.navigator.pop(route: pushed)
+                    }
                     app.session.pickLibrary(globalKey: key)
+                    if let pushed = app.navigator.backStack.value.dropFirst().first {
+                        _ = app.navigator.pop(route: pushed)
+                    }
+                    let target = BackStackLayout.companion.of(backStack: app.navigator.backStack.value).screens
+                    let mirroredScreens = BackStackLayout.companion.of(backStack: app.backStack).screens
+                    pendingStack = target.map(RouteKey.init) == mirroredScreens.map(RouteKey.init) ? nil : target
+                    ArohaShell.shared.page = nil
+                    #else
+                    app.session.pickLibrary(globalKey: key)
+                    #endif
                 case .more:
                     #if os(iOS)
                     moreRequest += 1

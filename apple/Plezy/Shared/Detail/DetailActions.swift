@@ -109,7 +109,7 @@ struct DetailActionRow: View {
                 IconButton(systemImage: "shuffle", label: T.shared.tooltips.shufflePlay, id: "detail.shuffle", action: store.shuffle)
             }
             #if !os(tvOS)
-            if level <= .medium, let download {
+            if level <= .medium, let download, Self.downloadsShown {
                 DetailDownloadButton(spec: download, onPress: store.pressDownload)
             }
             #endif
@@ -270,5 +270,16 @@ extension MediaDetailStore {
     func openSeasonMenu(_ seasonId: String, in menu: MediaMenu) {
         guard let item = seasonItem(seasonId: seasonId) else { return }
         menu.open(item: item, place: menuPlace, extras: [], playTrailer: nil, onRow: [])
+    }
+}
+
+extension DetailActionRow {
+    /// Aroha: the download button only while the downloads module is on (the Mac).
+    @MainActor static var downloadsShown: Bool {
+        #if os(macOS)
+        ArohaModule.downloads.isOn
+        #else
+        true
+        #endif
     }
 }

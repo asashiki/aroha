@@ -348,7 +348,11 @@ class LibraryBrowseStore(
             val sort = state.sort?.getSortKey(state.sortDescending).orEmpty()
             alphaLoaded >= 6 && state.total >= 80 && (sort.isEmpty() || sort.startsWith("titleSort"))
         } else {
-            alphaLoaded > 0 && (state.total >= 80 || alphaPrefix != null)
+            // Aroha: the letters only while the list runs by name; sorted by rating or date added they mean nothing.
+            val key = state.sort?.key?.lowercase().orEmpty()
+            val byName = key.isEmpty() || key == "sortname" || key == "name" || key.startsWith("title") ||
+                key.startsWith("sortname")
+            alphaLoaded > 0 && (alphaPrefix != null || (byName && state.total >= 80))
         }
     }
 

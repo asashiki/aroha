@@ -27,6 +27,9 @@ struct ManageLibrariesScreen: View {
             let libraries = state.libraries
             let multiple = Set(libraries.compactMap(\.serverId)).count > 1
             SettingsPageFrame(title: T.shared.libraries.manageLibraries, id: SettingsPageId.manageLibraries.probe) {
+                #if os(macOS)
+                macList(model, libraries: libraries, hidden: state.hiddenKeys, multiple: multiple)
+                #else
                 Form {
                     Section {
                         ForEach(Array(libraries.enumerated()), id: \.element.globalKey) { index, library in
@@ -62,6 +65,7 @@ struct ManageLibrariesScreen: View {
                     }
                 }
                 .settingsForm()
+                #endif
             }
             .confirmation(
                 asking.map { ask in
@@ -80,6 +84,51 @@ struct ManageLibrariesScreen: View {
             .task { await model.state.observe() }
         }
     }
+
+    #if os(macOS)
+    /// The Mac's list: a plain list, whose rows the mouse drags (a Form's don't), each with its grip, name and switch.
+    private func macList(_ model: StoreModel<LibrariesScreenStore, LibrariesUiState>, libraries: [MediaLibrary], hidden: Set<String>,
+                         multiple: Bool) -> some View {
+        List {
+            Section {
+                ForEach(Array(libraries.enumerated()), id: \.element.globalKey) { index, library in
+                    let id = "settings.libraries.row.\(index)"
+                    HStack(spacing: 12) {
+                        Image(systemName: "line.3.horizontal").foregroundStyle(Palette.onSurfaceVariant)
+                        Image(systemName: ArohaLibrarySymbol.of(library.title, fallback: library.kind.librarySymbol))
+                            .foregroundStyle(Palette.primary)
+                            .frame(width: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(library.title)
+                            if multiple, let server = library.serverName {
+                                Text(server).font(.caption).foregroundStyle(Palette.onSurfaceVariant)
+                            }
+                        }
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { !hidden.contains(library.globalKey) },
+                            set: { model.store.setHidden(globalKey: library.globalKey, hide: !$0) }
+                        ))
+                        .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                        .accessibilityIdentifier(id)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .contextMenu { menu(model.store, library, index: index, count: libraries.count, id: id) }
+                }
+                .onMove { from, to in
+                    guard let source = from.first else { return }
+                    model.store.moveLibrary(globalKey: libraries[source].globalKey, toIndex: Int32(to > source ? to - 1 : to))
+                }
+            } footer: {
+                Text("拖动调整顺序，开关决定是否在侧栏和首页显示。两处用的是同一份设置。")
+                    .foregroundStyle(Palette.onSurfaceVariant)
+            }
+        }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+    }
+    #endif
 
     /// Move up and Move down where `library` can go, then its admin actions.
     @ViewBuilder

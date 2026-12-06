@@ -83,21 +83,25 @@ struct SearchScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .screenHeader(row: {
                 HStack(spacing: HeaderMetrics.spacing) {
+                    #if os(macOS)
+                    // Aroha: the field is the sidebar's; here the query it searches for.
+                    Text(state.query.isEmpty ? "搜索" : "「\(state.query)」").font(.title2.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    #else
                     SearchField(
                         text: state.query, hint: T.shared.search.hint, id: Self.fieldKey, clearId: "search.clear",
                         onChange: { model.store.setQuery(value: $0) },
                         onSubmit: model.store.submit, searching: state.searching, focus: $focus, onDown: { fieldDown(model) }
                     )
-                    #if os(macOS)
-                    .frame(minWidth: 200, idealWidth: 480, maxWidth: 480)
-                    #else
                     .frame(maxWidth: dimens.contentMaxWidth)
                     .frame(maxWidth: .infinity)
                     #endif
                     kindMenu(model, state)
                 }
             })
+            #if !os(macOS)
             .onAppear { if state.query.isEmpty { focus = Self.fieldKey } }
+            #endif
         #endif
     }
 

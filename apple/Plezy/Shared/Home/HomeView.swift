@@ -34,6 +34,9 @@ struct HomeView: View {
     @State private var backdropCard: MediaCardUi?
     @Environment(\.formFactor) private var formFactor
     @Environment(\.dimens) private var dimens
+    #if os(macOS)
+    @AppStorage("aroha.home.showWatching") private var showWatchingOnHome = true
+    #endif
 
     init(app: AppModel, route: any Route) {
         self.app = app
@@ -87,6 +90,17 @@ struct HomeView: View {
                 // chips' row anew as Home settles, and the old chip's going would close a panel just opened from the new
                 // one.
                 .onDisappear { app.session.serverTasks.close() }
+                #if os(macOS)
+                .task {
+                    guard ArohaModule.bangumi.isOn, ArohaBangumi.shared.token != nil else { return }
+                    if ArohaBangumi.shared.user == nil { await ArohaBangumi.shared.refreshUser() }
+                    if ArohaBangumi.shared.connected {
+                        async let a: Void = ArohaBangumi.shared.loadWatching()
+                        async let b: Void = ArohaEmbyIndex.shared.refresh()
+                        _ = await (a, b)
+                    }
+                }
+                #endif
         }
     }
 
@@ -94,7 +108,7 @@ struct HomeView: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: dimens.sectionSpacing) {
                 if let continueWatching = state.continueWatching {
-                    shelf(continueWatching, store: store)
+                    shelf(continueWatching, store: store, libraries: state.libraries)
                 } else if state.load == .loading {
                     // Continue Watching's place, as tall as its row: the chips and the shelves under it stay put as it
                     // comes.
@@ -105,11 +119,18 @@ struct HomeView: View {
                     app: app, focus: $focus, libraries: state.libraries, settled: state.shortcutsSettled, onRefresh: store.refresh,
                     onOpenLibrary: store.openLibrary(globalKey:)
                 )
+                #if os(macOS)
+                if showWatchingOnHome, ArohaModule.bangumi.isOn,
+                   ArohaBangumi.shared.connected || ArohaBangumi.shared.token != nil,
+                   !ArohaBangumi.shared.watching.isEmpty {
+                    ArohaHomeWatchingShelf(app: app)
+                }
+                #endif
                 switch state.load {
                 case .loading:
                     LoadingShelves()
                 case .content:
-                    ForEach(state.hubs, id: \.id) { hub in shelf(hub, store: store) }
+                    ForEach(state.hubs, id: \.id) { hub in shelf(hub, store: store, libraries: state.libraries) }
                     if state.hubsLoading { LoadingShelves(rows: state.hubs.isEmpty ? 3 : 1) }
                 default:
                     BrowsePlaceholder(load: state.load, error: state.error, onRetry: store.retry, emptyMessage: T.shared.discover.noContentAvailable)
@@ -133,13 +154,30 @@ struct HomeView: View {
         #endif
     }
 
-    private func shelf(_ hub: HubUi, store: HomeStore) -> some View {
-        HubShelf(
+    private func shelf(_ hub: HubUi, store: HomeStore, libraries: [LibraryShortcutUi]) -> some View {
+        let matchedLibrary = libraryKey(for: hub, in: libraries)
+        return HubShelf(
             hub: hub, focus: $focus,
             onOpen: { card in store.open(hubId: hub.id, cardId: card.id) },
             onMenu: { card in store.menu(hubId: hub.id, cardId: card.id) },
-            onViewAll: { store.openHub(hubId: hub.id) }
+            onViewAll: {
+                if let matchedLibrary {
+                    store.openLibrary(globalKey: matchedLibrary)
+                } else {
+                    store.openHub(hubId: hub.id)
+                }
+            }
         )
+    }
+
+    /// Maps an Emby/Jellyfin library hub (`"<serverId>:library.<libraryId>.<suffix>"`) to its filterable library key.
+    private func libraryKey(for hub: HubUi, in libraries: [LibraryShortcutUi]) -> String? {
+        guard let range = hub.id.range(of: ":library.") else { return nil }
+        let server = String(hub.id[..<range.lowerBound])
+        let rest = hub.id[range.upperBound...]
+        guard let dot = rest.lastIndex(of: ".") else { return nil }
+        let key = "\(server):\(rest[..<dot])"
+        return libraries.contains { $0.globalKey == key } ? key : nil
     }
 
     /// The first card on the page: Continue Watching's, else the first hub's.
@@ -217,3 +255,120 @@ private struct CopyPickerDialog: ViewModifier {
             }
     }
 }
+
+#if os(macOS)
+/// Optional Bangumi「追番」shelf on Home, matching Plezy's native `HubShelf` / `PosterCard` visual style.
+private struct ArohaHomeWatchingShelf: View {
+    let app: AppModel
+
+    @State private var bgm = ArohaBangumi.shared
+    @State private var index = ArohaEmbyIndex.shared
+    @State private var opening: Int?
+    @Environment(\.dimens) private var dimens
+
+    var body: some View {
+        ShelfRow(title: "追番", items: bgm.watching, id: \.id) {
+            HeadingButton(title: "查看全部", id: "home.watching.viewAll") {
+                ArohaShell.shared.page = .watching
+            }
+        } content: { subject in
+            card(for: subject)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("hub.aroha.watching")
+    }
+
+    private func card(for subject: ArohaBangumi.Subject) -> some View {
+        let width = dimens.posterWidth
+        let height = width * 1.5
+        let hit = index.entries.isEmpty ? nil : index.match(subject)
+        let missing = !index.entries.isEmpty && hit == nil
+        return VStack(alignment: .leading, spacing: PosterCard.captionGap) {
+            Button {
+                open(subject, hit)
+            } label: {
+                RemoteImage(url: subject.image, contentMode: .fill) { _ in
+                    ArtworkPlaceholder(kind: .show)
+                }
+                .frame(width: width, height: height)
+                .background(Palette.surfaceContainerHigh)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .opacity(missing ? 0.6 : 1)
+                .overlay {
+                    if opening == subject.id {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(10)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                }
+                .focusRing(radius: Radius.medium)
+            }
+            .cardButtonStyle()
+            .disabled(missing)
+            .accessibilityLabel(subject.display)
+            .accessibilityValue(progressText(subject))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(subject.display)
+                    .font(PosterCard.titleFont)
+                    .foregroundStyle(Palette.onBackground)
+                    .lineLimit(1)
+                Text(progressText(subject))
+                    .font(.caption)
+                    .foregroundStyle(Palette.onSurfaceVariant)
+                    .lineLimit(1)
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(width: width, alignment: .leading)
+    }
+
+    private func progressText(_ subject: ArohaBangumi.Subject) -> String {
+        subject.eps > 0 ? "第 \(subject.watched) / \(subject.eps) 话" : "已看 \(subject.watched) 话"
+    }
+
+    private func open(_ subject: ArohaBangumi.Subject, _ precomputedHit: (series: String, season: Int)?) {
+        guard opening == nil else { return }
+        opening = subject.id
+        Task {
+            if precomputedHit == nil && index.entries.isEmpty {
+                await index.refresh()
+            }
+            guard let hit = precomputedHit ?? index.match(subject),
+                  let server = ArohaEmby.server()?.0.id else {
+                opening = nil
+                return
+            }
+            let date = subject.date
+            let seasonId = hit.season != 1 ? await withTaskGroup(of: String?.self) { group in
+                group.addTask {
+                    if hit.season > 1 { return await ArohaEmby.seasonId(series: hit.series, season: hit.season) }
+                    guard let date, let found = await ArohaEmby.season(series: hit.series, airDate: date) else { return nil }
+                    await MainActor.run {
+                        var map = ArohaBangumi.shared.loadMap()
+                        map["\(hit.series)#\(found.number)"] = subject.id
+                        ArohaBangumi.shared.saveMap(map)
+                    }
+                    return found.id
+                }
+                group.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
+                let first = await group.next() ?? nil
+                group.cancelAll()
+                return first
+            } : nil
+            opening = nil
+            app.navigator.navigate(
+                route: RouteMediaDetail(
+                    serverId: server,
+                    itemId: hit.series,
+                    initialSeasonId: seasonId,
+                    initialEpisodeId: nil,
+                    offline: false
+                )
+            )
+        }
+    }
+}
+#endif

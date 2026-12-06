@@ -33,6 +33,7 @@ struct ServicesView: View {
             let state = model.state.state
             Form {
                 Section {
+                    #if !os(macOS)
                     ForEach(state.rows, id: \.service) { row in
                         ServiceRow(title: row.title, subtitle: row.subtitle, busy: row.busy, id: "services.row.\(row.service.id)") {
                             if row.connected {
@@ -45,11 +46,16 @@ struct ServicesView: View {
                         }
                     }
                     SeerrServiceRowView(app: app)
-                    #if os(macOS)
+                    #else
+                    // Aroha: Bangumi is the one tracker (Trakt, MAL, AniList, Simkl and Seerr are Plex-side services).
                     ArohaBangumiServiceRow(app: app)
                     #endif
                 } header: {
+                    #if os(macOS)
+                    Text("同步追番进度与评分，详情页自动显示 Bangumi 条目").textCase(nil)
+                    #else
                     Text(state.subtitle).textCase(nil)
+                    #endif
                 }
                 if let discord = state.discordPresence {
                     Section(T.shared.services.integrations) {

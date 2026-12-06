@@ -75,7 +75,14 @@ struct Dimens: Sendable {
         let setting = appearance.gridSpacing
         let layout = GridLayout.shared
         let spacing = layout.spacing(gridSpacing: setting, shape: shape, fullBleed: false, tvScale: 1)
-        let gutter = CGFloat(spacing + layout.CARD_PADDING_START + layout.CARD_PADDING_END) * unit
+        let rawGutter = CGFloat(spacing + layout.CARD_PADDING_START + layout.CARD_PADDING_END) * unit
+        #if os(macOS)
+        let gutter: CGFloat = setting == .tight
+            ? max(rawGutter + 8, 14)
+            : setting == .spacious ? max(rawGutter + 12, 24) : max(rawGutter + 12, 20)
+        #else
+        let gutter = rawGutter
+        #endif
         let density = CGFloat(min(max(appearance.libraryDensity, 1), 5) - 1)
         let available = max(width, 0)
         let columns: Int
@@ -120,7 +127,7 @@ struct Dimens: Sendable {
         case .regular:
             #if os(macOS)
             return Dimens(
-                screenPadding: 24, gutter: 12, sectionSpacing: 20, headingGap: 8, focusRoom: 6, posterWidth: 132,
+                screenPadding: 24, gutter: 16, sectionSpacing: 22, headingGap: 10, focusRoom: 6, posterWidth: 132,
                 contentMaxWidth: 960, qrSize: 232, pinKey: 64, avatar: 96, gridPosterMaxWidth: 210
             )
             #else

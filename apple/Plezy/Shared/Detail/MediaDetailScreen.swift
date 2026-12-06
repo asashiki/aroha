@@ -127,11 +127,16 @@ private struct DetailPage: View {
             let parts = DetailParts(state: state, hero: hero, store: store, menu: menu, navigate: navigate, focus: $focus)
             ScrollViewReader { reader in
                 Group {
+                    #if os(macOS)
+                    // Aroha: Plezy's single-column full-bleed cinematic backdrop layout on macOS (no 50/50 split).
+                    DetailNarrowLayout(parts: parts, width: size.width, height: size.height, insets: geometry.safeAreaInsets, sidebar: sidebar)
+                    #else
                     if geometry.size.width >= DetailMetrics.widePageWidth, window >= DetailMetrics.wideWindowWidth {
                         DetailWideLayout(parts: parts, size: size, top: geometry.safeAreaInsets.top, sidebar: sidebar)
                     } else {
                         DetailNarrowLayout(parts: parts, width: size.width, height: size.height, insets: geometry.safeAreaInsets, sidebar: sidebar)
                     }
+                    #endif
                 }
                 .task(id: state.initialFocus) { await applyInitialFocus(reader) }
             }
@@ -208,7 +213,7 @@ private struct DetailParts {
     }
 
     func episodes(thumbnailWidth: CGFloat) -> some View {
-        DetailEpisodesSection(state: state, store: store, menu: menu, thumbnailWidth: thumbnailWidth, focus: focus)
+        DetailEpisodesSection(state: state, store: store, menu: menu, thumbnailWidth: thumbnailWidth, focus: focus, seriesTitle: hero.title)
     }
 
     /// The cast, the extras and the related hubs, each a shelf; then the information.
@@ -280,10 +285,15 @@ private struct DetailNarrowLayout: View {
                 }
                 if !parts.state.itemLoading {
                     if parts.hasEpisodes {
+                        #if os(macOS)
+                        parts.episodes(thumbnailWidth: 240)
+                            .padding(.top, dimens.sectionSpacing)
+                        #else
                         parts.episodes(thumbnailWidth: formFactor == .compact ? 128 : 176)
                             .padding(.leading, sides.leading - DetailMetrics.rowInset)
                             .padding(.trailing, sides.trailing - DetailMetrics.rowInset)
                             .padding(.top, dimens.sectionSpacing)
+                        #endif
                     }
                     parts.shelves()
                         .padding(.top, dimens.sectionSpacing)

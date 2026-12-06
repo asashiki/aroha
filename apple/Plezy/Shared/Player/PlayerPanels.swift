@@ -48,39 +48,74 @@ struct PlayerPromptButton: View {
     let prompt: PlayerPrompt
     let store: PlayerStore
     let focus: FocusState<PlayerFocus?>.Binding
+    #if os(macOS)
+    @State private var aroha = ArohaPlayerState.shared
+    #endif
 
     var body: some View {
         let upNext = prompt.kind == .upNext
-        Button {
-            store.dispatch(command: prompt.command)
-        } label: {
-            Label {
-                HStack(spacing: 0) {
-                    if let lead = prompt.lead { Text(lead).fixedSize() }
-                    Text(prompt.text).truncationMode(.tail)
-                }
-            } icon: {
-                Image(systemName: upNext ? (prompt.shuffled ? "shuffle" : "forward.end.fill") : "forward.fill")
-            }
-            .labelStyle(.titleAndIcon)
-        }
-        .buttonStyle(CountdownButtonStyle(progress: prompt.progress?.doubleValue, step: 0.1))
-        .playerGlass(in: Capsule())
-        .focused(focus, equals: .prompt)
-        #if os(tvOS)
-        .onMoveCommand { direction in
-            switch direction {
-            case .up: RemotePress.send(.up, to: store)
-            case .down: RemotePress.send(.down, to: store)
-            case .left: RemotePress.send(.left, to: store)
-            case .right: RemotePress.send(.right, to: store)
-            @unknown default: break
-            }
-        }
+        #if os(macOS)
+        let dismissed = !upNext && aroha.dismissedSkipKey == prompt.text
+        #else
+        let dismissed = false
         #endif
-        .accessibilityLabel(prompt.label)
-        .accessibilityValue(prompt.countdown ?? "")
-        .accessibilityIdentifier(upNext ? "player.upNext" : "player.skip")
+        if !dismissed {
+            HStack(spacing: 8) {
+                Button {
+                    store.dispatch(command: prompt.command)
+                } label: {
+                    Label {
+                        HStack(spacing: 0) {
+                            if let lead = prompt.lead { Text(lead).fixedSize() }
+                            Text(prompt.text).truncationMode(.tail)
+                        }
+                    } icon: {
+                        Image(systemName: upNext ? (prompt.shuffled ? "shuffle" : "forward.end.fill") : "forward.fill")
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(CountdownButtonStyle(progress: prompt.progress?.doubleValue, step: 0.1))
+                .playerGlass(in: Capsule())
+                .focused(focus, equals: .prompt)
+                #if os(tvOS)
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .up: RemotePress.send(.up, to: store)
+                    case .down: RemotePress.send(.down, to: store)
+                    case .left: RemotePress.send(.left, to: store)
+                    case .right: RemotePress.send(.right, to: store)
+                    @unknown default: break
+                    }
+                }
+                #endif
+                .accessibilityLabel(prompt.label)
+                .accessibilityValue(prompt.countdown ?? "")
+                .accessibilityIdentifier(upNext ? "player.upNext" : "player.skip")
+
+                #if os(macOS)
+                if !upNext {
+                    Button {
+                        aroha.dismissedSkipKey = prompt.text
+                        _ = store.onInput(event: InputEventFocusMove.shared)
+                        if !store.state.value.controlsVisible {
+                            store.dispatch(command: PlayerCommandBack.shared)
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.onVideo.opacity(0.9))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .playerGlass(in: Circle())
+                    .tooltip("取消跳过")
+                    .accessibilityLabel("取消跳过")
+                    .accessibilityIdentifier("player.skip.cancel")
+                }
+                #endif
+            }
+        }
     }
 }
 

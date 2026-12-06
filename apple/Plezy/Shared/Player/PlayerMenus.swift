@@ -37,12 +37,14 @@ struct PlayerMenuBar: View {
             #else
             audio
             subtitles
+            #if !os(macOS)
             if !state.chapters.isEmpty {
                 sheetButton(.chapters, systemImage: "book.pages", label: T.shared.videoControls.chaptersButton, id: "player.chapters")
             }
             if !state.queue.isEmpty {
                 sheetButton(.queue, systemImage: "play.square.stack", label: T.shared.videoControls.queue, id: "player.queue")
             }
+            #endif
             options
             #endif
         }
@@ -65,11 +67,14 @@ struct PlayerMenuBar: View {
 
     @ViewBuilder private var subtitles: some View {
         if state.showsSubtitleMenu {
+            let primary = state.subtitleTracks.first(where: \.selected)?.label
+            let secondary = state.subtitleTracks.first(where: \.second)?.label
+            let summary = [primary, secondary].compactMap { $0 }.joined(separator: " + ")
             menuButton(
                 .subtitles,
                 systemImage: "captions.bubble",
                 label: T.shared.player.menu.subtitles,
-                value: state.subtitleTracks.first(where: \.selected)?.label,
+                value: summary.isEmpty ? nil : summary,
                 id: "player.subtitles",
                 struck: state.subtitlesHidden
             )
@@ -378,6 +383,9 @@ struct PlayerMenuButton: View {
         menuButton(.track(menu, state: state, store: store))
             .overlay { if struck { StrikeMark() } }
             .delayPopover(menu.delayMenu, state: state, store: store)
+            #if os(macOS)
+            .subtitleLayoutPopover(menu: menu, store: store)
+            #endif
     }
 
     #if os(iOS)
@@ -421,14 +429,49 @@ private extension View {
         }
     }
 
-    /// A popover over the video (a delay, the custom speed): a popover on an iPhone too, on a blurred ground dimmed by
-    /// 60 % black (darker over an HDR picture, `ControlsScrim`), as the player's other text over video: the system's
-    /// glass took the video's colour, and its white text sat on pink over a red or magenta frame.
+    #if os(macOS)
+    @ViewBuilder
+    func subtitleLayoutPopover(menu: PlayerMenu, store: PlayerStore) -> some View {
+        if menu == .subtitles {
+            modifier(SubtitleLayoutPopoverModifier(store: store))
+        } else {
+            self
+        }
+    }
+    #endif
+}
+
+extension View {
+    /// Unified dark frosted glass popover over the video (Quality, Danmaku, Subtitles, Delay, Speed).
     func playerPopover() -> some View {
         presentationCompactAdaptation(.popover)
+            .foregroundStyle(.primary)
+            .environment(\.colorScheme, .dark)
+            .preferredColorScheme(.dark)
             .presentationBackground { PopoverGround() }
     }
 }
+
+#if os(macOS)
+private struct SubtitleLayoutPopoverModifier: ViewModifier {
+    let store: PlayerStore
+    @State private var aroha = ArohaPlayerState.shared
+
+    func body(content: Content) -> some View {
+        content
+            .popover(isPresented: $aroha.subtitleLayoutOpen, arrowEdge: .top) {
+                ArohaSubtitleLayoutPopover()
+                    .playerPopover()
+            }
+            .task(id: aroha.subtitleLayoutOpen) {
+                while aroha.subtitleLayoutOpen, !Task.isCancelled {
+                    _ = store.onInput(event: InputEventPointerMove.shared)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+    }
+}
+#endif
 
 /// The ground of the player's popovers (`playerPopover`).
 private struct PopoverGround: View {
@@ -652,6 +695,18 @@ private struct NativeMenu {
         if let delay = content.delay {
             more.append(delayEntry(delay, store: store))
         }
+        #if os(macOS)
+        if menu == .subtitles {
+            more.append(NativeMenu(
+                title: "字幕外观…",
+                systemImage: "textformat.size",
+                identifier: "player.menu.subLayout",
+                afterClose: {
+                    MainActor.assumeIsolated { ArohaPlayerState.shared.subtitleLayoutOpen = true }
+                }
+            ))
+        }
+        #endif
         if menu == .audio {
             more += state.audioOptions.map { option(option: $0, state: state, store: store, shaders: nil) }
         }
@@ -741,7 +796,23 @@ private struct NativeMenu {
                 action: { store.dispatch(command: PlayerCommandToggleRotationLock.shared) }
             ))
         }
-        let options = state.menuOptions.map { option(option: $0, state: state, store: store, shaders: shaders) }
+        var options = state.menuOptions.map { option(option: $0, state: state, store: store, shaders: shaders) }
+        #if os(macOS)
+        let autoSkipOn = MainActor.assumeIsolated { ArohaPlayerState.shared.autoSkipEnabled }
+        options.append(NativeMenu(
+            title: "自动跳过片头/片尾",
+            systemImage: "forward.frame",
+            checked: autoSkipOn,
+            identifier: "player.aroha.autoSkip",
+            action: {
+                MainActor.assumeIsolated {
+                    let s = ArohaPlayerState.shared
+                    s.autoSkipEnabled.toggle()
+                    s.show(s.autoSkipEnabled ? "已开启自动跳过片头/片尾" : "已关闭自动跳过片头/片尾")
+                }
+            }
+        ))
+        #endif
         let groups = first.isEmpty ? [options] : [first, options]
         return NativeMenu(children: groups.map { NativeMenu(children: $0, inline: true) })
     }

@@ -61,8 +61,10 @@ struct DetailHeadline: View {
                             .foregroundStyle(Palette.onBackground)
                     }
                     #if os(macOS)
-                    ArohaBangumiLine(state: state, hero: hero)
-                        .foregroundStyle(Palette.onBackground)
+                    if ArohaModule.bangumi.isOn {
+                        ArohaBangumiLine(state: state, hero: hero)
+                            .foregroundStyle(Palette.onBackground)
+                    }
                     #endif
                 }
                 DetailActionRow(actions: state.actions, kind: state.kind, store: store, menu: menu, download: state.download)
@@ -166,6 +168,7 @@ struct DetailEpisodesSection: View {
     let menu: MediaMenu
     let thumbnailWidth: CGFloat
     let focus: FocusState<String?>.Binding
+    var seriesTitle: String = ""
 
     #if os(macOS)
     @State private var anchors = EpisodeMenuAnchors()
@@ -173,6 +176,9 @@ struct DetailEpisodesSection: View {
     @State private var keyboard = false
     /// The stop at the list's top has the focus and passes it on to a row (`enter`).
     @State private var entering = false
+    /// The horizontal episode strip's measured height so `SideScroll` sizes vertically on macOS.
+    @State private var episodeRowHeight: CGFloat?
+    @Environment(\.screenSides) private var sides
     #endif
 
     var body: some View {
@@ -186,8 +192,13 @@ struct DetailEpisodesSection: View {
                 case .empty:
                     DetailSectionEmpty(message: T.shared.messages.noSeasonsFound)
                 default:
+                    #if os(macOS)
+                    let seasonStart = sides.leading
+                    #else
+                    let seasonStart = DetailMetrics.rowInset
+                    #endif
                     DetailSeasonChips(
-                        seasons: state.seasons, selected: Int(state.selectedSeason), nameStart: DetailMetrics.rowInset,
+                        seasons: state.seasons, selected: Int(state.selectedSeason), nameStart: seasonStart,
                         onMenu: { store.openSeasonMenu($0, in: menu) }, focus: focus
                     ) {
                         store.selectSeason(index: Int32($0))
@@ -228,6 +239,45 @@ struct DetailEpisodesSection: View {
             case .empty:
                 DetailSectionEmpty(message: T.shared.messages.noEpisodesFound)
             default:
+                #if os(macOS)
+                // Aroha: horizontal 16:9 episode cards on macOS styled cleanly like Plezy's native shelves.
+                ScrollViewReader { reader in
+                    SideScroll {
+                        LazyHStack(alignment: .top, spacing: 14) {
+                            ForEach(list.rows, id: \.id) { row in
+                                ArohaEpisodeCard(row: row, width: thumbnailWidth, seriesTitle: seriesTitle) {
+                                    store.playEpisode(episodeId: row.id)
+                                }
+                                .id(row.id)
+                                .accessibilityIdentifier("detail.episode.\(row.id)")
+                                .mediaMenuTrigger({ openEpisodeMenu(for: row) }, item: row)
+                                .onAppear {
+                                    if list.hasMore, !list.moreFailed, row == list.rows.last { store.loadMoreEpisodes() }
+                                }
+                            }
+                            if list.moreFailed {
+                                DetailSectionError(message: T.shared.messages.episodesLoadFailed, onRetry: store.retryEpisodes)
+                                    .frame(width: 220, height: thumbnailWidth * 9 / 16)
+                            } else if list.hasMore {
+                                ProgressView().controlSize(.small).frame(width: 60, height: thumbnailWidth * 9 / 16)
+                            }
+                        }
+                        .padding(sides.insets)
+                        .padding(.vertical, 4)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { episodeRowHeight = $0 }
+                    }
+                    .frame(height: episodeRowHeight)
+                    .scrollClipDisabled()
+                    .shelfFocusSection()
+                    .task(id: "\(state.selectedSeason)-\(state.initialEpisodeId ?? "")") {
+                        let target = state.initialEpisodeId ?? list.rows.first(where: \.onDeck)?.id
+                        guard let target else { return }
+                        try? await Task.sleep(for: .milliseconds(80))
+                        guard !Task.isCancelled else { return }
+                        reader.scrollTo(target, anchor: .leading)
+                    }
+                }
+                #else
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(list.rows, id: \.id) { row in
                         episodeRow(row)
@@ -241,11 +291,6 @@ struct DetailEpisodesSection: View {
                         DetailSectionSpinner()
                     }
                 }
-                #if os(macOS)
-                .coordinateSpace(.named(EpisodeMenuAnchors.space))
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [anchors] in anchors.list = $0 }
-                .overlay(alignment: .top) { keyboardEntry }
-                .itemMenuOpener(focusedEpisodeMenu, focused: focusedEpisode != nil)
                 #endif
             }
         } else {
@@ -269,6 +314,32 @@ struct DetailEpisodesSection: View {
     private var focusedEpisode: String? {
         guard let key = focus.wrappedValue, key.hasPrefix("ep/") else { return nil }
         return String(key.dropFirst(3))
+    }
+
+    private func openEpisodeMenu(for row: EpisodeRowUi) {
+        guard let item = store.episodeItem(episodeId: row.id) else { return }
+        var extras: [MenuExtra] = []
+        if ArohaModule.preinterp.isOn {
+            let pre = ArohaPreInterp.shared
+            let job = pre.state(for: row.id)
+            let showTitle = seriesTitle.isEmpty ? row.title : seriesTitle
+            let extra: MenuExtra = switch job {
+            case .idle, .failed:
+                MenuExtra(id: "aroha_preinterp_enqueue", label: "离线预补帧", icon: .download, leading: false) {
+                    pre.enqueue(key: row.id, title: showTitle, episodeLabel: row.title, itemId: row.id)
+                }
+            case .queued, .working:
+                MenuExtra(id: "aroha_preinterp_cancel", label: "取消预补帧", icon: .close, leading: false) {
+                    pre.cancel(key: row.id)
+                }
+            case .ready:
+                MenuExtra(id: "aroha_preinterp_remove", label: "删除预补帧缓存", icon: .delete, leading: false) {
+                    pre.remove(key: row.id)
+                }
+            }
+            extras.append(extra)
+        }
+        menu.open(item: item, place: store.menuPlace, extras: extras, playTrailer: nil, onRow: [])
     }
 
     /// Opens the focused row's menu under its ⋯.
@@ -977,3 +1048,130 @@ struct DetailInformation: View {
         .accessibilityIdentifier("detail.info")
     }
 }
+
+#if os(macOS)
+/// An episode as a clean native 16:9 card in the macOS detail page's horizontal row: borderless rounded
+/// `EpisodeThumbnail` (watched checkmark + subtle bottom progress bar), restrained optional offline pre-interpolation
+/// controls when `ArohaModule.preinterp.isOn`, and clean title/metadata on the canvas.
+struct ArohaEpisodeCard: View {
+    let row: EpisodeRowUi
+    var width: CGFloat = 240
+    var seriesTitle: String = ""
+    let play: () -> Void
+
+    @State private var hovering = false
+    @State private var modules = ArohaModuleState.shared
+    @State private var pre = ArohaPreInterp.shared
+
+    var body: some View {
+        let _ = modules.version
+        let thumbHeight = width * 9 / 16
+        let preinterpOn = ArohaModule.preinterp.isOn
+        let job = preinterpOn ? pre.state(for: row.id) : .idle
+        let showTitle = seriesTitle.isEmpty ? row.title : seriesTitle
+
+        VStack(alignment: .leading, spacing: PosterCard.captionGap) {
+            ZStack(alignment: .topTrailing) {
+                Button(action: play) {
+                    EpisodeThumbnail(row: row, size: CGSize(width: width, height: thumbHeight))
+                        .overlay {
+                            if hovering {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(11)
+                                    .background(Color.black.opacity(0.45), in: Circle())
+                            }
+                        }
+                        .focusRing(radius: Radius.small)
+                }
+                .cardButtonStyle()
+                .accessibilityLabel(row.title)
+                .accessibilityValue(([row.download?.label].compactMap { $0 } + (row.progress != nil || row.watched ? row.metadata : [])).joined(separator: ", "))
+
+                if preinterpOn, let statusText = statusLabel(for: job) {
+                    Text(statusText)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.62), in: Capsule())
+                        .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .allowsHitTesting(false)
+                }
+
+                if preinterpOn, hovering {
+                    preinterpHoverButton(job: job, showTitle: showTitle)
+                        .padding(6)
+                }
+            }
+            .frame(width: width, height: thumbHeight)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    if let download = row.download { EpisodeDownloadIcon(download: download) }
+                    Text(row.title)
+                        .font(PosterCard.titleFont)
+                        .foregroundStyle(Palette.onBackground)
+                        .lineLimit(1)
+                }
+                if !row.metadata.isEmpty {
+                    Text(row.metadata.prefix(2).joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(Palette.onSurfaceVariant)
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(width: width, alignment: .leading)
+        .onHover { hovering = $0 }
+    }
+
+    private func statusLabel(for job: ArohaPreInterp.JobState) -> String? {
+        switch job {
+        case .queued:
+            return "排队预补帧"
+        case .working(let progress, _):
+            return "预补帧 \(Int((progress * 100).rounded()))%"
+        case .ready:
+            return "预补帧就绪"
+        case .idle, .failed:
+            return nil
+        }
+    }
+
+    @ViewBuilder
+    private func preinterpHoverButton(job: ArohaPreInterp.JobState, showTitle: String) -> some View {
+        switch job {
+        case .idle, .failed:
+            Button {
+                pre.enqueue(key: row.id, title: showTitle, episodeLabel: row.title, itemId: row.id)
+            } label: {
+                Image(systemName: "film.stack")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(6)
+                    .background(Color.black.opacity(0.62), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("离线预补帧")
+        case .queued, .working:
+            Button {
+                pre.cancel(key: row.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(6)
+                    .background(Color.black.opacity(0.62), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("取消预补帧")
+        case .ready:
+            EmptyView()
+        }
+    }
+}
+#endif

@@ -49,6 +49,9 @@ struct RemoteImage<Placeholder: View>: View {
     @State private var measured = CGSize.zero
 
     var body: some View {
+        #if os(macOS)
+        let _ = RemoteImagePipelineTuning.configureIfNeeded()
+        #endif
         let frame = self.frame
         let laidOut = frame.width > 0 && frame.height > 0
         let url = address()
@@ -203,7 +206,12 @@ enum ArtworkScreen {
 /// for a centred, filled frame of `size` points on this display, so the cards find it in Nuke's caches.
 @MainActor
 enum ArtworkPrefetch {
-    private static let prefetcher = ImagePrefetcher()
+    private static let prefetcher: ImagePrefetcher = {
+        #if os(macOS)
+        RemoteImagePipelineTuning.configureIfNeeded()
+        #endif
+        return ImagePrefetcher()
+    }()
 
     static func start(_ artworks: [Artwork], size: CGSize, displayScale: CGFloat, tv: Bool, visualEffects: VisualEffects) {
         prefetcher.startPrefetching(with: artworks.compactMap {
@@ -331,8 +339,14 @@ struct ArtworkResize: ImageProcessing, Hashable {
     func request(_ url: URL) -> ImageRequest {
         var request = ImageRequest(url: url, processors: [self])
         request.imageID = ArtworkPipeline.key(url)
+        #if os(macOS)
+        // Strictly cap decoded pixel size to displayed frame × display scale on macOS.
+        let thumbnailSize = pixels
+        #else
+        let thumbnailSize = CGSize(width: pixels.width * 2, height: pixels.height * 2)
+        #endif
         request.thumbnail = ImageRequest.ThumbnailOptions(
-            size: CGSize(width: pixels.width * 2, height: pixels.height * 2), unit: .pixels, contentMode: fill ? .aspectFill : .aspectFit
+            size: thumbnailSize, unit: .pixels, contentMode: fill ? .aspectFill : .aspectFit
         )
         return request
     }
@@ -345,9 +359,20 @@ struct ArtworkResize: ImageProcessing, Hashable {
         let shown = fill ? CGSize(width: min(width, pixels.width / scale), height: min(height, pixels.height / scale)) : CGSize(width: width, height: height)
         let crop = CGRect(x: ((width - shown.width) * anchor.x).rounded(), y: ((height - shown.height) * anchor.y).rounded(),
                           width: shown.width.rounded(), height: shown.height.rounded())
-        // Smaller than the frame: cropped to its shape only, when it needs that.
-        guard scale < 1 || fill && (crop.width < width || crop.height < height) else { return image }
-        let size = scale >= 1 ? crop.size : fill ? pixels : CGSize(width: (width * scale).rounded(), height: (height * scale).rounded())
+        let needsResizeOrCrop = scale < 1 || fill && (crop.width < width || crop.height < height)
+        if !needsResizeOrCrop {
+            #if os(macOS)
+            // Decompress compressed/non-BGRA sources on Nuke's background queue to avoid macOS scroll hitching.
+            let isBGRA32 = source.bitsPerPixel == 32 && source.alphaInfo == .premultipliedFirst
+                && (source.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue) == CGBitmapInfo.byteOrder32Little.rawValue
+            if !isBGRA32, let made = source.bitmap(width: source.width, height: source.height) {
+                return PlatformImage(upright: made)
+            }
+            #endif
+            return image
+        }
+        let rawSize = scale >= 1 ? crop.size : fill ? pixels : CGSize(width: (width * scale).rounded(), height: (height * scale).rounded())
+        let size = CGSize(width: min(pixels.width, rawSize.width), height: min(pixels.height, rawSize.height))
         guard Self.drawable(size), Self.drawable(crop.size), let cropped = source.cropping(to: crop),
               let made = cropped.bitmap(width: Int(size.width), height: Int(size.height)) else {
             return image
@@ -377,6 +402,29 @@ private extension CGImage {
 }
 
 #if os(macOS)
+/// Tunes Nuke's shared pipeline on macOS once `ArtworkPipeline.setUp()` has run: 128 MB decoded memory budget,
+/// 256 MB disk `DataCache`, and background decompression so poster/thumbnail scrolling never decodes on the main thread.
+@MainActor
+private enum RemoteImagePipelineTuning {
+    private static var configured = false
+
+    static func configureIfNeeded() {
+        guard !configured else { return }
+        let current = ImagePipeline.shared
+        guard let dataCache = current.configuration.dataCache as? DataCache else { return }
+        configured = true
+        dataCache.sizeLimit = 256 * 1024 * 1024
+        if let imageCache = current.configuration.imageCache as? ImageCache {
+            imageCache.costLimit = 128 * 1024 * 1024
+        }
+        if !current.configuration.isDecompressionEnabled {
+            var config = current.configuration
+            config.isDecompressionEnabled = true
+            ImagePipeline.shared = ImagePipeline(configuration: config)
+        }
+    }
+}
+
 extension NSImage {
     var uprightCGImage: CGImage? { cgImage(forProposedRect: nil, context: nil, hints: nil) }
     convenience init(upright image: CGImage) { self.init(cgImage: image, size: NSSize(width: image.width, height: image.height)) }

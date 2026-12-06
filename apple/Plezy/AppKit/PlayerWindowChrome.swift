@@ -41,6 +41,8 @@ struct PlayerWindowChrome: NSViewRepresentable {
     /// moves: it ends as the pointer hides with the controls (`NSCursor.setHiddenUntilMouseMoves`) and reports none of
     /// the moves after.
     let onPointerMove: () -> Void
+    /// Clicking the window's red close button while the player is up closes the player instead of the macOS window.
+    var onClosePlayer: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> ChromeView {
         let view = ChromeView()
@@ -48,6 +50,7 @@ struct PlayerWindowChrome: NSViewRepresentable {
         view.onWindowButtons = onWindowButtons
         view.onPointerExit = onPointerExit
         view.onPointerMove = onPointerMove
+        view.onClosePlayer = onClosePlayer
         return view
     }
 
@@ -56,6 +59,7 @@ struct PlayerWindowChrome: NSViewRepresentable {
         view.onWindowButtons = onWindowButtons
         view.onPointerExit = onPointerExit
         view.onPointerMove = onPointerMove
+        view.onClosePlayer = onClosePlayer
         view.controlsVisible = controlsVisible
     }
 
@@ -68,6 +72,7 @@ struct PlayerWindowChrome: NSViewRepresentable {
         var onWindowButtons: ((PlayerWindowButtons?) -> Void)?
         var onPointerExit: (() -> Void)?
         var onPointerMove: (() -> Void)?
+        var onClosePlayer: (() -> Void)?
         var controlsVisible = true {
             didSet { if controlsVisible != oldValue { updateTitleBarButtons() } }
         }
@@ -75,6 +80,8 @@ struct PlayerWindowChrome: NSViewRepresentable {
         private static let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
         private weak var styled: NSWindow?
+        private var savedCloseAction: (target: AnyObject?, action: Selector?)?
+        private weak var interceptedCloseButton: NSButton?
         private var saved: (
             titleVisibility: NSWindow.TitleVisibility, transparent: Bool, fullSizeContent: Bool, toolbar: Bool?,
             fullScreenTransparent: Bool?
@@ -194,11 +201,13 @@ struct PlayerWindowChrome: NSViewRepresentable {
                 showCopies()
                 passClicksUnderTheTitleBar()
             }
+            interceptCloseButton(window.standardWindowButton(.closeButton))
             updateTitleBarButtons()
         }
 
         /// Hands the window back as it was.
         func restore() {
+            restoreCloseButton()
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
             titleShown = nil
@@ -262,6 +271,33 @@ struct PlayerWindowChrome: NSViewRepresentable {
             case .leaving: copies != nil
             }
             for button in titleBarButtons where button.isHidden != hidden { button.isHidden = hidden }
+            if let close = titleBarButtons.first {
+                interceptCloseButton(close)
+            }
+        }
+
+        private func interceptCloseButton(_ button: NSButton?) {
+            guard onClosePlayer != nil, let button else { return }
+            if interceptedCloseButton !== button {
+                restoreCloseButton()
+                interceptedCloseButton = button
+                savedCloseAction = (button.target, button.action)
+            }
+            button.target = self
+            button.action = #selector(handleCloseButton)
+        }
+
+        private func restoreCloseButton() {
+            if let button = interceptedCloseButton, let saved = savedCloseAction {
+                button.target = saved.target
+                button.action = saved.action
+            }
+            interceptedCloseButton = nil
+            savedCloseAction = nil
+        }
+
+        @objc private func handleCloseButton(_ sender: Any?) {
+            onClosePlayer?()
         }
 
         /// In full screen AppKit keeps the title bar in a window of its own (`NSToolbarFullScreenWindow`) that comes down
@@ -309,6 +345,8 @@ struct PlayerWindowChrome: NSViewRepresentable {
             else { return }
             let buttons = Self.kinds.compactMap { NSWindow.standardWindowButton($0, for: window.styleMask) }
             guard buttons.count == Self.kinds.count else { return }
+            buttons[0].target = self
+            buttons[0].action = #selector(handleCloseButton)
             buttons[1].isEnabled = false
             let close = titleBarButtons[0]
             let own = close.convert(close.bounds, to: titleBar)
