@@ -158,7 +158,7 @@ class PlexAuthServiceTest {
         val request = http.requests.first()
         assertEquals(HttpMethod.Post, request.method)
         assertEquals("application/json", request.headers["Accept"])
-        assertEquals("Plezy", request.headers["X-Plex-Product"])
+        assertEquals("Aroha", request.headers["X-Plex-Product"])
         assertEquals("test-client", request.headers["X-Plex-Client-Identifier"])
         assertEquals("macOS", request.headers["X-Plex-Platform"])
         assertEquals("Living Room", request.headers["X-Plex-Device-Name"])
@@ -171,7 +171,7 @@ class PlexAuthServiceTest {
         val (auth, _) = authWith { jsonResponse("{}") }
 
         assertEquals(
-            "https://app.plex.tv/auth#?clientID=test-client&code=abcd&context%5Bdevice%5D%5Bproduct%5D=Plezy",
+            "https://app.plex.tv/auth#?clientID=test-client&code=abcd&context%5Bdevice%5D%5Bproduct%5D=Aroha",
             auth.authUrl("abcd"),
         )
     }
@@ -216,7 +216,7 @@ class PlexAuthServiceTest {
                 "includeProviders" to "1",
                 "includeSettings" to "1",
                 "includeSharedSettings" to "1",
-                "X-Plex-Product" to "Plezy",
+                "X-Plex-Product" to "Aroha",
                 "X-Plex-Version" to "1.2.3",
                 "X-Plex-Client-Identifier" to "test-client",
                 "X-Plex-Platform" to "macOS",

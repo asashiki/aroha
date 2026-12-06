@@ -115,7 +115,7 @@ internal enum class WatchAway {
 
 /**
  * [name] as an Open Watch Party display name: 1 to 32 code points of protocol text ([MediaDescriptor.descriptorText]);
- * "Plezy" when nothing is left.
+ * "Aroha" when nothing is left.
  */
 internal fun watchDisplayName(name: String): String {
     val text = MediaDescriptor.descriptorText(name) ?: return DEFAULT_NAME
@@ -131,5 +131,5 @@ internal fun watchDisplayName(name: String): String {
 /** This choice in [room]: one key per epoch and file, so the room opens each choice once. */
 internal fun Candidate<WatchCopy>.keyIn(room: Room?): String = "${room?.epoch}:${ref.serverId}:${ref.itemId}:${ref.versionId}"
 
-private const val DEFAULT_NAME = "Plezy"
+private const val DEFAULT_NAME = "Aroha"
 private const val MAX_NAME_CODE_POINTS = 32

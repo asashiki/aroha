@@ -66,7 +66,7 @@ class RootSessionTest {
         val root = RootSession(testGraph(), platform, Startup(backgroundScope, Duration.ZERO))
         runCurrent()
 
-        root.openUrl("plezy://play?type=movie&tmdb=603")
+        root.openUrl("aroha://play?type=movie&tmdb=603")
 
         val main = assertIs<RootScreen.Main>(root.screen.value)
         assertEquals(listOf<Route>(Route.SignIn), main.app.navigator.backStack.value)
@@ -77,7 +77,7 @@ class RootSessionTest {
     @Test
     fun aLinkHandedOverWhileTheAppIsPreparedElsewhereReachesTheApp() = runTest {
         val root = RootSession(testGraph(), FakeAppPlatform(), Startup(backgroundScope, Duration.ZERO), StandardTestDispatcher(testScheduler))
-        root.openUrl("plezy://not-a-link")
+        root.openUrl("aroha://not-a-link")
         runCurrent()
 
         val main = assertIs<RootScreen.Main>(root.screen.value)
@@ -156,7 +156,7 @@ class RootSessionTest {
 
     @Test
     fun aPlayLinkThatStartsTheAppPlaysOnceTheServersAnswer() = runTest {
-        for (url in listOf("plezy://play?server=machine-1&id=movie-1", "plezy://play?content_id=plezy_machine-1_movie-1")) {
+        for (url in listOf("aroha://play?server=machine-1&id=movie-1", "aroha://play?content_id=plezy_machine-1_movie-1")) {
             val answering = CompletableDeferred<Unit>()
             val server = JellyfinTestServer(handler = { request ->
                 answering.await()

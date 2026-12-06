@@ -18,34 +18,34 @@ class JellyfinAuthHeaderTest {
     }
 
     @Test fun formatsSdkStyleHeader() = assertEquals(
-        "MediaBrowser Client=\"Plezy\", Device=\"Living%20Room%20TV\", DeviceId=\"dev-1\", Version=\"1.2.3\", Token=\"tok\"",
-        JellyfinAuthHeader.build("Plezy", "1.2.3", "Living Room TV", "dev-1", "tok"),
+        "MediaBrowser Client=\"Aroha\", Device=\"Living%20Room%20TV\", DeviceId=\"dev-1\", Version=\"1.2.3\", Token=\"tok\"",
+        JellyfinAuthHeader.build("Aroha", "1.2.3", "Living Room TV", "dev-1", "tok"),
     )
 
     @Test fun omitsTokenWhenNullOrEmpty() = listOf(null, "").forEach {
-        assertFalse("Token=" in JellyfinAuthHeader.build("Plezy", "1.2.3", "Plezy", "dev-1", it))
+        assertFalse("Token=" in JellyfinAuthHeader.build("Aroha", "1.2.3", "Aroha", "dev-1", it))
     }
 
     @Test fun nonAsciiDeviceNameTravelsAsAscii() {
         val name = "Bjørn stue-TV 客厅 📺"
-        val header = JellyfinAuthHeader.build("Plezy", "2.10.0", name, "dev-1", "tok")
+        val header = JellyfinAuthHeader.build("Aroha", "2.10.0", name, "dev-1", "tok")
         assertTrue(header.all { it.code in 0x20..0x7E })
         assertEquals(name, parse(header)["Device"])
     }
 
     @Test fun grammarHazardsSurvive() {
         val name = "My \"cool\", TV = 1+2 100%"
-        val parsed = parse(JellyfinAuthHeader.build("Plezy", "1.2.3", name, "dev-1", "tok"))
-        assertEquals(mapOf("Client" to "Plezy", "Device" to name, "DeviceId" to "dev-1", "Version" to "1.2.3", "Token" to "tok"), parsed)
+        val parsed = parse(JellyfinAuthHeader.build("Aroha", "1.2.3", name, "dev-1", "tok"))
+        assertEquals(mapOf("Client" to "Aroha", "Device" to name, "DeviceId" to "dev-1", "Version" to "1.2.3", "Token" to "tok"), parsed)
     }
 
     @Test fun requiredFieldsFallBack() = assertEquals(
-        "MediaBrowser Client=\"Plezy\", Device=\"Plezy\", DeviceId=\"dev-1\", Version=\"1.0\"",
+        "MediaBrowser Client=\"Aroha\", Device=\"Aroha\", DeviceId=\"dev-1\", Version=\"1.0\"",
         JellyfinAuthHeader.build("", "   ", "\u0000\u007f", "dev-1"),
     )
 
     @Test fun omitsEmptyDeviceId() {
-        val header = JellyfinAuthHeader.build("Plezy", "1.2.3", "Living Room", "", "tok")
+        val header = JellyfinAuthHeader.build("Aroha", "1.2.3", "Living Room", "", "tok")
         assertFalse("DeviceId=" in header)
         assertTrue("Token=\"tok\"" in header)
     }
@@ -58,15 +58,15 @@ class JellyfinAuthHeaderTest {
     }
 
     @Test fun clientNameAppendsPlatform() {
-        for (p in listOf("iOS", "Android", "macOS", "Windows", "Linux")) assertEquals("Plezy $p", JellyfinAuthHeader.clientName(p, false))
-        assertEquals("Plezy Android TV", JellyfinAuthHeader.clientName("Android", true))
-        assertEquals("Plezy Android TV", JellyfinAuthHeader.clientName("android", true))
-        assertEquals("Plezy tvOS", JellyfinAuthHeader.clientName("tvOS", true))
-        assertEquals("Plezy Linux", JellyfinAuthHeader.clientName("Linux", true))
-        assertEquals("Plezy", JellyfinAuthHeader.clientName("", false))
-        assertEquals("Plezy", JellyfinAuthHeader.clientName(" \u0000 ", false))
+        for (p in listOf("iOS", "Android", "macOS", "Windows", "Linux")) assertEquals("Aroha $p", JellyfinAuthHeader.clientName(p, false))
+        assertEquals("Aroha Android TV", JellyfinAuthHeader.clientName("Android", true))
+        assertEquals("Aroha Android TV", JellyfinAuthHeader.clientName("android", true))
+        assertEquals("Aroha tvOS", JellyfinAuthHeader.clientName("tvOS", true))
+        assertEquals("Aroha Linux", JellyfinAuthHeader.clientName("Linux", true))
+        assertEquals("Aroha", JellyfinAuthHeader.clientName("", false))
+        assertEquals("Aroha", JellyfinAuthHeader.clientName(" \u0000 ", false))
         val header = JellyfinAuthHeader.build(JellyfinAuthHeader.clientName("Android", true), "2.19.0", "Living Room Shield", "dev-1")
-        assertEquals("Plezy Android TV", parse(header)["Client"])
+        assertEquals("Aroha Android TV", parse(header)["Client"])
     }
 
     @Test fun deviceNameFallbacks() {
@@ -75,6 +75,6 @@ class JellyfinAuthHeaderTest {
         assertEquals("Apple TV", JellyfinAuthHeader.deviceName("tvOS", "Apple TV", "   "))
         assertEquals("Linux", JellyfinAuthHeader.deviceName("Linux"))
         assertEquals("Linux", JellyfinAuthHeader.deviceName("Linux", "\u0000"))
-        assertEquals("Plezy", JellyfinAuthHeader.deviceName(""))
+        assertEquals("Aroha", JellyfinAuthHeader.deviceName(""))
     }
 }

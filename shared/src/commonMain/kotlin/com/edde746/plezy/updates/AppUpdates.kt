@@ -169,7 +169,7 @@ class AppUpdates internal constructor(
 
     private companion object {
         const val TAG = "updates"
-        const val LATEST_RELEASE_URL = "https://api.github.com/repos/edde746/plezy/releases/latest"
+        const val LATEST_RELEASE_URL = "https://api.github.com/repos/asashiki/aroha/releases/latest"
         val COOLDOWN = 6.hours
         val REQUEST_TIMEOUT = 30.seconds
 

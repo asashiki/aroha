@@ -22,8 +22,6 @@ apple/build/
 captures/
 *.apk
 *.aab
-# The release upload keystore and its key.properties (android/app/build.gradle.kts; the release workflow writes them)
-android/app/key.properties
 *.jks
 
 # macOS

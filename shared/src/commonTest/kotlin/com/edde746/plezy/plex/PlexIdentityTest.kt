@@ -40,7 +40,7 @@ class PlexIdentityTest {
         )
         val h = config.headers
         assertEquals("cid", h["X-Plex-Client-Identifier"])
-        assertEquals("Plezy", h["X-Plex-Product"])
+        assertEquals("Aroha", h["X-Plex-Product"])
         assertEquals("Generic", h["X-Plex-Client-Profile-Name"])
         assertEquals("sv", h["X-Plex-Language"])
         assertEquals("sv", h["Accept-Language"])

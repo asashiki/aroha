@@ -33,7 +33,7 @@ class TopShelfPayloadTest {
         assertEquals("S2 E5 - The Long Con", first["title"]!!.jsonPrimitive.content)
         assertEquals(0.25, first["progress"]!!.jsonPrimitive.content.toDouble())
         assertEquals("0123abcd.art", first["imageFile"]!!.jsonPrimitive.content)
-        assertEquals("plezy://play?content_id=plezy_srv_ep1", first["playUrl"]!!.jsonPrimitive.content)
+        assertEquals("aroha://play?content_id=plezy_srv_ep1", first["playUrl"]!!.jsonPrimitive.content)
         assertEquals("Heat", second["title"]!!.jsonPrimitive.content)
         assertNull(second["progress"])
         assertNull(second["imageFile"])

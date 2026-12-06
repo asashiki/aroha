@@ -25,20 +25,13 @@ final class UpdatePrompt {
         log.notice("updater \(String(describing: updates.updater), privacy: .public); launch check \(Self.checksAtLaunch ? "on" : "off (Debug)", privacy: .public)")
         guard Self.checksAtLaunch else { return }
         _ = updates.checkAtLaunch(
-            native: {
-                #if os(macOS)
-                AppUpdater.shared.checkInBackground()
-                #endif
-            },
+            native: {},
             offer: { [weak self] update in self?.offer = update }
         )
     }
 
-    #if DEBUG
+    /// Aroha publishes no releases to check yet.
     static let checksAtLaunch = false
-    #else
-    static let checksAtLaunch = true
-    #endif
 
     /// Offers the release no more (Skip This Version).
     func skip() {

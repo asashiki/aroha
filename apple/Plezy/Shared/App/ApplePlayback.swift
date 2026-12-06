@@ -158,7 +158,7 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
             let result = IOPMAssertionCreateWithName(
                 kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                "Plezy is playing a video" as CFString,
+                "Aroha is playing a video" as CFString,
                 &id
             )
             guard result == kIOReturnSuccess else {

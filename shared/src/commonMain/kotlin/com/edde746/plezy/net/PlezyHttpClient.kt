@@ -29,7 +29,7 @@ object PlezyHttpClient {
     const val CONNECT_TIMEOUT_MILLIS: Long = 15_000
     const val SOCKET_TIMEOUT_MILLIS: Long = 30_000
 
-    fun userAgent(appVersion: String): String = "Plezy/$appVersion"
+    fun userAgent(appVersion: String): String = "Aroha/$appVersion"
 
     fun create(appVersion: String, configure: HttpClientConfig<*>.() -> Unit = {}): HttpClient =
         create(appVersion, platformHttpEngine, configure)

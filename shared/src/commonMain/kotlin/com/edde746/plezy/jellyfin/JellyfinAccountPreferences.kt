@@ -99,7 +99,7 @@ internal class JellyfinAccountPreferences(private val core: JellyfinCore) {
          * omits, which would wipe the first-party clients' settings. The row has no device component, so the value
          * follows the account across devices.
          */
-        const val DISPLAY_PREFERENCES_CLIENT = "Plezy"
+        const val DISPLAY_PREFERENCES_CLIENT = "Aroha"
 
         /** jellyfin-web's own key for the same switch. Values are the strings `true`/`false`. */
         const val REWATCHING_IN_NEXT_UP_KEY = "enableRewatchingInNextUp"

@@ -72,7 +72,7 @@ class JellyfinAccountPreferencesTest {
         assertEquals(true, prefs.rewatchingInNextUp)
         assertTrue(account.core.rewatchingInNextUp)
         val display = account.server.single("/DisplayPreferences/usersettings")
-        assertEquals(mapOf("userId" to "user-1", "client" to "Plezy"), display.query)
+        assertEquals(mapOf("userId" to "user-1", "client" to "Aroha"), display.query)
     }
 
     @Test
@@ -195,7 +195,7 @@ class JellyfinAccountPreferencesTest {
             .updateAccountPreferences(AccountPreferencesPatch.of(AccountPreferenceKey.REWATCHING_IN_NEXT_UP, true))
         val post = account.posts.single()
         assertEquals("/DisplayPreferences/usersettings", post.path)
-        assertEquals(mapOf("userId" to "user-1", "client" to "Plezy"), post.query)
+        assertEquals(mapOf("userId" to "user-1", "client" to "Aroha"), post.query)
         assertEquals(
             Json.parseToJsonElement("""{"CustomPrefs":{"someOtherClientKey":"keep-me","enableRewatchingInNextUp":"true"}}"""),
             Json.parseToJsonElement(post.body),

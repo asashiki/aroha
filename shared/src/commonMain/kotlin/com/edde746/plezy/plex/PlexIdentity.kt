@@ -3,7 +3,7 @@ package com.edde746.plezy.plex
 import kotlin.random.Random
 
 /** The product name every Plex request names. */
-const val PLEX_PRODUCT = "Plezy"
+const val PLEX_PRODUCT = "Aroha"
 
 /** The library provider identifier of Plex's own media library. */
 const val PLEX_LIBRARY_IDENTIFIER = "com.plexapp.plugins.library"

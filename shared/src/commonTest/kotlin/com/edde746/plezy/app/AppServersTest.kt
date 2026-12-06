@@ -89,7 +89,7 @@ class AppServersTest {
         // Home and the library list both read the views.
         val authorization = server.requests.first { it.path == "/Users/user-1/Views" }.headers.getValue("Authorization")
         assertTrue("DeviceId=\"dev-1\"" in authorization, authorization)
-        assertTrue("Client=\"Plezy%20Linux\"" in authorization, authorization)
+        assertTrue("Client=\"Aroha%20Linux\"" in authorization, authorization)
         assertTrue("Device=\"test-box\"" in authorization, authorization)
         app.close()
     }
@@ -353,7 +353,7 @@ class AppServersTest {
                 return CatalogItemIds(plex = "5d7768ba96b655001fdc0408", tmdb = 603)
             }
         }
-        val links = AppLinks(backgroundScope).apply { open("plezy://play?type=movie&tmdb=603") }
+        val links = AppLinks(backgroundScope).apply { open("aroha://play?type=movie&tmdb=603") }
         val resolved = CompletableDeferred<PlayLinkResolution>()
         links.start(
             app.servers,

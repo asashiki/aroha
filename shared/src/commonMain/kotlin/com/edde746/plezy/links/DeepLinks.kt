@@ -84,7 +84,7 @@ class DeepLinks(
 
         val link = DeepLink.parse(url)
         if (link == null) {
-            Log.w(TAG) { "Not a valid Plezy link" }
+            Log.w(TAG) { "Not a valid Aroha link" }
             report(T.deepLinks.invalid)
             return
         }

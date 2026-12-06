@@ -771,7 +771,7 @@ class WatchTogetherStoreTest {
         assertEquals(
             WatchMatchUi.Unavailable(
                 title = "You don't have this video",
-                description = "Plezy couldn't find it in your libraries. Pick a copy yourself or search again.",
+                description = "Aroha couldn't find it in your libraries. Pick a copy yourself or search again.",
                 choose = "Choose a Copy",
                 searchAgain = "Search Again",
             ),

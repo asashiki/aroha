@@ -14,13 +14,13 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 /**
- * The `plezy://` grammar: what each host reads, the trimming and blank rules, the shelf content id, the catalogue ids,
+ * The `aroha://` grammar: what each host reads, the trimming and blank rules, the shelf content id, the catalogue ids,
  * the round trip of a written link, and which profile a link's `profile` names.
  */
 class DeepLinkTest {
     @Test
     fun readsAnItemOnAServerOfAnyBackend() {
-        val link = assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?server=abc123&id=42&mode=shuffle&profile=Kids"))
+        val link = assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?server=abc123&id=42&mode=shuffle&profile=Kids"))
         assertEquals(PlayTarget.Item(ServerId("abc123"), "42"), link.target)
         assertEquals(PlayMode.SHUFFLE, link.mode)
         assertEquals("Kids", link.profile)
@@ -28,22 +28,22 @@ class DeepLinkTest {
 
     @Test
     fun readsTheLauncherShelfContentId() {
-        val link = assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?content_id=plezy_abc123_42"))
+        val link = assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?content_id=plezy_abc123_42"))
         assertEquals(PlayTarget.Item(ServerId("abc123"), "42"), link.target)
         assertEquals(PlayMode.NEXT, link.mode)
     }
 
     @Test
     fun theModeIgnoresCase() {
-        assertEquals(PlayMode.SHUFFLE, assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?server=s&id=1&mode=SHUFFLE")).mode)
-        assertEquals(PlayMode.NEXT, assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?type=movie&tmdb=603&mode=Next")).mode)
-        assertEquals("plezy://play?server=s&id=1", DeepLink.Play(PlayTarget.Item(ServerId("s"), "1"), PlayMode.NEXT).toUrl())
-        assertEquals("plezy://play?server=s&id=1&mode=shuffle", DeepLink.Play(PlayTarget.Item(ServerId("s"), "1"), PlayMode.SHUFFLE).toUrl())
+        assertEquals(PlayMode.SHUFFLE, assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?server=s&id=1&mode=SHUFFLE")).mode)
+        assertEquals(PlayMode.NEXT, assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?type=movie&tmdb=603&mode=Next")).mode)
+        assertEquals("aroha://play?server=s&id=1", DeepLink.Play(PlayTarget.Item(ServerId("s"), "1"), PlayMode.NEXT).toUrl())
+        assertEquals("aroha://play?server=s&id=1&mode=shuffle", DeepLink.Play(PlayTarget.Item(ServerId("s"), "1"), PlayMode.SHUFFLE).toUrl())
     }
 
     @Test
     fun theShelfContentIdSplitsAtTheFirstUnderscoreAndWinsOverServerAndId() {
-        val link = assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?server=other&id=1&content_id=plezy_srv_a_b_c"))
+        val link = assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?server=other&id=1&content_id=plezy_srv_a_b_c"))
         assertEquals(PlayTarget.Item(ServerId("srv"), "a_b_c"), link.target)
         assertEquals("plezy_srv_a_b_c", ShelfContentId.build(ServerId("srv"), "a_b_c"))
         val shelfLink = assertIs<DeepLink.Play>(DeepLink.parse(ShelfContentId.playUrl(ShelfContentId.build(ServerId("s 1"), "x_y"))))
@@ -52,7 +52,7 @@ class DeepLinkTest {
 
     @Test
     fun readsACatalogueTitleAndNormalizesItsIds() {
-        val link = assertIs<DeepLink.Play>(DeepLink.parse("plezy://play?type=Show&tvdb=81189&imdb=TT0903747&plex=5d9c086c46115600200aa2fe"))
+        val link = assertIs<DeepLink.Play>(DeepLink.parse("aroha://play?type=Show&tvdb=81189&imdb=TT0903747&plex=5d9c086c46115600200aa2fe"))
         val target = PlayTarget.Catalog(MediaKind.SHOW, ExternalIds(tvdb = 81189, imdb = "tt0903747"), "5d9c086c46115600200aa2fe")
         assertEquals(target, link.target)
         assertEquals("plex://show/5d9c086c46115600200aa2fe", assertIs<PlayTarget.Catalog>(link.target).plexGuid)
@@ -60,30 +60,30 @@ class DeepLinkTest {
 
     @Test
     fun readsALiveChannel() {
-        val link = assertIs<DeepLink.Live>(DeepLink.parse("plezy://live?channel=4.1&server=abc123&start=beginning"))
+        val link = assertIs<DeepLink.Live>(DeepLink.parse("aroha://live?channel=4.1&server=abc123&start=beginning"))
         assertEquals("4.1", link.channel)
         assertEquals(ServerId("abc123"), link.serverId)
         assertEquals(LiveTvStartPosition.BEGINNING, link.start)
         assertEquals(LiveLink("4.1", ServerId("abc123"), LiveTvStartPosition.BEGINNING), link.channelLink)
-        assertEquals(LiveTvStartPosition.ASK, assertIs<DeepLink.Live>(DeepLink.parse("plezy://live?channel=KNTV")).start)
-        assertEquals(LiveTvStartPosition.LIVE, assertIs<DeepLink.Live>(DeepLink.parse("plezy://live?channel=4&start=live")).start)
-        assertEquals(LiveTvStartPosition.BEGINNING, assertIs<DeepLink.Live>(DeepLink.parse("plezy://live?channel=4&start=START")).start)
-        assertEquals(LiveTvStartPosition.LIVE, assertIs<DeepLink.Live>(DeepLink.parse("plezy://live?channel=4&start=now")).start)
+        assertEquals(LiveTvStartPosition.ASK, assertIs<DeepLink.Live>(DeepLink.parse("aroha://live?channel=KNTV")).start)
+        assertEquals(LiveTvStartPosition.LIVE, assertIs<DeepLink.Live>(DeepLink.parse("aroha://live?channel=4&start=live")).start)
+        assertEquals(LiveTvStartPosition.BEGINNING, assertIs<DeepLink.Live>(DeepLink.parse("aroha://live?channel=4&start=START")).start)
+        assertEquals(LiveTvStartPosition.LIVE, assertIs<DeepLink.Live>(DeepLink.parse("aroha://live?channel=4&start=now")).start)
     }
 
     @Test
     fun readsOpenWithAndWithoutAProfile() {
-        assertNull(assertIs<DeepLink.Open>(DeepLink.parse("plezy://open")).profile)
-        assertEquals("Kids", assertIs<DeepLink.Open>(DeepLink.parse("plezy://open?profile=%20Kids%20")).profile)
-        assertIs<DeepLink.Open>(DeepLink.parse("PLEZY://OPEN"))
-        assertIs<DeepLink.Open>(DeepLink.parse("  plezy://open/  "))
+        assertNull(assertIs<DeepLink.Open>(DeepLink.parse("aroha://open")).profile)
+        assertEquals("Kids", assertIs<DeepLink.Open>(DeepLink.parse("aroha://open?profile=%20Kids%20")).profile)
+        assertIs<DeepLink.Open>(DeepLink.parse("AROHA://OPEN"))
+        assertIs<DeepLink.Open>(DeepLink.parse("  aroha://open/  "))
         // A blank value counts as absent.
-        assertNull(assertIs<DeepLink.Open>(DeepLink.parse("plezy://open?profile=+")).profile)
+        assertNull(assertIs<DeepLink.Open>(DeepLink.parse("aroha://open?profile=+")).profile)
     }
 
     @Test
     fun keepsAnExternalPlayerReturnLinkWhole() {
-        val url = "plezy://external-player/success/s1?position=12.5&duration=1420.016"
+        val url = "aroha://external-player/success/s1?position=12.5&duration=1420.016"
         val link = assertIs<DeepLink.ExternalPlayerReturn>(DeepLink.parse(url))
         assertEquals(url, link.url)
         assertNull(link.profile)
@@ -94,25 +94,25 @@ class DeepLinkTest {
         for (url in listOf(
             "https://example.com/play?server=a&id=1",
             "plezy:open",
-            "plezy://unknown",
-            "plezy://play",
-            "plezy://play?id=42",
-            "plezy://play?server=abc123",
-            "plezy://play?server=abc123&id=42&mode=random",
-            "plezy://play?content_id=garbage",
-            "plezy://play?content_id=plezy_onlyserver",
-            "plezy://play?type=movie",
-            "plezy://play?type=episode&tmdb=1",
-            "plezy://play?type=movie&tmdb=12a",
-            "plezy://play?type=movie&tmdb=99999999999999999999999",
-            "plezy://play?type=movie&imdb=0903747",
-            "plezy://play?type=movie&plex=not-a-hash",
-            "plezy://live",
-            "plezy://live?channel=",
-            "plezy://live?channel=4&start=sideways",
-            "plezy://play?server=a&id=%E0%A4%A",
-            "plezy://play?server=a&id=%ZZ",
-            "plezy://play?server=a&id=%C3%28",
+            "aroha://unknown",
+            "aroha://play",
+            "aroha://play?id=42",
+            "aroha://play?server=abc123",
+            "aroha://play?server=abc123&id=42&mode=random",
+            "aroha://play?content_id=garbage",
+            "aroha://play?content_id=plezy_onlyserver",
+            "aroha://play?type=movie",
+            "aroha://play?type=episode&tmdb=1",
+            "aroha://play?type=movie&tmdb=12a",
+            "aroha://play?type=movie&tmdb=99999999999999999999999",
+            "aroha://play?type=movie&imdb=0903747",
+            "aroha://play?type=movie&plex=not-a-hash",
+            "aroha://live",
+            "aroha://live?channel=",
+            "aroha://live?channel=4&start=sideways",
+            "aroha://play?server=a&id=%E0%A4%A",
+            "aroha://play?server=a&id=%ZZ",
+            "aroha://play?server=a&id=%C3%28",
         )) {
             assertNull(DeepLink.parse(url), url)
         }
@@ -138,14 +138,14 @@ class DeepLinkTest {
 
     @Test
     fun writesTheParametersInTheirOrderAndLeavesOutTheDefaults() {
-        assertEquals("plezy://open", DeepLink.Open().toUrl())
-        assertEquals("plezy://play?server=srv+1&id=a%2Fb%26c", DeepLink.Play(PlayTarget.Item(ServerId("srv 1"), "a/b&c")).toUrl())
+        assertEquals("aroha://open", DeepLink.Open().toUrl())
+        assertEquals("aroha://play?server=srv+1&id=a%2Fb%26c", DeepLink.Play(PlayTarget.Item(ServerId("srv 1"), "a/b&c")).toUrl())
         assertEquals(
-            "plezy://play?type=show&tvdb=81189&mode=shuffle&profile=Kids",
+            "aroha://play?type=show&tvdb=81189&mode=shuffle&profile=Kids",
             DeepLink.Play(PlayTarget.Catalog(MediaKind.SHOW, ExternalIds(tvdb = 81189)), PlayMode.SHUFFLE, "Kids").toUrl(),
         )
-        assertEquals("plezy://live?channel=4.1&start=beginning", DeepLink.Live("4.1", start = LiveTvStartPosition.BEGINNING).toUrl())
-        assertEquals("plezy://play?content_id=plezy_abc_42", ShelfContentId.playUrl("plezy_abc_42"))
+        assertEquals("aroha://live?channel=4.1&start=beginning", DeepLink.Live("4.1", start = LiveTvStartPosition.BEGINNING).toUrl())
+        assertEquals("aroha://play?content_id=plezy_abc_42", ShelfContentId.playUrl("plezy_abc_42"))
     }
 
     private val max = home("plex-home-a-max", "Max", "AAAA1111")

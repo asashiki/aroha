@@ -230,14 +230,5 @@ when to check.
 		</array>
 	</dict>
 #endif
-#if PLEZY_MACOS
-	<!-- Sparkle: see above. -->
-	<key>SUFeedURL</key>
-	<string>https://cdn.jsdelivr.net/gh/edde746/plezy@appcast/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>q7t6eu1txRrqv1PeWDCRV95rFxnmD/D3GZWbUPMwUyU=</string>
-	<key>SUEnableAutomaticChecks</key>
-	<false/>
-#endif
 </dict>
 </plist>

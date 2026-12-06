@@ -56,7 +56,7 @@ class StartupFailuresTest {
     fun `describe lists every allowlisted field`() {
         val text = record().describe()
         val expected = listOf(
-            "Plezy startup failure", "Version: 2.26.0+160 (abc1234)", "Platform: macos 15.1", "When: 2026-11-07T10:00:00Z",
+            "Aroha startup failure", "Version: 2.26.0+160 (abc1234)", "Platform: macos 15.1", "When: 2026-11-07T10:00:00Z",
             "Phase: database", "Error: IllegalStateException", "Message: boom", "Stack trace:",
         )
         assertEquals(expected, text.lines().take(expected.size))

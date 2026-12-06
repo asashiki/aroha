@@ -86,7 +86,7 @@ class SupporterPlatform(
      * Where Settings' donation tile links: in builds that link to donations, outside a Store package, and never beside
      * the Supporter tile (a [SupporterMode.IAP] build's hub tile); null otherwise.
      */
-    val donationUrl: String? get() = DONATION_URL.takeIf { donations && !packagedInstall && mode != SupporterMode.IAP }
+    val donationUrl: String? get() = null // Aroha takes no donations.
 
     /** The same platform in a build of [mode]: a development session's choice. */
     fun withMode(mode: SupporterMode): SupporterPlatform = SupporterPlatform(mode, packagedInstall, billing, appIcons, donations)
@@ -109,8 +109,5 @@ class SupporterPlatform(
             SupporterMode.of(flavor, platform), packagedInstall, billing, appIcons,
             donations = flavor == BuildFlavor.SIDELOADED && platform != DevicePlatform.TVOS,
         )
-
-        /** Where donations go (the Settings tile). */
-        const val DONATION_URL = "https://liberapay.com/edde746"
     }
 }

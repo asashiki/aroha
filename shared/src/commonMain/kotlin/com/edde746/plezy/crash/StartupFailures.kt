@@ -82,7 +82,7 @@ data class StartupFailureRecord(
 
     /** The plain-text block the Logs screen shows and every copy and upload of the logs carries. */
     fun describe(): String = buildString {
-        appendLine("Plezy startup failure")
+        appendLine("Aroha startup failure")
         appendLine("Version: $appVersion")
         appendLine("Platform: $platform")
         appendLine("When: $timestamp")

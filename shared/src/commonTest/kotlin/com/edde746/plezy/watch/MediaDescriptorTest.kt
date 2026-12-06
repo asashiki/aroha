@@ -290,7 +290,7 @@ class MediaDescriptorTest {
         assertEquals("😀".repeat(32), watchDisplayName("😀".repeat(40)), "a surrogate pair is one code point")
         assertEquals("A".repeat(31) + "😀", watchDisplayName("A".repeat(31) + "😀😀"))
         assertEquals("A".repeat(31), watchDisplayName("A".repeat(31) + " B"), "trimmed after the cut")
-        for (empty in listOf("", "   ", "\u202E\n", "\u0000\u200F")) assertEquals("Plezy", watchDisplayName(empty), empty)
+        for (empty in listOf("", "   ", "\u202E\n", "\u0000\u200F")) assertEquals("Aroha", watchDisplayName(empty), empty)
     }
 
     @Test

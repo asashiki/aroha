@@ -73,7 +73,7 @@ class PlexDiscoverClientTest {
         assertEquals("1", request.url.parameters["includeMeta"])
         assertEquals("profile-token", request.headers["X-Plex-Token"])
         assertEquals("client-id", request.headers["X-Plex-Client-Identifier"])
-        assertEquals("Plezy", request.headers["X-Plex-Product"])
+        assertEquals("Aroha", request.headers["X-Plex-Product"])
         assertTrue(page.hasMore)
         assertEquals(27, page.totalResults)
         assertEquals("plex-movie-1", page.items.single()["ratingKey"]?.jsonPrimitive?.content)

@@ -9,8 +9,6 @@ import UIKit
 struct PlezyApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    /// Sparkle, for the DMG build (AppKit/Updates.swift).
-    private let updater = AppUpdater.shared
     #elseif os(iOS)
     @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #endif
@@ -54,12 +52,6 @@ struct PlezyApp: App {
         .commands {
             // View → Show Sidebar / Hide Sidebar (⌃⌘S).
             SidebarCommands()
-            CommandGroup(after: .appInfo) {
-                // A Homebrew install, whose updates Homebrew makes, has no Sparkle to ask.
-                if updater.updater == .native {
-                    CheckForUpdatesButton(updater: updater.controller.updater)
-                }
-            }
             AppCommands()
         }
         #else

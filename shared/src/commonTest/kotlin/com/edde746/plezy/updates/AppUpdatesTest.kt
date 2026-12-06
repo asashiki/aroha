@@ -165,7 +165,7 @@ class AppUpdatesTest {
 
         val update = updates.checkNow()
 
-        assertEquals("https://api.github.com/repos/edde746/plezy/releases/latest", seen.url.toString())
+        assertEquals("https://api.github.com/repos/asashiki/aroha/releases/latest", seen.url.toString())
         assertEquals("application/vnd.github+json", seen.headers[HttpHeaders.Accept])
         assertEquals(
             ReleaseUpdate(

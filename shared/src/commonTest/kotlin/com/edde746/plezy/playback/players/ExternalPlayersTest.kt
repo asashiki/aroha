@@ -129,9 +129,9 @@ class ExternalPlayersTest {
         val query = query(uri)
         assertEquals(stream, query["url"])
         assertEquals("90", query["position"])
-        assertEquals("plezy://external-player/success/s1", query["x-success"])
-        assertEquals("plezy://external-player/cancel/s1", query["x-cancel"])
-        assertEquals("plezy://external-player/error/s1", query["x-error"])
+        assertEquals("aroha://external-player/success/s1", query["x-success"])
+        assertEquals("aroha://external-player/cancel/s1", query["x-cancel"])
+        assertEquals("aroha://external-player/error/s1", query["x-error"])
         assertEquals(listOf("url"), query(KnownPlayers.callbackPlayUri("outplayer", stream, ExternalPlayerLaunchOptions())!!).keys.toList())
     }
 
@@ -145,8 +145,8 @@ class ExternalPlayersTest {
         assertTrue(uri.startsWith("infuse://x-callback-url/play?url=http%3A%2F%2Fsrv%2Fv.mkv"))
         val query = query(uri)
         assertEquals("42", query["position"])
-        assertEquals("plezy://external-player/success/s2", query["x-success"])
-        assertEquals("plezy://external-player/error/s2", query["x-error"])
+        assertEquals("aroha://external-player/success/s2", query["x-success"])
+        assertEquals("aroha://external-player/error/s2", query["x-error"])
         assertFalse("x-cancel" in query)
         assertEquals("The Office - S02E01 - The Dundies.mkv", query["filename"])
         assertTrue("filename=The%20Office%20-%20S02E01%20-%20The%20Dundies.mkv" in uri)
@@ -170,8 +170,8 @@ class ExternalPlayersTest {
         val query = query(uri)
         assertEquals(stream, query["url"])
         assertEquals(setOf("url", "x-success", "x-error"), query.keys)
-        assertTrue("x-success=plezy://external-player/success/s3" in uri)
-        assertTrue("x-error=plezy://external-player/error/s3" in uri)
+        assertTrue("x-success=aroha://external-player/success/s3" in uri)
+        assertTrue("x-error=aroha://external-player/error/s3" in uri)
     }
 
     @Test
@@ -183,8 +183,8 @@ class ExternalPlayersTest {
         )!!
         // VLC 3.7.3's URLHandler.parseURL: split on `&`, then on `=`, keep the second part, open it as a URL.
         val parsed = uri.substringAfter('?').split('&').map { it.split('=') }.filter { it.size >= 2 }.associate { it[0] to it[1] }
-        assertEquals("plezy://external-player/success/s3", parsed["x-success"])
-        assertEquals("plezy://external-player/error/s3", parsed["x-error"])
+        assertEquals("aroha://external-player/success/s3", parsed["x-success"])
+        assertEquals("aroha://external-player/error/s3", parsed["x-error"])
         assertTrue(parsed.getValue("url").startsWith("https%3A%2F%2F"))
     }
 

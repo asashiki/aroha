@@ -716,7 +716,7 @@ class ProfilePickerStoreTest {
 
         store.act(kids.id, ProfileAction.SHOW_LINK)
         runCurrent()
-        assertEquals(ProfileLinkUi("plezy://open?profile=${kids.id}", T.deepLinks.profileHint), store.state.value.link)
+        assertEquals(ProfileLinkUi("aroha://open?profile=${kids.id}", T.deepLinks.profileHint), store.state.value.link)
         store.dismissLink()
         assertEquals(null, store.state.value.link)
     }

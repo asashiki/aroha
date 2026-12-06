@@ -96,13 +96,6 @@ private struct LogsContent: View {
             .disabled(!state.hasLogs)
             .accessibilityIdentifier("settings.logs.copy")
         #endif
-        if state.uploading {
-            ProgressView()
-        } else {
-            Button { store.upload() } label: { Label(logs.uploadLogs, systemImage: SettingIcon.upload.systemImage) }
-                .disabled(!state.hasLogs)
-                .accessibilityIdentifier("settings.logs.upload")
-        }
         Button(role: .destructive) { store.clear() } label: { Label(logs.clearLogs, systemImage: "trash").destructiveLabel() }
             .disabled(!state.hasLogs)
             .accessibilityIdentifier("settings.logs.clear")

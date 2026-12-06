@@ -53,7 +53,7 @@ internal class PlaybackFixture(
     val core = JellyfinCore(
         server.connection(dialect).copy(accessToken = accessToken, baseUrl = baseUrl),
         server.http,
-        JellyfinDeviceIdentity("Plezy Linux", "Test Box", "1.2.3", "dev-1"),
+        JellyfinDeviceIdentity("Aroha Linux", "Test Box", "1.2.3", "dev-1"),
         codecs,
         server.store,
     )
@@ -157,7 +157,7 @@ class JellyfinPlaybackTest {
         assertEquals(1, body["AudioStreamIndex"]!!.jsonPrimitive.intOrNull)
         assertFalse("AutoOpenLiveStream" in body)
         val profile = body.profile()
-        assertEquals("Plezy", profile["Name"]!!.jsonPrimitive.content)
+        assertEquals("Aroha", profile["Name"]!!.jsonPrimitive.content)
         assertEquals(5_000_000, profile["MaxStreamingBitrate"]!!.jsonPrimitive.intOrNull)
         assertEquals(JsonArray(emptyList()), profile["CodecProfiles"])
         val directPlay = profile["DirectPlayProfiles"]!!.jsonArray.first().jsonObject

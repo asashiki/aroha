@@ -4,10 +4,6 @@ plugins {
 
 gradlePlugin {
     plugins {
-        register("mpvArtifacts") {
-            id = "plezy.mpv-artifacts"
-            implementationClass = "plezy.buildlogic.MpvArtifactsPlugin"
-        }
         register("strings") {
             id = "plezy.strings"
             implementationClass = "plezy.buildlogic.strings.StringsPlugin"

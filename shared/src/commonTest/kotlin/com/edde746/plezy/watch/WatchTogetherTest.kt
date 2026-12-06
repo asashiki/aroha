@@ -129,7 +129,7 @@ class WatchTogetherTest {
 
             assertEquals(PartyException.ROOM_NOT_FOUND, refusal { g.watch.joinRoom("K7M-Q2Y") })
             assertFalse(g.state.inSession)
-            assertEquals("Plezy", h.watch.participants.single().name)
+            assertEquals("Aroha", h.watch.participants.single().name)
         }
     }
 

@@ -73,26 +73,26 @@ class DeepLinksTest {
     fun aLinkWaitsForAProfileSessionAndIsDeliveredOnce() = runTest {
         val links = links()
         links.host = host("parents")
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
 
         val session = Session("parents")
         links.attach(session.session)
         links.attach(session.session)
         runCurrent()
-        assertEquals(listOf("plezy://play?server=s1&id=1"), session.launched)
+        assertEquals(listOf("aroha://play?server=s1&id=1"), session.launched)
     }
 
     @Test
     fun aNewerLinkReplacesOneStillWaiting() = runTest {
         val links = links()
         links.host = host("parents")
-        links.receive("plezy://play?server=s1&id=1")
-        links.receive("plezy://live?channel=4.1")
+        links.receive("aroha://play?server=s1&id=1")
+        links.receive("aroha://live?channel=4.1")
 
         val session = Session("parents")
         links.attach(session.session)
         runCurrent()
-        assertEquals(listOf("plezy://live?channel=4.1"), session.launched)
+        assertEquals(listOf("aroha://live?channel=4.1"), session.launched)
     }
 
     @Test
@@ -102,14 +102,14 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
         time += 1.seconds
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
         runCurrent()
         assertEquals(1, session.launched.size)
 
         time += 2.seconds + 1.milliseconds
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
         runCurrent()
         assertEquals(2, session.launched.size)
     }
@@ -122,7 +122,7 @@ class DeepLinksTest {
         val parentsSession = Session("parents")
         links.attach(parentsSession.session)
 
-        links.receive("plezy://play?server=s1&id=1&profile=Kids")
+        links.receive("aroha://play?server=s1&id=1&profile=Kids")
         runCurrent()
         assertEquals(listOf("kids"), host.switches)
         assertTrue(links.selectsProfile)
@@ -138,7 +138,7 @@ class DeepLinksTest {
         links.detach(parentsSession.session)
         runCurrent()
         assertTrue(parentsSession.launched.isEmpty())
-        assertEquals(listOf("plezy://play?server=s1&id=1&profile=Kids"), kidsSession.launched)
+        assertEquals(listOf("aroha://play?server=s1&id=1&profile=Kids"), kidsSession.launched)
         assertFalse(links.selectsProfile)
     }
 
@@ -150,7 +150,7 @@ class DeepLinksTest {
         links.host = host
         links.attach(Session("parents").session)
 
-        links.receive("plezy://play?server=s1&id=1&profile=Kids")
+        links.receive("aroha://play?server=s1&id=1&profile=Kids")
         runCurrent()
         val kidsSession = Session("kids")
         links.attach(kidsSession.session)
@@ -161,7 +161,7 @@ class DeepLinksTest {
 
         host.screensStarted()
         runCurrent()
-        assertEquals(listOf("plezy://play?server=s1&id=1&profile=Kids"), kidsSession.launched)
+        assertEquals(listOf("aroha://play?server=s1&id=1&profile=Kids"), kidsSession.launched)
     }
 
     @Test
@@ -172,12 +172,12 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        links.receive("plezy://open?profile=kids")
+        links.receive("aroha://open?profile=kids")
         runCurrent()
-        links.receive("plezy://play?server=s1&id=2")
+        links.receive("aroha://play?server=s1&id=2")
         host.finishSwitch(false)
         runCurrent()
-        assertEquals(listOf("plezy://play?server=s1&id=2"), session.launched)
+        assertEquals(listOf("aroha://play?server=s1&id=2"), session.launched)
     }
 
     @Test
@@ -188,7 +188,7 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        links.receive("plezy://open?profile=kids")
+        links.receive("aroha://open?profile=kids")
         runCurrent()
         host.finishSwitch(false)
         runCurrent()
@@ -207,7 +207,7 @@ class DeepLinksTest {
         val session = Session("kids")
         links.attach(session.session)
 
-        links.receive("plezy://play?server=s1&id=1&profile=KIDS")
+        links.receive("aroha://play?server=s1&id=1&profile=KIDS")
         runCurrent()
         assertTrue(host.switches.isEmpty())
         assertEquals(1, session.launched.size)
@@ -221,12 +221,12 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        links.receive("plezy://open")
-        links.receive("plezy://open?profile=Parents")
+        links.receive("aroha://open")
+        links.receive("aroha://open?profile=Parents")
         runCurrent()
         assertTrue(host.switches.isEmpty())
 
-        links.receive("plezy://open?profile=KIDS")
+        links.receive("aroha://open?profile=KIDS")
         runCurrent()
         assertEquals(listOf("kids"), host.switches)
     }
@@ -238,7 +238,7 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        links.receive("plezy://play?server=s1&id=1&profile=Grandma")
+        links.receive("aroha://play?server=s1&id=1&profile=Grandma")
         runCurrent()
         assertTrue(session.launched.isEmpty())
         assertEquals(listOf("No profile matches \"Grandma\"."), reports)
@@ -257,7 +257,7 @@ class DeepLinksTest {
             reports += "Couldn't play it."
         }
         links.attach(parentsSession)
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
         runCurrent()
 
         links.detach(parentsSession)
@@ -272,8 +272,8 @@ class DeepLinksTest {
     @Test
     fun anInvalidLinkIsReported() = runTest {
         val links = links()
-        links.receive("plezy://play?id=1")
-        assertEquals(listOf("This Plezy link isn't valid."), reports)
+        links.receive("aroha://play?id=1")
+        assertEquals(listOf("This Aroha link isn't valid."), reports)
     }
 
     @Test
@@ -281,7 +281,7 @@ class DeepLinksTest {
         val links = links()
         val host = host("kids")
         links.host = host
-        links.receive("plezy://play?server=s1&id=1&profile=kids")
+        links.receive("aroha://play?server=s1&id=1&profile=kids")
 
         assertEquals(kids, links.claimStartupProfile(listOf(parents, kids)))
         assertTrue(links.selectsProfile)
@@ -298,7 +298,7 @@ class DeepLinksTest {
     fun aProfileTheStartCouldNotApplyDropsTheLink() = runTest {
         val links = links()
         links.host = host("parents")
-        links.receive("plezy://play?server=s1&id=1&profile=kids")
+        links.receive("aroha://play?server=s1&id=1&profile=kids")
         assertEquals(kids, links.claimStartupProfile(listOf(parents, kids)))
 
         links.settleStartupProfile(applied = false)
@@ -311,9 +311,9 @@ class DeepLinksTest {
     @Test
     fun nothingIsClaimedForALinkWithoutAProfileOrWithAnUnknownOne() = runTest {
         val links = links()
-        links.receive("plezy://play?server=s1&id=1")
+        links.receive("aroha://play?server=s1&id=1")
         assertNull(links.claimStartupProfile(listOf(parents, kids)))
-        links.receive("plezy://open?profile=Grandma")
+        links.receive("aroha://open?profile=Grandma")
         assertNull(links.claimStartupProfile(listOf(parents, kids)))
     }
 
@@ -322,7 +322,7 @@ class DeepLinksTest {
         val links = links()
         val host = host("parents")
         links.host = host
-        links.receive("plezy://play?server=s1&id=1&profile=kids")
+        links.receive("aroha://play?server=s1&id=1&profile=kids")
         assertNull(links.claimStartupProfile(listOf(parents, kids)) { it.id != "kids" })
 
         links.attach(Session("parents").session)
@@ -337,7 +337,7 @@ class DeepLinksTest {
         val session = Session("parents")
         links.attach(session.session)
 
-        val url = "plezy://external-player/success/s1?position=12"
+        val url = "aroha://external-player/success/s1?position=12"
         links.receive(url)
         runCurrent()
         assertEquals(listOf(url), playerReturns)

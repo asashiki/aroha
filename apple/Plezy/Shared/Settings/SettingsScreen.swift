@@ -753,12 +753,8 @@ struct SettingsEvents: ViewModifier {
         case .updateAvailable(let update):
             dialog = .update(update)
         case .nativeUpdateCheck:
-            // Sparkle checks in the foreground with its own window (the Mac's DMG installs; never in Debug builds).
-            #if os(macOS)
-            if AppUpdater.shared.started { AppUpdater.shared.controller.checkForUpdates(nil) }
-            #else
+            // Aroha has no update feed yet.
             break
-            #endif
         case .logsUploaded(let uploaded):
             dialog = .uploaded(uploaded.id)
         }

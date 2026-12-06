@@ -110,7 +110,7 @@ class SystemShelfTest {
 
         val item = home.published.single().items.single()
         assertEquals("plezy_server-a_item-a", item.contentId)
-        assertEquals("plezy://play?content_id=plezy_server-a_item-a", item.playUrl)
+        assertEquals("aroha://play?content_id=plezy_server-a_item-a", item.playUrl)
         assertEquals("Private title", item.title)
         assertNull(item.episodeTitle)
         assertEquals("Private summary", item.description)

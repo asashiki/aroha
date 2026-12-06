@@ -12,7 +12,7 @@ object JellyfinAuthHeader {
     private val CONTROL = Regex("[\\u0000-\\u001f\\u007f-\\u009f]")
 
     fun build(clientName: String, clientVersion: String, deviceName: String, deviceId: String, accessToken: String? = null): String {
-        val client = meaningful(clientName).ifEmpty { "Plezy" }
+        val client = meaningful(clientName).ifEmpty { "Aroha" }
         val device = meaningful(deviceName).ifEmpty { client }
         val id = meaningful(deviceId)
         val token = meaningful(accessToken.orEmpty())
@@ -32,14 +32,14 @@ object JellyfinAuthHeader {
      */
     fun clientName(platform: String, isTv: Boolean): String {
         val p = meaningful(platform)
-        if (p.isEmpty()) return "Plezy"
-        if (isTv && p.lowercase() == "android") return "Plezy Android TV"
-        return "Plezy $p"
+        if (p.isEmpty()) return "Aroha"
+        if (isTv && p.lowercase() == "android") return "Aroha Android TV"
+        return "Aroha $p"
     }
 
     /** The user-facing device name, else the hardware model, else the platform, else `Plezy`. */
     fun deviceName(platform: String, deviceModel: String? = null, deviceName: String? = null): String =
-        listOfNotNull(deviceName, deviceModel, platform).map(::meaningful).firstOrNull { it.isNotEmpty() } ?: "Plezy"
+        listOfNotNull(deviceName, deviceModel, platform).map(::meaningful).firstOrNull { it.isNotEmpty() } ?: "Aroha"
 
     /**
      * The stable device id unauthenticated session creation needs. Never substituted: both dialects key sessions and

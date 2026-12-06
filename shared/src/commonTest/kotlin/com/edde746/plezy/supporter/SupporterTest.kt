@@ -80,14 +80,14 @@ class SupporterTest {
     @Test
     fun iPhoneShowsTheSupporterTileFromTheAppStoreAndTheDonationTileInTheGitHubIpa() {
         assertEquals("supporter", hubTile(BuildFlavor.STORE, DevicePlatform.IOS))
-        assertEquals("donate", hubTile(BuildFlavor.SIDELOADED, DevicePlatform.IOS))
+        assertNull(hubTile(BuildFlavor.SIDELOADED, DevicePlatform.IOS))
         assertNull(SupporterPlatform.of(BuildFlavor.STORE, DevicePlatform.IOS).donationUrl)
     }
 
     @Test
     fun iPadShowsTheSupporterTileFromTheAppStoreAndTheDonationTileInTheGitHubIpa() {
         assertEquals("supporter", hubTile(BuildFlavor.STORE, DevicePlatform.IPADOS))
-        assertEquals("donate", hubTile(BuildFlavor.SIDELOADED, DevicePlatform.IPADOS))
+        assertNull(hubTile(BuildFlavor.SIDELOADED, DevicePlatform.IPADOS))
         assertNull(SupporterPlatform.of(BuildFlavor.STORE, DevicePlatform.IPADOS).donationUrl)
     }
 
@@ -102,11 +102,11 @@ class SupporterTest {
     }
 
     @Test
-    fun macShowsTheDonationTileWithThePerksFreeAndNoSupporterTile() {
+    fun macShowsNoDonationTileAndThePerksFree() {
         val mac = SupporterPlatform.of(BuildFlavor.SIDELOADED, DevicePlatform.MACOS)
         assertEquals(SupporterAvailability.FREE, mac.availability)
-        assertEquals("donate", hubTile(BuildFlavor.SIDELOADED, DevicePlatform.MACOS))
-        assertEquals(SupporterPlatform.DONATION_URL, mac.donationUrl)
+        assertNull(hubTile(BuildFlavor.SIDELOADED, DevicePlatform.MACOS))
+        assertNull(mac.donationUrl)
     }
 
     // ---- Cached entitlement and the start -----------------------------------------------------------------------

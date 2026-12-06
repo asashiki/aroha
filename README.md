@@ -1,6 +1,6 @@
 # Aroha (`aroha.win`)
 
-> **Aroha** — An anime & media player for macOS (Apple Silicon), built on [Plezy 3.0](https://github.com/edde746/plezy) (Kotlin Multiplatform + SwiftUI/AppKit + libmpv) and licensed under **GPL-3.0**.
+> **Aroha** — An anime & media player for macOS (Apple Silicon): SwiftUI/AppKit over a Kotlin core, playing through libmpv. macOS only; licensed under **GPL-3.0**.
 
 - **Website**: [https://aroha.win](https://aroha.win)
 - **Repository**: [https://github.com/asashiki/aroha](https://github.com/asashiki/aroha)
@@ -22,13 +22,25 @@
 
 ## Repository Layout & Docs
 
-- `apple/` — SwiftUI + AppKit macOS client (`apple/Plezy/AppKit/Aroha/` for Aroha modules & player integrations)
-- `shared/` — Kotlin Multiplatform core (Emby/Jellyfin/Plex networking & stores)
+- `apple/` — the macOS app, SwiftUI + AppKit (`apple/Plezy/AppKit/Aroha/` for Aroha modules & player integrations; `apple/Resources/` subtitle fonts and shaders)
+- `shared/` — Kotlin core the app links as `PlezyKit` (Emby/Jellyfin/Plex networking, database, stores); `dev/` adds the Debug-only development session
 - `aroha/mpv/` — Custom `libmpv` patches (`9001-aroha-vf-vtinterp.patch`)
 - `docs/` — Architecture notes, survey reports, and Apple VideoToolbox capability checks ([`VISION_AND_BOUNDARIES.md`](docs/VISION_AND_BOUNDARIES.md), [`APPLE_NATIVE_CHECK.md`](docs/APPLE_NATIVE_CHECK.md))
 
 ---
 
-## Upstream Attribution
+## Build
 
-Aroha is forked from **[Plezy](https://github.com/edde746/plezy)** (3.0.0-beta.4) by `edde746`, distributed under the [GNU General Public License v3.0](LICENSE). See [TRADEMARKS.md](TRADEMARKS.md) regarding upstream branding.
+```sh
+export JAVA_HOME=/opt/homebrew/opt/openjdk@27/libexec/openjdk.jdk/Contents/Home
+cd apple && "$(../tools/install_xcodegen.sh ~/.cache)" generate
+xcodebuild -project Aroha.xcodeproj -scheme Aroha -configuration Debug -destination platform=macOS,arch=arm64 CODE_SIGNING_ALLOWED=NO build
+```
+
+The Xcode build runs Gradle for the Kotlin core; MPVKit is Aroha's own mpv-build checked out next to this repository (`../aroha-mpv-build`).
+
+---
+
+## License
+
+GPL-3.0 ([LICENSE](LICENSE)). Aroha started from Plezy 3.0.0-beta.4 (GPL-3.0, by edde746); internal identifiers such as `PlezyKit` and the `com.edde746.plezy` packages still carry that name.

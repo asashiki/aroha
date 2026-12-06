@@ -102,7 +102,7 @@ internal class AppWatchTogether(
     }
 
     private fun newWatch(profileId: String): WatchTogether = WatchTogether(
-        client = "Plezy/${graph.appVersion}",
+        client = "Aroha/${graph.appVersion}",
         displayName = { servers.profiles.active.value?.displayName.orEmpty() },
         profileScope = profileUserScope(profileId),
         relayBaseUrl = relaySetting,
