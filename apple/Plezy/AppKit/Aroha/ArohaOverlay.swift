@@ -273,39 +273,23 @@ private struct ArohaScreenshotToast: View {
             }
 
             HStack(spacing: 6) {
-                Text("\(item.timeLabel) · 已存至 图片/Aroha")
+                Text("\(item.timeLabel) · 已存至 \(savedFolderLabel)")
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.72))
                     .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(item.fileURL.deletingLastPathComponent().path)
                 Spacer(minLength: 4)
             }
 
-            HStack(spacing: 6) {
-                actionChip(copied ? "已复制" : "复制", icon: copied ? "checkmark" : "doc.on.doc") {
-                    let nsImage = NSImage(cgImage: item.cgImage, size: NSSize(width: item.cgImage.width, height: item.cgImage.height))
-                    let pb = NSPasteboard.general
-                    pb.clearContents()
-                    pb.writeObjects([nsImage])
-                    copied = true
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(1.5))
-                        copied = false
-                    }
-                }
-                actionChip("分享", icon: "square.and.arrow.up") {
-                    guard let anchor = shareAnchor else { return }
-                    let picker = NSSharingServicePicker(items: [item.fileURL])
-                    picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
-                }
-                .background(ShareAnchorView { shareAnchor = $0 })
-                actionChip("访达", icon: "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
-                }
-                Spacer(minLength: 2)
-                actionChip(item.watermark ? "去水印" : "加水印", icon: item.watermark ? "seal.fill" : "seal") {
-                    ArohaPlayback.shared.toggleCurrentScreenshotWatermark()
-                }
+            // Labels differ in width per language; never let them wrap. Fall back to fewer
+            // titles (icons keep tooltips + accessibility labels) when the row would overflow.
+            ViewThatFits(in: .horizontal) {
+                actionRow(showTitles: true, showWatermarkTitle: true)
+                actionRow(showTitles: false, showWatermarkTitle: true)
+                actionRow(showTitles: false, showWatermarkTitle: false)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(10)
         .frame(width: previewSize.width + 20)
@@ -326,28 +310,101 @@ private struct ArohaScreenshotToast: View {
         .accessibilityIdentifier("aroha.screenshot.preview")
     }
 
-    private func actionChip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    /// "图片/Aroha" in zh, "Pictures/Aroha" in en — Finder's localized names, relative to home.
+    private var savedFolderLabel: String {
+        let folder = item.fileURL.deletingLastPathComponent().standardizedFileURL
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).standardizedFileURL
+        var parts: [String] = []
+        var cursor = folder
+        while cursor.path != home.path, cursor.path != "/", parts.count < 3 {
+            parts.insert(FileManager.default.displayName(atPath: cursor.path), at: 0)
+            cursor = cursor.deletingLastPathComponent()
+        }
+        return parts.isEmpty ? folder.lastPathComponent : parts.joined(separator: "/")
+    }
+
+    private func actionRow(showTitles: Bool, showWatermarkTitle: Bool) -> some View {
+        HStack(spacing: 5) {
+            actionChip(copied ? "已复制" : "复制", icon: copied ? "checkmark" : "doc.on.doc", showTitle: showTitles) {
+                let nsImage = NSImage(cgImage: item.cgImage, size: NSSize(width: item.cgImage.width, height: item.cgImage.height))
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.writeObjects([nsImage])
+                copied = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copied = false
+                }
+            }
+            actionChip("分享", icon: "square.and.arrow.up", showTitle: showTitles) {
+                guard let anchor = shareAnchor, anchor.window != nil else { return }
+                let picker = NSSharingServicePicker(items: [item.fileURL])
+                picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+            }
+            .background(ShareAnchorView { view in
+                // ViewThatFits may build rows it never shows; only keep the on-screen anchor.
+                if view.window != nil { shareAnchor = view }
+            })
+            actionChip("访达", icon: "folder", showTitle: showTitles) {
+                NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+            }
+            Spacer(minLength: 2)
+            actionChip(item.watermark ? "去水印" : "加水印", icon: item.watermark ? "seal.fill" : "seal",
+                       showTitle: showWatermarkTitle) {
+                ArohaPlayback.shared.toggleCurrentScreenshotWatermark()
+            }
+        }
+    }
+
+    private func actionChip(_ title: LocalizedStringKey, icon: String, showTitle: Bool,
+                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.11), in: Capsule())
+            Group {
+                if showTitle {
+                    HStack(spacing: 3) {
+                        Image(systemName: icon)
+                        Text(title)
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 6)
+                } else {
+                    Image(systemName: icon)
+                        .frame(width: 18)
+                        .padding(.horizontal, 5)
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white.opacity(0.92))
+            .frame(height: 24)
+            .background(Color.white.opacity(0.11), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .help(Text(title))
+        .accessibilityLabel(Text(title))
     }
 }
 
 private struct ShareAnchorView: NSViewRepresentable {
     let onView: @MainActor (NSView) -> Void
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        Task { @MainActor in onView(view) }
+
+    final class AnchorView: NSView {
+        var onWindow: ((NSView) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { onWindow?(self) }
+        }
+    }
+
+    func makeNSView(context: Context) -> AnchorView {
+        let view = AnchorView(frame: .zero)
+        view.onWindow = { v in Task { @MainActor in onView(v) } }
         return view
     }
-    func updateNSView(_ nsView: NSView, context: Context) {
-        Task { @MainActor in onView(nsView) }
+    func updateNSView(_ nsView: AnchorView, context: Context) {
+        nsView.onWindow = { v in Task { @MainActor in onView(v) } }
+        if nsView.window != nil { Task { @MainActor in onView(nsView) } }
     }
 }
 #endif
