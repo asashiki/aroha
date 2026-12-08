@@ -27,6 +27,7 @@ targets:
     platform: macOS
     sources:
       - path: App
+        excludes: [Info.plist]
       - path: Resources/shaders
         type: folder
         buildPhase: resources
@@ -38,6 +39,7 @@ targets:
         PRODUCT_NAME: Aroha
         PRODUCT_BUNDLE_IDENTIFIER: win.aroha.player2
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Aroha
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Aroha 连接你局域网内的媒体服务器。

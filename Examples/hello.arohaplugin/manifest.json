@@ -1,0 +1,16 @@
+{
+  "id": "example.hello",
+  "name": "你好 Aroha",
+  "summary": "脚本插件示例：菜单项、播放事件、提示和浮层文字",
+  "symbol": "hand.wave",
+  "tint": "#F2A23A",
+  "version": "1.0",
+  "author": "Aroha",
+  "kind": "script",
+  "enabledByDefault": false,
+  "category": "工具",
+  "config": [
+    { "key": "greetOnStart", "title": "开始播放时打招呼", "type": "toggle", "defaultValue": "true" },
+    { "key": "greeting", "title": "招呼语", "type": "text", "defaultValue": "你好" }
+  ]
+}
