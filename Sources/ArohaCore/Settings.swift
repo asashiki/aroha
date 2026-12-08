@@ -1,0 +1,49 @@
+import Foundation
+
+/// Typed keys for app-wide settings (UserDefaults). Plugins keep their own settings in `PluginSettings`, never here.
+public enum SettingKey: String, CaseIterable, Sendable {
+    // General
+    case startPage = "general.startPage"               // "home" | "library:<id>"
+    case language = "general.language"
+    // Appearance
+    case posterDensity = "appearance.posterDensity"     // "compact" | "regular" | "large"
+    case showWatchedBadges = "appearance.watchedBadges"
+    // Playback
+    case hardwareDecoding = "playback.hwdec"           // Bool
+    case autoSkipIntro = "playback.autoSkipIntro"       // Bool
+    case autoSkipCredits = "playback.autoSkipCredits"   // Bool
+    case autoPlayNext = "playback.autoPlayNext"         // Bool
+    case resumeBehaviour = "playback.resume"            // "ask" | "resume" | "start"
+    case defaultAudioLanguage = "playback.audioLang"
+    case defaultSubtitleLanguage = "playback.subLang"
+    case seekShort = "playback.seekShort"               // seconds, Double
+    case seekLong = "playback.seekLong"
+    case audioDelay = "playback.audioDelay"
+    case matchRefreshRate = "playback.matchRefreshRate"
+    case mpvConf = "playback.mpvConf"                   // user's extra mpv.conf text
+    // Subtitles
+    case subtitleScale = "subtitle.scale"
+    case subtitlePosition = "subtitle.position"
+    case subtitleFont = "subtitle.font"
+    case subtitleColor = "subtitle.color"
+    case subtitleBorder = "subtitle.border"
+    // Screenshots
+    case screenshotIncludeSubtitles = "screenshot.subtitles"
+    case screenshotWatermark = "screenshot.watermark"
+    case screenshotFolder = "screenshot.folder"
+}
+
+public enum Settings {
+    public static var defaults: UserDefaults { .standard }
+
+    public static func bool(_ key: SettingKey, default value: Bool) -> Bool {
+        defaults.object(forKey: key.rawValue) as? Bool ?? value
+    }
+    public static func double(_ key: SettingKey, default value: Double) -> Double {
+        defaults.object(forKey: key.rawValue) as? Double ?? value
+    }
+    public static func string(_ key: SettingKey, default value: String) -> String {
+        defaults.string(forKey: key.rawValue) ?? value
+    }
+    public static func set(_ key: SettingKey, _ value: Any?) { defaults.set(value, forKey: key.rawValue) }
+}

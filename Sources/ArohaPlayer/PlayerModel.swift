@@ -1,0 +1,63 @@
+import Foundation
+import Observation
+import ArohaCore
+
+/// The one player. Observable state for the UI; commands for the UI and plugins; events for plugins.
+/// CONTRACT FILE — signatures are shared by ArohaUI and ArohaPlugins. Bodies are implemented by the player module;
+/// change a signature only together with its callers.
+@MainActor @Observable
+public final class PlayerModel {
+    public static let shared = PlayerModel()
+
+    // MARK: State (read-only for callers)
+    public internal(set) var phase: PlayerPhase = .idle
+    public internal(set) var request: PlaybackRequest?
+    public internal(set) var position: Double = 0
+    public internal(set) var duration: Double = 0
+    /// Seconds buffered ahead of `position`.
+    public internal(set) var buffered: Double = 0
+    public internal(set) var isPaused: Bool = true
+    public internal(set) var speed: Double = 1
+    public internal(set) var volume: Double = 100
+    public internal(set) var isMuted: Bool = false
+    public internal(set) var tracks: [Track] = []
+    public internal(set) var chapters: [Chapter] = []
+    public internal(set) var video: VideoInfo = .init()
+    public internal(set) var stats: PlaybackStats = .init()
+    /// The marker (intro / credits) the position is inside, for the skip button.
+    public internal(set) var activeMarker: Marker?
+    /// Short-lived message for the OSD ("已截图", "字幕：…").
+    public var osdMessage: String?
+
+    public var selectedAudio: Track? { tracks.first { $0.kind == .audio && $0.isSelected } }
+    public var selectedSubtitle: Track? { tracks.first { $0.kind == .subtitle && $0.isSelected } }
+    public var isActive: Bool { request != nil }
+
+    // MARK: Plugin hooks
+    public typealias EventHandler = @MainActor (PlaybackEvent) -> Void
+    @ObservationIgnored var eventHandlers: [UUID: EventHandler] = [:]
+    /// Track providers run on every load; their tracks are added with `sub-add` / `audio-add`.
+    public typealias TrackProvider = @MainActor (PlaybackRequest) async -> [ExternalTrack]
+    @ObservationIgnored var trackProviders: [UUID: TrackProvider] = [:]
+
+    @ObservationIgnored var engine: MpvEngine?
+
+    public init() {}
+
+    /// Subscribe to playback events. Keep the token; pass it to `removeObserver`.
+    @discardableResult
+    public func addObserver(_ handler: @escaping EventHandler) -> UUID {
+        let id = UUID(); eventHandlers[id] = handler; return id
+    }
+    public func removeObserver(_ id: UUID) { eventHandlers[id] = nil }
+
+    @discardableResult
+    public func addTrackProvider(_ provider: @escaping TrackProvider) -> UUID {
+        let id = UUID(); trackProviders[id] = provider; return id
+    }
+    public func removeTrackProvider(_ id: UUID) { trackProviders[id] = nil }
+
+    func emit(_ event: PlaybackEvent) {
+        for handler in eventHandlers.values { handler(event) }
+    }
+}

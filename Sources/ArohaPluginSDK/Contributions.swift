@@ -1,0 +1,144 @@
+import SwiftUI
+import ArohaCore
+import ArohaPlayer
+
+// The extension points ("slots") the app opens to plugins. Each contribution carries the id of the plugin that made it
+// (filled in by `PluginContext`), an `order` (lower first) and a view builder. The host keeps them in arrays the UI
+// reads; the UI decides placement and limits (e.g. at most `PlayerControlLimit` control-bar buttons).
+
+/// Max plugin buttons on the player's control bar; extra ones fall into the "…" menu as menu items.
+public let PlayerControlLimit = 3
+
+public struct SidebarPage: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var title: String
+    public var symbol: String
+    public var order: Int
+    public var content: @MainActor () -> AnyView
+    public init<V: View>(id: String, title: String, symbol: String, order: Int = 100, @ViewBuilder content: @escaping @MainActor () -> V) {
+        self.id = id; self.title = title; self.symbol = symbol; self.order = order
+        self.content = { AnyView(content()) }
+    }
+}
+
+public struct HomeShelf: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var order: Int
+    /// Return nil to show nothing (e.g. not signed in).
+    public var content: @MainActor () -> AnyView?
+    public init(id: String, order: Int = 100, content: @escaping @MainActor () -> AnyView?) {
+        self.id = id; self.order = order; self.content = content
+    }
+}
+
+/// Small chip next to the rating line on the detail page.
+public struct DetailBadge: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var order: Int
+    public var content: @MainActor (MediaItem) -> AnyView?
+    public init(id: String, order: Int = 100, content: @escaping @MainActor (MediaItem) -> AnyView?) {
+        self.id = id; self.order = order; self.content = content
+    }
+}
+
+/// A block on the detail page under the overview.
+public struct DetailSection: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var order: Int
+    public var content: @MainActor (MediaItem) -> AnyView?
+    public init(id: String, order: Int = 100, content: @escaping @MainActor (MediaItem) -> AnyView?) {
+        self.id = id; self.order = order; self.content = content
+    }
+}
+
+/// A button on the player's control bar (it may open its own popover). Over the limit → shown as `fallbackMenu`.
+public struct PlayerControl: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var order: Int
+    public var content: @MainActor (PlayerModel) -> AnyView
+    public var fallbackMenu: PluginMenuItem?
+    public init<V: View>(id: String, order: Int = 100, fallbackMenu: PluginMenuItem? = nil, @ViewBuilder content: @escaping @MainActor (PlayerModel) -> V) {
+        self.id = id; self.order = order; self.fallbackMenu = fallbackMenu
+        self.content = { AnyView(content($0)) }
+    }
+}
+
+/// Where a menu item shows in the player.
+public struct MenuPlacement: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    /// The "…" menu at the bottom right of the control bar.
+    public static let moreMenu = MenuPlacement(rawValue: 1)
+    /// Right-click on the video.
+    public static let contextMenu = MenuPlacement(rawValue: 2)
+    public static let both: MenuPlacement = [.moreMenu, .contextMenu]
+}
+
+/// Declarative menu entry, rendered both as SwiftUI `Menu` content and as a context menu.
+public struct PluginMenuItem: Identifiable {
+    public enum Kind {
+        case action(@MainActor () -> Void)
+        case toggle(isOn: @MainActor () -> Bool, set: @MainActor (Bool) -> Void)
+        /// Pick one of `options` (value, label).
+        case picker(options: [(String, String)], selected: @MainActor () -> String?, select: @MainActor (String) -> Void)
+        case submenu([PluginMenuItem])
+        case divider
+    }
+    public var id: String
+    public var title: String
+    public var symbol: String?
+    public var kind: Kind
+    public var shortcut: KeyEquivalent?
+    public var modifiers: EventModifiers
+    public init(id: String, title: String, symbol: String? = nil, shortcut: KeyEquivalent? = nil, modifiers: EventModifiers = [], kind: Kind) {
+        self.id = id; self.title = title; self.symbol = symbol; self.kind = kind; self.shortcut = shortcut; self.modifiers = modifiers
+    }
+    public static func divider(_ id: String) -> PluginMenuItem { .init(id: id, title: "", kind: .divider) }
+}
+
+public struct PlayerMenuEntry: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var placement: MenuPlacement
+    public var order: Int
+    /// Built each time the menu opens, so titles/state are current. Return nil to hide (e.g. not applicable).
+    public var make: @MainActor (PlayerModel) -> PluginMenuItem?
+    public init(id: String, placement: MenuPlacement = .both, order: Int = 100, make: @escaping @MainActor (PlayerModel) -> PluginMenuItem?) {
+        self.id = id; self.placement = placement; self.order = order; self.make = make
+    }
+}
+
+/// A layer drawn over the video (danmaku, HUD, chat bubbles). Must not take focus or block clicks unless `interactive`.
+public struct PlayerOverlay: Identifiable {
+    public enum Layer: Int, Comparable, Sendable {
+        /// Under subtitles' visual band (e.g. danmaku).
+        case belowControls = 0
+        /// HUDs and cards.
+        case hud = 1
+        /// Above the controls (rare: toasts).
+        case top = 2
+        public static func < (a: Layer, b: Layer) -> Bool { a.rawValue < b.rawValue }
+    }
+    public var id: String
+    public var pluginId = ""
+    public var layer: Layer
+    public var interactive: Bool
+    public var content: @MainActor (PlayerModel) -> AnyView
+    public init<V: View>(id: String, layer: Layer = .belowControls, interactive: Bool = false, @ViewBuilder content: @escaping @MainActor (PlayerModel) -> V) {
+        self.id = id; self.layer = layer; self.interactive = interactive
+        self.content = { AnyView(content($0)) }
+    }
+}
+
+/// Context-menu actions on a poster / item anywhere in the library.
+public struct ItemAction: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    public var make: @MainActor (MediaItem) -> PluginMenuItem?
+    public init(id: String, make: @escaping @MainActor (MediaItem) -> PluginMenuItem?) { self.id = id; self.make = make }
+}
