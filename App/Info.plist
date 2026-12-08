@@ -3,6 +3,14 @@
 <!-- Merged with the generated Info.plist (project.yml INFOPLIST_KEY_*). Array keys live here. -->
 <plist version="1.0">
 <dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh-Hans</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_aroha-watch._tcp</string>
