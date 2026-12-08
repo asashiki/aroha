@@ -180,7 +180,8 @@ struct DetailInfoColumn: View {
             }
             let badges = PluginHost.shared.detailBadges.compactMap { $0.content(item) }
             if item.communityRating != nil || item.criticRating != nil || !badges.isEmpty || item.isHDR {
-                HStack(spacing: 12) {
+                // FlowLayout proposes each chip its ideal size: a plugin's badge keeps its full width.
+                FlowLayout(spacing: 12, lineSpacing: 6) {
                     if let r = item.communityRating {
                         Label(String(format: "%.1f", r), systemImage: "star.fill")
                             .labelStyle(.titleAndIcon)
@@ -192,6 +193,7 @@ struct DetailInfoColumn: View {
                     if item.isHDR { BadgeView(text: "HDR") }
                     ForEach(Array(badges.enumerated()), id: \.offset) { $0.element }
                 }
+                .frame(width: textWidth, alignment: .leading)
                 .foregroundStyle(Theme.onBackground)
             }
         }

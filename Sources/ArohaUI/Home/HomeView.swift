@@ -97,7 +97,9 @@ struct HomeView: View {
                     let resume = model.merged(.continueWatching)
                     if !resume.isEmpty {
                         ShelfRow(model.titled(.continueWatching) ?? "继续观看", loading: model.anyLoading) {
-                            ForEach(resume) { ItemCard(item: $0, style: .wide) }
+                            ForEach(resume) { item in
+                                ItemCard(item: item, style: .wide) { Task { await Actions.play(item) } }
+                            }
                         }
                     }
                     ForEach(plugin) { shelf in
@@ -106,7 +108,9 @@ struct HomeView: View {
                     let next = model.merged(.nextUp)
                     if !next.isEmpty {
                         ShelfRow(model.titled(.nextUp) ?? "下一集") {
-                            ForEach(next) { ItemCard(item: $0, style: .wide) }
+                            ForEach(next) { item in
+                                ItemCard(item: item, style: .wide) { Task { await Actions.play(item) } }
+                            }
                         }
                     }
                     let multi = ServerManager.shared.accounts.count > 1

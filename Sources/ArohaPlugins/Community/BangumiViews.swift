@@ -9,7 +9,7 @@ private let bangumiPink = Color(red: 0.94, green: 0.57, blue: 0.6)
 /// The "bgm" mark.
 struct BangumiMark: View {
     var body: some View {
-        Text("bgm").font(.caption2.weight(.heavy)).padding(.horizontal, 4).padding(.vertical, 1)
+        Text("bgm").font(.caption2.weight(.heavy)).lineLimit(1).fixedSize().padding(.horizontal, 4).padding(.vertical, 1)
             .background(bangumiPink, in: RoundedRectangle(cornerRadius: 3))
             .foregroundStyle(.white)
     }

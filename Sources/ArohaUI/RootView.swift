@@ -22,6 +22,8 @@ public struct RootView: View {
                 WelcomeView()
             } else {
                 AppShell(app: app)
+                    // The full-window player has its own top bar: no split-view toolbar (sidebar toggle, Back) over it.
+                    .toolbar(PlayerScreen.shouldPresentFullScreen ? .hidden : .automatic, for: .windowToolbar)
                     // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if PlayerScreen.shouldPresentMiniPlayer {
