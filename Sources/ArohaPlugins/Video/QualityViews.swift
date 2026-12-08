@@ -17,10 +17,12 @@ struct QualityButton: View {
             HStack(spacing: 5) {
                 Image(systemName: state.compare ? "rectangle.split.2x1" : "sparkles.tv")
                     .font(.system(size: 14, weight: .medium))
-                Text(state.qualityPillLabel)
+                Text(state.shortLabel)
                     .font(.system(size: 11.5, weight: .medium))
                     .lineLimit(1)
+                    .fixedSize()
             }
+            .fixedSize()
             .foregroundStyle(.white.opacity(open ? 1 : 0.88))
             .padding(.horizontal, 8)
             .padding(.vertical, 5)

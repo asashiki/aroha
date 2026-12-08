@@ -52,7 +52,7 @@ final class QualityPlugin: BuiltinPlugin {
     func deactivate() {
         // Leave the player untouched: no shaders, no interpolation filter.
         guard let player = context?.player else { return }
-        if appliedShaders?.isEmpty == false { player.setProperty("glsl-shaders", "") }
+        if appliedShaders?.isEmpty == false { Self.setShaders([], on: player) }
         if !appliedVf.isEmpty {
             player.command(["vf", "remove", "@interp"])
             if player.position > 0.5 { player.command(["seek", "0", "relative+exact"]) }
@@ -172,7 +172,18 @@ final class QualityPlugin: BuiltinPlugin {
         guard let player = context?.player else { return }
         if force || paths != appliedShaders {
             appliedShaders = paths
-            player.setProperty("glsl-shaders", paths.joined(separator: ":"))
+            Self.setShaders(paths, on: player)
+        }
+    }
+
+    /// Never set `glsl-shaders` to "": mpv parses that as a one-element list with an empty path, and the avfoundation
+    /// VO then logs "Cannot load shader" (verified with mpv's property API). Clear with `change-list … clr` instead.
+    private static func setShaders(_ paths: [String], on player: PlayerModel) {
+        Log.info("quality", "glsl-shaders = \(paths.isEmpty ? "(none)" : paths.joined(separator: ":"))")
+        if paths.isEmpty {
+            player.command(["change-list", "glsl-shaders", "clr", ""])
+        } else {
+            player.command(["change-list", "glsl-shaders", "set", paths.joined(separator: ":")])
         }
     }
 
@@ -392,6 +403,14 @@ final class QualityState {
         if let s = source, s.isAbove1080p || s.hdr, tier == "auto" { return "原画 · \(effectiveFpsLabel)" }
         let head = tier == "auto" ? "自动" : (recipe?.label ?? QualityRecipes.named(tier)?.label ?? "画质")
         return "\(head) · \(effectiveFpsLabel)"
+    }
+
+    /// Short label that fits the control bar (full text in the tooltip).
+    var shortLabel: String {
+        if compare { return "对比" }
+        if isPreInterpolated { return "预补帧" }
+        if tier == "auto" { return "自动" }
+        return recipe?.label ?? QualityRecipes.named(tier)?.label ?? "画质"
     }
 
     /// Concise live explanation for the quality popover.
