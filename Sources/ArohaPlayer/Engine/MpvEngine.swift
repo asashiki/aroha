@@ -1,0 +1,552 @@
+import Foundation
+import Libmpv
+import ArohaCore
+
+/// libmpv (MPVKit), rendering with `vo=avfoundation` into a `VideoSurface`'s `AVSampleBufferDisplayLayer` (`wid`).
+///
+/// Threading: every libmpv call runs on `queue`, a private serial queue, never on the main thread. vo_avfoundation
+/// `dispatch_sync`s layer work to the main thread, so a main thread blocked inside libmpv deadlocks the player. The
+/// public methods only enqueue and nothing ever waits for `queue`; commands and property writes use libmpv's async API;
+/// values come from observed properties (`mpv_observe_property`) or `mpv_get_property_async`, never a synchronous get
+/// while a file plays. Events reach `PlayerModel` on the main queue, batched per drain, `time-pos` and the other
+/// per-frame properties throttled to ~4 Hz.
+///
+/// Each load starts paused behind a start gate: once the first frame is up and mpv reported the video's format, the
+/// surface is set up for it (EDR for HDR) and playback starts unless the caller paused meanwhile.
+///
+/// `release()` is the only teardown: it hides the surface's layers, runs `mpv_terminate_destroy` on `queue` while the
+/// surface is still alive, and lets the layers leave the window a little later (`layerRetireDelay`).
+final class MpvEngine: @unchecked Sendable {
+    enum Event: Sendable {
+        /// Built-in observed properties that changed since the last batch.
+        case properties([String: MpvValue])
+        /// Plugin observations (`observe(id:name:)`): id → string value.
+        case observed([(UInt64, String?)])
+        case fileLoaded
+        /// The start gate opened: the first frame is up; the format when the video reported one.
+        case started(DisplayFormat?)
+        case seeked
+        /// The file ended without the end of file being reached (error / stop / replaced). EOF is `eof-reached`.
+        case endFile(error: String?)
+        case startupFailed(String)
+    }
+
+    struct Startup: Sendable {
+        /// Engine options before `mpv_initialize` (override any of them, e.g. `vo=null` for headless checks).
+        var options: [(String, String)]
+        /// The user's mpv.conf lines, applied after the engine's own; app writes to these names are skipped.
+        var userConfig: [(String, String)]
+        var volume: Double
+    }
+
+    private let queue = DispatchQueue(label: "aroha.mpv", qos: .userInitiated)
+    /// Keeps the layer mpv holds as `wid` alive until the handle is gone. Released on the main thread (`deinit`).
+    let surface: VideoSurface
+    private let onEvent: @Sendable (Event) -> Void
+
+    // Confined to `queue`.
+    private var mpv: OpaquePointer?
+    private var wakeupTarget: Unmanaged<WakeupTarget>?
+    private var released = false
+    private var userNames: Set<String> = []
+    private var nextRequestId: UInt64 = 1
+    private var replies: [UInt64: @Sendable (Int32, MpvValue?) -> Void] = [:]
+    private var descriptions: [UInt64: String] = [:]
+    private var gate: Gate?
+    private var wantPaused = false
+    private var fileLoaded = false
+    private var videoParams: String?
+    private var fps: Double?
+    private var hasVideoTrack = true
+    private var pendingExternal: [ExternalTrack] = []
+    private var lastErrorLine: String?
+    private var pending: [String: MpvValue] = [:]
+    private var pendingObserved: [(UInt64, String?)] = []
+    private var lastFlush = DispatchTime(uptimeNanoseconds: 0)
+    private var flushScheduled = false
+    private var loads: UInt64 = 0
+
+    /// Properties that change with every frame: batched at most every `throttle`.
+    private static let noisy: Set<String> = [
+        "time-pos", "demuxer-cache-duration", "avsync", "estimated-vf-fps", "display-fps",
+        "frame-drop-count", "decoder-frame-drop-count", "video-bitrate", "audio-bitrate",
+    ]
+    private static let throttle: Double = 0.25
+    private static let layerRetireDelay: DispatchTimeInterval = .milliseconds(200)
+    private static let videoParamsWait: DispatchTimeInterval = .seconds(2)
+
+    static let observedProperties: [(String, mpv_format)] = [
+        ("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
+        ("paused-for-cache", MPV_FORMAT_FLAG), ("seeking", MPV_FORMAT_FLAG), ("eof-reached", MPV_FORMAT_FLAG),
+        ("demuxer-cache-duration", MPV_FORMAT_DOUBLE), ("speed", MPV_FORMAT_DOUBLE), ("volume", MPV_FORMAT_DOUBLE),
+        ("mute", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING), ("chapter-list", MPV_FORMAT_STRING),
+        ("video-params", MPV_FORMAT_STRING), ("container-fps", MPV_FORMAT_DOUBLE), ("estimated-vf-fps", MPV_FORMAT_DOUBLE),
+        ("display-fps", MPV_FORMAT_DOUBLE), ("frame-drop-count", MPV_FORMAT_INT64),
+        ("decoder-frame-drop-count", MPV_FORMAT_INT64), ("avsync", MPV_FORMAT_DOUBLE), ("video-bitrate", MPV_FORMAT_DOUBLE),
+        ("hwdec-current", MPV_FORMAT_STRING), ("video-codec", MPV_FORMAT_STRING), ("current-vo", MPV_FORMAT_STRING),
+        ("current-ao", MPV_FORMAT_STRING),
+    ]
+
+    @MainActor
+    init(surface: VideoSurface, startup: Startup, onEvent: @escaping @Sendable (Event) -> Void) {
+        self.surface = surface
+        self.onEvent = onEvent
+        let wid = Int64(Int(bitPattern: Unmanaged.passUnretained(surface.sampleBufferLayer).toOpaque()))
+        queue.async { [self] in create(wid: wid, startup: startup) }
+    }
+
+    deinit {
+        DispatchQueue.main.async { [surface] in withExtendedLifetime(surface) {} }
+    }
+
+    // MARK: Commands (all async)
+
+    struct Load: Sendable {
+        var url: String
+        var headers: [String: String]
+        var startPosition: Double
+        var title: String
+        /// Per-file properties (hwdec, alang …), skipped where the user's mpv.conf sets the name.
+        var properties: [(String, String)]
+        var external: [ExternalTrack]
+        var paused: Bool
+    }
+
+    func load(_ load: Load) {
+        queue.async { [self] in
+            guard let mpv, !released else { return }
+            _ = mpv
+            loads += 1
+            gate = Gate(load: loads)
+            wantPaused = load.paused
+            fileLoaded = false
+            videoParams = nil
+            hasVideoTrack = true
+            lastErrorLine = nil
+            pendingExternal = load.external
+            setProperty("pause", "yes")
+            setAppProperty("force-media-title", load.title)
+            setAppProperty("start", load.startPosition > 0 ? String(format: "%.3f", load.startPosition) : "none")
+            for (name, value) in load.properties { setAppProperty(name, value) }
+            command(["change-list", "http-header-fields", "clr", ""])
+            for (name, value) in load.headers.sorted(by: { $0.key < $1.key }) {
+                command(["change-list", "http-header-fields", "append", "\(name): \(value)"], description: "header \(name)")
+            }
+            command(["loadfile", load.url, "replace"], description: "loadfile")
+        }
+    }
+
+    func setPaused(_ paused: Bool) {
+        queue.async { [self] in
+            wantPaused = paused
+            if gate != nil {
+                pending["pause"] = MpvValue(flag: paused)
+                scheduleFlush()
+            } else {
+                setProperty("pause", paused ? "yes" : "no")
+            }
+        }
+    }
+
+    func setProperty(_ name: String, string value: String) {
+        queue.async { [self] in setProperty(name, value) }
+    }
+
+    func setProperty(_ name: String, double value: Double) {
+        queue.async { [self] in setDouble(name, value) }
+    }
+
+    func command(_ args: [String]) {
+        queue.async { [self] in command(args, description: nil) }
+    }
+
+    func command(_ args: [String], completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            guard mpv != nil else { return completion(false) }
+            command(args, description: nil) { status, _ in completion(status >= 0) }
+        }
+    }
+
+    func getProperty(_ name: String, completion: @escaping @Sendable (String?) -> Void) {
+        queue.async { [self] in
+            guard let mpv else { return completion(nil) }
+            let id = nextId()
+            replies[id] = { status, value in completion(status >= 0 ? value?.text : nil) }
+            let status = mpv_get_property_async(mpv, id, name, MPV_FORMAT_STRING)
+            if status < 0 { replies.removeValue(forKey: id)?(status, nil) }
+        }
+    }
+
+    func observe(id: UInt64, name: String) {
+        queue.async { [self] in
+            guard let mpv else { return }
+            mpv_observe_property(mpv, id, name, MPV_FORMAT_STRING)
+        }
+    }
+
+    func unobserve(id: UInt64) {
+        queue.async { [self] in
+            guard let mpv else { return }
+            mpv_unobserve_property(mpv, id)
+        }
+    }
+
+    func addExternal(_ track: ExternalTrack) {
+        queue.async { [self] in
+            if fileLoaded { add(track) } else { pendingExternal.append(track) }
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in command(["stop"], description: nil) }
+    }
+
+    /// Screenshot to `file` (`screenshot-to-file`); a hardware-decoded frame mpv can't write is taken from the
+    /// display layer instead (`FrameCapture`).
+    func screenshot(to file: URL, includeSubtitles: Bool, completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            guard mpv != nil else { return completion(false) }
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            command(["screenshot-to-file", file.path, includeSubtitles ? "subtitles" : "video"], description: "screenshot") { [surface] status, _ in
+                if status >= 0, FileManager.default.fileExists(atPath: file.path) { return completion(true) }
+                DispatchQueue.main.async {
+                    let image = MainActor.assumeIsolated {
+                        UncheckedBox(FrameCapture.image(displayLayer: surface.renderLayer, includeSubtitles: includeSubtitles))
+                    }
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        guard let frame = image.value else {
+                            Log.warn("mpv", "screenshot: no frame on the display layer")
+                            return completion(false)
+                        }
+                        completion(FrameCapture.write(frame, to: file))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ends the handle. The surface's layers are hidden at once and leave the window once mpv let go of them.
+    @MainActor
+    func release() {
+        surface.endPlayback()
+        queue.async { [self] in
+            guard !released else { return }
+            released = true
+            destroy()
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.layerRetireDelay) { [surface] in
+                MainActor.assumeIsolated { surface.removeEndedLayers() }
+            }
+        }
+    }
+
+    // MARK: Setup (on queue)
+
+    private func create(wid: Int64, startup: Startup) {
+        setlocale(LC_NUMERIC, "C")
+        guard let handle = mpv_create() else { return post(.startupFailed("mpv_create failed")) }
+        var failure: String?
+        func check(_ status: CInt, _ what: String) {
+            guard status < 0 else { return }
+            let message = "\(what): \(Self.errorString(status))"
+            if failure == nil { failure = message } else { Log.error("mpv", message) }
+        }
+        check(mpv_request_log_messages(handle, "warn"), "request_log_messages")
+        var wid = wid
+        check(mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &wid), "wid")
+        for (name, value) in startup.options {
+            let status = mpv_set_option_string(handle, name, value)
+            // Options a build doesn't know (no Lua: no load-* switches) are skipped.
+            if status == MPV_ERROR_OPTION_NOT_FOUND.rawValue { continue }
+            check(status, "\(name)=\(value)")
+        }
+        if failure == nil { check(mpv_initialize(handle), "mpv_initialize") }
+        if failure == nil {
+            for (name, format) in Self.observedProperties {
+                check(mpv_observe_property(handle, 0, name, format), "observe \(name)")
+            }
+        }
+        if let failure {
+            mpv_terminate_destroy(handle)
+            Log.error("mpv", failure)
+            return post(.startupFailed(failure))
+        }
+        let target = Unmanaged.passRetained(WakeupTarget(engine: self))
+        mpv_set_wakeup_callback(handle, { context in
+            guard let context else { return }
+            Unmanaged<WakeupTarget>.fromOpaque(context).takeUnretainedValue().engine?.scheduleDrain()
+        }, target.toOpaque())
+        mpv = handle
+        wakeupTarget = target
+        // The user's mpv.conf after the engine's own values; later app writes yield to it.
+        for (name, value) in startup.userConfig {
+            userNames.insert(name)
+            setProperty(name, value)
+        }
+        setAppProperty("volume", String(startup.volume))
+        Log.info("mpv", "mpv handle created")
+    }
+
+    private func destroy() {
+        guard let mpv else { return }
+        self.mpv = nil
+        // After this returns no wakeup callback is running or can start.
+        mpv_set_wakeup_callback(mpv, nil, nil)
+        mpv_terminate_destroy(mpv)
+        wakeupTarget?.release()
+        wakeupTarget = nil
+        for (_, reply) in replies { reply(-1, nil) }
+        replies = [:]
+        Log.info("mpv", "mpv handle destroyed")
+    }
+
+    // MARK: Requests (on queue)
+
+    private func nextId() -> UInt64 {
+        defer { nextRequestId += 1 }
+        return nextRequestId
+    }
+
+    private func command(_ args: [String], description: String?, reply: (@Sendable (Int32, MpvValue?) -> Void)? = nil) {
+        guard let mpv else { reply?(-1, nil); return }
+        let id = nextId()
+        descriptions[id] = description ?? args.joined(separator: " ")
+        if let reply { replies[id] = reply }
+        let cStrings = args.map { strdup($0) }
+        defer { cStrings.forEach { free($0) } }
+        var argv: [UnsafePointer<CChar>?] = cStrings.map { UnsafePointer($0) }
+        argv.append(nil)
+        let status = mpv_command_async(mpv, id, &argv)
+        if status < 0 { complete(id, status, nil) }
+    }
+
+    private func setProperty(_ name: String, _ value: String) {
+        guard let mpv else { return }
+        let id = nextId()
+        descriptions[id] = name == "http-header-fields" ? "set \(name)" : "set \(name)=\(value)"
+        let status = value.withCString { pointer in
+            var data: UnsafePointer<CChar>? = pointer
+            return mpv_set_property_async(mpv, id, name, MPV_FORMAT_STRING, &data)
+        }
+        if status < 0 { complete(id, status, nil) }
+    }
+
+    private func setDouble(_ name: String, _ value: Double) {
+        guard let mpv else { return }
+        let id = nextId()
+        descriptions[id] = "set \(name)=\(value)"
+        var data = value
+        let status = mpv_set_property_async(mpv, id, name, MPV_FORMAT_DOUBLE, &data)
+        if status < 0 { complete(id, status, nil) }
+    }
+
+    /// An app write: skipped where a line of the user's mpv.conf sets `name`.
+    private func setAppProperty(_ name: String, _ value: String) {
+        guard !userNames.contains(name) else { return }
+        setProperty(name, value)
+    }
+
+    private func complete(_ id: UInt64, _ status: Int32, _ value: MpvValue?) {
+        let description = descriptions.removeValue(forKey: id)
+        if let reply = replies.removeValue(forKey: id) { reply(status, value) }
+        if status < 0, let description {
+            Log.warn("mpv", "\(description) failed: \(Self.errorString(status))")
+            if description == "loadfile", gate != nil {
+                post(.endFile(error: "无法打开：\(Self.errorString(status))"))
+            }
+        }
+    }
+
+    private func add(_ track: ExternalTrack) {
+        let verb = track.kind == .subtitle ? "sub-add" : "audio-add"
+        command([verb, track.url.absoluteString, track.select ? "select" : "auto", track.title, track.language ?? ""],
+                description: "\(verb) \(track.title)")
+    }
+
+    // MARK: Events (on queue)
+
+    fileprivate func scheduleDrain() {
+        queue.async { [weak self] in self?.drainEvents() }
+    }
+
+    private func drainEvents() {
+        while let mpv, let event = mpv_wait_event(mpv, 0), event.pointee.event_id != MPV_EVENT_NONE {
+            handle(event.pointee)
+        }
+        if !pendingObserved.isEmpty {
+            let batch = pendingObserved
+            pendingObserved = []
+            post(.observed(batch))
+        }
+        scheduleFlush()
+    }
+
+    private func handle(_ event: mpv_event) {
+        switch event.event_id {
+        case MPV_EVENT_PROPERTY_CHANGE:
+            guard let data = event.data else { return }
+            let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
+            let value = MpvValue(property)
+            if event.reply_userdata != 0 {
+                pendingObserved.append((event.reply_userdata, value.text))
+            } else {
+                propertyChanged(mpvString(property.name), value)
+            }
+        case MPV_EVENT_COMMAND_REPLY, MPV_EVENT_SET_PROPERTY_REPLY:
+            complete(event.reply_userdata, event.error, nil)
+        case MPV_EVENT_GET_PROPERTY_REPLY:
+            var value: MpvValue?
+            if event.error >= 0, let data = event.data {
+                value = MpvValue(data.assumingMemoryBound(to: mpv_event_property.self).pointee)
+            }
+            complete(event.reply_userdata, event.error, value)
+        case MPV_EVENT_START_FILE:
+            fileLoaded = false
+        case MPV_EVENT_FILE_LOADED:
+            fileLoaded = true
+            let tracks = pendingExternal
+            pendingExternal = []
+            tracks.forEach(add)
+            flush()
+            post(.fileLoaded)
+        case MPV_EVENT_PLAYBACK_RESTART:
+            if gate != nil { gateCheck() } else { flush(); post(.seeked) }
+        case MPV_EVENT_END_FILE:
+            guard let data = event.data else { return }
+            let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
+            if end.reason == MPV_END_FILE_REASON_ERROR {
+                let reason = Self.localized(Self.errorString(end.error))
+                let message = lastErrorLine.map { "\(reason)（\($0)）" } ?? reason
+                Log.error("mpv", "file ended with an error: \(message)")
+                gate = nil
+                flush()
+                post(.endFile(error: message))
+            } else if end.reason == MPV_END_FILE_REASON_STOP || end.reason == MPV_END_FILE_REASON_QUIT {
+                flush()
+                post(.endFile(error: nil))
+            }
+        case MPV_EVENT_LOG_MESSAGE:
+            guard let data = event.data else { return }
+            let message = data.assumingMemoryBound(to: mpv_event_log_message.self).pointee
+            let prefix = message.prefix.map(mpvString) ?? ""
+            let text = (message.text.map(mpvString) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let error = message.log_level.rawValue <= MPV_LOG_LEVEL_ERROR.rawValue
+            // Stream URLs carry tokens: never into the message the player shows.
+            if error { lastErrorLine = text.replacingOccurrences(of: #"[a-z]+://\S+"#, with: "<地址>", options: .regularExpression) }
+            let line = "[\(prefix)] \(text)"
+            if error { Log.error("mpv", line) } else { Log.warn("mpv", line) }
+        default:
+            break
+        }
+    }
+
+    private func propertyChanged(_ name: String, _ value: MpvValue) {
+        switch name {
+        case "pause":
+            // Behind the gate mpv is paused by the engine; the caller's wish is what's reported.
+            if gate != nil { pending[name] = MpvValue(flag: wantPaused); return }
+        case "video-params":
+            videoParams = value.string
+            if let gate, gate.waitingForParams, value.string != nil { openGate(gate.load) }
+        case "container-fps":
+            fps = value.double
+        case "track-list":
+            hasVideoTrack = value.string?.contains("\"type\":\"video\"") ?? false
+        case "current-vo", "current-ao":
+            Log.info("mpv", "\(name) = \(value.string ?? "none")")
+        default:
+            break
+        }
+        pending[name] = value
+    }
+
+    private func scheduleFlush() {
+        guard !pending.isEmpty else { return }
+        let noisyOnly = pending.keys.allSatisfy { Self.noisy.contains($0) }
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds &- lastFlush.uptimeNanoseconds) / 1e9
+        if !noisyOnly || elapsed >= Self.throttle { return flush() }
+        guard !flushScheduled else { return }
+        flushScheduled = true
+        queue.asyncAfter(deadline: .now() + (Self.throttle - elapsed)) { [weak self] in
+            guard let self else { return }
+            flushScheduled = false
+            flush()
+        }
+    }
+
+    private func flush() {
+        guard !pending.isEmpty else { return }
+        lastFlush = .now()
+        let batch = pending
+        pending = [:]
+        post(.properties(batch))
+    }
+
+    private func post(_ event: Event) {
+        guard !released else { return }
+        onEvent(event)
+    }
+
+    // MARK: Start gate (on queue)
+
+    /// The first frame is up: open once the video's format is known (or there is no video).
+    private func gateCheck() {
+        guard var shut = gate, fileLoaded else { return }
+        if videoParams != nil || !hasVideoTrack { return openGate(shut.load) }
+        guard !shut.waitingForParams else { return }
+        shut.waitingForParams = true
+        gate = shut
+        let load = shut.load
+        queue.asyncAfter(deadline: .now() + Self.videoParamsWait) { [weak self] in
+            guard let self, let gate, gate.load == load else { return }
+            Log.warn("mpv", "no video format after the first frame; starting without one")
+            openGate(load)
+        }
+    }
+
+    private func openGate(_ load: UInt64) {
+        guard let gate, gate.load == load else { return }
+        self.gate = nil
+        let format = DisplayFormat(videoParams: videoParams, fps: fps)
+        if !wantPaused { setProperty("pause", "no") }
+        pending["pause"] = MpvValue(flag: wantPaused)
+        flush()
+        if let format {
+            DispatchQueue.main.async { [surface] in MainActor.assumeIsolated { surface.present(format) } }
+        }
+        post(.started(format))
+    }
+
+    /// mpv's common end-of-file errors in Chinese.
+    static func localized(_ reason: String) -> String {
+        switch reason {
+        case "loading failed": "加载失败"
+        case "unrecognized file format": "无法识别的文件格式"
+        case "no audio or video data played": "没有可播放的音视频"
+        case "audio output initialization failed": "音频输出初始化失败"
+        case "video output initialization failed": "视频输出初始化失败"
+        case "nothing to play": "没有可播放的内容"
+        default: reason
+        }
+    }
+
+    static func errorString(_ status: CInt) -> String {
+        mpv_error_string(status).map(mpvString) ?? "mpv error \(status)"
+    }
+}
+
+private struct Gate {
+    let load: UInt64
+    var waitingForParams = false
+}
+
+/// The wakeup callback's context: libmpv calls it on its own threads; it only schedules a drain on the engine's queue.
+/// Weak, so a late callback never keeps a released engine alive.
+private final class WakeupTarget: @unchecked Sendable {
+    weak var engine: MpvEngine?
+    init(engine: MpvEngine) { self.engine = engine }
+}
+
+struct UncheckedBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}

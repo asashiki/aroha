@@ -42,6 +42,27 @@ public final class PlayerModel {
 
     @ObservationIgnored var engine: MpvEngine?
 
+    // MARK: Added state (player module)
+    /// Waiting for the network (`paused-for-cache`) or seeking.
+    public internal(set) var isBuffering: Bool = false
+    /// Picture in picture can start (first frame up, PIP available) / is showing.
+    public internal(set) var canPictureInPicture: Bool = false
+    public internal(set) var isPictureInPicture: Bool = false
+    /// The subtitle look (persisted in `SettingKey.subtitle*`); change it with `setSubtitleStyle`.
+    public internal(set) var subtitleStyle: SubtitleStyle = .load()
+    /// The surface the video view shows; nil while idle.
+    @ObservationIgnored var surface: VideoSurface?
+    /// Internal per-file bookkeeping (not observed).
+    @ObservationIgnored var session = PlayerSession()
+    /// Plugin property observations, re-registered on every new engine.
+    @ObservationIgnored var propertyObservers: [UUID: PropertyObservation] = [:]
+    /// Request rewriters (plugins), run before track providers and `loadfile`.
+    @ObservationIgnored var requestRewriters: [(UUID, RequestRewriter)] = []
+    /// Ids holding the control bar visible (an open plugin popover …); see `holdControls`.
+    public internal(set) var controlHolds: Set<String> = []
+    /// Bumped when a new surface appears, so `PlayerVideoView` swaps it in.
+    var surfaceGeneration = 0
+
     public init() {}
 
     /// Subscribe to playback events. Keep the token; pass it to `removeObserver`.

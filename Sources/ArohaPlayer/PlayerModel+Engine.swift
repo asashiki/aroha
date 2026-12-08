@@ -1,0 +1,626 @@
+import Foundation
+import ArohaCore
+
+/// Per-file bookkeeping of `PlayerModel` (not observed).
+@MainActor
+final class PlayerSession {
+    var loadToken = 0
+    var started = false
+    var endedSent = false
+    var nearlyFinishedSent = false
+    var lastTickSecond = -1
+    var skippedMarkers: Set<Marker> = []
+    var chapterMarkers: [Marker] = []
+    var eof = false
+    /// Properties plugins set while no engine exists: replayed on the next engine.
+    var pendingProperties: [(String, String)] = []
+    var nextObserveId: UInt64 = 1000
+    var engineToken = 0
+    var seekTarget: Double?
+    var pausedForCache = false
+    var seeking = false
+    var system: PlaybackSystemIntegration?
+}
+
+struct PropertyObservation {
+    let id: UInt64
+    let name: String
+    let handler: @MainActor (String?) -> Void
+}
+
+public extension PlayerModel {
+    /// Rewrites a request before it loads; nil = leave it. Gets the request after earlier rewriters.
+    typealias RequestRewriter = @MainActor (PlaybackRequest) async -> PlaybackRequest?
+
+    /// Register a rewriter run on every `load`, before track providers and `loadfile` (e.g. swap in a cached local
+    /// file). The first non-nil result replaces the request; track providers and external subtitles then apply to it.
+    @discardableResult
+    func addRequestRewriter(_ rewriter: @escaping RequestRewriter) -> UUID {
+        let id = UUID()
+        requestRewriters.append((id, rewriter))
+        return id
+    }
+    func removeRequestRewriter(_ id: UUID) { requestRewriters.removeAll { $0.0 == id } }
+
+    /// Keep the player's controls visible while `hold` (e.g. a plugin popover is open). Release with `false`.
+    func holdControls(_ id: String, _ hold: Bool) {
+        if hold { controlHolds.insert(id) } else { controlHolds.remove(id) }
+    }
+    var controlsHeld: Bool { !controlHolds.isEmpty }
+
+    /// Extra mpv options applied when the engine is created, after the engine's own (e.g. `["vo": "null"]` for headless
+    /// checks, or debugging). Set before the first `load`.
+    nonisolated(unsafe) static var engineOptionOverrides: [String: String] = [:]
+
+    /// Seconds the short / long seek keys move (settings, defaults 10 / 60).
+    var seekShortSeconds: Double { Settings.double(.seekShort, default: 10) }
+    var seekLongSeconds: Double { Settings.double(.seekLong, default: 60) }
+
+    /// Retry the current request after an error.
+    func retry() { if let request { _load(request) } }
+
+    func togglePictureInPicture() { surface?.pictureInPicture.toggle() }
+
+    /// Apply and persist a subtitle look (`sub-scale`, `sub-pos`, `sub-font`, `sub-color`, `sub-border-size`).
+    func setSubtitleStyle(_ style: SubtitleStyle) {
+        subtitleStyle = style
+        style.save()
+        for (name, value) in style.mpvProperties { engine?.setProperty(name, string: value) }
+    }
+
+    /// Next subtitle track (… → off → first …).
+    func cycleSubtitle() {
+        let subs = tracks.filter { $0.kind == .subtitle }
+        guard !subs.isEmpty else { osdMessage = "无字幕"; return }
+        let index = subs.firstIndex { $0.isSelected }
+        let next: Track? = index.map { $0 + 1 < subs.count ? subs[$0 + 1] : nil } ?? subs.first
+        selectTrack(.subtitle, id: next?.id)
+        osdMessage = "字幕：\(next?.displayTitle ?? "关闭")"
+    }
+
+    func cycleAudio() {
+        let audio = tracks.filter { $0.kind == .audio }
+        guard audio.count > 1 else { osdMessage = audio.first.map { "音轨：\($0.displayTitle)" } ?? "无音轨"; return }
+        let index = audio.firstIndex { $0.isSelected } ?? -1
+        let next = audio[(index + 1) % audio.count]
+        selectTrack(.audio, id: next.id)
+        osdMessage = "音轨：\(next.displayTitle)"
+    }
+
+    /// Screenshot with the user's subtitle setting (`SettingKey.screenshotIncludeSubtitles`).
+    func screenshot() async -> URL? {
+        await screenshot(includeSubtitles: Settings.bool(.screenshotIncludeSubtitles, default: true))
+    }
+
+    /// Where screenshots go: `SettingKey.screenshotFolder` or `~/Pictures/Aroha`.
+    static var screenshotFolder: URL {
+        let custom = Settings.string(.screenshotFolder, default: "")
+        if !custom.isEmpty { return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true) }
+        return ArohaPaths.screenshots
+    }
+}
+
+extension PlayerModel {
+    // MARK: Load / stop
+
+    func _load(_ request: PlaybackRequest) {
+        if let previous = self.request, session.started, !session.endedSent {
+            emit(.ended(previous, position: position, completed: false))
+        }
+        session.loadToken += 1
+        let token = session.loadToken
+        session.started = false
+        session.endedSent = false
+        session.nearlyFinishedSent = false
+        session.lastTickSecond = -1
+        session.skippedMarkers = []
+        session.eof = false
+        session.seekTarget = nil
+        session.pausedForCache = false
+        session.seeking = false
+        self.request = request
+        phase = .loading
+        position = request.startPosition
+        duration = request.source?.duration ?? 0
+        buffered = 0
+        tracks = []
+        chapters = request.chapters
+        session.chapterMarkers = Self.markers(fromChapters: request.chapters, duration: duration)
+        activeMarker = nil
+        video = .init()
+        stats = .init()
+        isBuffering = false
+        let providers = Array(trackProviders.values)
+        let rewriters = requestRewriters.map(\.1)
+        Task { @MainActor in
+            var request = request
+            for rewriter in rewriters {
+                if let rewritten = await rewriter(request) { request = rewritten; break }
+            }
+            guard token == self.session.loadToken else { return }
+            if self.request != request { self.request = request }
+            let provided = await Self.runProviders(providers, request: request)
+            guard token == self.session.loadToken, self.request == request else { return }
+            let engine = self.ensureEngine()
+            // Plugins set options (shaders, vf) here, before loadfile.
+            self.emit(.willLoad(request))
+            engine.load(MpvEngine.Load(
+                url: request.url.isFileURL ? request.url.path : request.url.absoluteString,
+                headers: request.headers,
+                startPosition: request.startPosition,
+                title: [request.title, request.subtitle].compactMap { $0 }.joined(separator: " · "),
+                properties: Self.perFileProperties(),
+                external: request.externalSubtitles + provided,
+                paused: false
+            ))
+            Log.info("player", "load \(request.title) at \(Int(request.startPosition)) s, \(provided.count) provided tracks")
+        }
+    }
+
+    func _stop() {
+        guard request != nil || engine != nil else { return }
+        if let request, session.started, !session.endedSent {
+            session.endedSent = true
+            emit(.ended(request, position: position, completed: false))
+        }
+        session.loadToken += 1
+        session.engineToken += 1
+        session.started = false
+        engine?.release()
+        engine = nil
+        surface = nil
+        surfaceGeneration += 1
+        request = nil
+        phase = .idle
+        isPaused = true
+        isBuffering = false
+        position = 0
+        duration = 0
+        buffered = 0
+        tracks = []
+        chapters = []
+        activeMarker = nil
+        canPictureInPicture = false
+        isPictureInPicture = false
+        systemIntegration.update(self)
+    }
+
+    private static func runProviders(_ providers: [TrackProvider], request: PlaybackRequest) async -> [ExternalTrack] {
+        guard !providers.isEmpty else { return [] }
+        let tasks = providers.map { provider in Task { @MainActor in await provider(request) } }
+        // A provider that takes too long is cancelled rather than holding the file back forever.
+        let deadline = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(12))
+            if !Task.isCancelled { tasks.forEach { $0.cancel() } }
+        }
+        var all: [ExternalTrack] = []
+        for task in tasks { all += await task.value }
+        deadline.cancel()
+        return all
+    }
+
+    private static func perFileProperties() -> [(String, String)] {
+        var props: [(String, String)] = [
+            ("hwdec", Settings.bool(.hardwareDecoding, default: true) ? "videotoolbox" : "no"),
+            ("audio-delay", String(Settings.double(.audioDelay, default: 0))),
+        ]
+        let alang = Settings.string(.defaultAudioLanguage, default: "")
+        if !alang.isEmpty { props.append(("alang", alang)) }
+        let slang = Settings.string(.defaultSubtitleLanguage, default: "")
+        if !slang.isEmpty { props.append(("slang", slang)) }
+        return props
+    }
+
+    // MARK: Engine
+
+    var systemIntegration: PlaybackSystemIntegration {
+        if let system = session.system { return system }
+        let system = PlaybackSystemIntegration()
+        session.system = system
+        return system
+    }
+
+    @discardableResult
+    func ensureEngine() -> MpvEngine {
+        if let engine { return engine }
+        if let stored = UserDefaults.standard.object(forKey: "player.volume") as? Double { volume = stored }
+        let surface = VideoSurface()
+        surface.pictureInPicture.onPlay = { [weak self] in self?.play() }
+        surface.pictureInPicture.onPause = { [weak self] in self?.pause() }
+        surface.pictureInPicture.isPlaying = { [weak self] in !(self?.isPaused ?? true) }
+        surface.pictureInPicture.onActiveChange = { [weak self] in self?.isPictureInPicture = $0 }
+        session.engineToken += 1
+        let token = session.engineToken
+        let engine = MpvEngine(surface: surface, startup: Self.startup(style: subtitleStyle, volume: volume)) { event in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // Events of a released engine, already on their way, are dropped.
+                    let model = PlayerModel.shared
+                    if model.session.engineToken == token { model.handle(event) }
+                }
+            }
+        }
+        self.engine = engine
+        self.surface = surface
+        surfaceGeneration += 1
+        for observation in propertyObservers.values { engine.observe(id: observation.id, name: observation.name) }
+        for (name, value) in session.pendingProperties { engine.setProperty(name, string: value) }
+        session.pendingProperties = []
+        _ = systemIntegration
+        return engine
+    }
+
+    static func startup(style: SubtitleStyle, volume: Double) -> MpvEngine.Startup {
+        var options: [(String, String)] = [
+            ("vo", "avfoundation"),
+            // Subtitles on the VO's own layer next to the display layer, not a Core Image composite of every frame.
+            ("avfoundation-composite-osd", "no"),
+            // Samples carry mpv's display time against a free-running timebase (no clock jumps on seek / stop).
+            ("avfoundation-presentation", "host"),
+            ("ao", "coreaudio,avfoundation"),
+            ("hwdec-codecs", "all"),
+            ("hwdec-software-fallback", "yes"),
+            ("target-colorspace-hint", "auto"),
+            // The end is a state: a seek after it works; `eof-reached` reports it.
+            ("keep-open", "yes"),
+            ("idle", "yes"),
+            ("volume-max", "150"),
+            ("stop-screensaver", "no"),
+            ("input-default-bindings", "no"),
+            ("input-vo-keyboard", "no"),
+            ("osc", "no"),
+            ("ytdl", "no"),
+            ("load-stats-overlay", "no"), ("load-console", "no"), ("load-auto-profiles", "no"), ("load-select", "no"),
+            ("load-positioning", "no"), ("load-commands", "no"), ("load-context-menu", "no"), ("load-scripts", "no"),
+            ("demuxer-max-bytes", "200MiB"),
+            ("demuxer-max-back-bytes", "60MiB"),
+            ("cache-pause-wait", "1"),
+            ("screenshot-directory", PlayerModel.screenshotFolder.path),
+            ("screenshot-format", "png"),
+        ]
+        if let fonts = SubtitleFonts.directory {
+            options += [("sub-fonts-dir", fonts), ("sub-fallback-font", SubtitleFonts.bundledFamily)]
+        }
+        options += style.mpvProperties.filter { $0.0 != "sub-font" || !$0.1.isEmpty }
+        for (name, value) in engineOptionOverrides {
+            options.removeAll { $0.0 == name }
+            options.append((name, value))
+        }
+        return MpvEngine.Startup(options: options, userConfig: MpvUserConfig.parse(Settings.string(.mpvConf, default: "")), volume: volume)
+    }
+
+    // MARK: Events from the engine
+
+    func handle(_ event: MpvEngine.Event) {
+        switch event {
+        case .properties(let values):
+            apply(values)
+        case .observed(let values):
+            for (id, value) in values {
+                for observation in propertyObservers.values where observation.id == id { observation.handler(value) }
+            }
+        case .fileLoaded:
+            break
+        case .started:
+            guard let request, !session.started else { return }
+            session.started = true
+            phase = isPaused ? .paused : .playing
+            canPictureInPicture = surface?.pictureInPicture.possible ?? false
+            emit(.started(request, video))
+            systemIntegration.update(self)
+        case .seeked:
+            session.seekTarget = nil
+            emit(.seeked(position))
+            systemIntegration.update(self)
+        case .endFile(let error):
+            guard let error, request != nil else { return }
+            phase = .failed(error)
+            isBuffering = false
+            systemIntegration.update(self)
+        case .startupFailed(let message):
+            phase = .failed("播放器启动失败：\(message)")
+            session.engineToken += 1
+            engine?.release()
+            engine = nil
+            surface = nil
+        }
+    }
+
+    private func apply(_ values: [String: MpvValue]) {
+        var pauseChanged = false
+        for (name, value) in values {
+            switch name {
+            case "time-pos":
+                if let v = value.double, session.seekTarget == nil { position = v }
+            case "duration":
+                if let v = value.double, v > 0 { duration = v; session.chapterMarkers = Self.markers(fromChapters: chapters, duration: v) }
+            case "pause":
+                if let v = value.flag, v != isPaused { isPaused = v; pauseChanged = true }
+            case "paused-for-cache", "seeking":
+                // Recomputed below from both.
+                break
+            case "demuxer-cache-duration": buffered = value.double ?? 0
+            case "speed":
+                if let v = value.double, v != speed { speed = v; emit(.speedChanged(v)); systemIntegration.update(self) }
+            case "volume": if let v = value.double { volume = v }
+            case "mute": if let v = value.flag { isMuted = v }
+            case "track-list": tracks = Self.parseTracks(value.string)
+            case "chapter-list":
+                let parsed = Self.parseChapters(value.string)
+                if !parsed.isEmpty || request?.chapters.isEmpty != false { chapters = parsed.isEmpty ? (request?.chapters ?? []) : parsed }
+                session.chapterMarkers = Self.markers(fromChapters: chapters, duration: duration)
+            case "video-params": applyVideoParams(value.string)
+            case "container-fps": if let v = value.double { video.fps = v }
+            case "estimated-vf-fps": stats.estimatedVFFPS = value.double ?? 0
+            case "display-fps": stats.displayFPS = value.double ?? 0
+            case "frame-drop-count": stats.droppedFrames = Int(value.int ?? 0)
+            case "decoder-frame-drop-count": stats.decoderDroppedFrames = Int(value.int ?? 0)
+            case "avsync": stats.avsync = value.double ?? 0
+            case "video-bitrate": stats.bitrate = value.double ?? 0
+            case "hwdec-current": video.hwdec = value.string
+            case "video-codec": video.codec = value.string
+            case "eof-reached":
+                let eof = value.flag ?? false
+                if eof != session.eof {
+                    session.eof = eof
+                    if eof { reachedEnd() } else if phase == .ended { phase = isPaused ? .paused : .playing; session.endedSent = false }
+                }
+            default: break
+            }
+        }
+        if let v = values["paused-for-cache"]?.flag { session.pausedForCache = v }
+        if let v = values["seeking"]?.flag { session.seeking = v }
+        let buffering = session.pausedForCache || session.seeking
+        if buffering != isBuffering { isBuffering = buffering }
+        stats.cacheSeconds = buffered
+        if session.started, phase != .ended, !isFailed {
+            let next: PlayerPhase = isBuffering && !isPaused ? .buffering : (isPaused ? .paused : .playing)
+            if phase != next { phase = next }
+        }
+        if pauseChanged, session.started {
+            emit(.paused(isPaused))
+            systemIntegration.update(self)
+            surface?.pictureInPicture.playingChanged()
+        }
+        if values["time-pos"] != nil { positionChanged() }
+    }
+
+    private var isFailed: Bool { if case .failed = phase { return true }; return false }
+
+    private func applyVideoParams(_ json: String?) {
+        guard let json, let data = json.data(using: .utf8),
+              let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        video.width = (dict["dw"] as? NSNumber ?? dict["w"] as? NSNumber)?.intValue ?? 0
+        video.height = (dict["dh"] as? NSNumber ?? dict["h"] as? NSNumber)?.intValue ?? 0
+        video.pixelFormat = (dict["hw-pixelformat"] as? String) ?? (dict["pixelformat"] as? String)
+        let gamma = dict["gamma"] as? String
+        video.isHDR = gamma == "pq" || gamma == "hlg" || ((dict["sig-peak"] as? NSNumber)?.doubleValue ?? 0) > 1
+    }
+
+    private func positionChanged() {
+        guard let request, session.started else { return }
+        let second = Int(position)
+        if second != session.lastTickSecond, !isPaused {
+            session.lastTickSecond = second
+            emit(.tick(position: position, duration: duration))
+            if second % 15 == 0 { systemIntegration.update(self) }
+        }
+        if !session.nearlyFinishedSent, duration > 0, position >= duration * 0.9 {
+            session.nearlyFinishedSent = true
+            emit(.nearlyFinished(request))
+        }
+        updateMarker()
+    }
+
+    private func updateMarker() {
+        let all = (request?.markers ?? []) + session.chapterMarkers
+        let current = all.first { position >= $0.start && position < $0.end - 0.5 }
+        if current != activeMarker { activeMarker = current }
+        guard let current, !session.skippedMarkers.contains(current) else { return }
+        let auto = switch current.kind {
+        case .intro, .recap: Settings.bool(.autoSkipIntro, default: false)
+        case .credits: Settings.bool(.autoSkipCredits, default: false)
+        case .preview: false
+        }
+        if auto {
+            session.skippedMarkers.insert(current)
+            osdMessage = current.kind == .credits ? "已跳过片尾" : "已跳过片头"
+            seek(to: current.end)
+        }
+    }
+
+    private func reachedEnd() {
+        phase = .ended
+        isBuffering = false
+        guard let request, !session.endedSent else { return }
+        session.endedSent = true
+        if !session.nearlyFinishedSent { session.nearlyFinishedSent = true; emit(.nearlyFinished(request)) }
+        emit(.ended(request, position: duration > 0 ? duration : position, completed: true))
+        systemIntegration.update(self)
+    }
+
+    // MARK: Commands
+
+    func _setPaused(_ paused: Bool) {
+        if phase == .ended, !paused {
+            // Play again from the start.
+            seek(to: 0)
+        }
+        guard let engine else { return }
+        engine.setPaused(paused)
+    }
+
+    func _seek(to seconds: Double, relative: Bool) {
+        guard let engine else { return }
+        var target = relative ? position + seconds : seconds
+        if duration > 0 { target = min(target, max(duration - 0.5, 0)) }
+        target = max(target, 0)
+        position = target
+        session.seekTarget = target
+        engine.command(["seek", String(format: "%.3f", target), "absolute"])
+        updateMarker()
+    }
+
+    func _setProperty(_ name: String, _ value: Any) {
+        switch value {
+        case let v as Double:
+            switch name {
+            case "volume":
+                let v = min(max(v, 0), 150)
+                volume = v
+                UserDefaults.standard.set(v, forKey: "player.volume")
+                engine?.setProperty(name, double: v)
+            case "speed":
+                let v = min(max(v, 0.25), 4)
+                engine?.setProperty(name, double: v)
+            default:
+                engine?.setProperty(name, double: v)
+            }
+        case let v as Bool:
+            if name == "mute" { isMuted = v }
+            engine?.setProperty(name, string: v ? "yes" : "no")
+        default:
+            _setPropertyString(name, "\(value)")
+        }
+    }
+
+    func _selectTrack(_ kind: Track.Kind, id: Int?) {
+        let property = switch kind { case .video: "vid"; case .audio: "aid"; case .subtitle: "sid" }
+        let value = id.map(String.init) ?? (kind == .subtitle ? "no" : "auto")
+        tracks = tracks.map { t in
+            var t = t
+            if t.kind == kind { t.isSelected = t.id == id }
+            return t
+        }
+        engine?.setProperty(property, string: value)
+        // A paused frame keeps the old subtitles until it is decoded again.
+        if kind == .subtitle, isPaused { engine?.command(["seek", "0", "relative+exact"]) }
+    }
+
+    func _addExternal(_ track: ExternalTrack) { engine?.addExternal(track) }
+
+    func _setPropertyString(_ name: String, _ value: String) {
+        if let engine {
+            engine.setProperty(name, string: value)
+        } else {
+            session.pendingProperties.removeAll { $0.0 == name }
+            session.pendingProperties.append((name, value))
+        }
+    }
+
+    func _command(_ args: [String]) { engine?.command(args) }
+
+    func _getProperty(_ name: String) async -> String? {
+        guard let engine else { return nil }
+        return await withCheckedContinuation { continuation in
+            engine.getProperty(name) { continuation.resume(returning: $0) }
+        }
+    }
+
+    func _observe(_ name: String, _ handler: @escaping @MainActor (String?) -> Void) -> UUID {
+        let uuid = UUID()
+        session.nextObserveId += 1
+        let observation = PropertyObservation(id: session.nextObserveId, name: name, handler: handler)
+        propertyObservers[uuid] = observation
+        engine?.observe(id: observation.id, name: name)
+        return uuid
+    }
+
+    func _unobserve(_ id: UUID) {
+        guard let observation = propertyObservers.removeValue(forKey: id) else { return }
+        engine?.unobserve(id: observation.id)
+    }
+
+    func _screenshot(includeSubtitles: Bool) async -> URL? {
+        guard let engine, request != nil else { return nil }
+        let file = Self.screenshotFolder.appendingPathComponent(screenshotName())
+        let ok = await withCheckedContinuation { continuation in
+            engine.screenshot(to: file, includeSubtitles: includeSubtitles) { continuation.resume(returning: $0) }
+        }
+        osdMessage = ok ? "已截图" : "截图失败"
+        if ok { Log.info("player", "screenshot \(file.lastPathComponent)") }
+        return ok ? file : nil
+    }
+
+    /// v1's naming: "<title> <S2E10>_<yyyy-MM-dd_HH-mm-ss>.png".
+    private func screenshotName() -> String {
+        var name = request?.title ?? "Aroha"
+        if let label = request?.item?.episodeLabel { name += " " + label.replacingOccurrences(of: ":", with: "") }
+        name = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+        return "\(name)_\(formatter.string(from: Date())).png"
+    }
+
+    // MARK: Parsing
+
+    static let trackKinds: [String: Track.Kind] = ["video": .video, "audio": .audio, "sub": .subtitle]
+
+    static func parseTracks(_ json: String?) -> [Track] {
+        guard let json, let data = json.data(using: .utf8),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        return list.compactMap { t in
+            guard let id = (t["id"] as? NSNumber)?.intValue, let type = t["type"] as? String,
+                  let kind = Self.trackKinds[type] else { return nil }
+            if kind == .video, (t["albumart"] as? Bool) == true { return nil }
+            return Track(id: id, kind: kind, title: t["title"] as? String, language: t["lang"] as? String,
+                         codec: t["codec"] as? String, isExternal: (t["external"] as? Bool) ?? false,
+                         isSelected: (t["selected"] as? Bool) ?? false, isDefault: (t["default"] as? Bool) ?? false)
+        }
+    }
+
+    static func parseChapters(_ json: String?) -> [Chapter] {
+        guard let json, let data = json.data(using: .utf8),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        return list.compactMap { c in
+            guard let time = (c["time"] as? NSNumber)?.doubleValue else { return nil }
+            return Chapter(start: time, title: c["title"] as? String)
+        }
+    }
+
+    /// Intro / credits from chapters named like "Opening" / "OP" / "片头" and "Ending" / "ED" / "片尾".
+    static func markers(fromChapters chapters: [Chapter], duration: Double) -> [Marker] {
+        var result: [Marker] = []
+        for (index, chapter) in chapters.enumerated() {
+            guard let title = chapter.title?.lowercased() else { continue }
+            let end = index + 1 < chapters.count ? chapters[index + 1].start : duration
+            guard end > chapter.start else { continue }
+            let words = title.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+            if title.contains("opening") || words.contains("op") || title.contains("片头") || title.contains("intro") {
+                result.append(Marker(kind: .intro, start: chapter.start, end: end))
+            } else if title.contains("ending") || words.contains("ed") || title.contains("片尾") || title.contains("credits") {
+                result.append(Marker(kind: .credits, start: chapter.start, end: end))
+            }
+        }
+        return result
+    }
+}
+
+/// The user's mpv.conf text: `name=value` lines (a leading `--` allowed), `#` comments, `name` alone = `yes`.
+enum MpvUserConfig {
+    static func parse(_ text: String) -> [(String, String)] {
+        text.split(whereSeparator: \.isNewline).compactMap { raw in
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            if let hash = line.firstIndex(of: "#") { line = String(line[..<hash]).trimmingCharacters(in: .whitespaces) }
+            if line.hasPrefix("--") { line.removeFirst(2) }
+            guard !line.isEmpty, !line.hasPrefix("[") else { return nil }
+            guard let eq = line.firstIndex(of: "=") else { return (line, "yes") }
+            let name = line[..<eq].trimmingCharacters(in: .whitespaces)
+            var value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+            if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") { value = String(value.dropFirst().dropLast()) }
+            return name.isEmpty ? nil : (name, value)
+        }
+    }
+}
+
+/// The bundled subtitle fonts (`Resources/subtitle-fonts`, copied into the app bundle).
+enum SubtitleFonts {
+    static let bundledFamily = "Go Noto Current-Regular"
+    static let directory: String? = {
+        if let url = Bundle.main.url(forResource: "subtitle-fonts", withExtension: nil) { return url.path }
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("subtitle-fonts"),
+           FileManager.default.fileExists(atPath: url.path) { return url.path }
+        Log.warn("player", "no subtitle-fonts in the app bundle; libass falls back to CoreText")
+        return nil
+    }()
+}

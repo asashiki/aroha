@@ -24,7 +24,8 @@ public enum Credentials {
     }
 
     private static func url(_ ref: String) -> URL {
-        let safe = ref.replacingOccurrences(of: "/", with: "_")
+        // v1 wrote refs like "<serverId>#<suffix>" to files named "<serverId>_<suffix>".
+        let safe = ref.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "#", with: "_")
         return ArohaPaths.credentials.appendingPathComponent(safe)
     }
 }
