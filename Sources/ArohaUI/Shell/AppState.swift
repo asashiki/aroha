@@ -1,0 +1,86 @@
+import SwiftUI
+import Observation
+import ArohaCore
+import ArohaPlayer
+import ArohaPluginSDK
+
+/// What the sidebar picks.
+enum SidebarItem: Hashable {
+    case home
+    case search
+    case library(Library)
+    case liveTV(serverId: String)
+    case plugin(String)
+    case modules
+}
+
+/// Pages pushed on the detail column's stack.
+enum Route: Hashable {
+    case item(MediaItem)
+    /// An item opened by id (plugins' `aroha.openItem`), optionally on one season.
+    case itemInSeason(MediaItem, seasonId: String?)
+    case library(Library)
+    case person(serverId: String, person: Person)
+    case album(MediaItem)
+    case artist(MediaItem)
+    /// "查看全部" of a home shelf without a library (all of the section's items).
+    case section(HomeSection)
+}
+
+/// Window-wide UI state: selection, navigation stack, refresh / focus requests from menu commands.
+@MainActor @Observable
+final class AppState {
+    static let shared = AppState()
+
+    var selection: SidebarItem = .home {
+        didSet { if oldValue != selection { path = [] } }
+    }
+    var path: [Route] = []
+    /// Bumped by ⌘R; pages reload (bypassing the cache's instant value only for the refetch).
+    var refreshTick = 0
+    /// Bumped by ⌘F; the sidebar search field takes focus.
+    var searchFocusTick = 0
+    var searchText = ""
+    /// Sheet: add a server.
+    var addingServer = false
+
+    private init() {
+        let start = Settings.string(.startPage, default: "home")
+        if start.hasPrefix("library:") {
+            pendingStartLibrary = String(start.dropFirst("library:".count))
+        }
+    }
+
+    /// Library id from the start-page setting, applied once libraries are known.
+    @ObservationIgnored var pendingStartLibrary: String?
+
+    func push(_ route: Route) { path.append(route) }
+
+    func back() {
+        if !path.isEmpty { path.removeLast() }
+    }
+
+    func refresh() { refreshTick &+= 1 }
+
+    func focusSearch() {
+        selection = .search
+        searchFocusTick &+= 1
+    }
+
+    func open(_ item: MediaItem) {
+        switch item.kind {
+        case .musicAlbum: push(.album(item))
+        case .musicArtist: push(.artist(item))
+        case .track:
+            Task { await Actions.play(item) }
+        case .liveChannel:
+            Task { await Actions.play(item) }
+        case .person:
+            push(.person(serverId: item.ref.serverId, person: Person(id: item.ref.itemId, name: item.title, role: nil, type: nil, imageTag: item.images[.primary])))
+        default:
+            push(.item(item))
+        }
+    }
+
+    func toast(_ message: String) { PluginHost.shared.toast = message }
+}

@@ -1,0 +1,87 @@
+import SwiftUI
+import ArohaCore
+
+/// Corner radii (v1's `Radius`).
+public enum Radius {
+    public static let extraSmall: CGFloat = 6
+    public static let small: CGFloat = 10
+    public static let medium: CGFloat = 14
+    public static let large: CGFloat = 20
+}
+
+/// Artwork shapes of cards.
+public enum CardShape: Sendable, Hashable {
+    case poster, square, wide
+    /// width / height
+    public var aspect: CGFloat {
+        switch self {
+        case .poster: 2.0 / 3.0
+        case .square: 1
+        case .wide: 16.0 / 9.0
+        }
+    }
+}
+
+/// Layout metrics of the Mac window (v1 `Dimens.of(.regular)` on macOS).
+public struct Dimens: Sendable, Equatable {
+    public var screenPadding: CGFloat = 24
+    public var gutter: CGFloat = 16
+    public var sectionSpacing: CGFloat = 22
+    public var headingGap: CGFloat = 10
+    public var focusRoom: CGFloat = 6
+    public var posterWidth: CGFloat = 132
+
+    public init(density: PosterDensity = .current) {
+        switch density {
+        case .compact: posterWidth = 112; gutter = 14
+        case .regular: posterWidth = 132
+        case .large: posterWidth = 164; gutter = 18
+        }
+    }
+
+    public func cardWidth(_ shape: CardShape) -> CGFloat {
+        switch shape {
+        case .poster: posterWidth
+        case .square: posterWidth * 1.2
+        case .wide: posterWidth * 1.9
+        }
+    }
+
+    /// Columns of a grid `width` wide: as many cards of at least ~posterWidth as fit.
+    public func gridColumns(width: CGFloat, shape: CardShape) -> (count: Int, cell: CGFloat) {
+        let minimum = cardWidth(shape)
+        let count = max(Int((width + gutter) / (minimum + gutter)), 1)
+        let cell = max((width - CGFloat(count - 1) * gutter) / CGFloat(count), 0)
+        return (count, floor(cell))
+    }
+}
+
+public enum PosterDensity: String, CaseIterable, Sendable {
+    case compact, regular, large
+    public var label: String {
+        switch self {
+        case .compact: "紧凑"
+        case .regular: "标准"
+        case .large: "大"
+        }
+    }
+    public static var current: PosterDensity {
+        PosterDensity(rawValue: Settings.string(.posterDensity, default: "regular")) ?? .regular
+    }
+}
+
+public extension EnvironmentValues {
+    @Entry var dimens: Dimens = Dimens(density: .regular)
+}
+
+public extension Theme {
+    /// v1 secondary roles under their v1 names.
+    static var onSurfaceVariant: Color { tertiaryText }
+    static var scrim: Color { .black }
+    static let live = Color(rgb: 0xE5251B)
+}
+
+public extension EnvironmentValues {
+    /// Settings → 外观 → 显示已看标记.
+    @Entry var showsWatchedBadges: Bool = true
+}

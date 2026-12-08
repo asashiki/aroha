@@ -1,0 +1,129 @@
+import Foundation
+import SwiftUI
+import Nuke
+import NukeUI
+import ArohaCore
+
+/// Nuke pipeline for server artwork: disk cache of the original bytes (keyed by URL), decompression off the main
+/// thread, downsampled decoding to the size a card draws at, a bounded memory cache. Call `setUp()` once at launch
+/// (RootView does it); images requested before fall back to Nuke's shared default.
+@MainActor
+public enum ArtworkPipeline {
+    private static var done = false
+
+    public static func setUp() {
+        guard !done else { return }
+        done = true
+        let session = URLSessionConfiguration.default
+        session.urlCache = nil
+        session.timeoutIntervalForRequest = 20
+        session.httpMaximumConnectionsPerHost = 6
+        var config = ImagePipeline.Configuration(dataLoader: DataLoader(configuration: session))
+        config.isDecompressionEnabled = true
+        config.dataCachePolicy = .storeOriginalData
+        config.isProgressiveDecodingEnabled = false
+        config.dataLoadingQueue = TaskQueue(maxConcurrentOperationCount: 6)
+        config.imageProcessingQueue = TaskQueue(maxConcurrentOperationCount: 3)
+        config.imageDecompressingQueue = TaskQueue(maxConcurrentOperationCount: 3)
+        let memory = ImageCache(costLimit: 384 * 1024 * 1024, countLimit: 1500)
+        config.imageCache = memory
+        if let cache = try? DataCache(path: cacheFolder) {
+            cache.sizeLimit = 1024 * 1024 * 1024
+            config.dataCache = cache
+        }
+        ImagePipeline.shared = ImagePipeline(configuration: config)
+    }
+
+    nonisolated public static var cacheFolder: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Aroha/artwork", isDirectory: true)
+    }
+
+    /// Bytes of artwork on disk.
+    nonisolated public static func diskSize() -> Int64 {
+        let fm = FileManager.default
+        guard let e = fm.enumerator(at: cacheFolder, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let url as URL in e {
+            total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return total
+    }
+
+    public static func clear() {
+        ImagePipeline.shared.cache.removeAll()
+    }
+
+    /// Pixel width to ask the server for when drawing `points` wide (retina, rounded up to a step so URLs repeat).
+    public static func pixels(_ points: CGFloat) -> Int {
+        let px = Int(points * 2)
+        let steps = [160, 240, 320, 400, 480, 640, 800, 1000, 1280, 1600, 1920, 2560]
+        return steps.first { $0 >= px } ?? px
+    }
+}
+
+/// Server artwork, downsampled to `size`, with a grey placeholder while it loads and a symbol when it fails.
+public struct ArtworkImage: View {
+    let url: URL?
+    let size: CGSize?
+    var symbol: String
+    var contentMode: ContentMode
+    var fadeIn: Bool
+
+    public init(_ url: URL?, size: CGSize?, symbol: String = "tv", contentMode: ContentMode = .fill, fadeIn: Bool = true) {
+        self.url = url; self.size = size; self.symbol = symbol; self.contentMode = contentMode; self.fadeIn = fadeIn
+    }
+
+    public var body: some View {
+        if let url {
+            LazyImage(request: request(url), transaction: Transaction(animation: fadeIn ? .easeOut(duration: 0.18) : nil)) { state in
+                if let image = state.image {
+                    image.resizable().aspectRatio(contentMode: contentMode)
+                } else if state.error != nil {
+                    placeholder(showSymbol: true)
+                } else {
+                    placeholder(showSymbol: false)
+                }
+            }
+            .priority(.normal)
+            .onDisappear(.lowerPriority)
+        } else {
+            placeholder(showSymbol: true)
+        }
+    }
+
+    private func request(_ url: URL) -> ImageRequest {
+        guard let size, size.width > 0, size.height > 0 else { return ImageRequest(url: url) }
+        return ImageRequest(url: url, processors: [.resize(size: size, unit: .points, contentMode: .aspectFill, crop: false, upscale: false)])
+    }
+
+    private func placeholder(showSymbol: Bool) -> some View {
+        ZStack {
+            Theme.surfaceHighest.opacity(0.55)
+            if showSymbol {
+                Image(systemName: symbol)
+                    .font(.system(size: min(36, max(14, (size?.width ?? 80) * 0.22)), weight: .regular))
+                    .foregroundStyle(Theme.tertiaryText)
+            }
+        }
+    }
+}
+
+/// A transparent clear-logo, fitted and leading-aligned; flips `failed` when it can't load (callers show the title).
+public struct ArtworkLogo: View {
+    let url: URL
+    @Binding var failed: Bool
+    public init(url: URL, failed: Binding<Bool>) { self.url = url; self._failed = failed }
+    public var body: some View {
+        LazyImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.18))) { state in
+            if let image = state.image {
+                image.resizable().aspectRatio(contentMode: .fit)
+            } else {
+                Color.clear.frame(height: 90)
+            }
+        }
+        .onCompletion { result in
+            if case .failure = result { failed = true }
+        }
+    }
+}

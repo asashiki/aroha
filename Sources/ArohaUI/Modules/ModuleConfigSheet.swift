@@ -1,0 +1,175 @@
+import SwiftUI
+import ArohaCore
+import ArohaDesign
+import ArohaPluginSDK
+
+/// A module's sheet: enable switch, then its own config view or a form built from `manifest.config`.
+struct ModuleConfigSheet: View {
+    let pluginId: String
+    let close: () -> Void
+    @State private var confirmUninstall = false
+
+    var body: some View {
+        let host = PluginHost.shared
+        if let m = host.manifest(pluginId) {
+            let isOn = host.isEnabled(pluginId)
+            VStack(spacing: 0) {
+                SheetHeader(symbol: m.symbol, tint: Color(hex: m.tint), title: m.name,
+                            subtitle: "\(m.kind == .builtin ? "内置" : "脚本插件") · v\(m.version)\(m.author.map { " · \($0)" } ?? "")",
+                            close: close)
+                    .padding(20)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("启用\(m.name)").font(.system(size: 13.5, weight: .semibold))
+                                Text(m.summary).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Toggle("", isOn: Binding(get: { isOn }, set: { host.setEnabled(pluginId, $0) }))
+                                .toggleStyle(.switch).labelsHidden()
+                        }
+                        .padding(14)
+                        .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.outline))
+
+                        if let custom = host.configView(pluginId) {
+                            custom.content()
+                        } else if !m.config.isEmpty {
+                            ConfigForm(pluginId: pluginId, fields: m.config)
+                        } else {
+                            Text("此模块没有可配置的选项。")
+                                .font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        if m.kind == .script {
+                            HStack {
+                                Spacer()
+                                Button(role: .destructive) { confirmUninstall = true } label: { Label("卸载此插件", systemImage: "trash") }
+                            }
+                        }
+                    }
+                    .padding(20)
+                }
+            }
+            .frame(width: 520, height: 520)
+            .background(Theme.background)
+            .confirmationDialog("卸载「\(m.name)」？", isPresented: $confirmUninstall) {
+                Button("卸载", role: .destructive) {
+                    host.uninstall(pluginId)
+                    host.toast = "已卸载「\(m.name)」"
+                    close()
+                }
+            } message: { Text("插件文件会从磁盘删除。") }
+        } else {
+            VStack { Text("模块不存在"); Button("关闭", action: close) }.frame(width: 300, height: 160)
+        }
+    }
+}
+
+/// Auto-form from `ConfigField`s, backed by `PluginSettings`.
+struct ConfigForm: View {
+    let pluginId: String
+    let fields: [ConfigField]
+
+    var body: some View {
+        let _ = PluginHost.shared.settingsVersion
+        let s = PluginSettings(pluginId: pluginId)
+        ArohaListBox {
+            ForEach(Array(fields.enumerated()), id: \.element.id) { i, f in
+                if i > 0 { ArohaHairline() }
+                row(f, s)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ f: ConfigField, _ s: PluginSettings) -> some View {
+        switch f.type {
+        case .toggle:
+            HStack(alignment: .top) {
+                label(f)
+                Spacer()
+                Toggle("", isOn: Binding(get: { s.bool(f.key) }, set: { s.set(f.key, $0) })).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+        case .text:
+            VStack(alignment: .leading, spacing: 6) {
+                label(f)
+                TextField(f.defaultValue ?? "", text: Binding(get: { s.string(f.key) ?? "" }, set: { s.set(f.key, $0) }))
+                    .textFieldStyle(.roundedBorder)
+            }
+        case .secret:
+            VStack(alignment: .leading, spacing: 6) {
+                label(f)
+                SecretField(placeholder: s.secret(f.key) == nil ? "未设置" : "已保存（输入以替换）") { value in
+                    s.setSecret(f.key, value.isEmpty ? nil : value)
+                    PluginHost.shared.toast = value.isEmpty ? "已清除" : "已保存"
+                }
+            }
+        case .number:
+            let step = f.step ?? 1
+            let v = s.double(f.key)
+            HStack {
+                label(f)
+                Spacer()
+                Text(formatted(v, step: step)).font(.callout.monospacedDigit())
+                Stepper("", value: Binding(get: { v }, set: { s.set(f.key, clamp($0, f)) }), step: step).labelsHidden()
+            }
+        case .choice:
+            HStack {
+                label(f)
+                Spacer()
+                Picker("", selection: Binding(get: { s.string(f.key) ?? f.options?.first?.value ?? "" }, set: { s.set(f.key, $0) })) {
+                    ForEach(f.options ?? [], id: \.value) { Text($0.label).tag($0.value) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        case .slider:
+            let step = f.step ?? 0.1
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    label(f)
+                    Spacer()
+                    Text(formatted(s.double(f.key), step: step)).font(.callout.monospacedDigit()).foregroundStyle(Theme.secondaryText)
+                }
+                Slider(value: Binding(get: { s.double(f.key) }, set: { s.set(f.key, $0) }),
+                       in: (f.min ?? 0)...(f.max ?? 1), step: step)
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    private func label(_ f: ConfigField) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(f.title).font(.system(size: 13, weight: .medium))
+            if let h = f.help { Text(h).font(.system(size: 11.5)).foregroundStyle(Theme.tertiaryText).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+
+    private func clamp(_ v: Double, _ f: ConfigField) -> Double {
+        min(max(v, f.min ?? -.greatestFiniteMagnitude), f.max ?? .greatestFiniteMagnitude)
+    }
+
+    private func formatted(_ v: Double, step: Double) -> String {
+        step >= 1 ? String(Int(v.rounded())) : String(format: "%.2f", v)
+    }
+}
+
+/// Secret input that never shows the stored value; saves on Return / 保存.
+private struct SecretField: View {
+    let placeholder: String
+    let save: (String) -> Void
+    @State private var text = ""
+    var body: some View {
+        HStack {
+            SecureField(placeholder, text: $text).textFieldStyle(.roundedBorder).onSubmit { save(text); text = "" }
+            Button("保存") { save(text); text = "" }.disabled(text.isEmpty)
+            Button("清除") { save("") }
+        }
+    }
+}
