@@ -20,7 +20,10 @@ final class WatchTogetherPlugin: BuiltinPlugin {
         context.add(PlayerMenuEntry(id: "aroha.watch.menu", placement: .moreMenu, order: 30) { _ in Self.menu() })
     }
 
-    func deactivate() { WatchTogetherRoom.shared.detach() }
+    func deactivate() {
+        WatchTogetherRoom.shared.detach()
+        PlayerModel.shared.holdControls("aroha.watch.panel", false)
+    }
 
     static func menu() -> PluginMenuItem {
         let room = WatchTogetherRoom.shared

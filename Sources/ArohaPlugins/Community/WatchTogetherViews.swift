@@ -22,6 +22,8 @@ struct WatchTogetherButton: View {
         .popover(isPresented: $room.panelOpen, arrowEdge: .top) {
             WatchTogetherPanel().environment(\.colorScheme, .dark)
         }
+        .onChange(of: room.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.watch.panel", open) }
+        .onDisappear { PlayerModel.shared.holdControls("aroha.watch.panel", false) }
     }
 }
 

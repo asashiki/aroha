@@ -45,6 +45,8 @@ final class DanmakuPlugin: BuiltinPlugin {
 
     func deactivate() {
         DanmakuStore.shared.stop()
+        PlayerModel.shared.holdControls("aroha.danmaku.panel", false)
+        PlayerModel.shared.holdControls("aroha.danmaku.inline", false)
     }
 
     static func menu() -> PluginMenuItem {

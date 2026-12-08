@@ -29,6 +29,9 @@ struct DanmakuButton: View {
             DanmakuPanel()
                 .environment(\.colorScheme, .dark)
         }
+        // The popover hangs from the control bar: keep the bar while it is open.
+        .onChange(of: dm.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.danmaku.panel", open) }
+        .onDisappear { PlayerModel.shared.holdControls("aroha.danmaku.panel", false) }
     }
 }
 
@@ -209,6 +212,8 @@ struct DanmakuHUD: View {
                     .shadow(radius: 20)
             }
         }
+        .onChange(of: dm.inlinePanel) { _, open in PlayerModel.shared.holdControls("aroha.danmaku.inline", open) }
+        .onDisappear { PlayerModel.shared.holdControls("aroha.danmaku.inline", false) }
     }
 
     private var banner: some View {
