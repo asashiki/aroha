@@ -14,6 +14,16 @@ import ArohaPluginSDK
 public struct PlayerScreen: View {
     public init() {}
 
+    /// Show the full-window player: something plays and it isn't audio-only (music gets `MiniPlayerBar`).
+    @MainActor public static var shouldPresentFullScreen: Bool {
+        PlayerModel.shared.isActive && !PlayerModel.shared.isAudioOnly
+    }
+
+    /// Show `MiniPlayerBar`: audio plays.
+    @MainActor public static var shouldPresentMiniPlayer: Bool {
+        PlayerModel.shared.isActive && PlayerModel.shared.isAudioOnly
+    }
+
     @State private var chrome = PlayerChrome()
 
     public var body: some View {

@@ -56,6 +56,23 @@ public extension PlayerModel {
     var seekShortSeconds: Double { Settings.double(.seekShort, default: 10) }
     var seekLongSeconds: Double { Settings.double(.seekLong, default: 60) }
 
+    /// The current item is audio (a music track, an audio file, or a file whose only picture is cover art): the app
+    /// shows the mini player instead of the full-window `PlayerScreen`.
+    var isAudioOnly: Bool {
+        guard let request else { return false }
+        if let kind = request.item?.kind { if kind == .track { return true }; if kind != .unknown { return hasNoVideoYet } }
+        if Self.audioExtensions.contains(request.url.pathExtension.lowercased()) { return true }
+        return hasNoVideoYet
+    }
+
+    /// Tracks are known and none is video (cover art isn't listed as video).
+    private var hasNoVideoYet: Bool {
+        !tracks.isEmpty && !tracks.contains { $0.kind == .video }
+    }
+
+    static let audioExtensions: Set<String> = ["mp3", "flac", "m4a", "aac", "wav", "aiff", "aif", "ogg", "oga", "opus",
+                                                "ape", "alac", "wv", "dsf", "dff", "wma", "mka", "tta"]
+
     /// Retry the current request after an error.
     func retry() { if let request { _load(request) } }
 
@@ -277,6 +294,8 @@ extension PlayerModel {
             ("cache-pause-wait", "1"),
             ("screenshot-directory", PlayerModel.screenshotFolder.path),
             ("screenshot-format", "png"),
+            // Music: cover art isn't shown as video (no video output opens for an audio file).
+            ("audio-display", "no"),
         ]
         if let fonts = SubtitleFonts.directory {
             options += [("sub-fonts-dir", fonts), ("sub-fallback-font", SubtitleFonts.bundledFamily)]

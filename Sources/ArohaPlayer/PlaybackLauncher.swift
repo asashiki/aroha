@@ -60,6 +60,13 @@ public final class PlaybackLauncher {
         try await start(items[index], resume: items.count > 1 ? false : nil)
     }
 
+    /// Jump to `index` of the current queue (queue lists, Now Playing).
+    public func jump(to index: Int) async throws {
+        guard queue.indices.contains(index) else { return }
+        queueIndex = index
+        try await start(queue[index], resume: false)
+    }
+
     public func next() async throws {
         guard let i = queueIndex, i + 1 < queue.count else { return }
         queueIndex = i + 1
