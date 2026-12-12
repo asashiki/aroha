@@ -102,6 +102,7 @@ public enum Credentials {
 
     static func safeFileName(_ ref: String) -> String {
         // v1 wrote refs like "<serverId>#<suffix>" to files named "<serverId>_<suffix>".
+        if ref.trimmingCharacters(in: CharacterSet(charactersIn: ".")).isEmpty { return "_empty" }
         var safe = ref
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "\\", with: "_")

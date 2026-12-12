@@ -176,6 +176,7 @@ private struct SettingsRow<Trailing: View>: View {
     }
 }
 
+@MainActor
 private func applyAppAppearance(_ mode: String) {
     switch mode {
     case "light": NSApp?.appearance = NSAppearance(named: .aqua)
