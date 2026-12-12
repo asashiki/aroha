@@ -6,6 +6,7 @@ import ArohaPlayer
 /// (the seek is sent on release; the knob follows the drag meanwhile).
 struct PlayerScrubber: View {
     let model: PlayerModel
+    let chrome: PlayerChrome
     @State private var hoverX: CGFloat?
     @State private var dragFraction: Double?
 
@@ -50,18 +51,23 @@ struct PlayerScrubber: View {
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let p): hoverX = min(max(p.x, 0), width)
-                case .ended: hoverX = nil
+                case .active(let p):
+                    hoverX = min(max(p.x, 0), width)
+                    chrome.activity()
+                case .ended:
+                    hoverX = nil
                 }
             }
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { value in
                     dragFraction = Double(min(max(value.location.x / width, 0), 1))
+                    chrome.activity()
                 }
                 .onEnded { value in
                     let fraction = Double(min(max(value.location.x / width, 0), 1))
                     if duration > 0 { model.seek(to: fraction * duration) }
                     dragFraction = nil
+                    chrome.activity()
                 })
             .animation(.easeOut(duration: 0.12), value: active)
         }

@@ -20,22 +20,30 @@ public struct ServerAccount: Codable, Sendable, Hashable, Identifiable {
     public var id: String
     public var kind: ServerKind
     public var name: String
+    /// Optional user-defined alias; falls back to `name` via `effectiveName`.
+    public var displayName: String?
     public var url: String
     public var userId: String
     public var userName: String?
     public var tokenRef: String?
 
-    public init(id: String, kind: ServerKind, name: String, url: String, userId: String, userName: String?, tokenRef: String?) {
-        self.id = id; self.kind = kind; self.name = name; self.url = url
+    public var effectiveName: String {
+        let t = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return t.isEmpty ? name : t
+    }
+
+    public init(id: String, kind: ServerKind, name: String, url: String, userId: String, userName: String?, tokenRef: String?, displayName: String? = nil) {
+        self.id = id; self.kind = kind; self.name = name; self.displayName = displayName; self.url = url
         self.userId = userId; self.userName = userName; self.tokenRef = tokenRef
     }
 
-    // v1's servers.json has no `kind` (Emby only).
+    // v1's servers.json has no `kind` (Emby only) and no `displayName`.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         kind = try c.decodeIfPresent(ServerKind.self, forKey: .kind) ?? .emby
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
         url = try c.decode(String.self, forKey: .url)
         userId = try c.decode(String.self, forKey: .userId)
         userName = try c.decodeIfPresent(String.self, forKey: .userName)

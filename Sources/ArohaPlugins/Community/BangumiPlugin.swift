@@ -34,13 +34,6 @@ final class BangumiPlugin: BuiltinPlugin {
             default: nil
             }
         })
-        context.add(DetailSection(id: "aroha.bangumi.section", order: 20) { item in
-            guard bgm.token != nil else { return nil }
-            switch item.kind {
-            case .series, .season, .episode: return AnyView(BangumiDetailSection(item: item))
-            default: return nil
-            }
-        })
 
         context.onPlayback { [weak self] event in
             switch event {

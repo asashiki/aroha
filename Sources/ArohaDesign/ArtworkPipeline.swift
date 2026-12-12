@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import SwiftUI
 import Nuke
 import NukeUI
@@ -27,11 +28,19 @@ public enum ArtworkPipeline {
         config.imageDecompressingQueue = TaskQueue(maxConcurrentOperationCount: 3)
         let memory = ImageCache(costLimit: 384 * 1024 * 1024, countLimit: 1500)
         config.imageCache = memory
+        let cacheMB = max(128, Settings.int(.artworkCacheMB, default: 1024))
         if let cache = try? DataCache(path: cacheFolder) {
-            cache.sizeLimit = 1024 * 1024 * 1024
+            cache.sizeLimit = cacheMB * 1024 * 1024
             config.dataCache = cache
         }
         ImagePipeline.shared = ImagePipeline(configuration: config)
+    }
+
+    public static func updateCacheLimit(megabytes: Int) {
+        let clamped = max(128, megabytes)
+        if let cache = ImagePipeline.shared.configuration.dataCache as? DataCache {
+            cache.sizeLimit = clamped * 1024 * 1024
+        }
     }
 
     nonisolated public static var cacheFolder: URL {
@@ -54,11 +63,21 @@ public enum ArtworkPipeline {
         ImagePipeline.shared.cache.removeAll()
     }
 
-    /// Pixel width to ask the server for when drawing `points` wide (retina, rounded up to a step so URLs repeat).
+    /// Pixel width to ask the server for when drawing `points` wide (respects `ArtworkQuality.current`).
     public static func pixels(_ points: CGFloat) -> Int {
-        let px = Int(points * 2)
-        let steps = [160, 240, 320, 400, 480, 640, 800, 1000, 1280, 1600, 1920, 2560]
-        return steps.first { $0 >= px } ?? px
+        switch ArtworkQuality.current {
+        case .original:
+            return 2560
+        case .high:
+            let px = Int((points * 2.5).rounded(.up))
+            let steps = [320, 480, 640, 960, 1280, 1600, 1920, 2560]
+            return steps.first { $0 >= px } ?? px
+        case .standard:
+            let raw = Int((points * 2.0).rounded(.up))
+            let px = points >= 200 ? max(raw, 640) : raw
+            let steps = [240, 320, 480, 640, 800, 1000, 1280, 1600, 1920, 2560]
+            return steps.first { $0 >= px } ?? px
+        }
     }
 }
 
@@ -92,9 +111,13 @@ public struct ArtworkImage: View {
         }
     }
 
-    private func request(_ url: URL) -> ImageRequest {
-        guard let size, size.width > 0, size.height > 0 else { return ImageRequest(url: url) }
-        return ImageRequest(url: url, processors: [.resize(size: size, unit: .points, contentMode: .aspectFill, crop: false, upscale: false)])
+    @MainActor private func request(_ url: URL) -> ImageRequest {
+        guard ArtworkQuality.current != .original, let size, size.width > 0, size.height > 0 else {
+            return ImageRequest(url: url)
+        }
+        let scale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        let pixelSize = CGSize(width: ceil(size.width * scale), height: ceil(size.height * scale))
+        return ImageRequest(url: url, processors: [.resize(size: pixelSize, unit: .pixels, contentMode: .aspectFill, crop: false, upscale: false)])
     }
 
     private func placeholder(showSymbol: Bool) -> some View {

@@ -70,6 +70,24 @@ public enum PosterDensity: String, CaseIterable, Sendable {
     }
 }
 
+public enum ArtworkQuality: String, CaseIterable, Identifiable, Sendable {
+    case standard, high, original
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .standard: "标准"
+        case .high: "高清"
+        case .original: "原图"
+        }
+    }
+
+    public static var current: ArtworkQuality {
+        ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
+    }
+}
+
 public extension EnvironmentValues {
     @Entry var dimens: Dimens = Dimens(density: .regular)
 }

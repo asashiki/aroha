@@ -31,6 +31,11 @@ public final class PlayerModel {
 
     public var selectedAudio: Track? { tracks.first { $0.kind == .audio && $0.isSelected } }
     public var selectedSubtitle: Track? { tracks.first { $0.kind == .subtitle && $0.isSelected } }
+    /// Secondary subtitle track (`secondary-sid`), when dual subtitles are enabled.
+    public var secondarySubtitle: Track? {
+        guard let secondarySubtitleId else { return nil }
+        return tracks.first { $0.kind == .subtitle && $0.id == secondarySubtitleId }
+    }
     public var isActive: Bool { request != nil }
 
     // MARK: Plugin hooks
@@ -50,6 +55,10 @@ public final class PlayerModel {
     public internal(set) var isPictureInPicture: Bool = false
     /// The subtitle look (persisted in `SettingKey.subtitle*`); change it with `setSubtitleStyle`.
     public internal(set) var subtitleStyle: SubtitleStyle = .load()
+    /// Selected secondary subtitle track id (`secondary-sid`), nil when off.
+    public internal(set) var secondarySubtitleId: Int?
+    /// Video aspect / zoom mode (fit, fill, 16:9, 4:3).
+    public internal(set) var videoZoomMode: VideoZoomMode = .fit
     /// The surface the video view shows; nil while idle.
     @ObservationIgnored var surface: VideoSurface?
     /// Internal per-file bookkeeping (not observed).

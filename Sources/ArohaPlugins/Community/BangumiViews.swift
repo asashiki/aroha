@@ -6,18 +6,23 @@ import ArohaPluginSDK
 
 private let bangumiPink = Color(red: 0.94, green: 0.57, blue: 0.6)
 
-/// The "bgm" mark.
+/// Compact "bgm" mark.
 struct BangumiMark: View {
     var body: some View {
-        Text("bgm").font(.caption2.weight(.heavy)).lineLimit(1).fixedSize().padding(.horizontal, 4).padding(.vertical, 1)
-            .background(bangumiPink, in: RoundedRectangle(cornerRadius: 3))
+        Text("bgm")
+            .font(.system(size: 10, weight: .heavy))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1.5)
+            .background(bangumiPink, in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
             .foregroundStyle(.white)
     }
 }
 
 // MARK: Connect sheet
 
-/// Connect (guide + token field) — v1 `ArohaBangumiSheet`.
+/// Connect (guide + token field).
 struct BangumiSheet: View {
     let close: () -> Void
     @State private var bgm = BangumiStore.shared
@@ -34,7 +39,7 @@ struct BangumiSheet: View {
                 Button("完成", action: close).keyboardShortcut(.defaultAction)
             }
             .padding(20)
-            Divider()
+            Rectangle().fill(Theme.divider).frame(height: 1)
             if bgm.connected {
                 Label("已连接", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -44,7 +49,8 @@ struct BangumiSheet: View {
                 guide
             }
         }
-        .frame(width: 600, height: 560)
+        .frame(width: 580, height: 520)
+        .background(Theme.background)
         .onChange(of: bgm.connected) { _, on in if on { close() } }
         .task {
             bgm.loadFromDisk()
@@ -56,14 +62,12 @@ struct BangumiSheet: View {
     private var guide: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("连接后：看完一集（播放到 90%）会自动在 Bangumi 标记「看过」；详情页显示 Bangumi 评分和你的进度；这里能看到你的「在看」列表，点一下直接打开媒体库里的那部剧。")
-                    .foregroundStyle(.secondary)
-                step(1, "打开 Bangumi 的令牌页面并登录", detail: "就是你平时用的 bgm.tv 账号。") {
+                step(1, "打开 Bangumi 令牌页面并登录", detail: "使用你的 bgm.tv 账号。") {
                     Button("打开 next.bgm.tv/demo/access-token") { CommunityNav.openWeb("https://next.bgm.tv/demo/access-token") }
                 }
-                step(2, "点「创建令牌」", detail: "名称随便写，例如 Aroha；有效期选最长（365 天）。") { EmptyView() }
-                step(3, "复制生成的令牌", detail: "一串很长的字母和数字，只显示一次，复制下来。") { EmptyView() }
-                step(4, "粘贴到这里，点「连接」", detail: "令牌只保存在本机（权限 600 的文件），不会上传到别处。") {
+                step(2, "创建令牌", detail: "名称可填 Aroha，有效期建议选 365 天。") { EmptyView() }
+                step(3, "复制生成的令牌", detail: "令牌只显示一次。") { EmptyView() }
+                step(4, "粘贴令牌并连接", detail: "仅保存在本机 0600 权限文件中。") {
                     HStack {
                         SecureField("粘贴令牌", text: $token)
                             .textFieldStyle(.roundedBorder)
@@ -73,6 +77,7 @@ struct BangumiSheet: View {
                             if saving { ProgressView().controlSize(.small) } else { Text("连接") }
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
                         .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty || saving)
                     }
                 }
@@ -89,10 +94,11 @@ struct BangumiSheet: View {
             Text("\(n)")
                 .font(.headline)
                 .frame(width: 26, height: 26)
-                .background(Theme.accent.opacity(0.18), in: Circle())
+                .background(Theme.accent.opacity(0.16), in: Circle())
+                .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.headline)
-                Text(detail).foregroundStyle(.secondary)
+                Text(detail).font(.callout).foregroundStyle(Theme.tertiaryText)
                 extra()
             }
         }
@@ -115,10 +121,10 @@ struct BangumiSheet: View {
 @MainActor
 enum BangumiOpen {
     /// Opens the library series of a subject on its season (asked of the server at most ~4 s).
-    static func open(_ s: BangumiSubject, play: Bool = false) async -> String? {
+    static func open(_ s: BangumiSubject, hit explicitHit: BangumiLibraryIndex.Hit? = nil, play: Bool = false) async -> String? {
         let index = BangumiLibraryIndex.shared
         if index.entries.isEmpty { await index.refresh() }
-        guard let hit = index.match(s) else { return "媒体库里没有「\(s.display)」" }
+        guard let hit = explicitHit ?? index.match(s) else { return "媒体库里没有「\(s.display)」" }
         let seasonId: String? = await withTaskGroup(of: String?.self) { g in
             g.addTask { await index.season(for: hit, subject: s)?.id }
             g.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
@@ -130,11 +136,15 @@ enum BangumiOpen {
         CommunityNav.open(serverId: hit.serverId, itemId: hit.series, seasonId: seasonId)
         return nil
     }
+
+    static func serverName(_ serverId: String) -> String {
+        ServerManager.shared.accounts.first { $0.id == serverId }?.effectiveName ?? serverId
+    }
 }
 
 // MARK: 追番 page
 
-/// 追番: the 在看 list as a page (v1 `ArohaWatchingPage`), a poster grid linking to the library.
+/// 追番: the 在看 list as a page, a poster grid linking to all matching servers.
 struct BangumiWatchingPage: View {
     @State private var bgm = BangumiStore.shared
     @State private var index = BangumiLibraryIndex.shared
@@ -159,6 +169,10 @@ struct BangumiWatchingPage: View {
             async let b: Void = index.refresh()
             _ = await (a, b)
         }
+        .task(id: ServerManager.shared.accounts.map(\.id)) {
+            guard bgm.token != nil else { return }
+            await index.refresh()
+        }
     }
 
     private var connect: some View {
@@ -166,13 +180,14 @@ struct BangumiWatchingPage: View {
             Image(systemName: "star.square.on.square")
                 .font(.system(size: 40, weight: .medium))
                 .foregroundStyle(Theme.tertiaryText)
-            Text("连接 Bangumi，在这里看你的追番")
+            Text("连接 Bangumi")
                 .font(.title2.weight(.semibold))
-            Text("看完一集自动在 Bangumi 标记，点一部番直接打开媒体库里的那部剧。")
+            Text("看完自动同步进度，追番列表直达媒体库。")
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.tertiaryText)
             Button("连接 Bangumi…") { sheet = true }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
                 .controlSize(.large)
         }
         .padding(32)
@@ -221,7 +236,7 @@ struct BangumiWatchingPage: View {
                     Label("媒体库暂时连不上，稍后点刷新再试", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout)
                 }
                 if !bgm.pending.isEmpty {
-                    Label("\(bgm.pending.count) 集的观看记录等待同步到 Bangumi，会自动重试", systemImage: "clock.arrow.circlepath")
+                    Label("\(bgm.pending.count) 集的观看记录等待同步到 Bangumi", systemImage: "clock.arrow.circlepath")
                         .font(.callout).foregroundStyle(Theme.tertiaryText)
                 }
                 if let message {
@@ -236,13 +251,33 @@ struct BangumiWatchingPage: View {
                 } else {
                     LazyVGrid(columns: Self.gridColumns, spacing: 22) {
                         ForEach(bgm.watching) { s in
-                            let missing = !index.entries.isEmpty && index.match(s) == nil
-                            BangumiWatchingCard(subject: s, missing: missing, opening: opening == s.id) { open(s, play: false) }
-                                .contextMenu {
-                                    Button("打开") { open(s, play: false) }.disabled(missing)
-                                    Button("播放下一集") { open(s, play: true) }.disabled(missing)
-                                    Button("在 Bangumi 打开") { CommunityNav.openWeb("https://bgm.tv/subject/\(s.id)") }
+                            let hits = index.matches(s)
+                            let missing = !index.entries.isEmpty && hits.isEmpty
+                            BangumiWatchingCard(
+                                subject: s,
+                                hits: hits,
+                                missing: missing,
+                                opening: opening == s.id,
+                                onOpen: { hit in open(s, hit: hit, play: false) }
+                            )
+                            .contextMenu {
+                                if hits.count > 1 {
+                                    Menu("打开") {
+                                        ForEach(hits, id: \.self) { hit in
+                                            Button(BangumiOpen.serverName(hit.serverId)) { open(s, hit: hit, play: false) }
+                                        }
+                                    }
+                                    Menu("播放下一集") {
+                                        ForEach(hits, id: \.self) { hit in
+                                            Button(BangumiOpen.serverName(hit.serverId)) { open(s, hit: hit, play: true) }
+                                        }
+                                    }
+                                } else {
+                                    Button("打开") { open(s, hit: hits.first, play: false) }.disabled(missing)
+                                    Button("播放下一集") { open(s, hit: hits.first, play: true) }.disabled(missing)
                                 }
+                                Button("在 Bangumi 打开") { CommunityNav.openWeb("https://bgm.tv/subject/\(s.id)") }
+                            }
                         }
                     }
                 }
@@ -253,12 +288,12 @@ struct BangumiWatchingPage: View {
         }
     }
 
-    private func open(_ s: BangumiSubject, play: Bool) {
+    private func open(_ s: BangumiSubject, hit: BangumiLibraryIndex.Hit?, play: Bool) {
         guard opening == nil else { return }
         opening = s.id
         message = nil
         Task {
-            message = await BangumiOpen.open(s, play: play)
+            message = await BangumiOpen.open(s, hit: hit, play: play)
             opening = nil
         }
     }
@@ -266,36 +301,80 @@ struct BangumiWatchingPage: View {
 
 struct BangumiWatchingCard: View {
     let subject: BangumiSubject
+    let hits: [BangumiLibraryIndex.Hit]
     let missing: Bool
     let opening: Bool
     var width: CGFloat? = nil
-    let action: () -> Void
+    let onOpen: (BangumiLibraryIndex.Hit?) -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                AsyncImage(url: subject.image.flatMap(URL.init(string:))) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { Theme.surfaceHigh }
+        let posterSize = width.map { CGSize(width: $0, height: $0 * 1.5) } ?? CGSize(width: 185, height: 278)
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .topTrailing) {
+                Button { onOpen(hits.first) } label: {
+                    ArtworkImage(subject.image.flatMap(URL.init(string:)), size: posterSize, symbol: "star.square.on.square")
+                        .frame(width: width, height: width.map { $0 * 1.5 })
+                        .aspectRatio(2 / 3, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.outline.opacity(0.6), lineWidth: 1))
+                        .overlay {
+                            if opening {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.45))
+                                ProgressView().controlSize(.small).tint(.white)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .frame(width: width, height: width.map { $0 * 1.5 })
-                .aspectRatio(2 / 3, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.outline.opacity(0.6), lineWidth: 1))
-                .overlay {
-                    if opening {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.45))
-                        ProgressView().controlSize(.small).tint(.white)
+                .buttonStyle(.plain)
+                .disabled(missing)
+
+                if hits.count > 1 {
+                    Menu {
+                        ForEach(hits, id: \.self) { hit in
+                            Button {
+                                onOpen(hit)
+                            } label: {
+                                Label(BangumiOpen.serverName(hit.serverId), systemImage: "server.rack")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "server.rack").font(.system(size: 9, weight: .semibold))
+                            Text("\(hits.count)").font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.black.opacity(0.68), in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.75))
                     }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(6)
+                    .help("在多个媒体服务器中找到，点击切换")
                 }
-                Text(subject.display).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Text(secondaryLine).font(.system(size: 11.5)).foregroundStyle(Theme.tertiaryText).lineLimit(1)
             }
-            .frame(width: width, alignment: .leading)
-            .opacity(missing ? 0.45 : 1)
-            .contentShape(Rectangle())
+
+            Button { onOpen(hits.first) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(subject.display)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.onBackground)
+                        .lineLimit(1)
+                    Text(secondaryLine)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(missing)
         }
-        .buttonStyle(.plain)
-        .disabled(missing)
+        .frame(width: width, alignment: .leading)
+        .opacity(missing ? 0.45 : 1)
         .accessibilityIdentifier("bangumi.watching.\(subject.id)")
     }
 
@@ -307,7 +386,7 @@ struct BangumiWatchingCard: View {
 
 // MARK: Home shelf
 
-/// Optional 追番 shelf on Home (v1 `ArohaHomeWatchingShelf`).
+/// Optional 追番 shelf on Home.
 struct BangumiHomeShelf: View {
     @State private var bgm = BangumiStore.shared
     @State private var index = BangumiLibraryIndex.shared
@@ -321,46 +400,70 @@ struct BangumiHomeShelf: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: dimens.gutter) {
                     ForEach(bgm.watching) { s in
-                        let missing = !index.entries.isEmpty && index.match(s) == nil
-                        BangumiWatchingCard(subject: s, missing: missing, opening: opening == s.id, width: dimens.posterWidth) {
+                        let hits = index.matches(s)
+                        let missing = !index.entries.isEmpty && hits.isEmpty
+                        BangumiWatchingCard(subject: s, hits: hits, missing: missing, opening: opening == s.id, width: dimens.posterWidth) { hit in
                             guard opening == nil else { return }
                             opening = s.id
-                            Task { _ = await BangumiOpen.open(s); opening = nil }
+                            Task { _ = await BangumiOpen.open(s, hit: hit); opening = nil }
                         }
                     }
                 }
                 .padding(.horizontal, dimens.screenPadding)
+                .padding(.vertical, 4)
             }
         }
         .accessibilityIdentifier("hub.aroha.watching")
+        .task(id: ServerManager.shared.accounts.map(\.id)) {
+            await index.refresh()
+        }
     }
 }
 
-// MARK: Detail page
+// MARK: Detail page badge + popover
 
-/// Score, rank and progress chip next to the rating line (v1 `ArohaBangumiLine`, compact).
+/// Sleek, restrained score + sync progress pill (`bgm 8.4 · 5/12`) on the Detail Hero.
+/// Clicking opens a popover to inspect sync progress, manually mark episodes, or open Bangumi in browser.
 struct BangumiDetailBadge: View {
     let item: MediaItem
     @State private var state = BangumiDetailState.shared
     @State private var info: BangumiSeriesInfo?
+    @State private var popoverOpen = false
 
     var body: some View {
         ZStack(alignment: .leading) {
             Color.clear.frame(width: 0, height: 0)
             if let info {
                 Button {
-                    CommunityNav.openWeb("https://bgm.tv/subject/\(info.subject)")
+                    popoverOpen.toggle()
                 } label: {
                     HStack(spacing: 6) {
                         BangumiMark()
-                        if let s = info.score, s > 0 { Text(String(format: "%.1f", s)).fontWeight(.semibold) }
-                        if let r = info.rank, r > 0 { Text("#\(r)").foregroundStyle(.secondary) }
+                        if let s = info.score, s > 0 {
+                            Text(String(format: "%.1f", s))
+                                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(Theme.onBackground)
+                        }
+                        if let watched = info.watched {
+                            Text("·")
+                                .foregroundStyle(Theme.tertiaryText)
+                            Text(info.eps > 0 ? "\(watched)/\(info.eps)" : "\(watched)")
+                                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                                .foregroundStyle(Theme.secondaryText)
+                        }
                     }
-                    .font(.subheadline)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Theme.surfaceHigh.opacity(0.85), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("在 Bangumi 打开")
+                .help("查看 Bangumi 评分与追番进度")
                 .accessibilityIdentifier("detail.bangumi")
+                .popover(isPresented: $popoverOpen, arrowEdge: .bottom) {
+                    BangumiDetailPopover(item: item, info: $info)
+                }
             }
         }
         .task(id: "\(item.id)#\(state.season[item.ref.itemId] ?? 0)") {
@@ -372,55 +475,119 @@ struct BangumiDetailBadge: View {
     }
 }
 
-/// Progress line and the episode grid (click an episode to mark / unmark it 看过).
-struct BangumiDetailSection: View {
+/// Clean popover for inspecting Bangumi sync progress and manually marking episodes without cluttering DetailView.
+private struct BangumiDetailPopover: View {
     let item: MediaItem
+    @Binding var info: BangumiSeriesInfo?
     @State private var state = BangumiDetailState.shared
     @State private var bgm = BangumiStore.shared
-    @State private var info: BangumiSeriesInfo?
     @State private var episodes: [BangumiEpisode] = []
     @State private var seasons: [Int] = []
+    @State private var loadingEpisodes = false
     @State private var busy: Int?
 
     private var seasonKey: Int? { state.season[item.ref.itemId] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if let info {
-                HStack(spacing: 8) {
-                    BangumiMark()
-                    Text(info.title).font(.headline).lineLimit(1)
-                    if seasons.count > 1 {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            BangumiMark()
+                            Text(info.title)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Theme.onBackground)
+                                .lineLimit(2)
+                        }
+                        HStack(spacing: 8) {
+                            if let s = info.score, s > 0 {
+                                Text(String(format: "评分 %.1f", s))
+                                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
+                            if let r = info.rank, r > 0 {
+                                Text("排名 #\(r)")
+                                    .font(.system(size: 12).monospacedDigit())
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                            let prog = progressLine(info)
+                            if !prog.isEmpty {
+                                Text(prog)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        CommunityNav.openWeb("https://bgm.tv/subject/\(info.subject)")
+                    } label: {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .help("在 Bangumi 打开")
+                }
+
+                if seasons.count > 1 {
+                    HStack {
+                        Text("季度").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                        Spacer()
                         Picker("", selection: Binding(get: { seasonKey ?? seasons.first ?? 1 }, set: { state.season[item.ref.itemId] = $0 })) {
                             ForEach(seasons, id: \.self) { Text("第 \($0) 季").tag($0) }
                         }
                         .labelsHidden()
                         .fixedSize()
                     }
-                    Spacer()
-                    Text(progressLine(info)).font(.subheadline).foregroundStyle(.secondary)
                 }
-                if !episodes.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 38, maximum: 44), spacing: 6)], alignment: .leading, spacing: 6) {
-                        ForEach(episodes) { e in
-                            Button {
-                                toggle(e, subject: info.subject)
-                            } label: {
-                                Text("\(e.ep)")
-                                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                                    .frame(width: 38, height: 26)
-                                    .background(e.watched ? bangumiPink : Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 5))
-                                    .foregroundStyle(e.watched ? .white : Theme.secondaryText)
-                                    .opacity(busy == e.id ? 0.5 : 1)
-                            }
-                            .buttonStyle(.plain)
-                            .help(e.name.isEmpty ? "第 \(e.ep) 话" : "第 \(e.ep) 话 · \(e.name)")
-                            .disabled(!bgm.connected || busy != nil)
+
+                if item.kind != .movie {
+                    Rectangle().fill(Theme.divider).frame(height: 1)
+                    if loadingEpisodes {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("正在加载剧集进度…").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
                         }
+                        .padding(.vertical, 8)
+                    } else if !episodes.isEmpty {
+                        ScrollView {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 36, maximum: 42), spacing: 6)], alignment: .leading, spacing: 6) {
+                                ForEach(episodes) { e in
+                                    Button {
+                                        toggle(e, subject: info.subject)
+                                    } label: {
+                                        Text("\(e.ep)")
+                                            .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                                            .frame(width: 36, height: 26)
+                                            .background(e.watched ? Theme.accent : Theme.surfaceHigh,
+                                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                            .foregroundStyle(e.watched ? .white : Theme.secondaryText)
+                                            .opacity(busy == e.id ? 0.5 : 1)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(e.name.isEmpty ? "第 \(e.ep) 话" : "第 \(e.ep) 话 · \(e.name)")
+                                    .disabled(!bgm.connected || busy != nil)
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 180)
                     }
+                }
+
+                HStack {
+                    Spacer()
+                    Button("在 Bangumi 打开") {
+                        CommunityNav.openWeb("https://bgm.tv/subject/\(info.subject)")
+                    }
+                    .controlSize(.small)
                 }
             }
         }
+        .padding(16)
+        .frame(width: 336)
+        .background(Theme.surface)
         .task(id: "\(item.id)#\(seasonKey ?? 0)#\(bgm.user ?? "")") { await load() }
     }
 
@@ -439,8 +606,10 @@ struct BangumiDetailSection: View {
         let result = await state.info(ref)
         guard !Task.isCancelled else { return }
         info = result
-        if let sid = result?.subject {
+        if let sid = result?.subject, item.kind != .movie {
+            loadingEpisodes = true
             episodes = await bgm.api.episodes(subject: sid, signedIn: bgm.connected) ?? []
+            loadingEpisodes = false
         } else {
             episodes = []
         }
@@ -460,48 +629,83 @@ struct BangumiDetailSection: View {
 
 // MARK: Config
 
-/// The module's config (v1 Modules page card).
+/// Module config view: clean grouped cards (no nested Form(.grouped)).
 struct BangumiConfigView: View {
     @State private var bgm = BangumiStore.shared
     @State private var sheet = false
     private let settings = PluginSettings(pluginId: BangumiStore.pluginId)
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("在首页显示追番栏", isOn: Binding(get: { settings.bool("showOnHome", default: true) }, set: { settings.set("showOnHome", $0) }))
-                Toggle("看完自动标记「看过」", isOn: Binding(get: { settings.bool("autoMark", default: true) }, set: { settings.set("autoMark", $0) }))
-            } footer: {
-                Text("令牌只保存在本机（0600 权限），播放至 90% 时自动在 Bangumi 标记「看过」。").foregroundStyle(.secondary)
+        let _ = PluginHost.shared.settingsVersion
+        VStack(alignment: .leading, spacing: 14) {
+            ArohaListBox {
+                toggleRow("在首页显示追番栏", isOn: Binding(get: { settings.bool("showOnHome", default: true) }, set: { settings.set("showOnHome", $0) }))
+                ArohaHairline()
+                toggleRow("看完自动标记「看过」", isOn: Binding(get: { settings.bool("autoMark", default: true) }, set: { settings.set("autoMark", $0) }))
             }
-            Section("账号") {
-                HStack {
-                    if bgm.connected {
-                        Text("已连接：\(bgm.nickname ?? bgm.user ?? "")").font(.system(size: 13, weight: .medium))
-                        Spacer()
-                        Button("打开主页") { if let u = bgm.user { CommunityNav.openWeb("https://bgm.tv/user/\(u)") } }
-                        Button("断开", role: .destructive) { bgm.disconnect() }
-                    } else {
-                        Text(bgm.userError ?? "尚未连接 Bangumi 账号").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("连接 Bangumi（查看引导）…") { sheet = true }.buttonStyle(.borderedProminent)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("账号")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.leading, 4)
+                ArohaListBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            if bgm.connected {
+                                Text("已连接：\(bgm.nickname ?? bgm.user ?? "")")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(Theme.onBackground)
+                                Spacer()
+                                Button("打开主页") { if let u = bgm.user { CommunityNav.openWeb("https://bgm.tv/user/\(u)") } }
+                                    .controlSize(.small)
+                                Button("断开", role: .destructive) { bgm.disconnect() }
+                                    .controlSize(.small)
+                            } else {
+                                Text(bgm.userError ?? "尚未连接 Bangumi 账号")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(Theme.tertiaryText)
+                                Spacer()
+                                Button("连接 Bangumi…") { sheet = true }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(Theme.accent)
+                                    .controlSize(.small)
+                            }
+                        }
+                        if let line = bgm.lastSync {
+                            Text(line).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                        }
+                        if !bgm.pending.isEmpty {
+                            ArohaHairline()
+                            HStack {
+                                Text("待同步 \(bgm.pending.count) 集").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                Spacer()
+                                Button("立即重试") { Task { await bgm.flushPending() } }.controlSize(.small)
+                            }
+                        }
                     }
-                }
-                if let line = bgm.lastSync { Text(line).font(.callout).foregroundStyle(.secondary) }
-                if !bgm.pending.isEmpty {
-                    HStack {
-                        Text("待同步 \(bgm.pending.count) 集").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("立即重试") { Task { await bgm.flushPending() } }
-                    }
+                    .padding(14)
                 }
             }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $sheet) { BangumiSheet(close: { sheet = false }) }
         .task {
             bgm.loadFromDisk()
             if bgm.user == nil, bgm.token != nil { await bgm.refreshUser() }
         }
+    }
+
+    private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+            Spacer()
+            Toggle("", isOn: isOn)
+                .toggleStyle(.switch)
+                .tint(Theme.accent)
+                .controlSize(.small)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }

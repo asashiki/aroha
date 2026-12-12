@@ -39,13 +39,13 @@ final class PictureInPicture: NSObject {
     func videoShown(width: Int, height: Int) {
         if width > 0, height > 0 {
             aspectRatio = NSSize(width: width, height: height)
-            controller?.setValue(NSValue(size: aspectRatio), forKey: "aspectRatio")
+            safeSetValue(NSValue(size: aspectRatio), forKey: "aspectRatio", on: controller)
         }
         possible = Self.available && !stopped
     }
 
     func playingChanged() {
-        controller?.setValue(isPlaying(), forKey: "playing")
+        safeSetValue(isPlaying(), forKey: "playing", on: controller)
     }
 
     func toggle() {
@@ -60,9 +60,13 @@ final class PictureInPicture: NSObject {
     func stop() {
         stopped = true
         possible = false
-        guard active else { return }
-        if let content, let controller { controller.dismiss(content) }
+        let currentController = controller
+        safeSetValue(nil, forKey: "delegate", on: currentController)
+        if active, let content, let currentController {
+            currentController.dismiss(content)
+        }
         ended()
+        controller = nil
     }
 
     fileprivate func ended() {
@@ -80,15 +84,16 @@ final class PictureInPicture: NSObject {
         let content = NSViewController()
         content.view = PictureInPictureView(layers: layers, size: surface.bounds.size)
         let controller = controller ?? cls.init()
-        controller.setValue(delegateObject, forKey: "delegate")
-        controller.setValue(NSValue(size: aspectRatio), forKey: "aspectRatio")
-        controller.setValue(isPlaying(), forKey: "playing")
-        controller.setValue(window, forKey: "replacementWindow")
-        controller.setValue(NSValue(rect: surface.frameInWindow), forKey: "replacementRect")
+        safeSetValue(delegateObject, forKey: "delegate", on: controller)
+        safeSetValue(NSValue(size: aspectRatio), forKey: "aspectRatio", on: controller)
+        safeSetValue(isPlaying(), forKey: "playing", on: controller)
+        safeSetValue(window, forKey: "replacementWindow", on: controller)
+        safeSetValue(NSValue(rect: surface.frameInWindow), forKey: "replacementRect", on: controller)
         self.controller = controller
         self.content = content
         let selector = NSSelectorFromString("presentViewControllerAsPictureInPicture:")
         guard controller.responds(to: selector) else {
+            safeSetValue(nil, forKey: "delegate", on: controller)
             surface.takeLayersBack(layers)
             self.content = nil
             return false
@@ -102,10 +107,17 @@ final class PictureInPicture: NSObject {
 
     fileprivate func prepareForClose() {
         guard let surface, let window = surface.window, let controller else { return }
-        controller.setValue(window, forKey: "replacementWindow")
-        controller.setValue(NSValue(rect: surface.frameInWindow), forKey: "replacementRect")
+        safeSetValue(window, forKey: "replacementWindow", on: controller)
+        safeSetValue(NSValue(rect: surface.frameInWindow), forKey: "replacementRect", on: controller)
         NSApp.activate()
         window.deminiaturize(nil)
+    }
+
+    private func safeSetValue(_ value: Any?, forKey key: String, on object: NSObject?) {
+        guard let object, let first = key.first else { return }
+        let setter = "set\(first.uppercased())\(key.dropFirst()):"
+        guard object.responds(to: NSSelectorFromString(setter)) else { return }
+        object.setValue(value, forKey: key)
     }
 }
 
@@ -160,6 +172,11 @@ private final class PictureInPictureView: NSView {
 
     override func layout() {
         super.layout()
+        sizeLayers()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
         sizeLayers()
     }
 

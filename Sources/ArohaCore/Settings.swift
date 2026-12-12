@@ -6,8 +6,15 @@ public enum SettingKey: String, CaseIterable, Sendable {
     case startPage = "general.startPage"               // "home" | "library:<id>"
     case language = "general.language"
     // Appearance
+    case appearanceMode = "appearance.mode"            // "system" | "light" | "dark"
     case posterDensity = "appearance.posterDensity"     // "compact" | "regular" | "large"
+    case artworkQuality = "artwork.quality"             // "standard" | "high" | "original"
+    case artworkCacheMB = "artwork.cacheMB"             // Int MB, default 1024
     case showWatchedBadges = "appearance.watchedBadges"
+    // Libraries & Home
+    case hiddenLibraries = "libraries.hidden"
+    case libraryOrder = "libraries.order"
+    case homeHiddenSections = "home.hiddenSections"
     // Playback
     case hardwareDecoding = "playback.hwdec"           // Bool
     case autoSkipIntro = "playback.autoSkipIntro"       // Bool
@@ -39,8 +46,15 @@ public enum Settings {
     public static func bool(_ key: SettingKey, default value: Bool) -> Bool {
         defaults.object(forKey: key.rawValue) as? Bool ?? value
     }
+    public static func int(_ key: SettingKey, default value: Int) -> Int {
+        if let v = defaults.object(forKey: key.rawValue) as? Int { return v }
+        if let v = defaults.object(forKey: key.rawValue) as? Double { return Int(v) }
+        return value
+    }
     public static func double(_ key: SettingKey, default value: Double) -> Double {
-        defaults.object(forKey: key.rawValue) as? Double ?? value
+        if let v = defaults.object(forKey: key.rawValue) as? Double { return v }
+        if let v = defaults.object(forKey: key.rawValue) as? Int { return Double(v) }
+        return value
     }
     public static func string(_ key: SettingKey, default value: String) -> String {
         defaults.string(forKey: key.rawValue) ?? value

@@ -55,7 +55,7 @@ struct HTTPTransport: Sendable {
                 let (data, resp) = try await session.data(for: request)
                 guard let http = resp as? HTTPURLResponse else { throw MediaServerError.network("无响应") }
                 if retryable, attempt == 1, [502, 503, 504].contains(http.statusCode) {
-                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    try await Task.sleep(nanoseconds: 500_000_000)
                     continue
                 }
                 guard (200..<300).contains(http.statusCode) else {
@@ -74,10 +74,9 @@ struct HTTPTransport: Sendable {
                 throw error
             } catch let error as URLError {
                 if error.code == .cancelled { throw CancellationError() }
-                let transient: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost,
-                                                     .dnsLookupFailed, .notConnectedToInternet, .secureConnectionFailed]
+                let transient: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed]
                 if retryable, attempt == 1, transient.contains(error.code) {
-                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    try await Task.sleep(nanoseconds: 500_000_000)
                     continue
                 }
                 Log.warn("http", "\(request.httpMethod ?? "GET") \(Log.redact(request.url?.host ?? "")) failed: \(error.code.rawValue)")

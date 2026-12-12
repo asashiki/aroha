@@ -231,16 +231,40 @@ public actor EmbyClient: MediaServerClient {
             "TranscodingProfiles": [["Container": "ts", "Type": "Video", "AudioCodec": "aac,mp3,ac3", "VideoCodec": "h264,hevc",
                                      "Context": "Streaming", "Protocol": "hls"],
                                     ["Container": "mp3", "Type": "Audio", "AudioCodec": "mp3", "Context": "Streaming", "Protocol": "http"]],
-            "SubtitleProfiles": [["Format": "srt", "Method": "External"], ["Format": "ass", "Method": "External"],
-                                 ["Format": "ssa", "Method": "External"], ["Format": "vtt", "Method": "External"],
-                                 ["Format": "srt", "Method": "Embed"], ["Format": "ass", "Method": "Embed"],
-                                 ["Format": "ssa", "Method": "Embed"], ["Format": "pgssub", "Method": "Embed"],
-                                 ["Format": "dvdsub", "Method": "Embed"], ["Format": "vtt", "Method": "Embed"]],
+            "SubtitleProfiles": [
+                ["Format": "srt", "Method": "External"], ["Format": "subrip", "Method": "External"],
+                ["Format": "ass", "Method": "External"], ["Format": "ssa", "Method": "External"],
+                ["Format": "vtt", "Method": "External"], ["Format": "webvtt", "Method": "External"],
+                ["Format": "srt", "Method": "Embed"], ["Format": "subrip", "Method": "Embed"],
+                ["Format": "ass", "Method": "Embed"], ["Format": "ssa", "Method": "Embed"],
+                ["Format": "pgssub", "Method": "Embed"], ["Format": "dvdsub", "Method": "Embed"],
+                ["Format": "vtt", "Method": "Embed"], ["Format": "webvtt", "Method": "Embed"],
+            ],
         ]
     }
 
     nonisolated func absolute(_ s: String) -> String {
-        s.lowercased().hasPrefix("http") ? s : base + (s.hasPrefix("/") ? s : "/" + s)
+        let low = s.lowercased()
+        if low.hasPrefix("http://") || low.hasPrefix("https://") { return s }
+        let rel = s.hasPrefix("/") ? s : "/" + s
+        if let baseURL = URL(string: base),
+           var comps = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) {
+            var basePath = comps.path
+            while basePath.hasSuffix("/") { basePath.removeLast() }
+            if !basePath.isEmpty {
+                let relLow = rel.lowercased()
+                let basePathLow = basePath.lowercased()
+                if relLow == basePathLow || relLow.hasPrefix(basePathLow + "/") {
+                    comps.path = ""
+                    comps.query = nil
+                    comps.fragment = nil
+                    if let origin = comps.string {
+                        return origin + rel
+                    }
+                }
+            }
+        }
+        return base + rel
     }
 
     nonisolated func withApiKey(_ s: String) -> String {
@@ -284,10 +308,14 @@ public actor EmbyClient: MediaServerClient {
                   src["IsRemote"].bool == true {
             urlString = p
         } else if canDirect {
-            var c = URLComponents(string: base + (isAudio ? "/Audio/\(id)/stream" : "/Videos/\(id)/stream"))!
+            let streamPath = isAudio ? "/Audio/\(id)/stream" : "/Videos/\(id)/stream"
+            guard var c = URLComponents(string: base + streamPath) else {
+                throw MediaServerError.badURL(base + streamPath)
+            }
             c.setQuery([("static", "true"), ("MediaSourceId", msid), ("PlaySessionId", session),
                         ("DeviceId", ArohaClientInfo.deviceId), ("api_key", token)])
-            urlString = c.url!.absoluteString
+            guard let built = c.url else { throw MediaServerError.badURL(base + streamPath) }
+            urlString = built.absoluteString
         } else if let tc = src["TranscodingUrl"].text {
             urlString = withApiKey(absolute(tc))
             direct = false
@@ -306,13 +334,12 @@ public actor EmbyClient: MediaServerClient {
         ps.startPosition = start
         ps.duration = EmbyMapper.seconds(ticks: src["RunTimeTicks"]) ?? mapped.runtime
         let streamArr = src["MediaStreams"].array.isEmpty ? (detail?["MediaStreams"].array ?? []) : src["MediaStreams"].array
-        ps.streams = EmbyMapper.streams(streamArr) { [base, token] index, codec, delivery in
+        ps.streams = EmbyMapper.streams(streamArr) { [self] index, codec, delivery in
             if let delivery {
-                let abs = delivery.lowercased().hasPrefix("http") ? delivery : base + (delivery.hasPrefix("/") ? delivery : "/" + delivery)
-                return URL(string: abs.contains("api_key=") ? abs : abs + (abs.contains("?") ? "&" : "?") + "api_key=\(token)")
+                return URL(string: self.withApiKey(self.absolute(delivery)))
             }
             let ext = Self.subtitleExtension(codec)
-            return URL(string: "\(base)/Videos/\(id)/\(msid ?? id)/Subtitles/\(index)/Stream.\(ext)?api_key=\(token)")
+            return URL(string: "\(self.base)/Videos/\(id)/\(msid ?? id)/Subtitles/\(index)/Stream.\(ext)?api_key=\(self.token)")
         }
         let chapterArr = src["Chapters"].array.isEmpty ? (detail?["Chapters"].array ?? []) : src["Chapters"].array
         ps.chapters = EmbyMapper.chapters(chapterArr)

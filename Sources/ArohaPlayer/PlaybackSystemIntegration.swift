@@ -4,11 +4,37 @@ import MediaPlayer
 import IOKit.pwr_mgt
 import ArohaCore
 
+/// Holds an IOKit display-sleep assertion and guarantees release on deinit (Swift 6 safe).
+private final class DisplaySleepAssertion: @unchecked Sendable {
+    private var id: IOPMAssertionID = 0
+    private var active = false
+
+    func set(_ on: Bool) {
+        if on, !active {
+            let status = IOPMAssertionCreateWithName(
+                "PreventUserIdleDisplaySleep" as CFString,
+                IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                "Aroha 正在播放视频" as CFString,
+                &id
+            )
+            active = status == kIOReturnSuccess
+        } else if !on, active {
+            IOPMAssertionRelease(id)
+            active = false
+        }
+    }
+
+    deinit {
+        if active {
+            IOPMAssertionRelease(id)
+        }
+    }
+}
+
 /// Now Playing (Control Centre, media keys, AirPods) and keeping the display awake while a video plays.
 @MainActor
 final class PlaybackSystemIntegration {
-    private var assertion: IOPMAssertionID = 0
-    private var holdsAssertion = false
+    private let displayAssertion = DisplaySleepAssertion()
     private var commandsInstalled = false
     private var artworkFor: String?
     private var artwork: MPMediaItemArtwork?
@@ -16,13 +42,26 @@ final class PlaybackSystemIntegration {
     func update(_ model: PlayerModel) {
         installCommands()
         let playing = model.request != nil && !model.isPaused && model.phase != .ended && !isFailed(model.phase)
-        keepDisplayAwake(playing && model.video.width > 0)
+        displayAssertion.set(playing && model.video.width > 0)
         let center = MPNowPlayingInfoCenter.default()
         guard let request = model.request else {
+            artworkFor = nil
+            artwork = nil
             center.nowPlayingInfo = nil
             center.playbackState = .stopped
             return
         }
+        // Reset artwork when switching to a local file or a different item so stale posters never linger.
+        if let itemId = request.item?.id {
+            if artworkFor != itemId {
+                artworkFor = nil
+                artwork = nil
+            }
+        } else if artworkFor != nil || artwork != nil {
+            artworkFor = nil
+            artwork = nil
+        }
+
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: request.title,
             MPMediaItemPropertyPlaybackDuration: model.duration,
@@ -36,36 +75,31 @@ final class PlaybackSystemIntegration {
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         center.nowPlayingInfo = info
         center.playbackState = playing ? .playing : .paused
-        loadArtwork(for: request)
+        loadArtwork(for: request, model: model)
     }
 
     private func isFailed(_ phase: PlayerPhase) -> Bool { if case .failed = phase { return true }; return false }
 
-    private func keepDisplayAwake(_ on: Bool) {
-        if on, !holdsAssertion {
-            let status = IOPMAssertionCreateWithName("PreventUserIdleDisplaySleep" as CFString,
-                                                     IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                     "Aroha 正在播放视频" as CFString, &assertion)
-            holdsAssertion = status == kIOReturnSuccess
-        } else if !on, holdsAssertion {
-            IOPMAssertionRelease(assertion)
-            holdsAssertion = false
+    private func loadArtwork(for request: PlaybackRequest, model: PlayerModel) {
+        guard let item = request.item else {
+            artworkFor = nil
+            artwork = nil
+            return
         }
-    }
-
-    private func loadArtwork(for request: PlaybackRequest) {
-        guard let item = request.item, artworkFor != item.id else { return }
+        guard artworkFor != item.id else { return }
         artworkFor = item.id
         artwork = nil
         guard let client = ServerManager.shared.client(item.ref.serverId),
               let url = client.imageURL(for: item, kind: .primary, maxWidth: 600) ?? client.imageURL(for: item, kind: .thumb, maxWidth: 600)
         else { return }
-        Task {
+        Task { [weak self, weak model] in
             guard let (data, _) = try? await URLSession.shared.data(from: url), let image = NSImage(data: data) else { return }
             let art = Self.artwork(image)
-            guard self.artworkFor == item.id else { return }
+            guard let self, self.artworkFor == item.id else { return }
             self.artwork = art
-            self.update(PlayerModel.shared)
+            if let model, model.request?.item?.id == item.id {
+                self.update(model)
+            }
         }
     }
 

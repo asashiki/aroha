@@ -17,13 +17,16 @@ public struct RootView: View {
 
     public var body: some View {
         let app = AppState.shared
+        let playingFullScreen = PlayerScreen.shouldPresentFullScreen
         ZStack {
             if ServerManager.shared.accounts.isEmpty {
                 WelcomeView()
+                    .disabled(playingFullScreen)
+                    .allowsHitTesting(!playingFullScreen)
             } else {
                 AppShell(app: app)
-                    // The full-window player has its own top bar: no split-view toolbar (sidebar toggle, Back) over it.
-                    .toolbar(PlayerScreen.shouldPresentFullScreen ? .hidden : .automatic, for: .windowToolbar)
+                    .disabled(playingFullScreen)
+                    .allowsHitTesting(!playingFullScreen)
                     // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if PlayerScreen.shouldPresentMiniPlayer {
@@ -32,17 +35,23 @@ public struct RootView: View {
                     }
                     .animation(.snappy(duration: 0.25), value: PlayerScreen.shouldPresentMiniPlayer)
             }
-            if PlayerScreen.shouldPresentFullScreen {
+            if playingFullScreen {
                 PlayerScreen()
                     .transition(.opacity)
                     .zIndex(10)
             }
             ToastHost().zIndex(20)
         }
+        .toolbar(.hidden, for: .windowToolbar)
         .environment(\.dimens, Dimens(density: PosterDensity(rawValue: density) ?? .regular))
         .environment(\.showsWatchedBadges, watchedBadges)
         .frame(minWidth: 960, minHeight: 600)
         .background(WindowConfigurator())
+        .onChange(of: playingFullScreen) { _, active in
+            if active {
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            }
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -57,34 +66,71 @@ public struct RootView: View {
     }
 }
 
-/// Sidebar + detail stack.
+/// Custom opaque sidebar + content navigation stack (replaces translucent `NavigationSplitView`).
 struct AppShell: View {
     @Bindable var app: AppState
+    @State private var isWindowFullscreen = false
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(app: app)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 230, max: 320)
-        } detail: {
+        HStack(spacing: 0) {
+            if app.sidebarVisible {
+                SidebarView(app: app)
+                    .frame(width: 232)
+                    .transition(.move(edge: .leading))
+                Rectangle()
+                    .fill(Theme.divider)
+                    .frame(width: 1)
+                    .ignoresSafeArea()
+            }
+
             NavigationStack(path: $app.path) {
                 root
                     .modifier(FlexiblePage())
-                    // Root pages have no Back button: their content starts high under the transparent title bar (v1).
-                    .ignoresSafeArea(.container, edges: .top)
-                    .contentMargins(.top, 16, for: .scrollContent)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        detailTopBar(showBack: false, overlay: false)
+                    }
                     .navigationDestination(for: Route.self) { route in
-                        destination(route).modifier(FlexiblePage())
+                        if route.usesFullBleedHero {
+                            destination(route)
+                                .modifier(FlexiblePage())
+                                .navigationBarBackButtonHidden(true)
+                                .overlay(alignment: .top) {
+                                    detailTopBar(showBack: true, overlay: true)
+                                }
+                        } else {
+                            destination(route)
+                                .modifier(FlexiblePage())
+                                .navigationBarBackButtonHidden(true)
+                                .safeAreaInset(edge: .top, spacing: 0) {
+                                    detailTopBar(showBack: true, overlay: false)
+                                }
+                        }
                     }
             }
-            .background(Theme.background)
+            .background(Theme.background.ignoresSafeArea())
         }
+        .ignoresSafeArea(.container, edges: .top)
+        .background(Theme.background.ignoresSafeArea())
         .task { await LibraryStore.shared.load() }
         .task(id: app.refreshTick) { if app.refreshTick > 0 { await LibraryStore.shared.load(force: true) } }
         .onChange(of: LibraryStore.shared.all.count) { applyStartPage() }
         .onChange(of: PluginHost.shared.sidebarPages.map(\.id)) { _, ids in
             if case .plugin(let id) = app.selection, !ids.contains(id) { app.selection = .home }
         }
-        .onAppear { applyStartPage(); MouseBack.install() }
+        .onAppear {
+            applyStartPage()
+            ShellEventMonitor.install()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
+            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
+                isWindowFullscreen = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
+            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
+                isWindowFullscreen = false
+            }
+        }
         // Plugins ask the shell to show an item: `aroha.openItem` with `serverId`, `itemId`, optional `seasonId`.
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.openItem"))) { note in
             guard !PlayerModel.shared.isActive,
@@ -95,6 +141,44 @@ struct AppShell: View {
             let stub = MediaItem(ref: ItemRef(serverId: serverId, itemId: itemId), kind: .unknown, title: "")
             app.push(.itemInSeason(stub, seasonId: info["seasonId"] as? String))
         }
+    }
+
+    /// Top breathing room + window drag region + optional expand-sidebar & back buttons.
+    private func detailTopBar(showBack: Bool, overlay: Bool) -> some View {
+        let needsTrafficLightClearance = !app.sidebarVisible && !isWindowFullscreen
+        let leadingPad: CGFloat = needsTrafficLightClearance ? 80 : 18
+        let height: CGFloat = overlay ? 46 : 38
+
+        return ZStack(alignment: .leading) {
+            WindowDragArea()
+            HStack(spacing: 8) {
+                if !app.sidebarVisible {
+                    TopChromeButton(
+                        symbol: "sidebar.left",
+                        title: nil,
+                        overMedia: overlay,
+                        help: "显示边栏 (⌥⌘S)"
+                    ) {
+                        app.toggleSidebar()
+                    }
+                }
+                if showBack {
+                    TopChromeButton(
+                        symbol: "chevron.left",
+                        title: "返回",
+                        overMedia: overlay,
+                        help: "返回 (⌘[ 或 Esc)"
+                    ) {
+                        app.back()
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, leadingPad)
+            .padding(.trailing, 18)
+        }
+        .frame(height: height)
+        .background(overlay ? Color.clear : Theme.background)
     }
 
     private func applyStartPage() {
@@ -132,8 +216,68 @@ struct AppShell: View {
     }
 }
 
-/// Pages size some content from their own width (grids, the detail columns): a flexible frame with no minimum keeps
-/// that out of the split view's column minimum, which would otherwise feed back into the width (a layout loop).
+private struct TopChromeButton: View {
+    let symbol: String
+    let title: String?
+    let overMedia: Bool
+    let help: String
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                if let title {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .medium))
+                }
+            }
+            .foregroundStyle(overMedia ? Color.white : Theme.onBackground)
+            .padding(.horizontal, title == nil ? 0 : 10)
+            .frame(minWidth: 28, minHeight: 28)
+            .background {
+                if overMedia {
+                    Capsule()
+                        .fill(Color.black.opacity(hovered ? 0.62 : 0.44))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                } else {
+                    Capsule()
+                        .fill(hovered ? Theme.surfaceHover : Theme.surface.opacity(title == nil ? 0 : 0.85))
+                        .overlay(
+                            Capsule().strokeBorder(title == nil && !hovered ? Color.clear : Theme.outline, lineWidth: 1)
+                        )
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(help)
+    }
+}
+
+/// Draggable titlebar strip: single drag moves the window, double-click zooms.
+struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                window?.performZoom(nil)
+            } else {
+                window?.performDrag(with: event)
+            }
+        }
+    }
+}
+
+/// Pages size some content from their own width (grids, detail layouts): a flexible frame with no minimum keeps
+/// that out of parent layout sizing loops.
 struct FlexiblePage: ViewModifier {
     func body(content: Content) -> some View {
         content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
@@ -164,37 +308,72 @@ struct ToastHost: View {
     }
 }
 
-/// Transparent title bar with content under it (v1 look), window remembers its frame.
+/// Transparent title bar with full-size content under it; window remembers its frame.
 struct WindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let v = NSView()
-        DispatchQueue.main.async {
+        Task { @MainActor in
             guard let w = v.window else { return }
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.styleMask.insert(.fullSizeContentView)
             w.isMovableByWindowBackground = false
             w.setFrameAutosaveName("ArohaMain")
+            ShellEventMonitor.mainWindow = w
         }
         return v
     }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        Task { @MainActor in
+            if let w = nsView.window {
+                ShellEventMonitor.mainWindow = w
+            }
+        }
+    }
 }
 
-/// Mouse button 4 ("back") pops the stack.
+/// Mouse button 4 ("back") and Escape key pop the navigation stack when browsing.
 @MainActor
-enum MouseBack {
-    private static var monitor: Any?
+enum ShellEventMonitor {
+    static weak var mainWindow: NSWindow?
+    private static var mouseMonitor: Any?
+    private static var keyMonitor: Any?
+
     static func install() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .otherMouseDown) { event in
-            if event.buttonNumber == 3 {
-                MainActor.assumeIsolated {
-                    if !PlayerModel.shared.isActive { AppState.shared.back() }
+        if mouseMonitor == nil {
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .otherMouseDown) { event in
+                if event.buttonNumber == 3 {
+                    let handled = MainActor.assumeIsolated { () -> Bool in
+                        guard !PlayerScreen.shouldPresentFullScreen else { return false }
+                        if let main = mainWindow, event.window !== main { return false }
+                        guard !AppState.shared.path.isEmpty else { return false }
+                        AppState.shared.back()
+                        return true
+                    }
+                    if handled { return nil }
                 }
-                return nil
+                return event
             }
-            return event
+        }
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard !PlayerScreen.shouldPresentFullScreen else { return false }
+                    guard let win = event.window else { return false }
+                    if let main = mainWindow, win !== main { return false }
+                    guard win.attachedSheet == nil else { return false }
+                    if win.firstResponder is NSText { return false }
+
+                    let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+                    // Escape pops navigation stack when on a pushed page.
+                    if event.keyCode == 53, mods.isEmpty, !AppState.shared.path.isEmpty {
+                        AppState.shared.back()
+                        return true
+                    }
+                    return false
+                }
+                return handled ? nil : event
+            }
         }
     }
 }
@@ -207,10 +386,15 @@ public struct ArohaCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
         }
         CommandGroup(after: .sidebar) {
+            Button("切换边栏") { AppState.shared.toggleSidebar() }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+            Divider()
             Button("刷新") { AppState.shared.refresh() }
                 .keyboardShortcut("r", modifiers: .command)
             Button("搜索") { AppState.shared.focusSearch() }
                 .keyboardShortcut("f", modifiers: .command)
+            Button("快速搜索") { AppState.shared.focusSearch() }
+                .keyboardShortcut("k", modifiers: .command)
             Button("返回") { AppState.shared.back() }
                 .keyboardShortcut("[", modifiers: .command)
             Divider()

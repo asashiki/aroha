@@ -14,6 +14,16 @@ extension AVSampleBufferDisplayLayer {
         CATransaction.commit()
     }
 
+    /// Shows the layer with a gravity and optional stretch transform without implicit animation.
+    func applyPresentation(gravity: AVLayerVideoGravity, scaleX: CGFloat = 1, scaleY: CGFloat = 1) {
+        let identity = abs(scaleX - 1) < 0.0005 && abs(scaleY - 1) < 0.0005
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if videoGravity != gravity { videoGravity = gravity }
+        transform = identity ? CATransform3DIdentity : CATransform3DMakeScale(scaleX, scaleY, 1)
+        CATransaction.commit()
+    }
+
     /// EDR lets the layer show HDR frames above SDR white; off, the system tone-maps them to SDR.
     func showExtendedDynamicRange(_ enabled: Bool) {
         CATransaction.begin()

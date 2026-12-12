@@ -95,8 +95,9 @@ public struct PluginMenuItem: Identifiable {
     public var kind: Kind
     public var shortcut: KeyEquivalent?
     public var modifiers: EventModifiers
-    public init(id: String, title: String, symbol: String? = nil, shortcut: KeyEquivalent? = nil, modifiers: EventModifiers = [], kind: Kind) {
-        self.id = id; self.title = title; self.symbol = symbol; self.kind = kind; self.shortcut = shortcut; self.modifiers = modifiers
+    public var disabled: Bool
+    public init(id: String, title: String, symbol: String? = nil, shortcut: KeyEquivalent? = nil, modifiers: EventModifiers = [], disabled: Bool = false, kind: Kind) {
+        self.id = id; self.title = title; self.symbol = symbol; self.kind = kind; self.shortcut = shortcut; self.modifiers = modifiers; self.disabled = disabled
     }
     public static func divider(_ id: String) -> PluginMenuItem { .init(id: id, title: "", kind: .divider) }
 }

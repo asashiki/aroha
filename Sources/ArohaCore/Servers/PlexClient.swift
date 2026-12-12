@@ -47,8 +47,8 @@ public actor PlexClient: MediaServerClient {
         r.httpMethod = method
         for (k, v) in Self.plexHeaders(token: token).merging(headers, uniquingKeysWith: { _, b in b }) { r.setValue(v, forHTTPHeaderField: k) }
         let (data, _) = try await HTTPTransport.send(r)
-        if data.isEmpty { return .null }
-        return (try? JSONValue.parse(data)) ?? .null
+        if data.isEmpty || data.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) { return .null }
+        return try JSONValue.parse(data)
     }
 
     func get(_ path: String, _ query: [(String, String?)] = []) async throws -> JSONValue { try await send(path, query) }

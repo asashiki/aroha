@@ -1,13 +1,14 @@
 import SwiftUI
 import ArohaCore
+import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// 弹弹play 弹幕 (on by default).
+/// 弹幕 (on by default).
 @MainActor
 final class DanmakuPlugin: BuiltinPlugin {
     static let manifest = PluginManifest(
-        id: DanmakuStore.pluginId, name: "弹弹play 弹幕", summary: "自动匹配剧集并加载弹幕，支持避让字幕与手动搜索",
+        id: DanmakuStore.pluginId, name: "弹幕", summary: "自动匹配剧集加载弹弹play 与自建源弹幕，支持避让字幕与手动搜索",
         symbol: "text.bubble", tint: "#5CCCDB", enabledByDefault: true, category: "弹幕")
 
     init() {}
@@ -65,7 +66,7 @@ final class DanmakuPlugin: BuiltinPlugin {
 @MainActor
 final class DanmakuS2TPlugin: BuiltinPlugin {
     static let manifest = PluginManifest(
-        id: DanmakuS2T.pluginId, name: "弹幕繁转简", summary: "把繁体弹幕即时转换成简体，开关立即生效，不用重新加载",
+        id: DanmakuS2T.pluginId, name: "弹幕繁转简", summary: "将繁体弹幕即时转换为简体，开关立即生效",
         symbol: "character.textbox.zh", tint: "#66BDCC", enabledByDefault: false, category: "弹幕")
 
     init() {}
@@ -75,9 +76,18 @@ final class DanmakuS2TPlugin: BuiltinPlugin {
 
 struct DanmakuS2TConfigView: View {
     var body: some View {
-        Form {
-            Text("开启后，已加载和之后加载的繁体弹幕都会转换成简体；关闭即恢复原文。").foregroundStyle(.secondary)
+        ArohaListBox {
+            HStack(spacing: 10) {
+                Image(systemName: "character.textbox.zh")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                Text("开启后已加载和后续加载的繁体弹幕都会即时转换为简体；关闭即恢复原文。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
         }
-        .formStyle(.grouped)
     }
 }

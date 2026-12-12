@@ -23,7 +23,7 @@ final class SearchModel {
         var errs: [String] = []
         await withTaskGroup(of: (String, Result<[MediaItem], Error>).self) { group in
             for c in ServerManager.shared.allClients {
-                let name = c.account.name
+                let name = c.account.effectiveName
                 group.addTask {
                     do { return (name, .success(try await c.search(q, limit: 60))) } catch { return (name, .failure(error)) }
                 }
@@ -77,7 +77,7 @@ struct SearchView: View {
         let q = app.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         Group {
             if q.isEmpty {
-                EmptyStateView(symbol: "magnifyingglass", title: "搜索所有服务器", detail: "在左上角输入片名、演员或歌曲。⌘F 随时开始搜索。")
+                EmptyStateView(symbol: "magnifyingglass", title: "搜索所有服务器", detail: "输入片名、演员或歌曲 · ⌘K")
             } else if model.groups.isEmpty && (model.searching || model.term != q) {
                 LoadingStateView("正在搜索…")
             } else if model.groups.isEmpty {

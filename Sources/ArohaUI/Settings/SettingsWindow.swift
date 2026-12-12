@@ -1,105 +1,355 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import ArohaCore
 import ArohaDesign
+import ArohaPlayer
 
-/// ⌘, window: macOS Settings-style tabs. App-wide settings only — plugin settings live in 模块.
+/// ⌘, window: spacious macOS sidebar-style Settings center.
 struct SettingsWindow: View {
-    @State private var tab = "servers"
-    var body: some View {
-        TabView(selection: $tab) {
-            ServersSettings().tabItem { Label("媒体服务器", systemImage: "server.rack") }.tag("servers")
-            GeneralSettings().tabItem { Label("通用", systemImage: "gearshape") }.tag("general")
-            AppearanceSettings().tabItem { Label("外观", systemImage: "paintbrush") }.tag("appearance")
-            PlaybackSettings().tabItem { Label("播放", systemImage: "play.rectangle") }.tag("playback")
-            SubtitleSettings().tabItem { Label("字幕", systemImage: "captions.bubble") }.tag("subtitles")
-            ScreenshotSettings().tabItem { Label("截图", systemImage: "camera") }.tag("screenshots")
-            StorageSettings().tabItem { Label("存储", systemImage: "internaldrive") }.tag("storage")
-            AboutSettings().tabItem { Label("关于", systemImage: "info.circle") }.tag("about")
+    enum Category: String, CaseIterable, Identifiable {
+        case servers, appearance, playback, subtitles, screenshots, storage, about
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .servers: "媒体服务器"
+            case .appearance: "外观"
+            case .playback: "播放"
+            case .subtitles: "字幕"
+            case .screenshots: "截图"
+            case .storage: "存储与备份"
+            case .about: "关于"
+            }
         }
-        .frame(width: 640)
-        .frame(minHeight: 420)
+        var symbol: String {
+            switch self {
+            case .servers: "server.rack"
+            case .appearance: "paintbrush"
+            case .playback: "play.rectangle"
+            case .subtitles: "captions.bubble"
+            case .screenshots: "camera"
+            case .storage: "internaldrive"
+            case .about: "info.circle"
+            }
+        }
+    }
+
+    @State private var selection: Category = .servers
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Rectangle().fill(Theme.divider).frame(width: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    detail
+                }
+                .padding(.horizontal, 26)
+                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Theme.background)
+        }
+        .frame(width: 780, height: 560)
+        .tint(Theme.accent)
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("设置")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.tertiaryText)
+                .padding(.horizontal, 12)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            ForEach(Category.allCases) { cat in
+                SidebarCategoryRow(category: cat, selected: selection == cat) {
+                    selection = cat
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .frame(width: 186)
+        .frame(maxHeight: .infinity)
+        .background(Theme.sidebar)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch selection {
+        case .servers: ServersSettings()
+        case .appearance: AppearanceSettings()
+        case .playback: PlaybackSettings()
+        case .subtitles: SubtitleSettings()
+        case .screenshots: ScreenshotSettings()
+        case .storage: StorageSettings()
+        case .about: AboutSettings()
+        }
     }
 }
 
-private func key(_ k: SettingKey) -> String { k.rawValue }
+private struct SidebarCategoryRow: View {
+    let category: SettingsWindow.Category
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
 
-// MARK: - Servers
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: category.symbol)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
+                    .frame(width: 18)
+                Text(category.title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.onBackground : Theme.secondaryText)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(
+                selected ? Theme.accent.opacity(0.14) : (hovering ? Theme.surfaceHover : .clear),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+// MARK: - Shared Settings Primitives
+
+private struct SettingsSection<Content: View>: View {
+    let title: String?
+    @ViewBuilder let content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let title {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.leading, 4)
+            }
+            ArohaListBox { content }
+        }
+    }
+}
+
+private struct SettingsRow<Trailing: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder let trailing: Trailing
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.onBackground)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+}
+
+private func applyAppAppearance(_ mode: String) {
+    switch mode {
+    case "light": NSApp?.appearance = NSAppearance(named: .aqua)
+    case "dark": NSApp?.appearance = NSAppearance(named: .darkAqua)
+    default: NSApp?.appearance = nil
+    }
+}
+
+// MARK: - 1. Servers
 
 struct ServersSettings: View {
     @State private var adding = false
+    @State private var editing: ServerAccount?
     @State private var removing: ServerAccount?
     @State private var status: [String: Bool] = [:]
     @State private var checking = false
 
     var body: some View {
         let accounts = ServerManager.shared.accounts
-        Form {
-            Section {
-                if accounts.isEmpty {
-                    Text("还没有添加服务器。").foregroundStyle(.secondary)
-                }
-                List {
-                    ForEach(accounts) { a in
-                        HStack(spacing: 10) {
-                            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).help("拖动以排序")
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(a.name.isEmpty ? a.url : a.name).font(.body.weight(.medium))
-                                    Text(a.kind.displayName).font(.caption).padding(.horizontal, 5).padding(.vertical, 1)
-                                        .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                                }
-                                Text("\(a.userName ?? a.userId) · \(a.url)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            reach(a.id)
-                            Button(role: .destructive) { removing = a } label: { Image(systemName: "minus.circle") }
-                                .buttonStyle(.borderless)
-                                .help("移除服务器")
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .center, spacing: 10) {
+                Text("媒体服务器").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+                Spacer()
+                Button {
+                    Task { await check() }
+                } label: {
+                    if checking {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("检查中…")
                         }
-                        .padding(.vertical, 3)
+                    } else {
+                        Label("检查连接", systemImage: "arrow.clockwise")
                     }
-                    .onMove { ServerManager.shared.move(fromOffsets: $0, toOffset: $1) }
                 }
-                .frame(minHeight: CGFloat(max(accounts.count, 1)) * 48 + 8)
-                .listStyle(.plain)
-                .scrollDisabled(true)
-            } header: {
-                Text("已登录的服务器")
-            } footer: {
-                Text("拖动调整顺序；侧栏和首页按此顺序显示。").font(.caption).foregroundStyle(.secondary)
+                .disabled(checking || accounts.isEmpty)
+                Button("添加服务器…") { adding = true }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
             }
-            Section {
-                HStack {
-                    Button("添加服务器…") { adding = true }
-                    Spacer()
-                    Button { Task { await check() } } label: {
-                        if checking { ProgressView().controlSize(.small) } else { Text("检查连接") }
+
+            if accounts.isEmpty {
+                ArohaListBox {
+                    VStack(spacing: 10) {
+                        Image(systemName: "server.rack")
+                            .font(.system(size: 26))
+                            .foregroundStyle(Theme.tertiaryText)
+                        Text("还没有添加媒体服务器")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Theme.secondaryText)
+                        Button("添加服务器…") { adding = true }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
+                            .controlSize(.small)
                     }
-                    .disabled(checking || accounts.isEmpty)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+                }
+            } else {
+                SettingsSection("已登录的服务器（点击编辑）") {
+                    ForEach(Array(accounts.enumerated()), id: \.element.id) { idx, a in
+                        if idx > 0 { ArohaHairline() }
+                        serverRow(a, index: idx, total: accounts.count)
+                    }
                 }
             }
         }
-        .formStyle(.grouped)
         .task { await check() }
-        .sheet(isPresented: $adding) { AddServerSheet() }
-        .confirmationDialog("移除「\(removing?.name ?? "")」？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+        .sheet(isPresented: $adding) {
+            AddServerSheet()
+                .onDisappear { Task { await check() } }
+        }
+        .sheet(item: $editing) { account in
+            ServerEditorSheet(account: account) {
+                Task { await check() }
+            }
+        }
+        .confirmationDialog(
+            "移除「\(removing?.effectiveName ?? "")」？",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+        ) {
             Button("移除", role: .destructive) {
                 if let r = removing {
                     ServerManager.shared.remove(r.id)
                     MediaCache.shared.remove(prefix: "\(r.id)/")
                     Task { await LibraryStore.shared.load(force: true) }
+                    AppState.shared.refresh()
                 }
                 removing = nil
             }
-        } message: { Text("会退出登录并删除本机保存的令牌。") }
+        } message: {
+            Text("将退出登录并删除本机保存的令牌与密码。")
+        }
     }
 
-    @ViewBuilder private func reach(_ id: String) -> some View {
+    private func serverRow(_ a: ServerAccount, index: Int, total: Int) -> some View {
+        HStack(spacing: 10) {
+            reachDot(a.id)
+            Button {
+                editing = a
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(a.effectiveName)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Theme.onBackground)
+                            .lineLimit(1)
+                        Text(a.kind.displayName)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Theme.secondaryText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                    Text("\(a.userName ?? a.userId) · \(a.url)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if total > 1 {
+                HStack(spacing: 2) {
+                    Button {
+                        ServerManager.shared.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
+                    } label: {
+                        Image(systemName: "chevron.up").font(.system(size: 11, weight: .medium))
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(index == 0)
+                    .help("上移")
+
+                    Button {
+                        ServerManager.shared.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
+                    } label: {
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium))
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(index == total - 1)
+                    .help("下移")
+                }
+                .foregroundStyle(Theme.tertiaryText)
+            }
+
+            Button("编辑") { editing = a }
+                .controlSize(.small)
+
+            Button(role: .destructive) {
+                removing = a
+            } label: {
+                Image(systemName: "trash").font(.system(size: 12))
+            }
+            .buttonStyle(.borderless)
+            .help("移除服务器")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    @ViewBuilder
+    private func reachDot(_ id: String) -> some View {
         switch status[id] {
-        case true?: Label("在线", systemImage: "circle.fill").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.green)
-        case false?: Label("无法连接", systemImage: "circle.fill").font(.caption).foregroundStyle(.red)
-        case nil: ProgressView().controlSize(.mini)
+        case true?:
+            Circle().fill(Color.green).frame(width: 8, height: 8).help("在线")
+        case false?:
+            Circle().fill(Color.red).frame(width: 8, height: 8).help("无法连接")
+        case nil:
+            ProgressView().controlSize(.mini).frame(width: 8, height: 8)
         }
     }
 
@@ -123,60 +373,297 @@ struct ServersSettings: View {
     }
 }
 
-// MARK: - General
+/// Full in-place editor for a server account: alias, URL, username, saved password (reveal & copy), and re-auth.
+private struct ServerEditorSheet: View {
+    let account: ServerAccount
+    let onSaved: () -> Void
+    @Environment(\.dismiss) private var dismiss
 
-struct GeneralSettings: View {
-    @AppStorage(SettingKey.startPage.rawValue) private var startPage = "home"
+    @State private var displayName: String
+    @State private var url: String
+    @State private var userName: String
+    @State private var password: String
+    @State private var revealPassword = false
+    @State private var copiedPassword = false
+    @State private var busy = false
+    @State private var testing = false
+    @State private var statusMessage: String?
+    @State private var errorMessage: String?
+
+    init(account: ServerAccount, onSaved: @escaping () -> Void) {
+        self.account = account
+        self.onSaved = onSaved
+        _displayName = State(initialValue: account.displayName ?? "")
+        _url = State(initialValue: account.url)
+        _userName = State(initialValue: account.userName ?? "")
+        _password = State(initialValue: Credentials.password(for: account.id) ?? "")
+    }
+
     var body: some View {
-        Form {
-            Section {
-                Picker("启动时打开", selection: $startPage) {
-                    Text("首页").tag("home")
-                    ForEach(ServerManager.shared.accounts) { a in
-                        let libs = LibraryStore.shared.libraries(of: a.id).filter { $0.collectionType != "livetv" }
-                        if !libs.isEmpty {
-                            Section(a.name) {
-                                ForEach(libs) { l in Text(l.name).tag("library:\(l.itemId)") }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("编辑服务器").font(.title3.weight(.semibold)).foregroundStyle(Theme.onBackground)
+                    Text("\(account.kind.displayName) · \(account.name)").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                }
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Theme.tertiaryText)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+            }
+
+            ArohaListBox {
+                editorRow("自定义名称") {
+                    TextField(account.name.isEmpty ? "服务器默认名称" : account.name, text: $displayName)
+                        .textFieldStyle(.plain)
+                }
+                ArohaHairline()
+                editorRow("服务器地址") {
+                    TextField("https://media.example.com:8096", text: $url)
+                        .textFieldStyle(.plain)
+                }
+                ArohaHairline()
+                editorRow("用户名") {
+                    TextField("用户名", text: $userName)
+                        .textFieldStyle(.plain)
+                }
+                ArohaHairline()
+                editorRow("已保存密码") {
+                    HStack(spacing: 8) {
+                        Group {
+                            if revealPassword {
+                                TextField("未保存密码", text: $password)
+                            } else {
+                                SecureField("未保存密码", text: $password)
+                            }
+                        }
+                        .textFieldStyle(.plain)
+
+                        Button {
+                            revealPassword.toggle()
+                        } label: {
+                            Image(systemName: revealPassword ? "eye.slash" : "eye")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .buttonStyle(.plain)
+                        .help(revealPassword ? "隐藏密码" : "显示密码")
+
+                        Button {
+                            copyPassword()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: copiedPassword ? "checkmark" : "doc.on.doc")
+                                    .font(.system(size: 11.5))
+                                if copiedPassword {
+                                    Text("已复制").font(.system(size: 11))
+                                }
+                            }
+                            .foregroundStyle(copiedPassword ? Theme.accent : Theme.secondaryText)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(password.isEmpty)
+                        .help("复制密码")
+                    }
+                }
+            }
+
+            if let errorMessage {
+                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let statusMessage {
+                Label(statusMessage, systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.green)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    Task { await testConnection() }
+                } label: {
+                    if testing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("测试连接")
+                    }
+                }
+                .disabled(busy || testing)
+
+                Spacer()
+
+                Button("仅保存") {
+                    save(reauthenticate: false)
+                }
+                .disabled(busy || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                Button {
+                    save(reauthenticate: true)
+                } label: {
+                    if busy {
+                        ProgressView().controlSize(.small).frame(width: 90)
+                    } else {
+                        Text("重新验证并保存")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .disabled(busy || account.kind == .plex || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || userName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 490)
+        .background(Theme.background)
+    }
+
+    private func editorRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+                .frame(width: 82, alignment: .leading)
+            field()
+                .font(.system(size: 13))
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+    }
+
+    private func copyPassword() {
+        guard !password.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(password, forType: .string)
+        copiedPassword = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.5))
+            copiedPassword = false
+        }
+    }
+
+    private func testConnection() async {
+        testing = true
+        errorMessage = nil
+        statusMessage = nil
+        defer { testing = false }
+        guard let client = ServerManager.shared.client(account.id) else {
+            errorMessage = "找不到此服务器的登录令牌，请点击「重新验证并保存」。"
+            return
+        }
+        do {
+            let libs = try await client.libraries()
+            statusMessage = "连接正常（\(libs.count) 个媒体库）"
+        } catch {
+            errorMessage = "连接失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func save(reauthenticate: Bool) {
+        guard !busy else { return }
+        busy = true
+        errorMessage = nil
+        statusMessage = nil
+        let normalizedURL = ServerSignInHooks.normalised(url)
+        Task {
+            defer { busy = false }
+            do {
+                try await ServerManager.shared.updateAccount(
+                    account.id,
+                    displayName: displayName,
+                    url: normalizedURL,
+                    userName: userName,
+                    password: password,
+                    reauthenticate: reauthenticate
+                )
+                await LibraryStore.shared.load(force: true)
+                AppState.shared.refresh()
+                onSaved()
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+// MARK: - 2. Appearance
+
+struct AppearanceSettings: View {
+    @AppStorage(SettingKey.appearanceMode.rawValue) private var appearanceMode = "system"
+    @AppStorage(SettingKey.posterDensity.rawValue) private var density = "regular"
+    @AppStorage(SettingKey.artworkQuality.rawValue) private var artworkQuality = ArtworkQuality.high.rawValue
+    @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watched = true
+    @AppStorage(SettingKey.startPage.rawValue) private var startPage = "home"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("外观").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+
+            SettingsSection("界面主题") {
+                SettingsRow("外观模式") {
+                    Picker("", selection: $appearanceMode) {
+                        Text("跟随系统").tag("system")
+                        Text("浅色").tag("light")
+                        Text("深色").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 220)
+                }
+            }
+
+            SettingsSection("海报与图片") {
+                SettingsRow("海报密度") {
+                    Picker("", selection: $density) {
+                        ForEach(PosterDensity.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 220)
+                }
+                ArohaHairline()
+                SettingsRow("图片清晰度") {
+                    Picker("", selection: $artworkQuality) {
+                        ForEach(ArtworkQuality.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 220)
+                }
+                ArohaHairline()
+                SettingsRow("显示「已看」标记") {
+                    Toggle("", isOn: $watched)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .labelsHidden()
+                }
+            }
+
+            SettingsSection("启动") {
+                SettingsRow("启动时打开") {
+                    Picker("", selection: $startPage) {
+                        Text("首页").tag("home")
+                        ForEach(ServerManager.shared.accounts) { a in
+                            let libs = LibraryStore.shared.libraries(of: a.id).filter { $0.collectionType != "livetv" }
+                            if !libs.isEmpty {
+                                Section(a.effectiveName) {
+                                    ForEach(libs) { l in Text(l.name).tag("library:\(l.itemId)") }
+                                }
                             }
                         }
                     }
+                    .labelsHidden()
+                    .frame(maxWidth: 220, alignment: .trailing)
                 }
-                LabeledContent("语言") {
-                    Text("简体中文").foregroundStyle(.secondary)
-                }
-            } footer: {
-                Text("更多界面语言会在之后的版本提供。").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .onChange(of: appearanceMode) { _, mode in applyAppAppearance(mode) }
     }
 }
 
-// MARK: - Appearance
-
-struct AppearanceSettings: View {
-    @AppStorage(SettingKey.posterDensity.rawValue) private var density = "regular"
-    @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watched = true
-    var body: some View {
-        Form {
-            Section {
-                Picker("海报大小", selection: $density) {
-                    ForEach(PosterDensity.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-                Toggle("在海报上显示「已看」标记", isOn: $watched)
-            }
-            Section {
-                LabeledContent("主题") { Text("跟随系统（浅色 / 深色）").foregroundStyle(.secondary) }
-            } footer: {
-                Text("在「系统设置 › 外观」中切换浅色或深色，Aroha 会立即跟随。").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-// MARK: - Playback
+// MARK: - 3. Playback
 
 struct PlaybackSettings: View {
     @AppStorage(SettingKey.hardwareDecoding.rawValue) private var hwdec = true
@@ -198,50 +685,104 @@ struct PlaybackSettings: View {
     ]
 
     var body: some View {
-        Form {
-            Section("解码与续播") {
-                Toggle("硬件解码（VideoToolbox）", isOn: $hwdec)
-                Picker("有播放进度时", selection: $resume) {
-                    Text("从上次位置继续").tag("ask")
-                    Text("总是从头播放").tag("start")
+        VStack(alignment: .leading, spacing: 18) {
+            Text("播放").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+
+            SettingsSection("解码与续播") {
+                SettingsRow("硬件解码（VideoToolbox）") {
+                    Toggle("", isOn: $hwdec).toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
-                Toggle("自动播放下一集", isOn: $autoNext)
-            }
-            Section("跳过") {
-                Toggle("自动跳过片头", isOn: $skipIntro)
-                Toggle("自动跳过片尾", isOn: $skipCredits)
-            }
-            Section("快进快退") {
-                Stepper(value: $seekShort, in: 1...60, step: 1) { LabeledContent("短跳（← →）", value: "\(Int(seekShort)) 秒") }
-                Stepper(value: $seekLong, in: 10...600, step: 10) { LabeledContent("长跳（↑ ↓ 或 Shift）", value: "\(Int(seekLong)) 秒") }
-            }
-            Section("音频与语言") {
-                Stepper(value: $audioDelay, in: -5...5, step: 0.05) {
-                    LabeledContent("音频延迟", value: String(format: "%+.2f 秒", audioDelay))
+                ArohaHairline()
+                SettingsRow("有播放进度时") {
+                    Picker("", selection: $resume) {
+                        Text("从上次位置继续").tag("ask")
+                        Text("总是从头播放").tag("start")
+                    }
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                Picker("默认音轨语言", selection: $audioLang) {
-                    ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
-                }
-                Picker("默认字幕语言", selection: $subLang) {
-                    ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
+                ArohaHairline()
+                SettingsRow("自动播放下一集") {
+                    Toggle("", isOn: $autoNext).toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
             }
-            Section {
-                DisclosureGroup("高级：自定义 mpv.conf", isExpanded: $editingConf) {
+
+            SettingsSection("跳过") {
+                SettingsRow("自动跳过片头") {
+                    Toggle("", isOn: $skipIntro).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                }
+                ArohaHairline()
+                SettingsRow("自动跳过片尾") {
+                    Toggle("", isOn: $skipCredits).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                }
+            }
+
+            SettingsSection("快进快退") {
+                SettingsRow("短跳（← →）") {
+                    HStack(spacing: 8) {
+                        Text("\(Int(seekShort)) 秒").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Theme.secondaryText)
+                        Stepper("", value: $seekShort, in: 1...60, step: 1).labelsHidden()
+                    }
+                }
+                ArohaHairline()
+                SettingsRow("长跳（Shift + ← →）") {
+                    HStack(spacing: 8) {
+                        Text("\(Int(seekLong)) 秒").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Theme.secondaryText)
+                        Stepper("", value: $seekLong, in: 10...600, step: 10).labelsHidden()
+                    }
+                }
+            }
+
+            SettingsSection("音频与语言") {
+                SettingsRow("音频延迟") {
+                    HStack(spacing: 8) {
+                        Text(String(format: "%+.2f 秒", audioDelay))
+                            .font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(Theme.secondaryText)
+                        Stepper("", value: $audioDelay, in: -5...5, step: 0.05).labelsHidden()
+                    }
+                }
+                ArohaHairline()
+                SettingsRow("默认音轨语言") {
+                    Picker("", selection: $audioLang) {
+                        ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                ArohaHairline()
+                SettingsRow("默认字幕语言") {
+                    Picker("", selection: $subLang) {
+                        ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+
+            SettingsSection("高级") {
+                DisclosureGroup(isExpanded: $editingConf) {
                     TextEditor(text: $mpvConf)
-                        .font(.system(.callout, design: .monospaced))
-                        .frame(minHeight: 140)
+                        .font(.system(size: 12, design: .monospaced))
+                        .frame(minHeight: 120)
                         .scrollContentBackground(.hidden)
-                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                    Text("每行一个选项，如 `deband=yes`。下次开始播放时生效。").font(.caption).foregroundStyle(.secondary)
+                        .padding(8)
+                        .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.outline))
+                        .padding(.top, 8)
+                } label: {
+                    Text("自定义 mpv.conf")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.onBackground)
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
-// MARK: - Subtitles
+// MARK: - 4. Subtitles
 
 struct SubtitleSettings: View {
     @AppStorage(SettingKey.subtitleScale.rawValue) private var scale = 1.0
@@ -251,52 +792,109 @@ struct SubtitleSettings: View {
     @AppStorage(SettingKey.subtitleBorder.rawValue) private var border = 3.0
 
     private static let fonts: [String] = NSFontManager.shared.availableFontFamilies
+    private static let swatches: [String] = ["#FFFFFF", "#F5E17A", "#8FD3FF", "#A8F0C6"]
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading) {
-                    LabeledContent("字号", value: String(format: "%.0f%%", scale * 100))
-                    Slider(value: $scale, in: 0.5...2.5, step: 0.05)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("字幕").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+                Spacer()
+                Button("重置") {
+                    scale = 1
+                    position = 100
+                    font = ""
+                    color = "#FFFFFF"
+                    border = 3
+                    syncToPlayer()
                 }
-                VStack(alignment: .leading) {
-                    LabeledContent("垂直位置", value: "\(Int(position))")
-                    Slider(value: $position, in: 50...100, step: 1)
+                .controlSize(.small)
+            }
+
+            SettingsSection("样式") {
+                sliderRow("字号", value: $scale, in: 0.5...2.5, step: 0.05, label: String(format: "%.0f%%", scale * 100))
+                ArohaHairline()
+                sliderRow("垂直位置", value: $position, in: 50...100, step: 1, label: "\(Int(position))")
+                ArohaHairline()
+                sliderRow("描边粗细", value: $border, in: 0...6, step: 0.5, label: String(format: "%.1f", border))
+                ArohaHairline()
+                SettingsRow("字体") {
+                    Picker("", selection: $font) {
+                        Text("默认").tag("")
+                        ForEach(Self.fonts, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 220, alignment: .trailing)
                 }
-                Picker("字体", selection: $font) {
-                    Text("默认").tag("")
-                    ForEach(Self.fonts, id: \.self) { Text($0).tag($0) }
-                }
-                ColorPicker("文字颜色", selection: Binding(
-                    get: { Color(hex: color) },
-                    set: { color = Self.hex($0) }
-                ), supportsOpacity: false)
-                VStack(alignment: .leading) {
-                    LabeledContent("描边粗细", value: String(format: "%.1f", border))
-                    Slider(value: $border, in: 0...6, step: 0.5)
-                }
-            } footer: {
-                HStack {
-                    Text("用于没有自带样式的文本字幕（SRT 等）。").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("恢复默认") { scale = 1; position = 100; font = ""; color = "#FFFFFF"; border = 3 }
+                ArohaHairline()
+                SettingsRow("文字颜色") {
+                    HStack(spacing: 8) {
+                        ForEach(Self.swatches, id: \.self) { hex in
+                            Button {
+                                color = hex
+                            } label: {
+                                Circle()
+                                    .fill(Color(hex: hex))
+                                    .frame(width: 18, height: 18)
+                                    .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.75))
+                                    .overlay {
+                                        if color.uppercased() == hex {
+                                            Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-2)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ColorPicker("", selection: Binding(
+                            get: { Color(hex: color) },
+                            set: { color = Self.hex($0) }
+                        ), supportsOpacity: false)
+                        .labelsHidden()
+                    }
                 }
             }
-            Section("预览") {
+
+            SettingsSection("预览") {
                 ZStack(alignment: .bottom) {
-                    LinearGradient(colors: [Color(rgb: 0x2A3B4C), Color(rgb: 0x101418)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Color(rgb: 0x222A35), Color(rgb: 0x101318)], startPoint: .top, endPoint: .bottom)
                     Text("字幕预览 Subtitle preview")
                         .font(.custom(font.isEmpty ? "PingFang SC" : font, size: 18 * scale).weight(.semibold))
                         .foregroundStyle(Color(hex: color))
                         .shadow(color: .black, radius: border * 0.6)
                         .shadow(color: .black, radius: border * 0.3)
-                        .padding(.bottom, 8 + (100 - position) * 1.2)
+                        .padding(.bottom, 10 + (100 - position) * 1.1)
                 }
                 .frame(height: 140)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
         }
-        .formStyle(.grouped)
+        .onChange(of: scale) { syncToPlayer() }
+        .onChange(of: position) { syncToPlayer() }
+        .onChange(of: font) { syncToPlayer() }
+        .onChange(of: color) { syncToPlayer() }
+        .onChange(of: border) { syncToPlayer() }
+    }
+
+    private func sliderRow(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+                Spacer()
+                Text(label).font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Theme.secondaryText)
+            }
+            ArohaSlider(value: value, in: range, step: step)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    private func syncToPlayer() {
+        var style = SubtitleStyle()
+        style.scale = scale
+        style.position = position
+        style.font = font
+        style.color = color
+        style.borderSize = border
+        PlayerModel.shared.setSubtitleStyle(style)
     }
 
     static func hex(_ c: Color) -> String {
@@ -305,28 +903,41 @@ struct SubtitleSettings: View {
     }
 }
 
-// MARK: - Screenshots
+// MARK: - 5. Screenshots
 
 struct ScreenshotSettings: View {
     @AppStorage(SettingKey.screenshotIncludeSubtitles.rawValue) private var subs = true
+    @AppStorage(SettingKey.screenshotWatermark.rawValue) private var watermark = false
     @AppStorage(SettingKey.screenshotFolder.rawValue) private var folder = ""
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("截图包含字幕", isOn: $subs)
-                // Watermark: `SettingKey.screenshotWatermark` gets its switch here once the player draws one.
-                LabeledContent("保存位置") {
-                    HStack {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("截图").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+
+            SettingsSection {
+                SettingsRow("截图包含字幕") {
+                    Toggle("", isOn: $subs).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                }
+                ArohaHairline()
+                SettingsRow("截图添加水印") {
+                    Toggle("", isOn: $watermark).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                }
+                ArohaHairline()
+                SettingsRow("保存位置") {
+                    HStack(spacing: 8) {
                         Text(folder.isEmpty ? "图片 / Aroha" : (folder as NSString).abbreviatingWithTildeInPath)
-                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        Button("选择…") { choose() }
-                        if !folder.isEmpty { Button("默认") { folder = "" } }
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Button("选择…") { choose() }.controlSize(.small)
+                        if !folder.isEmpty {
+                            Button("默认") { folder = "" }.controlSize(.small)
+                        }
                     }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func choose() {
@@ -339,57 +950,161 @@ struct ScreenshotSettings: View {
     }
 }
 
-// MARK: - Storage
+// MARK: - 6. Storage & Backup
 
 struct StorageSettings: View {
+    @AppStorage(SettingKey.artworkCacheMB.rawValue) private var artworkCacheMB = 1024
     @State private var dataSize: Int64?
     @State private var artworkSize: Int64?
-    @State private var working = false
+    @State private var includeServers = true
+    @State private var backupNotice: String?
+    @State private var backupError: String?
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent("媒体资料缓存") {
-                    HStack {
-                        Text(dataSize.map(Format.bytes) ?? "计算中…").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            Text("存储与备份").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+
+            SettingsSection("缓存") {
+                SettingsRow("媒体资料缓存") {
+                    HStack(spacing: 10) {
+                        Text(dataSize.map(Format.bytes) ?? "计算中…")
+                            .font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(Theme.secondaryText)
                         Button("清除") {
                             MediaCache.shared.clearAll()
                             AppState.shared.toast("已清除媒体资料缓存")
                             Task { await measure() }
                         }
+                        .controlSize(.small)
                     }
                 }
-                LabeledContent("海报与背景图缓存") {
-                    HStack {
-                        Text(artworkSize.map(Format.bytes) ?? "计算中…").foregroundStyle(.secondary)
+                ArohaHairline()
+                SettingsRow("海报与背景图缓存") {
+                    HStack(spacing: 10) {
+                        Text(artworkSize.map(Format.bytes) ?? "计算中…")
+                            .font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(Theme.secondaryText)
                         Button("清除") {
                             ArtworkPipeline.clear()
                             AppState.shared.toast("已清除图片缓存")
                             Task { await measure() }
                         }
+                        .controlSize(.small)
                     }
                 }
-            } footer: {
-                Text("缓存让页面瞬间打开；清除后会从服务器重新下载。").font(.caption).foregroundStyle(.secondary)
-            }
-            Section {
-                Button("在访达中显示日志与数据文件夹") {
-                    NSWorkspace.shared.activateFileViewerSelecting([ArohaPaths.appSupport])
+                ArohaHairline()
+                SettingsRow("图片缓存上限") {
+                    Picker("", selection: $artworkCacheMB) {
+                        Text("512 MB").tag(512)
+                        Text("1 GB").tag(1024)
+                        Text("2 GB").tag(2048)
+                        Text("4 GB").tag(4096)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                ArohaHairline()
+                SettingsRow("日志与数据文件夹") {
+                    Button("在访达中显示") {
+                        NSWorkspace.shared.activateFileViewerSelecting([ArohaPaths.appSupport])
+                    }
+                    .controlSize(.small)
                 }
             }
+
+            SettingsSection("设置备份") {
+                SettingsRow("导出时包含服务器列表", subtitle: "不含令牌与密码") {
+                    Toggle("", isOn: $includeServers)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .labelsHidden()
+                }
+                ArohaHairline()
+                HStack(spacing: 10) {
+                    Button {
+                        exportSettings()
+                    } label: {
+                        Label("导出设置…", systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        importSettings()
+                    } label: {
+                        Label("导入设置…", systemImage: "square.and.arrow.down")
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
+
+            if let backupError {
+                Label(backupError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.error)
+            } else if let backupNotice {
+                Label(backupNotice, systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.green)
+            }
         }
-        .formStyle(.grouped)
         .task { await measure() }
+        .onChange(of: artworkCacheMB) { _, mb in
+            ArtworkPipeline.updateCacheLimit(megabytes: mb)
+        }
     }
 
     private func measure() async {
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(for: .milliseconds(150))
         dataSize = MediaCache.shared.sizeOnDisk
         artworkSize = await Task.detached(priority: .utility) { ArtworkPipeline.diskSize() }.value
     }
+
+    private func exportSettings() {
+        backupError = nil
+        backupNotice = nil
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "aroha-settings.json"
+        panel.prompt = "导出"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try SettingsBackup.exportJSON(includeServers: includeServers)
+            try data.write(to: url, options: .atomic)
+            backupNotice = "已导出设置至 \(url.lastPathComponent)"
+            AppState.shared.toast("已导出设置")
+        } catch {
+            backupError = "导出失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func importSettings() {
+        backupError = nil
+        backupNotice = nil
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.prompt = "导入"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try Data(contentsOf: url)
+            let summary = try SettingsBackup.importJSON(data)
+            applyAppAppearance(Settings.string(.appearanceMode, default: "system"))
+            PlayerModel.shared.setSubtitleStyle(.load())
+            ArtworkPipeline.updateCacheLimit(megabytes: Settings.int(.artworkCacheMB, default: 1024))
+            LibraryStore.shared.reloadPreferences()
+            Task { await LibraryStore.shared.load(force: true) }
+            AppState.shared.refresh()
+            let serverPart = summary.serversImported > 0 ? "、\(summary.serversImported) 台服务器" : ""
+            backupNotice = "已导入 \(summary.settingsCount) 项设置\(serverPart)"
+            AppState.shared.toast(backupNotice ?? "已导入设置")
+        } catch {
+            backupError = "导入失败：\(error.localizedDescription)"
+        }
+    }
 }
 
-// MARK: - About
+// MARK: - 7. About
 
 struct AboutSettings: View {
     private struct Component: Identifiable { var id: String { name }; let name: String; let licence: String; let note: String }
@@ -405,32 +1120,36 @@ struct AboutSettings: View {
     ]
 
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("关于").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
+
+            SettingsSection {
                 HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Aroha").font(.title.weight(.bold))
+                        Text("Aroha").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
                         Text("版本 \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0")")
-                            .foregroundStyle(.secondary)
-                        Text("以 GPL-3.0 许可发布的开源软件").font(.caption).foregroundStyle(.secondary)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.secondaryText)
+                        Text("GPL-3.0 开源软件")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.tertiaryText)
                     }
+                    Spacer()
                 }
-                .padding(.vertical, 4)
+                .padding(14)
             }
-            Section("开源组件") {
-                ForEach(components) { c in
-                    LabeledContent {
-                        Text(c.licence).foregroundStyle(.secondary)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(c.name)
-                            Text(c.note).font(.caption).foregroundStyle(.secondary)
-                        }
+
+            SettingsSection("开源组件") {
+                ForEach(Array(components.enumerated()), id: \.element.id) { idx, c in
+                    if idx > 0 { ArohaHairline() }
+                    SettingsRow(c.name, subtitle: c.note) {
+                        Text(c.licence)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.tertiaryText)
                     }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }

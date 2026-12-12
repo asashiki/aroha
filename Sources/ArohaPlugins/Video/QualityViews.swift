@@ -6,7 +6,7 @@ import ArohaPluginSDK
 
 // MARK: - Control bar button + popover
 
-/// The control bar's quality & VideoToolbox interpolation button, opening the dark frosted popover (v1 `ArohaQualityButton`).
+/// The control bar's quality & VideoToolbox interpolation button, opening the dark frosted popover.
 struct QualityButton: View {
     let state: QualityState
     let player: PlayerModel
@@ -39,9 +39,17 @@ struct QualityButton: View {
             QualityPopover(state: state)
                 .frostedPanel()
         }
-        // Keep the floating control bar alive while the panel is open.
         .onChange(of: open) { _, isOpen in player.holdControls("aroha.quality.panel", isOpen) }
         .onDisappear { player.holdControls("aroha.quality.panel", false) }
+    }
+}
+
+private struct QualityCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
@@ -90,23 +98,16 @@ struct QualityPopover: View {
                 .padding(.vertical, 8)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            // Look: one filter on top of the clarity recipe; style filters come with the 更多滤镜 module.
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    sectionTitle("滤镜")
-                    Spacer()
-                    if !moreFilters {
-                        Text("风格化滤镜可在模块「更多滤镜」开启")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
-                }
+                sectionTitle("滤镜")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(QualityFilters.visible(styleOn: moreFilters), id: \.id) { f in
                         let selected = (state.activeFilter?.id ?? "none") == f.id && !state.compare
                         choiceCard(title: f.label, note: f.note, selected: selected, compact: true) {
-                            state.filter = f.id
-                            state.compare = false
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                state.compare = false
+                                state.filter = f.id
+                            }
                         }
                         .help(f.note)
                     }
@@ -114,7 +115,7 @@ struct QualityPopover: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                sectionTitle("清晰度（去噪 · 线条修复 · 超分）")
+                sectionTitle("清晰度")
                 recipeCard(id: "auto", name: "自动（推荐）", desc: "按片源分辨率与码率匹配配方")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                     ForEach(QualityRecipes.all, id: \.id) { recipeCard(id: $0.id, name: $0.label, desc: $0.note) }
@@ -123,32 +124,35 @@ struct QualityPopover: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    sectionTitle("流畅度（VideoToolbox 补帧）")
+                    sectionTitle("流畅度")
                     Spacer()
                     if state.isPreInterpolated {
                         Text("离线预补帧 · 已启用").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
                     } else if isAbove1080pOrHDR {
-                        Text("4K / HDR 片源暂不支持实时补帧").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
+                        Text("4K / HDR 暂不支持实时补帧").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
                     }
                 }
                 interpRow(0, title: "关闭（原帧 \(sourceFpsLabel)）", subtitle: "原生帧率直通", disabled: state.isPreInterpolated)
-                interpRow(1, title: "双倍流畅（24→48fps · 低功耗推荐）", subtitle: "VTLowLatency 2× 补帧", disabled: interpDisabled)
-                interpRow(2, title: "跟随屏幕（24→60/120fps · 更顺滑）", subtitle: "VTFrameRateConversion 匹配刷新率", disabled: interpDisabled)
+                interpRow(1, title: "双倍流畅（24→48fps · 低功耗）", subtitle: "VTLowLatency 2× 补帧", disabled: interpDisabled)
+                interpRow(2, title: "跟随屏幕（24→60/120fps）", subtitle: "VTFrameRateConversion 匹配刷新率", disabled: interpDisabled)
             }
 
-            Divider().overlay(Color.white.opacity(0.10))
+            Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
 
             HStack {
-                Toggle("暂时看原画对比", isOn: $state.compare)
+                Toggle("原画对比 (C)", isOn: $state.compare)
                     .toggleStyle(.checkbox)
+                    .tint(Theme.accent)
                     .font(.system(size: 12))
                 Spacer()
                 Toggle("调试 HUD", isOn: $state.debugHud)
                     .toggleStyle(.checkbox)
+                    .tint(Theme.accent)
                     .font(.system(size: 12))
             }
         }
         .foregroundStyle(.white)
+        .tint(Theme.accent)
         .padding(14)
         .frame(width: 372)
     }
@@ -159,41 +163,53 @@ struct QualityPopover: View {
 
     private func recipeCard(id: String, name: String, desc: String) -> some View {
         choiceCard(title: name, note: desc, selected: state.tier == id && !state.compare, compact: false) {
-            state.compare = false
-            state.tier = id
+            withAnimation(.easeOut(duration: 0.14)) {
+                state.compare = false
+                state.tier = id
+            }
         }
     }
 
     private func choiceCard(title: String, note: String, selected: Bool, compact: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: compact ? 1.5 : 2) {
-                Text(title)
-                    .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(note)
-                    .font(.system(size: compact ? 10.5 : 11))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: compact ? 1.5 : 2) {
+                    Text(title)
+                        .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(note)
+                        .font(.system(size: compact ? 10.5 : 11))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if selected && !compact {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.accent)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, compact ? 9 : 10)
             .padding(.vertical, compact ? 6 : 8)
-            .background(selected ? Color.white.opacity(0.16) : Color.white.opacity(0.04),
+            .background(selected ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous)
-                .strokeBorder(selected ? Color.white.opacity(0.38) : Color.white.opacity(0.10), lineWidth: 0.75))
+                .strokeBorder(selected ? Theme.accent.opacity(0.75) : Color.white.opacity(0.10), lineWidth: selected ? 1 : 0.75))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QualityCardButtonStyle())
     }
 
     private func interpRow(_ mode: Int, title: String, subtitle: String, disabled: Bool) -> some View {
         let active = !disabled && state.interpMode == mode && !state.compare
         return Button {
             guard !disabled else { return }
-            state.compare = false
-            state.setInterpMode(mode)
+            withAnimation(.easeOut(duration: 0.14)) {
+                state.compare = false
+                state.setInterpMode(mode)
+            }
         } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1.5) {
@@ -204,21 +220,54 @@ struct QualityPopover: View {
                 if active {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.accent)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(active ? Color.white.opacity(0.16) : Color.white.opacity(0.04),
+            .background(active ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(active ? Color.white.opacity(0.38) : Color.white.opacity(0.10), lineWidth: 0.75))
+                .strokeBorder(active ? Theme.accent.opacity(0.75) : Color.white.opacity(0.10), lineWidth: active ? 1 : 0.75))
             .opacity(disabled ? 0.42 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QualityCardButtonStyle())
         .disabled(disabled)
+    }
+}
+
+// MARK: - A/B Compare Overlay
+
+/// Persistent sleek top-center capsule while A/B original-picture compare (`C`) is active.
+struct QualityCompareOverlay: View {
+    let state: QualityState
+    let player: PlayerModel
+
+    var body: some View {
+        if state.compare && player.isActive {
+            VStack {
+                HStack(spacing: 7) {
+                    Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                    Text("原画对比中 · 按 C 恢复")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Color(rgb: 0x14151A, opacity: 0.78), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+                .environment(\.colorScheme, .dark)
+                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                .padding(.top, 60)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("aroha.quality.compareBanner")
+        }
     }
 }
 
@@ -248,7 +297,7 @@ struct QualityStats: Equatable, Sendable {
     }
 }
 
-/// v1 `ArohaDebugHud`: "Aroha 渲染链路监测".
+/// Render-chain debug HUD anchored at topTrailing with safe top clearance below PlayerTopBar.
 struct QualityHud: View {
     let state: QualityState
     let player: PlayerModel
@@ -286,7 +335,7 @@ struct QualityHud: View {
                         .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.7))
                 }
-                Divider().overlay(Color.white.opacity(0.10))
+                Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
                 if let s = state.source {
                     line("片源", String(format: "%d×%d · %.3f fps · %@%@%@", s.width, s.height, s.fps, s.codec,
                                          s.bitrateKbps.map { String(format: " · %.1f Mbps", $0 / 1000) } ?? "", s.hdr ? " · HDR" : ""))
@@ -302,14 +351,12 @@ struct QualityHud: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(minWidth: 300, maxWidth: 440, alignment: .leading)
-            .background(.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
-            .environment(\.colorScheme, .dark)
+            .frostedPanel()
             .allowsHitTesting(false)
             .accessibilityIdentifier("aroha.hud")
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.top, 64)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .task { await poll() }
         }
     }
@@ -354,14 +401,14 @@ struct QualityHud: View {
 
 // MARK: - Modules centre config
 
-/// Global defaults of 画质增强 (v1 module page "画面增强与补帧"). Works whether or not the plugin is on.
+/// Global defaults of 画质增强. Works whether or not the plugin is on.
 struct QualityConfigView: View {
     private var settings: PluginSettings { QualityState.settings }
 
     var body: some View {
         let _ = PluginHost.shared.settingsVersion
         VStack(alignment: .leading, spacing: 14) {
-            VideoConfigCard(title: "画面增强与补帧", note: "1080p 片源自动匹配修复配方并开启 2× 48fps 低功耗补帧；4K / HDR 原片自动原画直通。") {
+            VideoConfigCard(title: "画面增强与补帧", note: "1080p 片源自动匹配修复配方并开启 2× 48fps 低功耗补帧；4K / HDR 自动原画直通。") {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("默认画面配方").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.secondaryText)
@@ -393,10 +440,11 @@ struct QualityConfigView: View {
                             settings.set("hud", on)
                             QualityPlugin.live?.state.debugHud = on
                         }))
+                        .tint(Theme.accent)
                         .font(.system(size: 12.5))
                     let remembered = QualityState.rememberedShowCount
                     if remembered > 0 {
-                        Divider()
+                        ArohaHairline()
                         HStack {
                             Text("已为 \(remembered) 部番单独记住配方与补帧")
                                 .font(.system(size: 12.5)).foregroundStyle(Theme.secondaryText)
@@ -417,7 +465,7 @@ struct QualityConfigView: View {
     }
 }
 
-/// Card used by the video plugins' config views (v1 module page look, ArohaDesign tokens).
+/// Card used by the video plugins' config views.
 struct VideoConfigCard<Extra: View>: View {
     let title: String
     let note: String
@@ -425,7 +473,7 @@ struct VideoConfigCard<Extra: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 13.5, weight: .semibold))
+            Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.onBackground)
             Text(note).font(.system(size: 12)).lineSpacing(2.5).foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             extra()

@@ -101,3 +101,22 @@ public enum PlayerPhase: Sendable, Equatable {
     case idle, loading, playing, paused, buffering, ended
     case failed(String)
 }
+
+/// Video aspect / zoom presentation mode applied to the display layer.
+public enum VideoZoomMode: String, CaseIterable, Sendable, Identifiable {
+    case fit
+    case fill
+    case aspect16x9
+    case aspect4x3
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .fit: "适应画面"
+        case .fill: "铺满画面"
+        case .aspect16x9: "16:9"
+        case .aspect4x3: "4:3"
+        }
+    }
+}

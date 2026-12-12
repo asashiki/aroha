@@ -61,3 +61,26 @@ private func tempCache(memoryLimit: Int = 48 << 20) -> (MediaCache, URL) {
     cache.purgeMemory()
     #expect(cache.value(Int.self, key: "c/0") != nil)
 }
+
+@Test func cacheRemovePrefixUTF8AndNoResurrection() {
+    let (cache, _) = tempCache()
+    cache.store(1, key: "中文/a")
+    cache.store(2, key: "中文/b")
+    cache.store(3, key: "中文字/c")
+    cache.store(4, key: "其他/d")
+    cache.flush()
+
+    // Immediate read right after remove(prefix:) — even before flush() — must not resurrect from disk.
+    cache.remove(prefix: "中文/")
+    #expect(cache.value(Int.self, key: "中文/a") == nil)
+    #expect(cache.value(Int.self, key: "中文/b") == nil)
+
+    cache.flush()
+    cache.purgeMemory()
+    #expect(cache.value(Int.self, key: "中文/a") == nil)
+    #expect(cache.value(Int.self, key: "中文/b") == nil)
+    #expect(cache.value(Int.self, key: "中文字/c") == 3)
+    #expect(cache.value(Int.self, key: "其他/d") == 4)
+    #expect(MediaCache.prefixUpperBound("a/") == "a0")
+    #expect(MediaCache.prefixUpperBound("中文/") == "中文0")
+}

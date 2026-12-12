@@ -21,17 +21,21 @@ struct PluginMenuRow: View {
             Divider()
         case .action(let run):
             Button { run() } label: { label }
+                .disabled(item.disabled)
                 .modifier(Shortcut(key: item.shortcut, modifiers: item.modifiers))
         case .toggle(let isOn, let set):
             Toggle(isOn: Binding(get: isOn, set: set)) { label }
+                .disabled(item.disabled)
                 .modifier(Shortcut(key: item.shortcut, modifiers: item.modifiers))
         case .picker(let options, let selected, let select):
             Picker(selection: Binding(get: { selected() ?? "" }, set: select)) {
                 ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
             } label: { label }
                 .pickerStyle(.menu)
+                .disabled(item.disabled)
         case .submenu(let children):
             Menu { PluginMenuContent(children) } label: { label }
+                .disabled(item.disabled)
         }
     }
 

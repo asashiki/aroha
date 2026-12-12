@@ -12,10 +12,14 @@ public final class PluginContext {
     public var servers: ServerManager { ServerManager.shared }
     public var host: PluginHost { PluginHost.shared }
 
+    public private(set) var isInvalidated = false
+
     var playerObservers: [UUID] = []
     var trackProviders: [UUID] = []
     var propertyObservers: [UUID] = []
-    var tasks: [Task<Void, Never>] = []
+    var requestRewriters: [UUID] = []
+    var controlHolds: Set<String> = []
+    var tasks: [UUID: Task<Void, Never>] = [:]
 
     init(pluginId: String) {
         self.pluginId = pluginId
@@ -23,43 +27,77 @@ public final class PluginContext {
     }
 
     // MARK: UI slots
-    public func add(_ c: SidebarPage) { var c = c; c.pluginId = pluginId; host.sidebarPages.append(c); host.sortAll() }
-    public func add(_ c: HomeShelf) { var c = c; c.pluginId = pluginId; host.homeShelves.append(c); host.sortAll() }
-    public func add(_ c: DetailBadge) { var c = c; c.pluginId = pluginId; host.detailBadges.append(c); host.sortAll() }
-    public func add(_ c: DetailSection) { var c = c; c.pluginId = pluginId; host.detailSections.append(c); host.sortAll() }
-    public func add(_ c: PlayerControl) { var c = c; c.pluginId = pluginId; host.playerControls.append(c); host.sortAll() }
-    public func add(_ c: PlayerMenuEntry) { var c = c; c.pluginId = pluginId; host.playerMenu.append(c); host.sortAll() }
-    public func add(_ c: PlayerOverlay) { var c = c; c.pluginId = pluginId; host.playerOverlays.append(c) }
-    public func add(_ c: ItemAction) { var c = c; c.pluginId = pluginId; host.itemActions.append(c) }
+    public func add(_ c: SidebarPage) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.sidebarPages.append(c); host.sortAll() }
+    public func add(_ c: HomeShelf) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.homeShelves.append(c); host.sortAll() }
+    public func add(_ c: DetailBadge) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.detailBadges.append(c); host.sortAll() }
+    public func add(_ c: DetailSection) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.detailSections.append(c); host.sortAll() }
+    public func add(_ c: PlayerControl) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.playerControls.append(c); host.sortAll() }
+    public func add(_ c: PlayerMenuEntry) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.playerMenu.append(c); host.sortAll() }
+    public func add(_ c: PlayerOverlay) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.playerOverlays.append(c) }
+    public func add(_ c: ItemAction) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.itemActions.append(c) }
 
     // MARK: Player hooks
     public func onPlayback(_ handler: @escaping PlayerModel.EventHandler) {
+        guard !isInvalidated else { return }
         playerObservers.append(player.addObserver(handler))
     }
     public func provideTracks(_ provider: @escaping PlayerModel.TrackProvider) {
+        guard !isInvalidated else { return }
         trackProviders.append(player.addTrackProvider(provider))
     }
     public func observeProperty(_ name: String, _ handler: @escaping @MainActor (String?) -> Void) {
+        guard !isInvalidated else { return }
         propertyObservers.append(player.observe(name, handler))
     }
+    public func addRequestRewriter(_ rewriter: @escaping PlayerModel.RequestRewriter) {
+        guard !isInvalidated else { return }
+        requestRewriters.append(player.addRequestRewriter(rewriter))
+    }
+    public func holdControls(_ id: String, _ hold: Bool) {
+        if hold {
+            guard !isInvalidated else { return }
+            controlHolds.insert(id)
+            player.holdControls(id, true)
+        } else {
+            controlHolds.remove(id)
+            player.holdControls(id, false)
+        }
+    }
 
-    /// A task cancelled on deactivation.
+    /// A task cancelled on deactivation; pruned automatically when it finishes.
     @discardableResult
     public func task(_ body: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
-        let t = Task { @MainActor in await body() }
-        tasks.append(t)
+        guard !isInvalidated else {
+            let cancelled = Task<Void, Never> {}
+            cancelled.cancel()
+            return cancelled
+        }
+        let token = UUID()
+        let t = Task { @MainActor [weak self] in
+            defer { self?.tasks.removeValue(forKey: token) }
+            await body()
+        }
+        tasks[token] = t
         return t
     }
 
     /// Short message on the player OSD / app toast.
-    public func toast(_ message: String) { host.toast = message }
+    public func toast(_ message: String) {
+        guard !isInvalidated else { return }
+        host.toast = message
+    }
 
     func tearDown() {
+        guard !isInvalidated else { return }
+        isInvalidated = true
         playerObservers.forEach(player.removeObserver)
         trackProviders.forEach(player.removeTrackProvider)
         propertyObservers.forEach(player.unobserve)
-        tasks.forEach { $0.cancel() }
-        playerObservers = []; trackProviders = []; propertyObservers = []; tasks = []
+        requestRewriters.forEach(player.removeRequestRewriter)
+        for holdId in controlHolds { player.holdControls(holdId, false) }
+        tasks.values.forEach { $0.cancel() }
+        playerObservers = []; trackProviders = []; propertyObservers = []
+        requestRewriters = []; controlHolds = []; tasks = [:]
         host.removeContributions(of: pluginId)
     }
 }
@@ -107,6 +145,8 @@ public final class PluginHost {
 
     @ObservationIgnored private var instances: [String: any ArohaPlugin] = [:]
     @ObservationIgnored private var contexts: [String: PluginContext] = [:]
+    @ObservationIgnored private var lifecycleQueue: [String: (token: UUID, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored private var lifecycleGeneration: [String: UInt64] = [:]
 
     public init() {}
 
@@ -140,7 +180,13 @@ public final class PluginHost {
     public func setEnabled(_ id: String, _ on: Bool) {
         UserDefaults.standard.set(on, forKey: enabledKey(id))
         settingsVersion &+= 1
-        Task { on ? await activate(id) : deactivate(id) }
+        enqueueLifecycle(id) {
+            if on {
+                await self.performActivate(id)
+            } else {
+                self.performDeactivate(id)
+            }
+        }
     }
 
     /// Activates every enabled plugin (app launch).
@@ -149,20 +195,59 @@ public final class PluginHost {
     }
 
     public func activate(_ id: String) async {
+        let task = enqueueLifecycle(id) { await self.performActivate(id) }
+        await task.value
+    }
+
+    public func deactivate(_ id: String) {
+        lifecycleGeneration[id, default: 0] &+= 1
+        performDeactivate(id)
+    }
+
+    @discardableResult
+    private func enqueueLifecycle(_ id: String, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = lifecycleQueue[id]?.task
+        let token = UUID()
+        let task = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self else { return }
+            await work()
+            if self.lifecycleQueue[id]?.token == token {
+                self.lifecycleQueue.removeValue(forKey: id)
+            }
+        }
+        lifecycleQueue[id] = (token, task)
+        return task
+    }
+
+    private func performActivate(_ id: String) async {
         guard instances[id] == nil, let entry = entries.first(where: { $0.id == id }) else { return }
+        let gen = lifecycleGeneration[id, default: 0] &+ 1
+        lifecycleGeneration[id] = gen
         let plugin = entry.make()
         let ctx = PluginContext(pluginId: id)
         instances[id] = plugin
         contexts[id] = ctx
         activeIds.insert(id)
         await plugin.activate(ctx)
+        if lifecycleGeneration[id] != gen || ctx.isInvalidated {
+            ctx.tearDown()
+            if let current = instances[id], (current as AnyObject) === (plugin as AnyObject) {
+                instances.removeValue(forKey: id)
+                contexts.removeValue(forKey: id)
+                activeIds.remove(id)
+            }
+            return
+        }
         Log.info("plugins", "activated \(id)")
     }
 
-    public func deactivate(_ id: String) {
-        guard let plugin = instances.removeValue(forKey: id) else { return }
-        plugin.deactivate()
-        contexts.removeValue(forKey: id)?.tearDown()
+    private func performDeactivate(_ id: String) {
+        let plugin = instances.removeValue(forKey: id)
+        let ctx = contexts.removeValue(forKey: id)
+        guard plugin != nil || ctx != nil else { return }
+        ctx?.tearDown()
+        plugin?.deactivate()
         activeIds.remove(id)
         Log.info("plugins", "deactivated \(id)")
     }

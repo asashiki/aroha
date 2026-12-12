@@ -20,6 +20,7 @@ final class QualityPlugin: BuiltinPlugin {
 
     let state = QualityState()
     private var context: PluginContext?
+    private var keyMonitor: Any?
     private var appliedShaders: [String]?
     private var appliedVf = ""
     private var speed = 1.0
@@ -30,7 +31,14 @@ final class QualityPlugin: BuiltinPlugin {
 
     func activate(_ context: PluginContext) async {
         self.context = context
-        state.onChoicesChanged = { [weak self] in self?.apply(force: true) }
+        state.onChoicesChanged = { [weak self] in
+            guard let self else { return }
+            if self.state.source == nil {
+                self.refreshSource()
+            } else {
+                self.apply(force: true)
+            }
+        }
         speed = context.player.speed
         context.onPlayback { [weak self] event in self?.handle(event) }
 
@@ -38,9 +46,16 @@ final class QualityPlugin: BuiltinPlugin {
             QualityButton(state: state, player: player)
         })
         context.add(PlayerMenuEntry(id: "aroha.quality.menu", order: 10) { [weak self] _ in self?.menu() })
-        context.add(PlayerOverlay(id: "aroha.quality.hud", layer: .hud) { [state] player in
+        context.add(PlayerOverlay(id: "aroha.quality.hud", layer: .hud, interactive: false) { [state] player in
             QualityHud(state: state, player: player)
         })
+        context.add(PlayerOverlay(id: "aroha.quality.compare", layer: .hud, interactive: false) { [state] player in
+            QualityCompareOverlay(state: state, player: player)
+        })
+
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleKey(event) ?? false } ? nil : event
+        }
 
         // Turned on mid-playback: pick up the open file.
         if context.player.isActive {
@@ -50,6 +65,8 @@ final class QualityPlugin: BuiltinPlugin {
     }
 
     func deactivate() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
         // Leave the player untouched: no shaders, no interpolation filter.
         guard let player = context?.player else { return }
         if appliedShaders?.isEmpty == false { Self.setShaders([], on: player) }
@@ -61,6 +78,16 @@ final class QualityPlugin: BuiltinPlugin {
         appliedVf = ""
         state.onChoicesChanged = nil
         context = nil
+    }
+
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard let player = context?.player, player.isActive else { return false }
+        if event.window?.firstResponder is NSText { return false }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard mods.isEmpty, event.charactersIgnoringModifiers?.lowercased() == "c" else { return false }
+        state.compare.toggle()
+        player.osdMessage = state.compare ? "原画对比" : "已恢复画质增强"
+        return true
     }
 
     // MARK: Events
@@ -80,6 +107,9 @@ final class QualityPlugin: BuiltinPlugin {
                 let guess = QualitySource(width: w, height: h, fps: 23.976, codec: item.videoCodec ?? "", bitrateKbps: nil, hdr: item.isHDR)
                 let plan = QualityPlan.make(source: guess, choices: choices, displayFps: 60, speed: speed, preInterpolated: false)
                 applyShaders(QualityShaders.paths(plan.shaders), force: true)
+            } else {
+                // Local files or items without metadata: clear stale shaders from previous playback until `.started`.
+                applyShaders([], force: true)
             }
         case .started(_, let info):
             refreshSource(info: info)
@@ -206,6 +236,7 @@ final class QualityPlugin: BuiltinPlugin {
                 select: { s.compare = false; s.filter = $0 })),
             .divider("aroha.quality.div"),
             PluginMenuItem(id: "aroha.quality.compare", title: "暂时看原画对比", symbol: "rectangle.split.2x1",
+                           shortcut: KeyEquivalent("c"),
                            kind: .toggle(isOn: { s.compare }, set: { s.compare = $0 })),
             PluginMenuItem(id: "aroha.quality.hud", title: "调试 HUD", symbol: "gauge.with.dots.needle.33percent",
                            kind: .toggle(isOn: { s.debugHud }, set: { s.debugHud = $0 })),

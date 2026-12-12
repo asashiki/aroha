@@ -10,6 +10,7 @@ struct LiveTVView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var filter = ""
+    @State private var hoveredChannel: String?
     @Environment(\.dimens) private var dimens
     private var app: AppState { AppState.shared }
 
@@ -72,7 +73,7 @@ struct LiveTVView: View {
                             Text("\(Format.time(current.start))–\(Format.time(current.end))").font(.caption.monospacedDigit()).foregroundStyle(Theme.tertiaryText)
                         }
                         let p = now.timeIntervalSince(current.start) / max(current.end.timeIntervalSince(current.start), 1)
-                        ProgressView(value: min(max(p, 0), 1)).progressViewStyle(.linear).tint(Theme.onBackground).frame(maxWidth: 260)
+                        ProgressView(value: min(max(p, 0), 1)).progressViewStyle(.linear).tint(Theme.accent).frame(maxWidth: 260)
                     } else {
                         Text("暂无节目信息").font(.callout).foregroundStyle(Theme.tertiaryText)
                     }
@@ -88,9 +89,13 @@ struct LiveTVView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 62)
+            .background(hoveredChannel == ch.id ? Theme.surfaceHover : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hoveredChannel = ch.id } else if hoveredChannel == ch.id { hoveredChannel = nil }
+        }
         .contextMenu { ItemContextMenu(item: ch) }
     }
 

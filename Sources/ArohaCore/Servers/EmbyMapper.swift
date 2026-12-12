@@ -174,8 +174,15 @@ public enum EmbyMapper {
 
     /// Emby: VideoRange "HDR" / "HDR 10" / ExtendedVideoType "DolbyVision"…; Jellyfin: VideoRange "HDR", VideoRangeType "HDR10"/"DOVI"/"HLG".
     static func isHDR(_ v: JSONValue) -> Bool {
+        let nonHDR: Set<String> = [
+            "SDR", "UNKNOWN", "NONE", "NA", "N/A",
+            "BT709", "BT.709", "REC709", "REC.709", "BT601", "BT.601", "SMPTE170M",
+        ]
         for key in ["VideoRangeType", "VideoRange", "ExtendedVideoType"] {
-            if let r = v[key].text?.uppercased(), !["SDR", "UNKNOWN", "NONE"].contains(r) { return true }
+            if let r = v[key].text?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+               !r.isEmpty, !nonHDR.contains(r) {
+                return true
+            }
         }
         return false
     }

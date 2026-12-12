@@ -53,6 +53,7 @@ final class PreInterpPlugin: BuiltinPlugin {
 
         context.add(DetailBadge(id: "aroha.preinterp.badge", order: 50) { item in
             guard Self.supports(item) else { return nil }
+            if case .idle = store.state(for: item.id) { return nil }
             return AnyView(PreInterpBadge(store: store, key: item.id))
         })
 

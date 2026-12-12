@@ -3,18 +3,17 @@ import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-private enum DetailMetrics {
-    static let infoMaxWidth: CGFloat = 560
-    static let episodesMaxWidth: CGFloat = 960
-    static let gap: CGFloat = 40
-}
-
-/// v1's wide detail page: the backdrop behind the whole column (dark at the leading edge and the foot), the info column
-/// on the left (logo/title, facts, actions, overview, plugin sections, cast, similar), a show's seasons and episodes on
-/// the right.
+/// Full-width scrollable cinematic Detail Page:
+/// - Full-bleed Hero (~440pt) with backdrop, smooth bottom + left gradient into `Theme.background`,
+///   logo/title, concise metadata + technical badges + plugin badges, primary Azure Play capsule,
+///   secondary icon controls, and expandable 3-line overview (max width 680pt).
+/// - Full-width Episodes grid below Hero (for series / seasons / episodes).
+/// - Full-width Plugin sections, Collection items, Cast shelf (Actors separated from Directors),
+///   Similar shelf, and Information footer.
 struct DetailView: View {
     @State private var model: DetailModel
-    @State private var size: CGSize = .zero
+    @State private var containerWidth: CGFloat = 0
+    @State private var overviewExpanded = false
     @Environment(\.dimens) private var dimens
     private var app: AppState { AppState.shared }
 
@@ -25,217 +24,272 @@ struct DetailView: View {
     }
 
     var body: some View {
-        let series = model.hasEpisodes
+        let _ = PluginHost.shared.settingsVersion
+        let item = model.item.current
         let pad = dimens.screenPadding
-        let usable = max(size.width - pad * 2, 0)
-        let baseWidth = series ? min(max(usable * 0.4, 340), DetailMetrics.infoMaxWidth) : min(usable, DetailMetrics.infoMaxWidth)
-        let episodesWidth = min(max(usable - baseWidth - DetailMetrics.gap, 0), DetailMetrics.episodesMaxWidth)
-        let infoWidth = series ? max(usable - DetailMetrics.gap - episodesWidth, baseWidth) : baseWidth
-        let textWidth = min(infoWidth, DetailMetrics.infoMaxWidth)
-        let columnWidth = series ? infoWidth : usable
-        let hasBackdrop = backdropURL != nil
-        HStack(alignment: .top, spacing: DetailMetrics.gap) {
-            ScrollView {
-                DetailInfoColumn(model: model, textWidth: textWidth, columnWidth: columnWidth)
-                    .padding(.top, series || !hasBackdrop ? 16 : max(size.height * 0.28, 16))
-                    .padding(.bottom, 48)
-            }
-            .scrollIndicators(.hidden)
-            .frame(width: columnWidth)
-            if series {
-                ScrollView {
-                    EpisodeColumn(model: model)
-                        .padding(.vertical, 16)
-                        .padding(.bottom, 40)
+        let usableWidth = max((containerWidth > 0 ? containerWidth : 1040) - pad * 2, 320)
+
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 28) {
+                heroSection(item: item, pad: pad)
+
+                if let e = model.error {
+                    ErrorBanner(e) { Task { await model.load() } }
+                        .padding(.horizontal, pad)
                 }
-                .scrollIndicators(.hidden)
-                .frame(width: episodesWidth)
+
+                if model.hasEpisodes {
+                    EpisodesSection(model: model, width: usableWidth)
+                        .padding(.horizontal, pad)
+                }
+
+                pluginSections(item: item, pad: pad)
+
+                if !model.children.isEmpty {
+                    ShelfRow("包含的内容 · \(model.children.count)") {
+                        ForEach(model.children) { ItemCard(item: $0) }
+                    }
+                }
+
+                castShelf(item: item)
+
+                if !model.similar.isEmpty {
+                    ShelfRow("更多类似内容") {
+                        ForEach(model.similar) { ItemCard(item: $0) }
+                    }
+                }
+
+                informationSection(item: item, pad: pad)
             }
-            Spacer(minLength: 0)
+            .padding(.bottom, 48)
         }
-        .padding(.horizontal, pad)
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .background { DetailBackdrop(url: backdropURL, dimmed: series).ignoresSafeArea() }
+        .scrollIndicators(.automatic)
+        .background(Theme.background.ignoresSafeArea())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
         .navigationTitle(model.item.title)
         .task(id: app.refreshTick) { await model.load() }
-        .task(id: model.seasonId) {
-            if model.seasonId != nil, !model.loadingItem { await model.loadEpisodes() }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.playbackDidStop"))) { _ in
+            Task { await model.load() }
         }
     }
 
-    private var backdropURL: URL? {
-        guard let client = model.client else { return nil }
-        return client.imageURL(for: model.item, kind: .backdrop, maxWidth: 1920)
-    }
-}
+    // MARK: - Full-Width Cinematic Hero
 
-struct DetailBackdrop: View {
-    let url: URL?
-    let dimmed: Bool
-    var body: some View {
-        let bg = Theme.background
-        Color.clear
-            .overlay {
-                if let url {
-                    ArtworkImage(url, size: nil, symbol: "photo", fadeIn: true)
-                }
-            }
-            .clipped()
-            .overlay {
-                ZStack {
-                    if dimmed { bg.opacity(0.7) }
-                    LinearGradient(stops: [
-                        .init(color: bg.opacity(0.92), location: 0),
-                        .init(color: bg.opacity(0.75), location: 0.3),
-                        .init(color: bg.opacity(0.1), location: 0.65),
-                        .init(color: bg.opacity(0), location: 1),
-                    ], startPoint: .leading, endPoint: .trailing)
-                    LinearGradient(stops: [.init(color: bg.opacity(0), location: 0.55), .init(color: bg, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-            }
-            .background(bg)
-    }
-}
+    private func heroSection(item: MediaItem, pad: CGFloat) -> some View {
+        let url = backdropURL
+        let hasBackdrop = url != nil
+        let minHeroHeight: CGFloat = hasBackdrop ? 430 : 250
 
-// MARK: - Info column
-
-struct DetailInfoColumn: View {
-    let model: DetailModel
-    let textWidth: CGFloat
-    let columnWidth: CGFloat
-    @State private var overviewExpanded = false
-    @Environment(\.dimens) private var dimens
-
-    var body: some View {
-        let item = model.item.current
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             if item.title.isEmpty && model.loadingItem {
-                LoadingStateView("正在载入…").frame(height: 240)
+                LoadingStateView("正在载入…")
+                    .frame(height: 160)
+            } else {
+                headline(item)
+                metadataRow(item)
+                badgesRow(item)
+                actionsRow(item)
+                    .padding(.top, 2)
+                overviewBlock(item)
+                    .padding(.top, 2)
             }
-            headline(item)
-            facts(item)
-            actions(item)
-            techLine(item)
-            if let e = model.error { ErrorBanner(e) { Task { await model.load() } } }
-            overview(item)
-            ForEach(PluginHost.shared.detailSections) { section in
-                if let v = section.content(item) { v.frame(width: textWidth, alignment: .leading) }
-            }
-            if model.loadingItem && item.people.isEmpty {
-                ProgressView().controlSize(.small).padding(.vertical, 8)
-            }
-            shelves(item)
-            information(item)
         }
-        .frame(width: columnWidth, alignment: .leading)
+        .padding(.horizontal, pad)
+        .padding(.top, hasBackdrop ? 96 : 64)
+        .padding(.bottom, 22)
+        .frame(minHeight: minHeroHeight, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, alignment: .bottomLeading)
+        .background {
+            DetailHeroBackdrop(url: url)
+        }
     }
 
-    @ViewBuilder private func headline(_ item: MediaItem) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if item.kind == .episode, let s = item.seriesTitle {
+    @ViewBuilder
+    private func headline(_ item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if item.kind == .episode, let seriesTitle = item.seriesTitle {
                 Button {
                     if let id = item.seriesId {
-                        AppState.shared.push(.item(MediaItem(ref: ItemRef(serverId: item.ref.serverId, itemId: id), kind: .series, title: s)))
+                        app.push(.item(MediaItem(ref: ItemRef(serverId: item.ref.serverId, itemId: id), kind: .series, title: seriesTitle)))
                     }
                 } label: {
-                    Text(s).font(.title3.weight(.semibold)).foregroundStyle(Theme.secondaryText)
+                    HStack(spacing: 4) {
+                        Text(seriesTitle)
+                            .font(.system(size: 14, weight: .semibold))
+                        Image(systemName: "chevron.forward")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundStyle(Theme.secondaryText)
                 }
                 .buttonStyle(.plain)
             }
+
             if let logo = logoURL(item) {
-                LogoView(url: logo, title: item.title, width: min(textWidth, 420))
+                LogoView(url: logo, title: item.title, width: 400)
             } else {
                 Text(item.kind == .episode ? [item.episodeLabel, item.title].compactMap { $0 }.joined(separator: " · ") : item.title)
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.onBackground)
-                    .lineLimit(3)
-                    .frame(width: textWidth, alignment: .leading)
+                    .lineLimit(2)
+                    .frame(maxWidth: 720, alignment: .leading)
             }
-            if let o = item.originalTitle, o != item.title {
-                Text(o).font(.callout).foregroundStyle(Theme.tertiaryText).lineLimit(1)
+
+            if let original = item.originalTitle, !original.isEmpty, original != item.title {
+                Text(original)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
             }
         }
     }
 
-    private func logoURL(_ item: MediaItem) -> URL? {
-        guard item.kind != .episode, let c = model.client, item.images[.logo] != nil || item.imageFallbackTags[.logo] != nil else { return nil }
-        return c.imageURL(for: item, kind: .logo, maxWidth: 840)
+    @ViewBuilder
+    private func metadataRow(_ item: MediaItem) -> some View {
+        let parts: [String] = [
+            item.year.map(String.init),
+            item.officialRating.flatMap { $0.isEmpty ? nil : $0 },
+            Format.runtime(item.runtime),
+            item.kind == .series ? item.childCount.flatMap { $0 > 0 ? "\($0) 季" : nil } : nil,
+            item.genres.isEmpty ? nil : item.genres.prefix(4).joined(separator: " / "),
+        ].compactMap { $0 }
+
+        if !parts.isEmpty {
+            Text(parts.joined(separator: "  ·  "))
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(2)
+        }
     }
 
-    private func facts(_ item: MediaItem) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let parts: [String] = [
-                item.year.map(String.init),
-                item.officialRating,
-                Format.runtime(item.runtime),
-                item.kind == .series ? item.childCount.map { "\($0) 季" } : nil,
-            ].compactMap { $0 }
-            if !parts.isEmpty {
-                Text(parts.joined(separator: "  ·  ")).font(.callout.weight(.medium)).foregroundStyle(Theme.secondaryText)
-            }
-            if !item.genres.isEmpty {
-                Text(item.genres.prefix(5).joined(separator: ", ")).font(.callout).foregroundStyle(Theme.secondaryText)
-            }
-            let badges = PluginHost.shared.detailBadges.compactMap { $0.content(item) }
-            if item.communityRating != nil || item.criticRating != nil || !badges.isEmpty || item.isHDR {
-                // FlowLayout proposes each chip its ideal size: a plugin's badge keeps its full width.
-                FlowLayout(spacing: 12, lineSpacing: 6) {
-                    if let r = item.communityRating {
-                        Label(String(format: "%.1f", r), systemImage: "star.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.callout.weight(.semibold))
+    @ViewBuilder
+    private func badgesRow(_ item: MediaItem) -> some View {
+        let pluginBadges = PluginHost.shared.detailBadges.compactMap { $0.content(item) }
+        let res = resolutionLabel(item)
+        let codec = item.videoCodec?.uppercased()
+        let audio = item.audioCodec?.uppercased()
+        let hasRatingsOrBadges = item.communityRating != nil
+            || item.criticRating != nil
+            || res != nil
+            || item.isHDR
+            || codec != nil
+            || audio != nil
+            || !pluginBadges.isEmpty
+
+        if hasRatingsOrBadges {
+            FlowLayout(spacing: 8, lineSpacing: 6) {
+                if let r = item.communityRating, r > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color(rgb: 0xF5B53A))
+                        Text(String(format: "%.1f", r))
+                            .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Theme.onBackground)
                     }
-                    if let c = item.criticRating {
-                        Label("\(Int(c))%", systemImage: "rosette").font(.callout.weight(.semibold))
-                    }
-                    if item.isHDR { BadgeView(text: "HDR") }
-                    ForEach(Array(badges.enumerated()), id: \.offset) { $0.element }
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .background(Theme.onBackground.opacity(0.08), in: Capsule())
                 }
-                .frame(width: textWidth, alignment: .leading)
-                .foregroundStyle(Theme.onBackground)
+
+                if let c = item.criticRating, c > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "rosette")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.secondaryText)
+                        Text("\(Int(c))%")
+                            .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Theme.onBackground)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .background(Theme.onBackground.opacity(0.08), in: Capsule())
+                }
+
+                if let res {
+                    TechPill(res)
+                }
+                if item.isHDR {
+                    TechPill("HDR")
+                }
+                if let codec {
+                    TechPill(codec)
+                }
+                if let audio {
+                    TechPill(audio)
+                }
+
+                ForEach(Array(pluginBadges.enumerated()), id: \.offset) { $0.element }
             }
+            .frame(maxWidth: 780, alignment: .leading)
         }
     }
 
-    private func actions(_ item: MediaItem) -> some View {
+    private func actionsRow(_ item: MediaItem) -> some View {
         let target = model.playTarget?.current
         let starting = UserStateOverrides.shared.starting
+
         return HStack(spacing: 10) {
             if let target {
                 let resume = target.progress != nil && !target.user.played
                 let label: String = {
-                    if target.ref != item.ref, let l = target.episodeLabel { return resume ? "继续 \(l)" : l }
+                    if target.ref != item.ref, let l = target.episodeLabel {
+                        return resume ? "继续 \(l)" : "播放 \(l)"
+                    }
                     return resume ? "继续播放" : "播放"
                 }()
-                PrimaryCapsuleButton(label, progress: resume ? target.progress : nil, busy: starting == target.ref) {
-                    Task { await Actions.play(target) }
+
+                DetailPlayButton(
+                    title: label,
+                    progress: resume ? target.progress : nil,
+                    busy: starting == target.ref
+                ) {
+                    if item.kind == .playlist, model.playableChildren.count > 1,
+                       let idx = model.playableChildren.firstIndex(where: { $0.id == target.id }) {
+                        Task { await Actions.play(queue: model.playableChildren, startAt: idx) }
+                    } else {
+                        Task { await Actions.play(target) }
+                    }
                 }
+
                 if resume {
-                    CircleIconButton("gobackward", help: "从头播放") { Task { await Actions.play(target, resume: false) } }
+                    DetailIconButton("gobackward", help: "从头播放") {
+                        Task { await Actions.play(target, resume: false) }
+                    }
                 }
-            } else if model.loadingItem || model.loadingEpisodes || (model.hasEpisodes && model.episodes.isEmpty && model.episodesError == nil) {
-                PrimaryCapsuleButton("播放", busy: true) {}
+            } else if model.loadingItem || model.loadingEpisodes || model.loadingChildren
+                        || (model.hasEpisodes && model.episodes.isEmpty && model.episodesError == nil) {
+                DetailPlayButton(title: "播放", busy: true) {}
                     .disabled(true)
             }
+
             if item.kind != .person {
-                CircleIconButton(item.user.played ? "checkmark.circle.fill" : "checkmark.circle",
-                                 help: item.user.played ? "标记为未看" : "标记为看过", active: item.user.played) {
+                DetailIconButton(
+                    item.user.played ? "checkmark.circle.fill" : "checkmark.circle",
+                    help: item.user.played ? "标记为未看" : "标记为看过",
+                    active: item.user.played
+                ) {
                     Task { await Actions.setPlayed(item, !item.user.played) }
                 }
-                CircleIconButton(item.user.favorite ? "heart.fill" : "heart", help: item.user.favorite ? "取消收藏" : "收藏",
-                                 active: item.user.favorite) {
+
+                DetailIconButton(
+                    item.user.favorite ? "heart.fill" : "heart",
+                    help: item.user.favorite ? "取消收藏" : "收藏",
+                    active: item.user.favorite
+                ) {
                     Task { await Actions.setFavorite(item, !item.user.favorite) }
                 }
             }
+
             Menu {
                 ItemContextMenu(item: item)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 30, height: 30)
-                    .background(Theme.onBackground.opacity(0.12), in: Circle())
+                    .foregroundStyle(Theme.onBackground)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.onBackground.opacity(0.11), in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1))
+                    .contentShape(Circle())
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -245,85 +299,285 @@ struct DetailInfoColumn: View {
         }
     }
 
-    @ViewBuilder private func techLine(_ item: MediaItem) -> some View {
-        let res: String? = {
-            guard let w = item.width else { return nil }
-            if w >= 3800 { return "4K" }
-            if w >= 1900 { return "1080p" }
-            if w >= 1200 { return "720p" }
-            return item.height.map { "\($0)p" }
-        }()
-        let parts = [res, item.videoCodec?.uppercased(), item.isHDR ? "HDR" : nil, item.audioCodec?.uppercased()].compactMap { $0 }
-        if !parts.isEmpty {
-            Text(parts.joined(separator: " · ")).font(.callout.weight(.semibold)).foregroundStyle(Theme.onBackground)
-        }
-    }
-
-    @ViewBuilder private func overview(_ item: MediaItem) -> some View {
-        if let tag = item.taglines.first, !tag.isEmpty {
-            Text(tag).font(.callout.italic()).foregroundStyle(Theme.secondaryText).frame(width: textWidth, alignment: .leading)
-        }
-        if let o = item.overview, !o.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(o)
-                    .font(.callout)
-                    .lineSpacing(2)
+    @ViewBuilder
+    private func overviewBlock(_ item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let tag = item.taglines.first, !tag.isEmpty {
+                Text(tag)
+                    .font(.system(size: 13.5).italic())
                     .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(overviewExpanded ? nil : 4)
-                    .textSelection(.enabled)
-                if o.count > 160 {
-                    Button(overviewExpanded ? "收起" : "更多") { withAnimation(.snappy) { overviewExpanded.toggle() } }
+            }
+            if let overview = item.overview, !overview.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(overview)
+                        .font(.system(size: 13.5))
+                        .lineSpacing(3)
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(overviewExpanded ? nil : 3)
+                        .textSelection(.enabled)
+
+                    if overview.count > 130 || overview.contains("\n") {
+                        Button(overviewExpanded ? "收起" : "展开") {
+                            withAnimation(.snappy(duration: 0.22)) {
+                                overviewExpanded.toggle()
+                            }
+                        }
                         .buttonStyle(.plain)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(Theme.onBackground)
-                }
-            }
-            .frame(width: textWidth, alignment: .leading)
-        }
-    }
-
-    @ViewBuilder private func shelves(_ item: MediaItem) -> some View {
-        let cast = item.people.filter { ($0.type ?? "Actor").lowercased() != "director" || true }
-        VStack(alignment: .leading, spacing: dimens.sectionSpacing) {
-            if !cast.isEmpty {
-                ShelfRow("演员表") {
-                    ForEach(cast.prefix(40)) { p in PersonCard(serverId: item.ref.serverId, person: p) }
-                }
-            }
-            if !model.children.isEmpty {
-                ShelfRow("包含的内容 · \(model.children.count)") {
-                    ForEach(model.children) { ItemCard(item: $0) }
-                }
-            }
-            if !model.similar.isEmpty {
-                ShelfRow("更多类似内容") {
-                    ForEach(model.similar) { ItemCard(item: $0) }
-                }
-            }
-        }
-        .environment(\.dimens.screenPadding, 0)
-        .padding(.vertical, 6)
-    }
-
-    @ViewBuilder private func information(_ item: MediaItem) -> some View {
-        let rows: [(String, String)] = [
-            ("制作公司", item.studios.prefix(3).joined(separator: ", ")),
-            ("首映", Format.date(item.premiereDate) ?? ""),
-            ("年龄分级", item.officialRating ?? ""),
-            ("导演", item.people.filter { $0.type?.lowercased() == "director" }.map(\.name).joined(separator: ", ")),
-        ].filter { !$0.1.isEmpty }
-        if !rows.isEmpty {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                ForEach(rows, id: \.0) { r in
-                    GridRow {
-                        Text(r.0).foregroundStyle(Theme.tertiaryText)
-                        Text(r.1).foregroundStyle(Theme.secondaryText).textSelection(.enabled)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
                     }
                 }
             }
-            .font(.callout)
-            .frame(width: textWidth, alignment: .leading)
         }
+        .frame(maxWidth: 680, alignment: .leading)
+    }
+
+    // MARK: - Below-Hero Sections
+
+    @ViewBuilder
+    private func pluginSections(item: MediaItem, pad: CGFloat) -> some View {
+        let views = PluginHost.shared.detailSections.compactMap { $0.content(item) }
+        if !views.isEmpty {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(views.enumerated()), id: \.offset) { entry in
+                    entry.element
+                }
+            }
+            .padding(.horizontal, pad)
+        }
+    }
+
+    @ViewBuilder
+    private func castShelf(item: MediaItem) -> some View {
+        let nonDirectors = item.people.filter { ($0.type ?? "Actor").lowercased() != "director" }
+        let actors = nonDirectors.filter {
+            let t = ($0.type ?? "Actor").lowercased()
+            return t == "actor" || t == "gueststar"
+        }
+        let cast = actors.isEmpty ? nonDirectors : actors
+
+        if !cast.isEmpty {
+            ShelfRow("演员表") {
+                ForEach(cast.prefix(40)) { p in
+                    PersonCard(serverId: item.ref.serverId, person: p)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func informationSection(item: MediaItem, pad: CGFloat) -> some View {
+        let directors = item.people
+            .filter { $0.type?.lowercased() == "director" }
+            .map(\.name)
+            .joined(separator: "、")
+        let writers = item.people
+            .filter { $0.type?.lowercased() == "writer" }
+            .map(\.name)
+            .joined(separator: "、")
+
+        let rows: [(String, String)] = [
+            ("导演", directors),
+            ("编剧", writers),
+            ("制作公司", item.studios.prefix(4).joined(separator: "、")),
+            ("首映日期", Format.date(item.premiereDate) ?? ""),
+            ("年龄分级", item.officialRating ?? ""),
+        ].filter { !$0.1.isEmpty }
+
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("影片信息")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.onBackground)
+
+                Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 8) {
+                    ForEach(rows, id: \.0) { row in
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text(row.0)
+                                .foregroundStyle(Theme.tertiaryText)
+                                .gridColumnAlignment(.leading)
+                            Text(row.1)
+                                .foregroundStyle(Theme.secondaryText)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+                .font(.system(size: 13))
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+            }
+            .padding(.horizontal, pad)
+        }
+    }
+
+    // MARK: - Helpers
+
+    private var backdropURL: URL? {
+        guard let client = model.client else { return nil }
+        return client.imageURL(for: model.item, kind: .backdrop, maxWidth: 1920)
+            ?? client.imageURL(for: model.item, kind: .thumb, maxWidth: 1920)
+    }
+
+    private func logoURL(_ item: MediaItem) -> URL? {
+        guard item.kind != .episode, let c = model.client,
+              item.images[.logo] != nil || item.imageFallbackTags[.logo] != nil else { return nil }
+        return c.imageURL(for: item, kind: .logo, maxWidth: 840)
+    }
+
+    private func resolutionLabel(_ item: MediaItem) -> String? {
+        guard let w = item.width else { return nil }
+        if w >= 3800 { return "4K" }
+        if w >= 1900 { return "1080p" }
+        if w >= 1200 { return "720p" }
+        return item.height.map { "\($0)p" }
+    }
+}
+
+// MARK: - Hero Backdrop & Controls
+
+private struct DetailHeroBackdrop: View {
+    let url: URL?
+
+    var body: some View {
+        let bg = Theme.background
+        GeometryReader { geo in
+            ZStack {
+                bg
+                if let url {
+                    ArtworkImage(url, size: nil, symbol: "photo", fadeIn: true)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                }
+                // Subtle top scrim for floating back button readability
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(url == nil ? 0 : 0.34), location: 0),
+                        .init(color: Color.clear, location: 0.24),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                // Smooth left gradient for text legibility
+                LinearGradient(
+                    stops: [
+                        .init(color: bg.opacity(0.84), location: 0),
+                        .init(color: bg.opacity(0.42), location: 0.42),
+                        .init(color: bg.opacity(0.06), location: 0.78),
+                        .init(color: bg.opacity(0), location: 1),
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                // Smooth bottom gradient melting seamlessly into Theme.background
+                LinearGradient(
+                    stops: [
+                        .init(color: bg.opacity(0), location: 0.18),
+                        .init(color: bg.opacity(0.38), location: 0.56),
+                        .init(color: bg.opacity(0.88), location: 0.84),
+                        .init(color: bg, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+    }
+}
+
+private struct DetailPlayButton: View {
+    let title: String
+    var progress: Double? = nil
+    var busy: Bool = false
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(.white)
+                } else {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 12.5, weight: .bold))
+                }
+                Text(title)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .lineLimit(1)
+                if let progress {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.28))
+                        Capsule().fill(Color.white).frame(width: 34 * min(max(progress, 0), 1))
+                    }
+                    .frame(width: 34, height: 3.5)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .frame(height: 36)
+            .background(Theme.accent.opacity(hovered ? 0.9 : 1), in: Capsule())
+            .shadow(color: Theme.accent.opacity(0.25), radius: 10, y: 4)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(CardButtonStyle())
+        .onHover { hovered = $0 }
+    }
+}
+
+private struct DetailIconButton: View {
+    let symbol: String
+    let help: String
+    var active: Bool = false
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    init(_ symbol: String, help: String, active: Bool = false, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.help = help
+        self.active = active
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(active ? Theme.accent : Theme.onBackground)
+                .frame(width: 34, height: 34)
+                .background(
+                    active
+                        ? Theme.accent.opacity(hovered ? 0.22 : 0.15)
+                        : Theme.onBackground.opacity(hovered ? 0.16 : 0.11),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().strokeBorder(active ? Theme.accent.opacity(0.35) : Theme.outline, lineWidth: 1)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(CardButtonStyle(circular: true))
+        .onHover { hovered = $0 }
+        .help(help)
+    }
+}
+
+private struct TechPill: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .foregroundStyle(Theme.secondaryText)
+            .padding(.horizontal, 7)
+            .frame(height: 24)
+            .background(Theme.onBackground.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
     }
 }
 
@@ -332,12 +586,16 @@ struct LogoView: View {
     let title: String
     let width: CGFloat
     @State private var failed = false
+
     var body: some View {
         if failed {
-            Text(title).font(.system(size: 34, weight: .bold)).lineLimit(3)
+            Text(title)
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(Theme.onBackground)
+                .lineLimit(2)
         } else {
             ArtworkLogo(url: url, failed: $failed)
-                .frame(maxWidth: width, maxHeight: 130, alignment: .leading)
+                .frame(maxWidth: width, maxHeight: 112, alignment: .leading)
                 .accessibilityLabel(title)
         }
     }
@@ -346,18 +604,26 @@ struct LogoView: View {
 struct PersonCard: View {
     let serverId: String
     let person: Person
+
     var body: some View {
-        let url = ServerManager.shared.client(serverId)?.personImageURL(person, maxWidth: 240)
-        VStack(spacing: 5) {
+        let url = ServerManager.shared.client(serverId)?.personImageURL(person, maxWidth: 280)
+        VStack(spacing: 6) {
             Button { AppState.shared.push(.person(serverId: serverId, person: person)) } label: {
                 ArtworkImage(url, size: CGSize(width: 96, height: 96), symbol: "person.fill")
                     .frame(width: 96, height: 96)
                     .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1))
                     .contentShape(Circle())
             }
             .buttonStyle(CardButtonStyle(circular: true))
-            Text(person.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(person.role ?? person.type ?? " ").font(.caption).foregroundStyle(Theme.tertiaryText).lineLimit(1)
+            Text(person.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.onBackground)
+                .lineLimit(1)
+            Text(person.role ?? person.type ?? " ")
+                .font(.caption)
+                .foregroundStyle(Theme.tertiaryText)
+                .lineLimit(1)
         }
         .frame(width: 104)
         .help([person.name, person.role].compactMap { $0 }.joined(separator: " · "))

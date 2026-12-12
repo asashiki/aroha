@@ -14,25 +14,32 @@ struct ModuleConfigSheet: View {
         if let m = host.manifest(pluginId) {
             let isOn = host.isEnabled(pluginId)
             VStack(spacing: 0) {
-                SheetHeader(symbol: m.symbol, tint: Color(hex: m.tint), title: m.name,
-                            subtitle: "\(m.kind == .builtin ? "内置" : "脚本插件") · v\(m.version)\(m.author.map { " · \($0)" } ?? "")",
-                            close: close)
-                    .padding(20)
-                Divider()
+                SheetHeader(
+                    symbol: m.symbol,
+                    title: m.name,
+                    subtitle: "\(m.kind == .builtin ? "内置" : "脚本插件") · v\(m.version)\(m.author.map { " · \($0)" } ?? "")",
+                    close: close
+                )
+                .padding(20)
+                Rectangle().fill(Theme.divider).frame(height: 1)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        HStack(alignment: .top) {
+                        HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("启用\(m.name)").font(.system(size: 13.5, weight: .semibold))
-                                Text(m.summary).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                Text("启用\(m.name)").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.onBackground)
+                                Text(m.summary)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.tertiaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(get: { isOn }, set: { host.setEnabled(pluginId, $0) }))
-                                .toggleStyle(.switch).labelsHidden()
+                                .toggleStyle(.switch)
+                                .tint(Theme.accent)
+                                .labelsHidden()
                         }
                         .padding(14)
-                        .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.outline))
 
                         if let custom = host.configView(pluginId) {
@@ -41,8 +48,10 @@ struct ModuleConfigSheet: View {
                             ConfigForm(pluginId: pluginId, fields: m.config)
                         } else {
                             Text("此模块没有可配置的选项。")
-                                .font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.tertiaryText)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 4)
                         }
 
                         if m.kind == .script {
@@ -94,7 +103,11 @@ struct ConfigForm: View {
             HStack(alignment: .top) {
                 label(f)
                 Spacer()
-                Toggle("", isOn: Binding(get: { s.bool(f.key) }, set: { s.set(f.key, $0) })).toggleStyle(.switch).labelsHidden().controlSize(.small)
+                Toggle("", isOn: Binding(get: { s.bool(f.key) }, set: { s.set(f.key, $0) }))
+                    .toggleStyle(.switch)
+                    .tint(Theme.accent)
+                    .labelsHidden()
+                    .controlSize(.small)
             }
         case .text:
             VStack(alignment: .leading, spacing: 6) {
@@ -130,24 +143,27 @@ struct ConfigForm: View {
                 .fixedSize()
             }
         case .slider:
-            let step = f.step ?? 0.1
-            VStack(alignment: .leading, spacing: 6) {
+            let step = f.step
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     label(f)
                     Spacer()
-                    Text(formatted(s.double(f.key), step: step)).font(.callout.monospacedDigit()).foregroundStyle(Theme.secondaryText)
+                    Text(formatted(s.double(f.key), step: step ?? 0.1))
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(Theme.secondaryText)
                 }
-                Slider(value: Binding(get: { s.double(f.key) }, set: { s.set(f.key, $0) }),
-                       in: (f.min ?? 0)...(f.max ?? 1), step: step)
-                    .controlSize(.small)
+                ArohaSlider(value: Binding(get: { s.double(f.key) }, set: { s.set(f.key, $0) }),
+                            in: (f.min ?? 0)...(f.max ?? 1), step: step)
             }
         }
     }
 
     private func label(_ f: ConfigField) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(f.title).font(.system(size: 13, weight: .medium))
-            if let h = f.help { Text(h).font(.system(size: 11.5)).foregroundStyle(Theme.tertiaryText).fixedSize(horizontal: false, vertical: true) }
+            Text(f.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+            if let h = f.help {
+                Text(h).font(.system(size: 11.5)).foregroundStyle(Theme.tertiaryText).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

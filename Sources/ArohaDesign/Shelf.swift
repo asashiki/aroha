@@ -30,9 +30,10 @@ public struct ShelfRow<Content: View, Action: View>: View {
                     content()
                 }
                 .padding(.horizontal, dimens.screenPadding)
-                .padding(.bottom, dimens.focusRoom)
+                .padding(.top, 4)
+                .padding(.bottom, max(dimens.focusRoom, 4))
             }
-            .scrollClipDisabled()
+            .clipped()
         }
     }
 }

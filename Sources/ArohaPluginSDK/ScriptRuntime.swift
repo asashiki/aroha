@@ -77,11 +77,31 @@ final class ScriptPlugin: ArohaPlugin {
     private var menuHandlers: [String: JSValue] = [:]
     private(set) var trackProviders: [JSValue] = []
     private var timers: [Int: Task<Void, Never>] = [:]
+    private var fetchTasks: [UUID: Task<Void, Never>] = [:]
+    private var fetchSession: URLSession?
     private var nextTimer = 1
     private var observing = false
     private var overlay: ScriptOverlayModel?
     /// The last uncaught script error (shown nowhere yet; for the self-check and debugging).
     private(set) var lastError: String?
+
+    nonisolated private static let maxFetchBytes = 10 * 1024 * 1024
+
+    /// Strictly allowlisted safe mpv playback commands (blocks `run`, `subprocess`, `loadfile`, `screenshot-to-file`, etc.).
+    private static let allowedCommands: Set<String> = [
+        "seek", "cycle", "add", "show-text", "sub-add", "sub-reload",
+    ]
+
+    /// Strictly allowlisted safe mpv playback properties (blocks `log-file`, `script`, `screenshot-directory`, `vf`, `af`, etc.).
+    private static let allowedProperties: Set<String> = [
+        "pause", "speed", "volume", "mute",
+        "sid", "secondary-sid", "aid", "vid",
+        "sub-visibility", "sub-delay", "sub-scale", "sub-pos",
+        "audio-delay",
+        "ab-loop-a", "ab-loop-b", "loop-file",
+        "brightness", "contrast", "saturation", "gamma", "hue",
+        "video-aspect-override", "video-zoom", "video-rotate",
+    ]
 
     init(manifest: PluginManifest, folder: URL) { self.manifest = manifest; self.folder = folder }
 
@@ -91,6 +111,13 @@ final class ScriptPlugin: ArohaPlugin {
 
     func activate(_ context: PluginContext) async {
         self.context = context
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        cfg.httpCookieStorage = nil
+        cfg.httpShouldSetCookies = false
+        cfg.timeoutIntervalForRequest = 30
+        cfg.timeoutIntervalForResource = 60
+        fetchSession = URLSession(configuration: cfg)
         guard let js = JSContext() else { Log.error(tag, "JavaScriptCore unavailable"); return }
         js.name = manifest.id
         js.exceptionHandler = { [weak self] _, exception in
@@ -117,6 +144,10 @@ final class ScriptPlugin: ArohaPlugin {
     func deactivate() {
         timers.values.forEach { $0.cancel() }
         timers = [:]
+        fetchTasks.values.forEach { $0.cancel() }
+        fetchTasks = [:]
+        fetchSession?.invalidateAndCancel()
+        fetchSession = nil
         playbackHandlers = []
         menuHandlers = [:]
         trackProviders = []
@@ -186,17 +217,37 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("playerGet", playerGet)
 
-        let playerCmd: @convention(block) (JSValue, JSValue) -> Void = { name, arg in
+        let playerCmd: @convention(block) (JSValue, JSValue) -> Void = { [weak self] name, arg in
             MainActor.assumeIsolated {
+                guard let self, self.jsContext != nil else { return }
                 let p = PlayerModel.shared
                 switch name.toString() ?? "" {
-                case "seek": p.seek(to: arg.toDouble())
+                case "seek":
+                    let s = arg.toDouble()
+                    if s.isFinite { p.seek(to: s) }
                 case "pause": p.pause()
                 case "play": p.play()
                 case "setProperty":
-                    if let a = arg.toArray(), a.count == 2 { p.setProperty("\(a[0])", "\(a[1])") }
+                    if let a = arg.toArray(), a.count == 2 {
+                        let prop = "\(a[0])"
+                        guard Self.allowedProperties.contains(prop.lowercased()) else {
+                            self.lastError = "blocked mpv property: \(prop)"
+                            Log.warn(self.tag, "blocked mpv setProperty: \(prop)")
+                            return
+                        }
+                        p.setProperty(prop, "\(a[1])")
+                    }
                 case "command":
-                    if let a = arg.toArray() { p.command(a.map { "\($0)" }) }
+                    if let a = arg.toArray() {
+                        let args = a.map { "\($0)" }
+                        guard self.isAllowedCommand(args) else {
+                            let head = args.first ?? ""
+                            self.lastError = "blocked mpv command: \(head)"
+                            Log.warn(self.tag, "blocked mpv command: \(head)")
+                            return
+                        }
+                        p.command(args)
+                    }
                 default: break
                 }
             }
@@ -243,7 +294,12 @@ final class ScriptPlugin: ArohaPlugin {
             manifest: manifest,
             settings: { get: (k) => native.settingsGet(String(k)), set: (k, v) => native.settingsSet(String(k), v) },
             toast: (m) => native.toast(String(m)),
-            log: (...a) => native.log(a.map((x) => typeof x === "object" ? JSON.stringify(x) : String(x)).join(" ")),
+            log: (...a) => native.log(a.map((x) => {
+              if (typeof x === "object" && x !== null) {
+                try { return JSON.stringify(x); } catch (_) { return String(x); }
+              }
+              return String(x);
+            }).join(" ")),
             fetch: (url, opts) => new Promise((resolve, reject) => native.fetch(String(url), opts || {}, resolve, reject)),
             player: {
               get position() { return native.playerGet("position"); },
@@ -292,11 +348,43 @@ final class ScriptPlugin: ArohaPlugin {
         return fn.call(withArguments: args)
     }
 
+    private func isAllowedCommand(_ args: [String]) -> Bool {
+        guard let rawCmd = args.first else { return false }
+        let cmd = rawCmd.lowercased()
+        guard Self.allowedCommands.contains(cmd) else { return false }
+        switch cmd {
+        case "seek":
+            guard args.count >= 2, let sec = Double(args[1]), sec.isFinite else { return false }
+            return true
+        case "cycle", "add":
+            guard args.count >= 2 else { return false }
+            return Self.allowedProperties.contains(args[1].lowercased())
+        case "show-text":
+            return args.count >= 2
+        case "sub-add":
+            guard args.count >= 2,
+                  let u = URL(string: args[1]),
+                  let scheme = u.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https" else { return false }
+            return true
+        case "sub-reload":
+            return args.count == 1 || (args.count == 2 && Int(args[1]) != nil)
+        default:
+            return false
+        }
+    }
+
     private func setTimer(_ fn: JSValue, ms: Double) -> Int {
         let id = nextTimer
         nextTimer += 1
+        let safeMs: Int
+        if ms.isFinite {
+            safeMs = Int(min(max(0, ms), 86_400_000))
+        } else {
+            safeMs = 0
+        }
         timers[id] = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(Int(max(0, ms))))
+            try? await Task.sleep(for: .milliseconds(safeMs))
             guard let self, !Task.isCancelled, self.timers.removeValue(forKey: id) != nil else { return }
             self.call(fn, [])
         }
@@ -304,8 +392,15 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     private func fetch(_ url: JSValue, _ opts: JSValue, _ resolve: JSValue, _ reject: JSValue) {
-        guard let s = url.toString(), let u = URL(string: s), u.scheme == "http" || u.scheme == "https" else {
+        guard let s = url.toString(),
+              let u = URL(string: s),
+              let scheme = u.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
             call(reject, ["fetch: only http(s) URLs"])
+            return
+        }
+        guard let session = fetchSession else {
+            call(reject, ["fetch: plugin inactive"])
             return
         }
         var r = URLRequest(url: u)
@@ -320,19 +415,43 @@ final class ScriptPlugin: ArohaPlugin {
                 .map { String(decoding: $0, as: UTF8.self) } ?? body.toString()).utf8)
         }
         let request = r
-        Task { @MainActor [weak self] in
+        let token = UUID()
+        let task = Task { @MainActor [weak self] in
+            defer { self?.fetchTasks.removeValue(forKey: token) }
             do {
-                let (data, resp) = try await URLSession.shared.data(for: request)
-                guard let self, self.jsContext != nil else { return }
+                let (data, resp) = try await Self.performFetch(request, session: session)
+                guard let self, !Task.isCancelled, self.jsContext != nil else { return }
                 let http = resp as? HTTPURLResponse
                 var headers: [String: String] = [:]
                 for (k, v) in http?.allHeaderFields ?? [:] { headers["\(k)".lowercased()] = "\(v)" }
                 self.call(resolve, [["status": http?.statusCode ?? 0, "text": String(decoding: data, as: UTF8.self), "headers": headers]])
+            } catch is CancellationError {
+                return
             } catch {
-                guard let self, self.jsContext != nil else { return }
+                guard let self, !Task.isCancelled, self.jsContext != nil else { return }
                 self.call(reject, [error.localizedDescription])
             }
         }
+        fetchTasks[token] = task
+    }
+
+    nonisolated private static func performFetch(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+        let (bytes, resp) = try await session.bytes(for: request)
+        if resp.expectedContentLength > Int64(maxFetchBytes) {
+            throw MediaServerError.network("fetch response exceeds 10 MB limit")
+        }
+        var data = Data()
+        if resp.expectedContentLength > 0 {
+            data.reserveCapacity(min(Int(resp.expectedContentLength), maxFetchBytes))
+        }
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            data.append(byte)
+            if data.count > maxFetchBytes {
+                throw MediaServerError.network("fetch response exceeds 10 MB limit")
+            }
+        }
+        return (data, resp)
     }
 
     // MARK: Playback events
@@ -460,7 +579,11 @@ final class ScriptPlugin: ArohaPlugin {
 
     static func tracks(_ list: [Any]) -> [ExternalTrack] {
         list.compactMap { any in
-            guard let d = any as? [String: Any], let s = d["url"] as? String, let url = URL(string: s) else { return nil }
+            guard let d = any as? [String: Any],
+                  let s = d["url"] as? String,
+                  let url = URL(string: s),
+                  let scheme = url.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https" else { return nil }
             let kind: ExternalTrack.Kind = (d["kind"] as? String) == "audio" ? .audio : .subtitle
             return ExternalTrack(kind: kind, url: url, title: d["title"] as? String ?? url.lastPathComponent,
                                  language: d["language"] as? String, select: d["select"] as? Bool ?? false)

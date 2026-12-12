@@ -10,6 +10,27 @@ enum WatchTogetherNet {
     static let queue = DispatchQueue(label: "win.aroha.watch-together")
 }
 
+/// Bridges `URLSessionWebSocketDelegate` handshake completion back to `WTLink`.
+private final class WTWebSocketDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    var onOpen: (@Sendable () -> Void)?
+    var onClose: (@Sendable (String?) -> Void)?
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        onOpen?()
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
+                    didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+        onClose?(nil)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        if let error {
+            onClose?("中继连接失败：\(error.localizedDescription)")
+        }
+    }
+}
+
 /// One connection to a peer (LAN) or to the relay.
 final class WTLink: @unchecked Sendable {
     let id = UUID()
@@ -19,19 +40,52 @@ final class WTLink: @unchecked Sendable {
 
     private let connection: NWConnection?
     private let socket: URLSessionWebSocketTask?
+    private let ownedSession: URLSession?
+    private let wsDelegate: WTWebSocketDelegate?
     private var buffer = Data()
     private var closed = false
+    private var readyFired = false
     private let lock = NSLock()
 
-    init(connection: NWConnection) { self.connection = connection; socket = nil }
-    init(socket: URLSessionWebSocketTask) { self.socket = socket; connection = nil }
+    init(connection: NWConnection) {
+        self.connection = connection
+        self.socket = nil
+        self.ownedSession = nil
+        self.wsDelegate = nil
+    }
+
+    /// Preferred WebSocket initializer: waits for `didOpenWithProtocol` before firing `onReady`.
+    init(webSocketURL: URL) {
+        self.connection = nil
+        let delegate = WTWebSocketDelegate()
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
+        self.wsDelegate = delegate
+        self.ownedSession = session
+        self.socket = session.webSocketTask(with: webSocketURL)
+    }
+
+    /// Legacy WebSocket initializer: confirms handshake via ping before firing `onReady`.
+    init(socket: URLSessionWebSocketTask) {
+        self.socket = socket
+        self.connection = nil
+        self.ownedSession = nil
+        self.wsDelegate = nil
+    }
+
+    private func fireReadyOnce() {
+        lock.lock()
+        let shouldFire = !readyFired && !closed
+        if shouldFire { readyFired = true }
+        lock.unlock()
+        if shouldFire { onReady?(self) }
+    }
 
     func start() {
         if let connection {
             connection.stateUpdateHandler = { [weak self] state in
                 guard let self else { return }
                 switch state {
-                case .ready: self.onReady?(self)
+                case .ready: self.fireReadyOnce()
                 case .failed(let e): self.close("连接失败：\(e.localizedDescription)")
                 case .cancelled: self.close(nil)
                 case .waiting(let e): self.close("连接不上：\(e.localizedDescription)")
@@ -41,9 +95,23 @@ final class WTLink: @unchecked Sendable {
             connection.start(queue: WatchTogetherNet.queue)
             receiveTCP()
         } else if let socket {
-            socket.resume()
-            onReady?(self)
-            receiveWS()
+            if let wsDelegate {
+                wsDelegate.onOpen = { [weak self] in self?.fireReadyOnce() }
+                wsDelegate.onClose = { [weak self] reason in self?.close(reason) }
+                socket.resume()
+                receiveWS()
+            } else {
+                socket.resume()
+                receiveWS()
+                socket.sendPing { [weak self] error in
+                    guard let self else { return }
+                    if let error {
+                        self.close("中继握手失败：\(error.localizedDescription)")
+                    } else {
+                        self.fireReadyOnce()
+                    }
+                }
+            }
         }
     }
 
@@ -62,16 +130,22 @@ final class WTLink: @unchecked Sendable {
     func cancel() {
         lock.lock(); let was = closed; closed = true; lock.unlock()
         guard !was else { return }
+        wsDelegate?.onOpen = nil
+        wsDelegate?.onClose = nil
         connection?.cancel()
         socket?.cancel(with: .goingAway, reason: nil)
+        ownedSession?.invalidateAndCancel()
         onClose?(self, nil)
     }
 
     private func close(_ reason: String?) {
         lock.lock(); let was = closed; closed = true; lock.unlock()
         guard !was else { return }
+        wsDelegate?.onOpen = nil
+        wsDelegate?.onClose = nil
         connection?.cancel()
         socket?.cancel(with: .goingAway, reason: nil)
+        ownedSession?.invalidateAndCancel()
         onClose?(self, reason)
     }
 
@@ -96,8 +170,12 @@ final class WTLink: @unchecked Sendable {
         socket?.receive { [weak self] result in
             guard let self else { return }
             switch result {
-            case .success(.string(let s)): self.onMessage?(self, Data(s.utf8))
-            case .success(.data(let d)): self.onMessage?(self, d)
+            case .success(.string(let s)):
+                self.fireReadyOnce()
+                self.onMessage?(self, Data(s.utf8))
+            case .success(.data(let d)):
+                self.fireReadyOnce()
+                self.onMessage?(self, d)
             case .success: break
             case .failure(let e): self.close("中继断开：\(e.localizedDescription)"); return
             }

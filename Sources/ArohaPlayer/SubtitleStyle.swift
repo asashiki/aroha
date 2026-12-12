@@ -12,7 +12,7 @@ public struct SubtitleStyle: Sendable, Equatable {
     public var font: String = ""
     /// `#RRGGBB` or `#AARRGGBB`.
     public var color: String = "#FFFFFF"
-    /// `sub-border-size` (mpv's default 3).
+    /// `sub-outline-size` (mpv's default 3; replaces deprecated `sub-border-size`).
     public var borderSize: Double = 3
 
     public init() {}
@@ -41,7 +41,7 @@ public struct SubtitleStyle: Sendable, Equatable {
             ("sub-pos", String(Int(position.rounded()))),
             ("sub-font", font.isEmpty ? (SubtitleFonts.directory != nil ? SubtitleFonts.bundledFamily : "") : font),
             ("sub-color", color),
-            ("sub-border-size", String(format: "%.1f", borderSize)),
+            ("sub-outline-size", String(format: "%.1f", borderSize)),
         ]
     }
 }

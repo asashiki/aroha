@@ -2,6 +2,39 @@ import Foundation
 import Observation
 import ArohaCore
 
+public extension Notification.Name {
+    /// Posted on the main actor after a playback session stops (and its `.stopped` server report finishes),
+    /// so views such as HomeView can refresh Continue Watching immediately.
+    static let arohaPlaybackDidStop = Notification.Name("aroha.playbackDidStop")
+}
+
+/// Strictly FIFO async serial queue for server playback reports so `.stopped` never races with an in-flight `.progress`.
+@MainActor
+private final class SerialPlaybackReporter {
+    private var tail: Task<Void, Never>?
+
+    @discardableResult
+    func enqueue(_ work: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
+        let previous = tail
+        let next = Task.detached(priority: .utility) {
+            await previous?.value
+            await work()
+        }
+        tail = next
+        return next
+    }
+
+    func flush(timeout: Duration = .seconds(2)) async {
+        guard let current = tail else { return }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await current.value }
+            group.addTask { try? await Task.sleep(for: timeout) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+}
+
 /// CONTRACT: how the UI starts playback. Resolves the server's `PlaybackSource`, applies resume, builds the
 /// `PlaybackRequest`, loads it into `PlayerModel.shared`, reports progress to the server, marks played, and queues the
 /// next episode.
@@ -26,8 +59,15 @@ public final class PlaybackLauncher {
     @ObservationIgnored private var lastProgressReport = Date.distantPast
     @ObservationIgnored private var observer: UUID?
     @ObservationIgnored private var queueIsExplicit = false
+    @ObservationIgnored private var startToken = 0
+    @ObservationIgnored private let reporter = SerialPlaybackReporter()
 
     public init() {}
+
+    /// Waits for all queued server playback reports (including `.stopped`) to complete, up to `timeout`.
+    public func flushReports(timeout: Duration = .seconds(2)) async {
+        await reporter.flush(timeout: timeout)
+    }
 
     /// Play a server item. `resume`: nil = follow the user's setting, true/false = force.
     public func play(_ item: MediaItem, resume: Bool? = nil) async throws {
@@ -42,6 +82,8 @@ public final class PlaybackLauncher {
     /// Play a local file (drag-and-drop / Open…).
     public func playFile(_ url: URL) {
         installObserver()
+        startToken += 1
+        isResolving = false
         queue = []
         queueIndex = nil
         current = nil
@@ -84,11 +126,14 @@ public final class PlaybackLauncher {
     private func start(_ item: MediaItem, resume: Bool?) async throws {
         installObserver()
         guard let client = ServerManager.shared.client(item.ref.serverId) else { throw MediaServerError.notSignedIn }
+        startToken += 1
+        let token = startToken
         isResolving = true
-        defer { isResolving = false }
+        defer { if startToken == token { isResolving = false } }
         let startAt = resumePosition(item, resume: resume)
         let source = try await client.playbackSource(for: item, startPosition: startAt > 0 ? startAt : nil,
                                                      audioStream: nil, subtitleStream: nil)
+        guard startToken == token else { return }
         self.source = source
         current = item
         lastProgressReport = .distantPast
@@ -164,12 +209,10 @@ public final class PlaybackLauncher {
                 report(.progress, request: request, position: position, paused: false)
             }
         case .ended(let request, let position, let completed):
-            report(.stopped, request: request, position: position, paused: true)
+            let markPlayed = completed && request.source == self.source && request.source?.item.kind != .liveChannel
+            reportStopped(request: request, position: position, markPlayed: markPlayed)
             guard completed, let source = request.source, source == self.source else { return }
             let item = source.item
-            if let client = ServerManager.shared.client(item.ref.serverId), item.kind != .liveChannel {
-                Task { try? await client.setPlayed(item.ref.itemId, true) }
-            }
             let autoplay = item.kind == .track || queueIsExplicit || Settings.bool(.autoPlayNext, default: true)
             if autoplay, hasNext {
                 Task { @MainActor in
@@ -184,6 +227,26 @@ public final class PlaybackLauncher {
     private func report(_ kind: PlaybackReport, request: PlaybackRequest, position: Double, paused: Bool) {
         guard let source = request.source, let client = ServerManager.shared.client(source.item.ref.serverId) else { return }
         lastProgressReport = Date()
-        Task.detached { await client.report(kind, source: source, position: position, paused: paused) }
+        reporter.enqueue {
+            await client.report(kind, source: source, position: position, paused: paused)
+        }
+    }
+
+    private func reportStopped(request: PlaybackRequest, position: Double, markPlayed: Bool) {
+        guard let source = request.source, let client = ServerManager.shared.client(source.item.ref.serverId) else {
+            NotificationCenter.default.post(name: .arohaPlaybackDidStop, object: nil)
+            return
+        }
+        lastProgressReport = Date()
+        let itemId = source.item.ref.itemId
+        reporter.enqueue {
+            await client.report(.stopped, source: source, position: position, paused: true)
+            if markPlayed {
+                try? await client.setPlayed(itemId, true)
+            }
+            await MainActor.run {
+                NotificationCenter.default.post(name: .arohaPlaybackDidStop, object: nil)
+            }
+        }
     }
 }

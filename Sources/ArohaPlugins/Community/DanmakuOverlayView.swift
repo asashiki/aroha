@@ -18,21 +18,25 @@ struct DanmakuClock {
     private var rawPosition = -1.0
     private var anchorPosition = 0.0
     private var anchorTime = 0.0
+    private var wasPlaying = false
 
     mutating func now(_ player: PlayerModel) -> (position: Double, live: Bool) {
         let t = CACurrentMediaTime()
         let p = player.position
-        if p != rawPosition {
-            rawPosition = p
-            anchorPosition = p
-            anchorTime = t
-        }
         let live: Bool
         switch player.phase {
         case .playing, .paused, .buffering: live = player.isActive
         default: live = false
         }
-        guard live, !player.isPaused, player.phase == .playing else { return (anchorPosition, live) }
+        let playing = live && !player.isPaused && player.phase == .playing
+        // Reset anchor both on fresh engine ticks and immediately on unpause so paused wall time never jumps forward.
+        if p != rawPosition || (playing && !wasPlaying) {
+            rawPosition = p
+            anchorPosition = p
+            anchorTime = t
+        }
+        wasPlaying = playing
+        guard playing else { return (anchorPosition, live) }
         // The engine reports a few times a second; never run further ahead than that.
         let ahead = min(max(0, t - anchorTime), 1.2) * max(player.speed, 0.01)
         return (anchorPosition + ahead, live)
@@ -71,8 +75,10 @@ final class DanmakuView: NSView {
         super.viewDidMoveToWindow()
         link?.invalidate()
         link = nil
-        guard window != nil else { clear(); return }
+        guard let window else { clear(); return }
         let l = displayLink(target: self, selector: #selector(step))
+        let maxFps = Float(window.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 120)
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maxFps), maximum: max(60, maxFps), preferred: max(60, maxFps))
         l.add(to: .main, forMode: .common)
         link = l
     }

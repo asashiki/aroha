@@ -259,15 +259,21 @@ public struct FlowLayout: Layout {
     }
 
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(width: bounds.width, subviews: subviews)
+        var placed = Set<Int>()
         var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
+        for row in rows {
             var x = bounds.minX
             for i in row.indices {
                 let size = subviews[i].sizeThatFits(.unspecified)
                 subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                placed.insert(i)
                 x += size.width + spacing
             }
             y += row.height + lineSpacing
+        }
+        for i in subviews.indices where !placed.contains(i) {
+            subviews[i].place(at: bounds.origin, proposal: .zero)
         }
     }
 
@@ -278,6 +284,7 @@ public struct FlowLayout: Layout {
         var row = Row()
         for i in subviews.indices {
             let size = subviews[i].sizeThatFits(.unspecified)
+            if size.width <= 0.5 && size.height <= 0.5 { continue }
             let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
             if needed > width, !row.indices.isEmpty { rows.append(row); row = Row() }
             row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
@@ -286,6 +293,106 @@ public struct FlowLayout: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+/// Smooth custom tickless slider (4pt rounded track, `Theme.accent` active fill, 12pt white knob).
+public struct ArohaSlider: View {
+    @Binding private var value: Double
+    private let range: ClosedRange<Double>
+    private let step: Double?
+
+    @State private var isDragging = false
+    @State private var isHovering = false
+
+    private let trackHeight: CGFloat = 4
+    private let knobSize: CGFloat = 12
+
+    public init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil) {
+        self._value = value
+        self.range = range
+        self.step = step
+    }
+
+    private var fraction: Double {
+        let span = range.upperBound - range.lowerBound
+        guard span > 0 else { return 0 }
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        return (clamped - range.lowerBound) / span
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, knobSize)
+            let usable = max(width - knobSize, 1)
+            let knobCenter = knobSize / 2 + CGFloat(fraction) * usable
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Theme.onBackground.opacity(0.16))
+                    .frame(height: trackHeight)
+
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: max(trackHeight, knobCenter), height: trackHeight)
+
+                Circle()
+                    .fill(Color.white)
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.28), radius: 2.5, y: 1)
+                    .frame(width: knobSize, height: knobSize)
+                    .scaleEffect(isDragging ? 1.12 : (isHovering ? 1.06 : 1.0))
+                    .offset(x: knobCenter - knobSize / 2)
+                    .animation(.easeOut(duration: 0.12), value: isDragging)
+                    .animation(.easeOut(duration: 0.12), value: isHovering)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { isHovering = $0 }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        isDragging = true
+                        update(for: gesture.location.x, width: width)
+                    }
+                    .onEnded { gesture in
+                        update(for: gesture.location.x, width: width)
+                        isDragging = false
+                    }
+            )
+        }
+        .frame(height: 20)
+        .accessibilityElement()
+        .accessibilityValue(Text("\(value, specifier: "%.2f")"))
+        .accessibilityAdjustableAction { direction in
+            let span = range.upperBound - range.lowerBound
+            guard span > 0 else { return }
+            let delta = step ?? (span / 20)
+            switch direction {
+            case .increment:
+                value = snapped(value + delta)
+            case .decrement:
+                value = snapped(value - delta)
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private func update(for x: CGFloat, width: CGFloat) {
+        let span = range.upperBound - range.lowerBound
+        guard span > 0 else { return }
+        let usable = max(width - knobSize, 1)
+        let frac = min(max((x - knobSize / 2) / usable, 0), 1)
+        let raw = range.lowerBound + Double(frac) * span
+        value = snapped(raw)
+    }
+
+    private func snapped(_ raw: Double) -> Double {
+        let clamped = min(max(raw, range.lowerBound), range.upperBound)
+        guard let step, step > 0 else { return clamped }
+        let steps = ((clamped - range.lowerBound) / step).rounded()
+        return min(max(range.lowerBound + steps * step, range.lowerBound), range.upperBound)
     }
 }
 

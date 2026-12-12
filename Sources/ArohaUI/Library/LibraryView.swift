@@ -158,7 +158,8 @@ struct LibraryGridView: View {
 
     @ViewBuilder private var content: some View {
         let shape: CardShape = model.kinds == [.video] || model.kinds == [.musicVideo] ? .wide : .poster
-        let cols = dimens.gridColumns(width: max(width, 100), shape: shape)
+        let effectiveWidth = width > 0 ? width : 960
+        let cols = dimens.gridColumns(width: max(effectiveWidth, 100), shape: shape)
         let grid = Array(repeating: GridItem(.fixed(cols.cell), spacing: dimens.gutter, alignment: .top), count: cols.count)
         if model.items.isEmpty {
             if model.loading {
@@ -170,7 +171,7 @@ struct LibraryGridView: View {
                 EmptyStateView(symbol: "square.grid.2x2", title: model.filtersActive ? "没有符合筛选条件的内容" : "这个媒体库是空的")
                     .frame(height: 300)
             }
-        } else if width > 0 {
+        } else {
             LazyVGrid(columns: grid, alignment: .leading, spacing: dimens.gutter + 4) {
                 ForEach(model.items) { item in
                     ItemCard(item: item, style: shape == .wide ? .wide : .poster, width: cols.cell)
@@ -234,7 +235,8 @@ struct SectionGridView: View {
     @Environment(\.dimens) private var dimens
 
     var body: some View {
-        let cols = dimens.gridColumns(width: max(width, 100), shape: .poster)
+        let effectiveWidth = width > 0 ? width : 960
+        let cols = dimens.gridColumns(width: max(effectiveWidth, 100), shape: .poster)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeading(section.title)

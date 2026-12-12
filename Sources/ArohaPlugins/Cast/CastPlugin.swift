@@ -3,6 +3,7 @@ import AppKit
 import AVKit
 import Network
 import ArohaCore
+import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
@@ -12,11 +13,11 @@ import ArohaPluginSDK
 final class CastPlugin: BuiltinPlugin {
     static let manifest = PluginManifest(
         id: "aroha.cast", name: "投屏",
-        summary: "把正在看的内容投到局域网里另一台 Mac 上的 Aroha（需配对码，对方需登录同一台服务器），本机变成遥控器；也可把声音输出到 AirPlay 设备。",
-        symbol: "tv.and.mediabox", tint: "#5E8BFF", enabledByDefault: false,
+        summary: "局域网 Aroha 互投遥控与 AirPlay 音频输出",
+        symbol: "tv.and.mediabox", tint: "#5E8BFF", enabledByDefault: true,
         config: [
             ConfigField(key: "receive", title: "允许本机接收投屏", type: .toggle, defaultValue: "false",
-                        help: "开启后本机在局域网内可见；其他 Mac 投屏时本机会显示 4 位配对码。"),
+                        help: "开启后本机在局域网内可见，其他 Mac 投屏时显示 4 位配对码"),
         ],
         category: "投屏"
     )
@@ -28,14 +29,14 @@ final class CastPlugin: BuiltinPlugin {
     func activate(_ context: PluginContext) async {
         let controller = CastController(settings: context.settings)
         self.controller = controller
-        controller.startBrowsing()
+        controller.start()
 
         context.add(PlayerControl(id: "cast.airplay", order: 90, fallbackMenu: PluginMenuItem(
             id: "cast.airplay.menu", title: "AirPlay 声音输出…", symbol: "airplayaudio", kind: .action { CastController.openSoundSettings() }
         )) { _ in
             AirPlayRouteButton()
                 .frame(width: 30, height: 30)
-                .help("AirPlay：只输出声音（画面由 mpv 渲染，无法通过 AirPlay 投送）")
+                .help("AirPlay 音频输出")
         })
 
         context.add(PlayerMenuEntry(id: "cast.player", placement: .both, order: 60) { player in
@@ -50,15 +51,6 @@ final class CastPlugin: BuiltinPlugin {
                 controller.cast(item: item, position: item.user.position, to: receiver, stopLocal: false)
             }
         })
-
-        // The receiver follows its setting.
-        context.task {
-            while !Task.isCancelled {
-                controller.syncReceiver()
-                controller.broadcastStatus()
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
     }
 
     func deactivate() {
@@ -86,23 +78,43 @@ final class CastController {
     @ObservationIgnored private var server: CastReceiverServer?
     @ObservationIgnored private var sender: CastSenderClient?
     @ObservationIgnored private var codePanel: CastPanel?
+    @ObservationIgnored private var pairingPanel: CastPanel?
     @ObservationIgnored private var remotePanel: CastPanel?
+    @ObservationIgnored private var broadcastTask: Task<Void, Never>?
+    @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
 
     init(settings: PluginSettings) { self.settings = settings }
 
-    func startBrowsing() {
-        browser.onChange = { list in Task { @MainActor in self.receivers = list } }
+    func start() {
+        browser.onChange = { [weak self] list in
+            Task { @MainActor in self?.receivers = list }
+        }
         browser.start(excluding: deviceName)
+        syncReceiver()
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncReceiver() }
+        }
     }
 
     func shutdown() {
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
+        defaultsObserver = nil
+        setBroadcasting(false)
         browser.stop()
         server?.stop()
         server = nil
         sender?.close()
         sender = nil
         codePanel?.close()
+        codePanel = nil
+        pairingPanel?.close()
+        pairingPanel = nil
         remotePanel?.close()
+        remotePanel = nil
     }
 
     static func openSoundSettings() {
@@ -117,24 +129,48 @@ final class CastController {
         receiving = wanted
         if wanted {
             let server = CastReceiverServer(name: deviceName)
-            server.onPairingCode = { sender, code in Task { @MainActor in self.showCode(code, from: sender) } }
-            server.onPaired = { sender in
+            server.onPairingCode = { [weak self] sender, code in
+                Task { @MainActor in self?.showCode(code, from: sender) }
+            }
+            server.onPaired = { [weak self] sender in
                 Task { @MainActor in
-                    self.codePanel?.close()
+                    self?.codePanel?.close()
+                    self?.codePanel = nil
                     PluginHost.shared.toast = "\(sender) 已连接投屏"
                 }
             }
-            server.onMessage = { message, reply in
-                let reply = reply
-                Task { @MainActor in self.handleRemote(message, reply: reply) }
+            server.onSendersChanged = { [weak self] hasSenders in
+                Task { @MainActor in self?.setBroadcasting(hasSenders) }
             }
-            server.onState = { state in Task { @MainActor in self.receiverState = state } }
+            server.onMessage = { [weak self] message, reply in
+                let reply = reply
+                Task { @MainActor in self?.handleRemote(message, reply: reply) }
+            }
+            server.onState = { [weak self] state in
+                Task { @MainActor in self?.receiverState = state }
+            }
             do { try server.start() } catch { receiverState = "接收投屏失败：\(error.localizedDescription)" }
             self.server = server
         } else {
+            setBroadcasting(false)
             server?.stop()
             server = nil
+            codePanel?.close()
+            codePanel = nil
             receiverState = ""
+        }
+    }
+
+    private func setBroadcasting(_ active: Bool) {
+        broadcastTask?.cancel()
+        broadcastTask = nil
+        guard active else { return }
+        broadcastTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.server != nil else { break }
+                self.broadcastStatus()
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
     }
 
@@ -214,34 +250,44 @@ final class CastController {
             PluginMenuItem(id: "cast.to.\(receiver.name)", title: receiver.name, symbol: "desktopcomputer", kind: .action { cast(receiver) })
         }
         if children.isEmpty {
-            children = [PluginMenuItem(id: "cast.none", title: "没有发现接收端（对方需开启「允许本机接收投屏」）", kind: .action {})]
+            children = [PluginMenuItem(id: "cast.none", title: "没有发现接收端", disabled: true, kind: .action {})]
         }
         return PluginMenuItem(id: "cast.menu", title: title, symbol: "tv.and.mediabox", kind: .submenu(children))
     }
 
     func cast(item: MediaItem, position: Double, to receiver: CastBrowser.Receiver, stopLocal: Bool) {
         sender?.close()
+        pairingPanel?.close()
+        pairingPanel = nil
         remoteStatus = nil
         remoteError = nil
         remoteName = receiver.name
         let client = CastSenderClient(endpoint: receiver.endpoint, name: deviceName)
-        client.codeProvider = { name, wrong, completion in
-            Task { @MainActor in completion(Self.askCode(receiver: name, wrong: wrong)) }
-        }
-        client.onPaired = {
+        client.codeProvider = { [weak self] name, wrong, completion in
             Task { @MainActor in
-                if stopLocal { PlayerModel.shared.stop() }
-                self.showRemote()
+                guard let self else { completion(nil); return }
+                self.askCode(receiver: name, wrong: wrong, completion: completion)
             }
         }
-        client.onStatus = { status in Task { @MainActor in self.remoteStatus = status } }
-        client.onError = { message in Task { @MainActor in self.remoteError = message; PluginHost.shared.toast = message } }
-        client.onClose = { reason in
+        client.onPaired = { [weak self] in
+            Task { @MainActor in
+                self?.pairingPanel?.close()
+                self?.pairingPanel = nil
+                if stopLocal { PlayerModel.shared.stop() }
+                self?.showRemote()
+            }
+        }
+        client.onStatus = { [weak self] status in Task { @MainActor in self?.remoteStatus = status } }
+        client.onError = { [weak self] message in Task { @MainActor in self?.remoteError = message; PluginHost.shared.toast = message } }
+        client.onClose = { [weak self] reason in
             Task { @MainActor in
                 if let reason { PluginHost.shared.toast = reason }
-                self.remoteName = nil
-                self.sender = nil
-                self.remotePanel?.close()
+                self?.remoteName = nil
+                self?.sender = nil
+                self?.pairingPanel?.close()
+                self?.pairingPanel = nil
+                self?.remotePanel?.close()
+                self?.remotePanel = nil
             }
         }
         var play = CastMessage(t: "play")
@@ -259,7 +305,10 @@ final class CastController {
         sender?.close()
         sender = nil
         remoteName = nil
+        pairingPanel?.close()
+        pairingPanel = nil
         remotePanel?.close()
+        remotePanel = nil
     }
 
     private func showRemote() {
@@ -267,22 +316,78 @@ final class CastController {
         remotePanel = CastPanel(title: "投屏遥控", size: CGSize(width: 360, height: 170)) { CastRemoteView(controller: self) }
     }
 
-    private static func askCode(receiver: String, wrong: Bool) -> String? {
-        let alert = NSAlert()
-        alert.messageText = wrong ? "配对码不对，请重新输入" : "输入「\(receiver)」上显示的配对码"
-        alert.informativeText = "4 位数字，显示在接收端屏幕上。"
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
-        field.placeholderString = "0000"
-        field.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: "配对")
-        alert.addButton(withTitle: "取消")
-        return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+    /// Non-blocking SwiftUI pairing window so the main run loop & player never freeze.
+    private func askCode(receiver: String, wrong: Bool, completion: @escaping @Sendable (String?) -> Void) {
+        pairingPanel?.close()
+        var answered = false
+        let finish: @MainActor (String?) -> Void = { [weak self] value in
+            guard !answered else { return }
+            answered = true
+            self?.pairingPanel?.close()
+            self?.pairingPanel = nil
+            completion(value)
+        }
+        pairingPanel = CastPanel(
+            title: "投屏配对",
+            size: CGSize(width: 340, height: 176),
+            activates: true,
+            onClose: { finish(nil) }
+        ) {
+            CastPairingView(
+                receiver: receiver,
+                wrong: wrong,
+                onSubmit: { code in finish(code) },
+                onCancel: { finish(nil) }
+            )
+        }
     }
 }
 
 // MARK: - Views
+
+private struct CastPairingView: View {
+    let receiver: String
+    let wrong: Bool
+    let onSubmit: @MainActor (String) -> Void
+    let onCancel: @MainActor () -> Void
+
+    @State private var code = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(wrong ? "配对码不对，请重新输入" : "输入「\(receiver)」上显示的配对码")
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(wrong ? Theme.error : Theme.onBackground)
+            Text("4 位数字，显示在接收端屏幕上。")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.tertiaryText)
+            TextField("0000", text: $code)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 16, weight: .medium).monospacedDigit())
+                .focused($focused)
+                .onSubmit {
+                    let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty { onSubmit(trimmed) }
+                }
+            HStack {
+                Spacer()
+                Button("取消", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("配对") {
+                    onSubmit(code.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(18)
+        .background(Theme.background)
+        .onAppear { focused = true }
+    }
+}
 
 /// The remote control: the receiver's title, position, play/pause, ±10 s, a scrubber, stop.
 struct CastRemoteView: View {
@@ -343,23 +448,50 @@ struct AirPlayRouteButton: NSViewRepresentable {
 
 /// A small floating utility window hosting SwiftUI.
 @MainActor
-final class CastPanel {
+final class CastPanel: NSObject, NSWindowDelegate {
     private let panel: NSPanel
+    private var onClose: (@MainActor () -> Void)?
 
-    init<V: View>(title: String, size: CGSize, @ViewBuilder content: () -> V) {
-        panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .utilityWindow, .nonactivatingPanel],
-                        backing: .buffered, defer: false)
+    init<V: View>(
+        title: String,
+        size: CGSize,
+        activates: Bool = false,
+        onClose: (@MainActor () -> Void)? = nil,
+        @ViewBuilder content: () -> V
+    ) {
+        self.onClose = onClose
+        var style: NSWindow.StyleMask = [.titled, .closable, .utilityWindow]
+        if !activates { style.insert(.nonactivatingPanel) }
+        panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
+        super.init()
         panel.title = title
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
+        panel.delegate = self
         panel.contentView = NSHostingView(rootView: content())
-        if let screen = NSScreen.main?.visibleFrame {
-            panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - size.width - 24, y: screen.maxY - 24))
+        if activates {
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            if let screen = NSScreen.main?.visibleFrame {
+                panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - size.width - 24, y: screen.maxY - 24))
+            }
+            panel.orderFrontRegardless()
         }
-        panel.orderFrontRegardless()
     }
 
-    func close() { panel.close() }
+    func close() {
+        onClose = nil
+        panel.delegate = nil
+        panel.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        let cb = onClose
+        onClose = nil
+        cb?()
+    }
 }

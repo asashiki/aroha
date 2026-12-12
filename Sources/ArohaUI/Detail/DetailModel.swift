@@ -18,7 +18,10 @@ final class DetailModel {
 
     // Containers (collections, folders, playlists)
     private(set) var children: [MediaItem] = []
+    private(set) var loadingChildren = false
     private(set) var similar: [MediaItem] = []
+
+    @ObservationIgnored private var episodesTask: Task<Void, Never>?
 
     init(item: MediaItem) {
         self.item = item
@@ -53,19 +56,33 @@ final class DetailModel {
             error = nil
             MediaCache.shared.store(fresh, key: Self.key(ref))
         } catch is CancellationError {
+            return
         } catch {
             self.error = error.localizedDescription
         }
         loadingItem = false
-        if hasEpisodes { await loadSeasons() }
-        else if item.kind.isContainer {
+        if hasEpisodes {
+            await loadSeasons()
+        } else if item.kind.isContainer {
+            loadingChildren = true
             children = (try? await client.children(of: ref.itemId)) ?? []
+            loadingChildren = false
         }
         similar = await similarTask
     }
 
+    func selectSeason(_ id: String) {
+        guard seasonId != id else { return }
+        seasonId = id
+        episodesTask?.cancel()
+        episodesTask = Task { [weak self] in
+            await self?.loadEpisodes()
+        }
+    }
+
     func loadSeasons() async {
         guard let client, let seriesId else { return }
+        episodesTask?.cancel()
         let key = "\(item.ref.serverId)/seasons/\(seriesId)"
         if seasons.isEmpty, let cached = MediaCache.shared.value([MediaItem].self, key: key) { seasons = cached }
         do {
@@ -73,6 +90,7 @@ final class DetailModel {
             seasons = list
             MediaCache.shared.store(list, key: key)
         } catch is CancellationError {
+            return
         } catch {
             episodesError = error.localizedDescription
         }
@@ -87,7 +105,8 @@ final class DetailModel {
             if let next = try? await client.nextUp(seriesId: seriesId).first { nextUp = next }
             if seasonId == nil {
                 seasonId = seasons.first(where: { $0.ref.itemId == nextUp?.seasonId })?.ref.itemId
-                    ?? seasons.first(where: { ($0.index ?? 0) > 0 })?.ref.itemId ?? seasons.first?.ref.itemId
+                    ?? seasons.first(where: { ($0.index ?? 0) > 0 })?.ref.itemId
+                    ?? seasons.first?.ref.itemId
             }
         }
         await loadEpisodes()
@@ -115,11 +134,19 @@ final class DetailModel {
         }
     }
 
-    /// What Play starts: the item itself, or for a series / season its next / first episode.
+    /// Playable children for collections / playlists / folders.
+    var playableChildren: [MediaItem] {
+        children.filter { $0.kind.isPlayable }
+    }
+
+    /// What Play starts: the item itself, a series/season's next/first episode, or a collection/playlist's first unplayed item.
     var playTarget: MediaItem? {
         if item.kind.isPlayable { return item }
         if item.kind == .series { return nextUp ?? episodes.first }
         if item.kind == .season { return episodes.first { !$0.current.user.played } ?? episodes.first }
+        if item.kind == .collection || item.kind == .playlist || item.kind == .folder {
+            return playableChildren.first { !$0.current.user.played } ?? playableChildren.first
+        }
         return nil
     }
 }

@@ -1,4 +1,6 @@
 import Foundation
+import CoreGraphics
+import ImageIO
 import Libmpv
 import ArohaCore
 
@@ -58,6 +60,12 @@ final class MpvEngine: @unchecked Sendable {
     private var videoParams: String?
     private var fps: Double?
     private var hasVideoTrack = true
+    private var hwdecCurrent: String?
+    private var audioOutputDriver = ""
+    private var currentSpeed: Double = 1.0
+    private var lastPosition: Double = 0
+    private var isPausedState = true
+    private var presentedFormat: DisplayFormat?
     private var pendingExternal: [ExternalTrack] = []
     private var lastErrorLine: String?
     private var pending: [String: MpvValue] = [:]
@@ -84,7 +92,7 @@ final class MpvEngine: @unchecked Sendable {
         ("display-fps", MPV_FORMAT_DOUBLE), ("frame-drop-count", MPV_FORMAT_INT64),
         ("decoder-frame-drop-count", MPV_FORMAT_INT64), ("avsync", MPV_FORMAT_DOUBLE), ("video-bitrate", MPV_FORMAT_DOUBLE),
         ("hwdec-current", MPV_FORMAT_STRING), ("video-codec", MPV_FORMAT_STRING), ("current-vo", MPV_FORMAT_STRING),
-        ("current-ao", MPV_FORMAT_STRING),
+        ("current-ao", MPV_FORMAT_STRING), ("secondary-sid", MPV_FORMAT_STRING),
     ]
 
     @MainActor
@@ -122,6 +130,9 @@ final class MpvEngine: @unchecked Sendable {
             fileLoaded = false
             videoParams = nil
             hasVideoTrack = true
+            hwdecCurrent = nil
+            presentedFormat = nil
+            lastPosition = load.startPosition
             lastErrorLine = nil
             pendingExternal = load.external
             setProperty("pause", "yes")
@@ -154,6 +165,28 @@ final class MpvEngine: @unchecked Sendable {
 
     func setProperty(_ name: String, double value: Double) {
         queue.async { [self] in setDouble(name, value) }
+    }
+
+    /// Sets playback speed. On `ao_avfoundation`, flushes its ~4 s audio read-ahead buffer with a seek-in-place so
+    /// changing speed does not introduce A/V clock drift.
+    func setSpeed(_ speed: Double) {
+        queue.async { [self] in
+            let changed = abs(speed - currentSpeed) > 0.0005
+            let needsFlush = changed && audioOutputDriver == "avfoundation" && gate == nil && fileLoaded
+            currentSpeed = speed
+            setDouble("speed", speed)
+            guard needsFlush else { return }
+            let pos = max(lastPosition, 0)
+            command(["seek", String(format: "%.3f", pos), "absolute+exact"], description: "speed-flush")
+        }
+    }
+
+    /// Re-decodes the current frame while paused (after display-layer wake/flush or subtitle changes).
+    func redrawPausedFrame() {
+        queue.async { [self] in
+            guard !released, fileLoaded, (gate != nil ? wantPaused : isPausedState) else { return }
+            command(["seek", "0", "relative+exact"], description: "redraw-paused")
+        }
     }
 
     func command(_ args: [String]) {
@@ -201,26 +234,70 @@ final class MpvEngine: @unchecked Sendable {
         queue.async { [self] in command(["stop"], description: nil) }
     }
 
-    /// Screenshot to `file` (`screenshot-to-file`); a hardware-decoded frame mpv can't write is taken from the
-    /// display layer instead (`FrameCapture`).
+    /// Screenshot to `file`. Hardware-decoded frames fast-path directly to `FrameCapture` without failing
+    /// `screenshot-to-file` first; software frames use `screenshot-to-file` and fall back to `FrameCapture` only if
+    /// the engine has not been released.
     func screenshot(to file: URL, includeSubtitles: Bool, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            guard mpv != nil else { return completion(false) }
+            guard mpv != nil, !released else { return completion(false) }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            command(["screenshot-to-file", file.path, includeSubtitles ? "subtitles" : "video"], description: "screenshot") { [surface] status, _ in
-                if status >= 0, FileManager.default.fileExists(atPath: file.path) { return completion(true) }
-                DispatchQueue.main.async {
-                    let image = MainActor.assumeIsolated {
-                        UncheckedBox(FrameCapture.image(displayLayer: surface.renderLayer, includeSubtitles: includeSubtitles))
+            if isHardwareDecoded {
+                return captureFromDisplayLayer(includeSubtitles: includeSubtitles) { frame in
+                    guard let frame = frame.value else {
+                        Log.warn("mpv", "screenshot: no frame on the display layer")
+                        return completion(false)
                     }
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        guard let frame = image.value else {
-                            Log.warn("mpv", "screenshot: no frame on the display layer")
-                            return completion(false)
-                        }
-                        completion(FrameCapture.write(frame, to: file))
-                    }
+                    completion(FrameCapture.write(frame, to: file))
                 }
+            }
+            command(["screenshot-to-file", file.path, includeSubtitles ? "subtitles" : "video"], description: "screenshot") { [weak self] status, _ in
+                if status >= 0, FileManager.default.fileExists(atPath: file.path) { return completion(true) }
+                guard let self, !self.released else { return completion(false) }
+                self.captureFromDisplayLayer(includeSubtitles: includeSubtitles) { frame in
+                    guard let frame = frame.value else {
+                        Log.warn("mpv", "screenshot: no frame on the display layer")
+                        return completion(false)
+                    }
+                    completion(FrameCapture.write(frame, to: file))
+                }
+            }
+        }
+    }
+
+    /// Captures the current frame as a `CGImage` (for in-memory watermarking and preview toast).
+    func captureImage(includeSubtitles: Bool, completion: @escaping @Sendable (UncheckedBox<CGImage?>) -> Void) {
+        queue.async { [self] in
+            guard mpv != nil, !released else { return completion(UncheckedBox(nil)) }
+            if isHardwareDecoded {
+                return captureFromDisplayLayer(includeSubtitles: includeSubtitles, completion: completion)
+            }
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("aroha-shot-\(UUID().uuidString).png")
+            command(["screenshot-to-file", tmp.path, includeSubtitles ? "subtitles" : "video"], description: "screenshot-raw") { [weak self] status, _ in
+                if status >= 0,
+                   let source = CGImageSourceCreateWithURL(tmp as CFURL, nil),
+                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+                    try? FileManager.default.removeItem(at: tmp)
+                    return completion(UncheckedBox(image))
+                }
+                try? FileManager.default.removeItem(at: tmp)
+                guard let self, !self.released else { return completion(UncheckedBox(nil)) }
+                self.captureFromDisplayLayer(includeSubtitles: includeSubtitles, completion: completion)
+            }
+        }
+    }
+
+    private var isHardwareDecoded: Bool {
+        guard let hw = hwdecCurrent, !hw.isEmpty, hw != "no" else { return false }
+        return true
+    }
+
+    private func captureFromDisplayLayer(includeSubtitles: Bool, completion: @escaping @Sendable (UncheckedBox<CGImage?>) -> Void) {
+        DispatchQueue.main.async { [surface] in
+            let image = MainActor.assumeIsolated {
+                UncheckedBox(FrameCapture.image(displayLayer: surface.renderLayer, includeSubtitles: includeSubtitles))
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                completion(image)
             }
         }
     }
@@ -351,6 +428,7 @@ final class MpvEngine: @unchecked Sendable {
         if status < 0, let description {
             Log.warn("mpv", "\(description) failed: \(Self.errorString(status))")
             if description == "loadfile", gate != nil {
+                gate = nil
                 post(.endFile(error: "无法打开：\(Self.errorString(status))"))
             }
         }
@@ -358,7 +436,8 @@ final class MpvEngine: @unchecked Sendable {
 
     private func add(_ track: ExternalTrack) {
         let verb = track.kind == .subtitle ? "sub-add" : "audio-add"
-        command([verb, track.url.absoluteString, track.select ? "select" : "auto", track.title, track.language ?? ""],
+        let location = track.url.isFileURL ? track.url.path : track.url.absoluteString
+        command([verb, location, track.select ? "select" : "auto", track.title, track.language ?? ""],
                 description: "\(verb) \(track.title)")
     }
 
@@ -421,8 +500,14 @@ final class MpvEngine: @unchecked Sendable {
                 flush()
                 post(.endFile(error: message))
             } else if end.reason == MPV_END_FILE_REASON_STOP || end.reason == MPV_END_FILE_REASON_QUIT {
+                gate = nil
                 flush()
                 post(.endFile(error: nil))
+            } else if end.reason == MPV_END_FILE_REASON_EOF {
+                if gate != nil {
+                    gate = nil
+                    flush()
+                }
             }
         case MPV_EVENT_LOG_MESSAGE:
             guard let data = event.data else { return }
@@ -442,17 +527,32 @@ final class MpvEngine: @unchecked Sendable {
     private func propertyChanged(_ name: String, _ value: MpvValue) {
         switch name {
         case "pause":
+            if let flag = value.flag { isPausedState = flag }
             // Behind the gate mpv is paused by the engine; the caller's wish is what's reported.
             if gate != nil { pending[name] = MpvValue(flag: wantPaused); return }
+        case "time-pos":
+            if let v = value.double { lastPosition = v }
+        case "speed":
+            if let v = value.double { currentSpeed = v }
+        case "hwdec-current":
+            hwdecCurrent = value.string
         case "video-params":
             videoParams = value.string
-            if let gate, gate.waitingForParams, value.string != nil { openGate(gate.load) }
+            if let gate, gate.waitingForParams, value.string != nil {
+                openGate(gate.load)
+            } else if gate == nil, let format = DisplayFormat(videoParams: videoParams, fps: fps), format != presentedFormat {
+                presentedFormat = format
+                DispatchQueue.main.async { [surface] in MainActor.assumeIsolated { surface.present(format) } }
+            }
         case "container-fps":
             fps = value.double
         case "track-list":
             hasVideoTrack = value.string?.contains("\"type\":\"video\"") ?? false
-        case "current-vo", "current-ao":
-            Log.info("mpv", "\(name) = \(value.string ?? "none")")
+        case "current-ao":
+            audioOutputDriver = value.string ?? ""
+            Log.info("mpv", "current-ao = \(value.string ?? "none")")
+        case "current-vo":
+            Log.info("mpv", "current-vo = \(value.string ?? "none")")
         default:
             break
         }
@@ -507,6 +607,7 @@ final class MpvEngine: @unchecked Sendable {
         guard let gate, gate.load == load else { return }
         self.gate = nil
         let format = DisplayFormat(videoParams: videoParams, fps: fps)
+        presentedFormat = format
         if !wantPaused { setProperty("pause", "no") }
         pending["pause"] = MpvValue(flag: wantPaused)
         flush()

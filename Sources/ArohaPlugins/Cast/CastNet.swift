@@ -141,6 +141,7 @@ final class CastReceiverServer: @unchecked Sendable {
     var onPaired: (@Sendable (_ sender: String) -> Void)?
     var onMessage: (@Sendable (CastMessage, _ reply: @escaping @Sendable (CastMessage) -> Void) -> Void)?
     var onState: (@Sendable (String) -> Void)?
+    var onSendersChanged: (@Sendable (Bool) -> Void)?
 
     private let name: String
     private let advertise: Bool
@@ -170,10 +171,12 @@ final class CastReceiverServer: @unchecked Sendable {
 
     func stop() {
         CastWire.queue.async { [self] in
+            let hadSenders = !paired.isEmpty
             listener?.cancel()
             listener = nil
             links.values.forEach { $0.close(nil) }
             pending = [:]; paired = [:]; links = [:]
+            if hadSenders { onSendersChanged?(false) }
         }
     }
 
@@ -188,9 +191,11 @@ final class CastReceiverServer: @unchecked Sendable {
         links[link.id] = link
         link.onMessage = { [weak self] link, message in self?.received(message, from: link) }
         link.onClose = { [weak self] link, _ in
-            self?.pending[link.id] = nil
-            self?.paired[link.id] = nil
-            self?.links[link.id] = nil
+            guard let self else { return }
+            self.pending[link.id] = nil
+            let removedPaired = self.paired.removeValue(forKey: link.id) != nil
+            self.links[link.id] = nil
+            if removedPaired && self.paired.isEmpty { self.onSendersChanged?(false) }
         }
         link.start()
     }
@@ -219,11 +224,13 @@ final class CastReceiverServer: @unchecked Sendable {
             guard var entry = pending[link.id], let mac = message.mac.flatMap({ Data(base64Encoded: $0) }) else { return }
             let key = CastWire.key(code: entry.code, salt: entry.salt)
             if mac == CastWire.proof(key: key, salt: entry.salt) {
+                let wasEmpty = paired.isEmpty
                 pending[link.id] = nil
                 paired[link.id] = link
                 link.send(CastMessage(t: "paired"))
                 // Everything after "paired" is sealed (the send above is queued first).
                 CastWire.queue.async { link.key = key }
+                if wasEmpty { onSendersChanged?(true) }
                 onPaired?(entry.sender)
             } else {
                 entry.failures += 1

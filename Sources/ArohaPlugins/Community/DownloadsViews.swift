@@ -5,6 +5,19 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
+/// Plays a downloaded record while preserving its `MediaItem` metadata when available.
+@MainActor
+private func playDownloaded(_ record: DownloadRecord) {
+    if let item = record.item {
+        var request = PlaybackRequest(url: record.fileURL, title: record.title)
+        request.subtitle = record.subtitle
+        request.source = PlaybackSource(item: item, url: record.fileURL)
+        PlayerModel.shared.load(request)
+    } else {
+        PlaybackLauncher.shared.playFile(record.fileURL)
+    }
+}
+
 /// 下载: every download with progress, pause / resume, delete, play, show in Finder.
 struct DownloadsPage: View {
     @State private var store = DownloadsStore.shared
@@ -68,7 +81,7 @@ private struct DownloadRow: View {
             Spacer(minLength: 8)
             switch record.state {
             case .done:
-                Button { PlaybackLauncher.shared.playFile(record.fileURL) } label: { Image(systemName: "play.fill") }.help("播放")
+                Button { playDownloaded(record) } label: { Image(systemName: "play.fill") }.help("播放")
                 Button { NSWorkspace.shared.activateFileViewerSelecting([record.fileURL]) } label: { Image(systemName: "folder") }.help("在访达中显示")
             case .downloading, .queued:
                 Button { store.pause(record.id) } label: { Image(systemName: "pause.fill") }.help("暂停")
@@ -114,10 +127,20 @@ struct DownloadsBadge: View {
         if let r = store.record(ref) {
             switch r.state {
             case .done:
-                Label("已下载", systemImage: "arrow.down.circle.fill").font(.subheadline).foregroundStyle(Theme.accent)
-                    .contextMenu { Button("播放本地文件") { PlaybackLauncher.shared.playFile(r.fileURL) } }
+                Label("已下载", systemImage: "arrow.down.circle.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Theme.accent.opacity(0.12), in: Capsule())
+                    .contextMenu { Button("播放本地文件") { playDownloaded(r) } }
             case .downloading, .queued, .paused:
-                Label("下载中 \(Int(r.progress * 100))%", systemImage: "arrow.down.circle").font(.subheadline).foregroundStyle(.secondary)
+                Label("下载中 \(Int(r.progress * 100))%", systemImage: "arrow.down.circle")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Theme.surfaceHigh, in: Capsule())
             case .failed:
                 EmptyView()
             }
@@ -125,23 +148,41 @@ struct DownloadsBadge: View {
     }
 }
 
+/// Module config view: clean grouped card (no nested Form(.grouped)).
 struct DownloadsConfigView: View {
     @State private var store = DownloadsStore.shared
 
     var body: some View {
-        Form {
-            Section {
-                Picker("下载位置", selection: Binding(get: { store.location }, set: { store.location = $0 })) {
-                    Text("影片/Aroha（~/Movies/Aroha）").tag("movies")
+        let _ = PluginHost.shared.settingsVersion
+        ArohaListBox {
+            HStack {
+                Text("下载位置").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+                Spacer()
+                Picker("", selection: Binding(get: { store.location }, set: { store.location = $0 })) {
+                    Text("影片 / Aroha").tag("movies")
                     Text("Aroha 数据文件夹").tag("plugin")
                 }
-                LabeledContent("当前文件夹") {
-                    Button(store.folderURL.path) { NSWorkspace.shared.open(store.folderURL) }.buttonStyle(.link)
-                }
-            } footer: {
-                Text("把电影或剧集下载到本机离线看；暂停、断网或退出后都能从断点继续。新位置只对之后开始的下载生效。").foregroundStyle(.secondary)
+                .labelsHidden()
+                .fixedSize()
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            ArohaHairline()
+            HStack {
+                Text("当前文件夹").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+                Spacer(minLength: 12)
+                Button {
+                    NSWorkspace.shared.open(store.folderURL)
+                } label: {
+                    Text((store.folderURL.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(size: 12))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .buttonStyle(.link)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         }
-        .formStyle(.grouped)
     }
 }

@@ -14,6 +14,9 @@ public final class MediaCache: @unchecked Sendable {
     private var memory: [String: Entry] = [:]
     private var memoryBytes = 0
     private var tick: UInt64 = 0
+    private var generation: UInt64 = 0
+    private var removalEpoch: UInt64 = 0
+    private var pendingRemovedPrefixes: [(id: UInt64, prefix: String)] = []
     private let memoryLimit: Int
 
     public let fileURL: URL
@@ -41,8 +44,12 @@ public final class MediaCache: @unchecked Sendable {
 
     deinit {
         queue.sync {}
+        readLock.lock()
         sqlite3_close_v2(readDB)
+        readDB = nil
+        readLock.unlock()
         sqlite3_close_v2(writeDB)
+        writeDB = nil
     }
 
     // MARK: - Public API
@@ -69,9 +76,15 @@ public final class MediaCache: @unchecked Sendable {
     /// Seconds since `key` was stored, nil when absent.
     public func age(key: String) -> TimeInterval? {
         lock.lock()
-        let mem = memory[key]?.updated
+        if let mem = memory[key]?.updated {
+            lock.unlock()
+            return Date().timeIntervalSince1970 - mem
+        }
+        if pendingRemovedPrefixes.contains(where: { key.hasPrefix($0.prefix) }) {
+            lock.unlock()
+            return nil
+        }
         lock.unlock()
-        if let mem { return Date().timeIntervalSince1970 - mem }
         var updated: Double?
         readLock.lock()
         if let db = readDB {
@@ -85,13 +98,28 @@ public final class MediaCache: @unchecked Sendable {
 
     public func remove(prefix: String) {
         lock.lock()
-        for k in memory.keys where k.hasPrefix(prefix) { memoryBytes -= memory[k]!.data.count; memory[k] = nil }
+        for k in Array(memory.keys) where k.hasPrefix(prefix) {
+            if let old = memory.removeValue(forKey: k) { memoryBytes -= old.data.count }
+        }
+        generation &+= 1
+        removalEpoch &+= 1
+        let pendingId = removalEpoch
+        pendingRemovedPrefixes.append((id: pendingId, prefix: prefix))
         lock.unlock()
         queue.async { [weak self] in
+            defer { self?.finishPendingRemoval(pendingId) }
             guard let db = self?.writeDB else { return }
-            Self.run(db, "DELETE FROM cache WHERE substr(key, 1, ?) = ?") { st in
-                sqlite3_bind_int(st, 1, Int32(prefix.utf8.count))
-                Self.bind(st, 2, prefix)
+            if prefix.isEmpty {
+                Self.exec(db, "DELETE FROM cache")
+            } else if let upper = Self.prefixUpperBound(prefix) {
+                Self.run(db, "DELETE FROM cache WHERE key >= ? AND key < ?") { st in
+                    Self.bind(st, 1, prefix)
+                    Self.bind(st, 2, upper)
+                }
+            } else {
+                Self.run(db, "DELETE FROM cache WHERE key >= ?") { st in
+                    Self.bind(st, 1, prefix)
+                }
             }
         }
     }
@@ -107,7 +135,15 @@ public final class MediaCache: @unchecked Sendable {
 
     /// Empties memory and disk (waits for the disk work so `sizeOnDisk` is current afterwards).
     public func clearAll() {
-        lock.lock(); memory = [:]; memoryBytes = 0; lock.unlock()
+        lock.lock()
+        memory = [:]
+        memoryBytes = 0
+        generation &+= 1
+        removalEpoch &+= 1
+        let pendingId = removalEpoch
+        pendingRemovedPrefixes.append((id: pendingId, prefix: ""))
+        lock.unlock()
+        defer { finishPendingRemoval(pendingId) }
         queue.sync {
             guard let db = writeDB else { return }
             Self.exec(db, "DELETE FROM cache")
@@ -120,9 +156,41 @@ public final class MediaCache: @unchecked Sendable {
     public func flush() { queue.sync {} }
 
     /// Drops the in-memory layer (tests, memory pressure).
-    public func purgeMemory() { lock.lock(); memory = [:]; memoryBytes = 0; lock.unlock() }
+    public func purgeMemory() {
+        lock.lock()
+        memory = [:]
+        memoryBytes = 0
+        generation &+= 1
+        lock.unlock()
+    }
 
     // MARK: - Internals
+
+    private func finishPendingRemoval(_ id: UInt64) {
+        lock.lock()
+        pendingRemovedPrefixes.removeAll { $0.id == id }
+        lock.unlock()
+    }
+
+    /// Exclusive upper bound for UTF-8 / Unicode-scalar range queries (`key >= prefix AND key < upper`).
+    static func prefixUpperBound(_ prefix: String) -> String? {
+        var scalars = Array(prefix.unicodeScalars)
+        while let last = scalars.popLast() {
+            let nextValue: UInt32
+            if last.value == 0xD7FF {
+                nextValue = 0xE000
+            } else if last.value < 0x10FFFF {
+                nextValue = last.value + 1
+            } else {
+                continue
+            }
+            if let nextScalar = Unicode.Scalar(nextValue) {
+                scalars.append(nextScalar)
+                return String(String.UnicodeScalarView(scalars))
+            }
+        }
+        return nil
+    }
 
     private func data(key: String) -> Data? {
         lock.lock()
@@ -131,7 +199,14 @@ public final class MediaCache: @unchecked Sendable {
             lock.unlock()
             return e.data
         }
+        if pendingRemovedPrefixes.contains(where: { key.hasPrefix($0.prefix) }) {
+            lock.unlock()
+            return nil
+        }
+        let readGen = generation
+        let readRem = removalEpoch
         lock.unlock()
+
         var found: (Data, Double)?
         readLock.lock()
         if let db = readDB {
@@ -143,12 +218,29 @@ public final class MediaCache: @unchecked Sendable {
         }
         readLock.unlock()
         guard let found else { return nil }
-        remember(key, found.0, updated: found.1)
+
+        lock.lock()
+        defer { lock.unlock() }
+        if var fresh = memory[key] {
+            tick += 1; fresh.tick = tick; memory[key] = fresh
+            return fresh.data
+        }
+        if removalEpoch != readRem || pendingRemovedPrefixes.contains(where: { key.hasPrefix($0.prefix) }) {
+            return nil
+        }
+        if generation == readGen {
+            rememberLocked(key, found.0, updated: found.1)
+        }
         return found.0
     }
 
     private func remember(_ key: String, _ data: Data, updated: Double) {
         lock.lock(); defer { lock.unlock() }
+        generation &+= 1
+        rememberLocked(key, data, updated: updated)
+    }
+
+    private func rememberLocked(_ key: String, _ data: Data, updated: Double) {
         tick += 1
         if let old = memory[key] { memoryBytes -= old.data.count }
         memory[key] = Entry(data: data, updated: updated, tick: tick)

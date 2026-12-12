@@ -155,7 +155,7 @@ final class WatchTogetherRoom {
         guard let url = c.url else { fail("中继地址无效"); return }
         viaRelay = true
         phase = .connecting
-        let link = WTLink(socket: URLSession.shared.webSocketTask(with: url))
+        let link = WTLink(webSocketURL: url)
         wire(link)
         link.onReady = { l in
             Task { @MainActor in

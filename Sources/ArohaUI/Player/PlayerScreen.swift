@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreGraphics
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
@@ -8,9 +9,10 @@ import ArohaPluginSDK
 /// CONTRACT: the full-window player (video + plugin overlays + controls + menus). RootView shows it over everything
 /// while `PlayerModel.shared.isActive`.
 ///
-/// Layers, bottom to top: video, plugin overlays `.belowControls`, buffering / error / ended states, plugin `.hud`
+/// Layers, bottom to top: video, plugin overlays `.belowControls`, transparent video click layer (single-click pause
+/// with debounced double-click fullscreen + right-click context menu), buffering / error / ended states, plugin `.hud`
 /// overlays, the debug HUD and OSD, the controls (fade after 2.5 s without mouse movement, the cursor hides with
-/// them), skip / next pills, plugin `.top` overlays, the screenshot toast.
+/// them), skip / next pills, plugin `.top` overlays, screenshot preview card, and shutter flash.
 public struct PlayerScreen: View {
     public init() {}
 
@@ -24,6 +26,13 @@ public struct PlayerScreen: View {
         PlayerModel.shared.isActive && PlayerModel.shared.isAudioOnly
     }
 
+    /// App-level lifecycle helpers so `AppDelegate` does not need a direct `ArohaPlayer` target dependency.
+    @MainActor public static var isPlaybackActive: Bool { PlayerModel.shared.isActive }
+    @MainActor public static func stopPlayback() { PlayerModel.shared.stop() }
+    @MainActor public static func flushPlaybackReports(timeout: Duration = .seconds(2)) async {
+        await PlaybackLauncher.shared.flushReports(timeout: timeout)
+    }
+
     @State private var chrome = PlayerChrome()
 
     public var body: some View {
@@ -33,6 +42,19 @@ public struct PlayerScreen: View {
             Color.black
             PlayerVideoView()
             overlays(host, .belowControls, model)
+            // Explicit click layer strictly BELOW chrome and interactive overlays so buttons/HUDs always win clicks.
+            PlayerVideoClickLayer(
+                onSingleClick: {
+                    guard [.playing, .paused, .buffering].contains(model.phase) else { return }
+                    model.togglePause()
+                    chrome.activity()
+                },
+                onDoubleClick: {
+                    chrome.toggleFullscreen()
+                    chrome.activity()
+                }
+            )
+            .contextMenu { PlayerContextMenu(model: model, chrome: chrome) }
             PlayerStateLayer(model: model)
             overlays(host, .hud, model)
             if chrome.showStats { PlayerStatsHUD(model: model).transition(.opacity) }
@@ -40,25 +62,21 @@ public struct PlayerScreen: View {
             PlayerChromeLayer(model: model, chrome: chrome)
             overlays(host, .top, model)
             PlayerScreenshotToast(chrome: chrome)
+            if chrome.screenshotFlash {
+                Color.white.opacity(0.68)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
         .ignoresSafeArea()
-        .contentShape(Rectangle())
-        .onContinuousHover { phase in
-            if case .active = phase { chrome.activity() }
-        }
-        .gesture(TapGesture(count: 2).onEnded { chrome.toggleFullscreen() })
-        .simultaneousGesture(TapGesture(count: 1).onEnded {
-            guard chrome.acceptsVideoClick, [.playing, .paused, .buffering].contains(model.phase) else { return }
-            model.togglePause()
-            chrome.activity()
-        })
-        .contextMenu { PlayerContextMenu(model: model, chrome: chrome) }
-        .background(PlayerWindowReader { chrome.attach($0) })
+        .background(PlayerWindowBridge(chrome: chrome, controlsVisible: chrome.controlsVisible))
         .onAppear { chrome.start() }
         .onDisappear { chrome.stop() }
         .onChange(of: model.phase) { chrome.activity() }
         .animation(.easeInOut(duration: 0.25), value: chrome.controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: chrome.showStats)
+        .animation(.easeOut(duration: 0.15), value: chrome.screenshotFlash)
         .preferredColorScheme(.dark)
     }
 
@@ -73,40 +91,65 @@ public struct PlayerScreen: View {
 
 // MARK: - Chrome state
 
-/// The player window's UI state: controls visibility, cursor, full screen, keys, toasts.
+/// The player window's UI state: controls visibility, cursor, full screen, keys, screenshot toast.
 @MainActor @Observable
 final class PlayerChrome {
     var controlsVisible = true
     var isFullscreen = false
     var showStats = false
-    var hoveringControls = false
-    var popoverOpen = false
-    var screenshot: URL?
+    var screenshot: ScreenshotItem?
+    var screenshotFlash = false
+
+    @ObservationIgnored private var hoveredRegions: Set<String> = []
+    @ObservationIgnored private var openPopovers: Set<String> = []
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var lastActivity = Date()
-    @ObservationIgnored private var lastClickConsumed = Date.distantPast
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var keyMonitor: Any?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var enteredFullscreen = false
 
     static let hideDelay: TimeInterval = 2.5
+    static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 
     var model: PlayerModel { .shared }
+    var isHoveringChrome: Bool { !hoveredRegions.isEmpty }
+    var isPopoverOpen: Bool { !openPopovers.isEmpty }
 
-    /// A click on a control also reaches the video's tap gesture: controls report their clicks so the video ignores them.
-    var acceptsVideoClick: Bool { Date().timeIntervalSince(lastClickConsumed) > 0.3 && !hoveringControls }
-    func consumeClick() { lastClickConsumed = Date() }
+    func setHovering(_ region: String, _ hovering: Bool) {
+        if hovering {
+            hoveredRegions.insert(region)
+            activity()
+        } else {
+            hoveredRegions.remove(region)
+        }
+    }
+
+    func setPopover(_ id: String, _ open: Bool) {
+        if open {
+            openPopovers.insert(id)
+            activity()
+        } else {
+            openPopovers.remove(id)
+        }
+    }
+
+    func clearHover() {
+        hoveredRegions.removeAll()
+    }
 
     func activity() {
         lastActivity = Date()
-        if !controlsVisible { controlsVisible = true; setWindowButtons(visible: true) }
+        if !controlsVisible {
+            controlsVisible = true
+        }
     }
 
     func start() {
+        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) ?? false } ? nil : event
         }
@@ -118,47 +161,24 @@ final class PlayerChrome {
         timer = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
-        setWindowButtons(visible: true)
+        hoveredRegions.removeAll()
+        openPopovers.removeAll()
         NSCursor.setHiddenUntilMouseMoves(false)
-        if enteredFullscreen, let window, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
-    }
-
-    func attach(_ window: NSWindow?) {
-        guard let window, window !== self.window else { return }
-        self.window = window
-        isFullscreen = window.styleMask.contains(.fullScreen)
-        let center = NotificationCenter.default
-        observers.forEach(center.removeObserver)
-        observers = [
-            center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.isFullscreen = true }
-            },
-            center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.isFullscreen = false; self?.enteredFullscreen = false }
-            },
-        ]
+        if enteredFullscreen, let window, window.styleMask.contains(.fullScreen) {
+            window.toggleFullScreen(nil)
+        }
+        enteredFullscreen = false
     }
 
     private func tick() {
-        let keep = model.isPaused || model.phase != .playing || hoveringControls || popoverOpen || model.controlsHeld
+        let keep = model.isPaused || model.phase != .playing || isHoveringChrome || isPopoverOpen || model.controlsHeld
             || window?.isKeyWindow == false
         let visible = keep || Date().timeIntervalSince(lastActivity) < Self.hideDelay
         guard visible != controlsVisible else { return }
         controlsVisible = visible
-        setWindowButtons(visible: visible)
         if !visible, let window, window.isKeyWindow,
            window.contentView.map({ $0.bounds.contains($0.convert(window.mouseLocationOutsideOfEventStream, from: nil)) }) == true {
             NSCursor.setHiddenUntilMouseMoves(true)
-        }
-    }
-
-    /// The traffic lights fade with the controls (windowed mode).
-    private func setWindowButtons(visible: Bool) {
-        guard let window, !window.styleMask.contains(.fullScreen) else { return }
-        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(kind)?.animator().alphaValue = visible ? 1 : 0
         }
     }
 
@@ -173,9 +193,94 @@ final class PlayerChrome {
     }
 
     func takeScreenshot() {
-        Task {
-            if let url = await model.screenshot() { screenshot = url }
+        guard model.isActive else { return }
+        let includeSubtitles = Settings.bool(.screenshotIncludeSubtitles, default: true)
+        let watermark = Settings.bool(.screenshotWatermark, default: true)
+        let title = screenshotTitle()
+        let timeLabel = PlayerFormat.time(model.position)
+        let fileURL = model.nextScreenshotURL()
+
+        screenshotFlash = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            self?.screenshotFlash = false
         }
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard let raw = await self.model.captureRawFrame(includeSubtitles: includeSubtitles) else {
+                self.model.osdMessage = "截图失败"
+                return
+            }
+            let rawBox = ScreenshotImageBox(raw)
+            let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox? in
+                let rendered = ScreenshotWatermark.render(
+                    rawBox.image,
+                    watermark: watermark,
+                    title: title,
+                    timeLabel: timeLabel
+                )
+                guard ScreenshotWatermark.writePNG(rendered, to: fileURL) else { return nil }
+                return ScreenshotImageBox(rendered)
+            }.value
+
+            guard let renderedBox else {
+                self.model.osdMessage = "保存截图失败"
+                return
+            }
+            self.screenshot = ScreenshotItem(
+                id: UUID(),
+                fileURL: fileURL,
+                rawImage: raw,
+                renderedImage: renderedBox.image,
+                title: title,
+                timeLabel: timeLabel,
+                watermark: watermark
+            )
+            Log.info("player", "screenshot \(fileURL.lastPathComponent)")
+        }
+    }
+
+    func toggleScreenshotWatermark() {
+        guard let current = screenshot else { return }
+        let nextWatermark = !current.watermark
+        Settings.set(.screenshotWatermark, nextWatermark)
+        let rawBox = ScreenshotImageBox(current.rawImage)
+        let title = current.title
+        let timeLabel = current.timeLabel
+        let fileURL = current.fileURL
+        let itemId = current.id
+
+        Task { @MainActor [weak self] in
+            let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox in
+                let rendered = ScreenshotWatermark.render(
+                    rawBox.image,
+                    watermark: nextWatermark,
+                    title: title,
+                    timeLabel: timeLabel
+                )
+                _ = ScreenshotWatermark.writePNG(rendered, to: fileURL)
+                return ScreenshotImageBox(rendered)
+            }.value
+            guard let self, self.screenshot?.id == itemId else { return }
+            self.screenshot = ScreenshotItem(
+                id: itemId,
+                fileURL: fileURL,
+                rawImage: current.rawImage,
+                renderedImage: renderedBox.image,
+                title: title,
+                timeLabel: timeLabel,
+                watermark: nextWatermark
+            )
+        }
+    }
+
+    private func screenshotTitle() -> String {
+        guard let req = model.request else { return "Aroha" }
+        if let label = req.item?.episodeLabel, !label.isEmpty {
+            return "\(req.title) \(label)"
+        }
+        return req.title.isEmpty ? "Aroha" : req.title
     }
 
     // MARK: Keys
@@ -205,8 +310,9 @@ final class PlayerChrome {
         switch chars {
         case "f": toggleFullscreen()
         case "m":
+            let nextMuted = !model.isMuted
             model.toggleMute()
-            model.osdMessage = model.isMuted ? "取消静音" : "静音"
+            model.osdMessage = nextMuted ? "静音" : "取消静音"
         case "[": stepSpeed(-1)
         case "]": stepSpeed(+1)
         case "s": model.cycleSubtitle()
@@ -223,38 +329,361 @@ final class PlayerChrome {
     }
 
     func changeVolume(_ delta: Double) {
-        let v = min(max(model.volume + delta, 0), 100)
+        let base = model.isMuted ? 0 : model.volume
+        let v = min(max((base + delta).rounded(), 0), 100)
+        if model.isMuted, v > 0 { model.toggleMute() }
         model.setVolume(v)
-        if model.isMuted { model.toggleMute() }
         model.osdMessage = "音量 \(Int(v))%"
     }
 
-    static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
-
     func stepSpeed(_ direction: Int) {
-        let current = Self.speeds.firstIndex { abs($0 - model.speed) < 0.01 } ?? 2
+        let current = Self.speeds.enumerated().min { abs($0.element - model.speed) < abs($1.element - model.speed) }?.offset ?? 2
         let next = Self.speeds[min(max(current + direction, 0), Self.speeds.count - 1)]
         model.setSpeed(next)
         model.osdMessage = "速度 \(PlayerFormat.speed(next))"
     }
 }
 
-/// Reports the hosting window.
-struct PlayerWindowReader: NSViewRepresentable {
-    let onWindow: (NSWindow?) -> Void
-    func makeNSView(context: Context) -> NSView { ReaderView(onWindow: onWindow) }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+// MARK: - Video click surface (below chrome & interactive overlays)
 
-    final class ReaderView: NSView {
-        let onWindow: (NSWindow?) -> Void
-        init(onWindow: @escaping (NSWindow?) -> Void) { self.onWindow = onWindow; super.init(frame: .zero) }
-        required init?(coder: NSCoder) { fatalError() }
+/// Transparent AppKit click target placed strictly below controls and interactive overlays:
+/// handles debounced single-click play/pause and double-click fullscreen without stealing clicks from UI controls.
+private struct PlayerVideoClickLayer: NSViewRepresentable {
+    let onSingleClick: @MainActor () -> Void
+    let onDoubleClick: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> ClickView {
+        let view = ClickView()
+        view.onSingleClick = onSingleClick
+        view.onDoubleClick = onDoubleClick
+        return view
+    }
+
+    func updateNSView(_ view: ClickView, context: Context) {
+        view.onSingleClick = onSingleClick
+        view.onDoubleClick = onDoubleClick
+    }
+
+    static func dismantleNSView(_ view: ClickView, coordinator: ()) {
+        view.cancelPending()
+    }
+
+    final class ClickView: NSView {
+        var onSingleClick: (@MainActor () -> Void)?
+        var onDoubleClick: (@MainActor () -> Void)?
+        private var pendingSingle: DispatchWorkItem?
+
+        override var acceptsFirstResponder: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil { cancelPending() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard event.type == .leftMouseDown else {
+                super.mouseDown(with: event)
+                return
+            }
+            if event.clickCount >= 2 {
+                cancelPending()
+                onDoubleClick?()
+                return
+            }
+            if event.clickCount == 1 {
+                cancelPending()
+                let delay = min(max(NSEvent.doubleClickInterval, 0.16), 0.24)
+                let work = DispatchWorkItem { [weak self] in
+                    MainActor.assumeIsolated { self?.onSingleClick?() }
+                }
+                pendingSingle = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            }
+        }
+
+        func cancelPending() {
+            pendingSingle?.cancel()
+            pendingSingle = nil
+        }
+    }
+}
+
+// MARK: - Window bridge (NSTrackingArea, close-button interception, traffic light hiding, scroll wheel)
+
+/// Hit-test transparent AppKit bridge hosted behind `PlayerScreen`:
+/// - `NSTrackingArea` with `.mouseMoved` + `.activeAlways` wakes controls even while cursor is hidden.
+/// - Intercepts the window's red close button so clicking it closes the player back to Home instead of quitting.
+/// - Sets `button.isHidden = !visible` on traffic lights so hidden buttons never steal clicks.
+/// - Passes clicks through collapsed `NSToolbarFullScreenWindow` in full screen.
+/// - Handles vertical scroll-wheel volume and horizontal/Shift/Option scroll-wheel seek over the video.
+private struct PlayerWindowBridge: NSViewRepresentable {
+    let chrome: PlayerChrome
+    let controlsVisible: Bool
+
+    func makeNSView(context: Context) -> BridgeView {
+        let view = BridgeView()
+        view.chrome = chrome
+        view.controlsVisible = controlsVisible
+        return view
+    }
+
+    func updateNSView(_ view: BridgeView, context: Context) {
+        view.chrome = chrome
+        view.controlsVisible = controlsVisible
+    }
+
+    static func dismantleNSView(_ view: BridgeView, coordinator: ()) {
+        view.restore()
+    }
+
+    final class BridgeView: NSView {
+        weak var chrome: PlayerChrome?
+        var controlsVisible = true {
+            didSet { if controlsVisible != oldValue { updateTitleBarButtons() } }
+        }
+
+        private static let buttonKinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+
+        private struct SavedCloseAction {
+            weak var target: AnyObject?
+            let action: Selector?
+        }
+
+        private weak var attachedWindow: NSWindow?
+        private var titleBarButtons: [NSButton] = []
+        private weak var interceptedCloseButton: NSButton?
+        private var savedCloseAction: SavedCloseAction?
+        private var observers: [NSObjectProtocol] = []
+        private var titleBarWindows: [NSWindow] = []
+        private var titleBarWindowMoves: [NSObjectProtocol] = []
+        private var titleBarWindowFades: [NSKeyValueObservation] = []
+        private var scrollMonitor: Any?
+        private var volumeAccumulator: Double = 0
+        private var seekAccumulator: Double = 0
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            let window = window
-            DispatchQueue.main.async { [onWindow] in onWindow(window) }
+            if trackingAreas.isEmpty {
+                let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect]
+                addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil))
+            }
+            if let window {
+                attach(window)
+            } else {
+                restore()
+            }
         }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func mouseEntered(with event: NSEvent) {
+            chrome?.activity()
+        }
+
+        override func mouseMoved(with event: NSEvent) {
+            chrome?.activity()
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            guard let window = attachedWindow else { return }
+            let location = NSEvent.mouseLocation
+            if !NSMouseInRect(location, window.frame, false) {
+                chrome?.clearHover()
+            }
+        }
+
+        private func attach(_ window: NSWindow) {
+            guard attachedWindow !== window else { return }
+            restore()
+            attachedWindow = window
+            chrome?.window = window
+            chrome?.isFullscreen = window.styleMask.contains(.fullScreen)
+
+            titleBarButtons = Self.buttonKinds.compactMap { window.standardWindowButton($0) }
+            interceptCloseButton(window.standardWindowButton(.closeButton))
+
+            let center = NotificationCenter.default
+            observers = [
+                center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.chrome?.isFullscreen = true
+                        self.passClicksUnderTitleBar()
+                        self.updateTitleBarButtons()
+                    }
+                },
+                center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let win = self.attachedWindow else { return }
+                        self.chrome?.isFullscreen = false
+                        self.releaseTitleBarWindows()
+                        self.titleBarButtons = Self.buttonKinds.compactMap { win.standardWindowButton($0) }
+                        self.interceptCloseButton(win.standardWindowButton(.closeButton))
+                        self.updateTitleBarButtons()
+                    }
+                },
+                center.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateTitleBarButtons() }
+                },
+            ]
+
+            if window.styleMask.contains(.fullScreen) {
+                passClicksUnderTitleBar()
+            }
+            updateTitleBarButtons()
+            installScrollMonitor()
+        }
+
+        func restore() {
+            if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+            scrollMonitor = nil
+            restoreCloseButton()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            releaseTitleBarWindows()
+            for button in titleBarButtons {
+                button.isHidden = false
+                button.alphaValue = 1
+            }
+            titleBarButtons = []
+            attachedWindow = nil
+        }
+
+        private func updateTitleBarButtons() {
+            guard let window = attachedWindow else { return }
+            let isFullScreen = window.styleMask.contains(.fullScreen)
+            let hidden = !isFullScreen && !controlsVisible && !window.isZoomed
+            for button in titleBarButtons {
+                if button.isHidden != hidden { button.isHidden = hidden }
+                button.alphaValue = hidden ? 0 : 1
+            }
+            if let close = window.standardWindowButton(.closeButton) {
+                interceptCloseButton(close)
+            }
+        }
+
+        private func interceptCloseButton(_ button: NSButton?) {
+            guard let button else { return }
+            if interceptedCloseButton !== button {
+                restoreCloseButton()
+                interceptedCloseButton = button
+                savedCloseAction = SavedCloseAction(target: button.target, action: button.action)
+            }
+            button.target = self
+            button.action = #selector(handleCloseButton(_:))
+        }
+
+        private func restoreCloseButton() {
+            if let button = interceptedCloseButton, let saved = savedCloseAction {
+                button.target = saved.target
+                button.action = saved.action
+            }
+            interceptedCloseButton = nil
+            savedCloseAction = nil
+        }
+
+        @objc private func handleCloseButton(_ sender: Any?) {
+            chrome?.close()
+        }
+
+        // MARK: Fullscreen toolbar window passthrough
+
+        private func passClicksUnderTitleBar() {
+            guard let kind = NSClassFromString("NSToolbarFullScreenWindow") else { return }
+            let center = NotificationCenter.default
+            for titleBar in NSApp.windows where titleBar.isKind(of: kind) && !titleBarWindows.contains(titleBar) {
+                titleBarWindows.append(titleBar)
+                titleBarWindowMoves.append(center.addObserver(forName: NSWindow.didMoveNotification, object: titleBar, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateTitleBarWindows() }
+                })
+                titleBarWindowFades.append(titleBar.observe(\.alphaValue) { [weak self] _, _ in
+                    MainActor.assumeIsolated { self?.updateTitleBarWindows() }
+                })
+            }
+            updateTitleBarWindows()
+        }
+
+        private func updateTitleBarWindows() {
+            guard let window = attachedWindow else { return }
+            for titleBar in titleBarWindows {
+                let down = titleBar.alphaValue > 0.05 && titleBar.frame.minY < window.frame.maxY - 2
+                if titleBar.ignoresMouseEvents == down { titleBar.ignoresMouseEvents = !down }
+            }
+        }
+
+        private func releaseTitleBarWindows() {
+            titleBarWindowMoves.forEach(NotificationCenter.default.removeObserver)
+            titleBarWindowMoves = []
+            titleBarWindowFades = []
+            titleBarWindows.forEach { $0.ignoresMouseEvents = false }
+            titleBarWindows = []
+        }
+
+        // MARK: Scroll wheel (volume / seek)
+
+        private func installScrollMonitor() {
+            guard scrollMonitor == nil else { return }
+            scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                let consumed = MainActor.assumeIsolated { self?.handleScroll(event) ?? false }
+                return consumed ? nil : event
+            }
+        }
+
+        private func handleScroll(_ event: NSEvent) -> Bool {
+            guard let window = attachedWindow,
+                  let chrome,
+                  chrome.model.isActive,
+                  event.window === window,
+                  event.momentumPhase.isEmpty,
+                  !chrome.isHoveringChrome,
+                  !chrome.isPopoverOpen,
+                  !chrome.model.controlsHeld else { return false }
+
+            let mods = event.modifierFlags.intersection([.command, .control, .shift, .option])
+            if mods.contains(.command) || mods.contains(.control) { return false }
+
+            let dx = event.scrollingDeltaX
+            let dy = event.scrollingDeltaY
+            let isSeek = abs(dx) > abs(dy) || mods.contains(.shift) || mods.contains(.option)
+
+            if isSeek {
+                let raw = abs(dx) > abs(dy) ? dx : dy
+                guard raw != 0 else { return false }
+                let direction = event.isDirectionInvertedFromDevice ? -raw : raw
+                if event.hasPreciseScrollingDeltas {
+                    seekAccumulator += Double(direction)
+                    let threshold = 28.0
+                    guard abs(seekAccumulator) >= threshold else { return true }
+                    let steps = Int((seekAccumulator / threshold).rounded(.towardZero))
+                    seekAccumulator -= Double(steps) * threshold
+                    if steps != 0 {
+                        chrome.seek(Double(steps) * 5)
+                        chrome.activity()
+                    }
+                } else {
+                    chrome.seek(direction > 0 ? 5 : -5)
+                    chrome.activity()
+                }
+                return true
+            }
+
+            guard dy != 0 else { return false }
+            let up = event.isDirectionInvertedFromDevice ? -dy : dy
+            if event.hasPreciseScrollingDeltas {
+                volumeAccumulator += Double(up) * 0.25
+                if abs(volumeAccumulator) >= 1 {
+                    let step = volumeAccumulator.rounded(.towardZero)
+                    volumeAccumulator -= step
+                    chrome.changeVolume(step)
+                    chrome.activity()
+                }
+            } else {
+                chrome.changeVolume(up > 0 ? 5 : -5)
+                chrome.activity()
+            }
+            return true
+        }
     }
 }
 
@@ -266,6 +695,10 @@ enum PlayerFormat {
     }
 
     static func speed(_ value: Double) -> String {
-        value == value.rounded() ? "\(Int(value))×" : String(format: "%g×", value)
+        let rounded = (value * 100).rounded() / 100
+        if abs(rounded - rounded.rounded()) < 0.005 {
+            return "\(Int(rounded.rounded()))×"
+        }
+        return String(format: "%g×", rounded)
     }
 }

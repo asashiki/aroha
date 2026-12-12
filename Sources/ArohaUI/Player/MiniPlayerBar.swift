@@ -191,11 +191,10 @@ struct MiniVolume: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(Theme.secondaryText)
-            Slider(value: Binding(get: { model.isMuted ? 0 : min(model.volume, 100) }, set: { v in
-                if model.isMuted { model.toggleMute() }
+            ArohaSlider(value: Binding(get: { model.isMuted ? 0 : min(model.volume, 100) }, set: { v in
+                if model.isMuted, v > 0 { model.toggleMute() }
                 model.setVolume(v)
             }), in: 0...100)
-            .controlSize(.mini)
             .frame(width: 80)
         }
     }

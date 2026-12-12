@@ -16,7 +16,8 @@ struct MusicLibraryView: View {
     private var app: AppState { AppState.shared }
 
     var body: some View {
-        let cols = dimens.gridColumns(width: max(width, 100), shape: .square)
+        let effectiveWidth = width > 0 ? width : 960
+        let cols = dimens.gridColumns(width: max(effectiveWidth, 100), shape: .square)
         let grid = Array(repeating: GridItem(.fixed(cols.cell), spacing: dimens.gutter, alignment: .top), count: cols.count)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -35,7 +36,7 @@ struct MusicLibraryView: View {
                     .modifier(Shimmer())
                 } else if items.isEmpty && error == nil {
                     EmptyStateView(symbol: "music.note", title: "没有内容").frame(height: 300)
-                } else if width > 0 {
+                } else {
                     LazyVGrid(columns: grid, alignment: .leading, spacing: dimens.gutter + 4) {
                         ForEach(items) { item in
                             ItemCard(item: item, style: .square, width: cols.cell)
@@ -173,7 +174,7 @@ struct AlbumView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 40)
-            .background(hovered == t.id ? Theme.onBackground.opacity(0.05) : .clear)
+            .background(hovered == t.id ? Theme.surfaceHover : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -210,7 +211,8 @@ struct ArtistView: View {
     @Environment(\.dimens) private var dimens
 
     var body: some View {
-        let cols = dimens.gridColumns(width: max(width, 100), shape: .square)
+        let effectiveWidth = width > 0 ? width : 960
+        let cols = dimens.gridColumns(width: max(effectiveWidth, 100), shape: .square)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 18) {

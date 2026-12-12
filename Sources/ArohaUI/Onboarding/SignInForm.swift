@@ -2,7 +2,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 
-/// URL + user + password, kind auto-detected (or picked), signs in through `ServerManager`.
+/// URL + user + password + optional display alias, kind auto-detected (or picked), signs in through `ServerManager`.
 struct SignInForm: View {
     var onDone: (ServerAccount) -> Void
 
@@ -19,6 +19,7 @@ struct SignInForm: View {
         }
     }
 
+    @State private var displayName = ""
     @State private var url = ""
     @State private var user = ""
     @State private var password = ""
@@ -28,7 +29,7 @@ struct SignInForm: View {
     @State private var error: String?
     @State private var plexFlow = false
     @FocusState private var focus: Field?
-    enum Field { case url, user, password }
+    enum Field { case displayName, url, user, password }
 
     var body: some View {
         if plexFlow {
@@ -50,9 +51,11 @@ struct SignInForm: View {
             .labelsHidden()
 
             VStack(spacing: 0) {
-                field("服务器地址", "https://media.example.com:8096", text: $url, .url)
+                field("显示名称", "可选，留空使用服务器默认名称", text: $displayName, .displayName, next: .url)
                 ArohaHairline()
-                field("用户名", "", text: $user, .user)
+                field("服务器地址", "https://media.example.com:8096", text: $url, .url, next: .user)
+                ArohaHairline()
+                field("用户名", "", text: $user, .user, next: .password)
                 ArohaHairline()
                 HStack {
                     Text("密码").frame(width: 82, alignment: .leading).foregroundStyle(Theme.secondaryText)
@@ -89,17 +92,18 @@ struct SignInForm: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
                 .disabled(busy || url.trimmingCharacters(in: .whitespaces).isEmpty || user.isEmpty)
             }
         }
         .onAppear { focus = .url }
     }
 
-    private func field(_ title: String, _ prompt: String, text: Binding<String>, _ f: Field) -> some View {
+    private func field(_ title: String, _ prompt: String, text: Binding<String>, _ f: Field, next: Field) -> some View {
         HStack {
             Text(title).frame(width: 82, alignment: .leading).foregroundStyle(Theme.secondaryText)
             TextField(prompt, text: text).textFieldStyle(.plain).focused($focus, equals: f)
-                .onSubmit { focus = f == .url ? .user : .password }
+                .onSubmit { focus = next }
         }
         .padding(.horizontal, 12).frame(height: 38)
     }
@@ -126,7 +130,14 @@ struct SignInForm: View {
             }
             status = "正在登录 \(chosen.displayName)…"
             do {
-                let account = try await ServerManager.shared.signIn(kind: chosen, url: address, user: user, password: password)
+                let alias = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                let account = try await ServerManager.shared.signIn(
+                    kind: chosen,
+                    url: address,
+                    user: user,
+                    password: password,
+                    displayName: alias.isEmpty ? nil : alias
+                )
                 onDone(account)
             } catch {
                 self.error = error.localizedDescription

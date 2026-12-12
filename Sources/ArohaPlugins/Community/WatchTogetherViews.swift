@@ -20,7 +20,8 @@ struct WatchTogetherButton: View {
         .help(room.inRoom ? "一起看：房间 \(room.code ?? "") · \(room.peers.count) 人" : "一起看")
         .accessibilityLabel("一起看")
         .popover(isPresented: $room.panelOpen, arrowEdge: .top) {
-            WatchTogetherPanel().environment(\.colorScheme, .dark)
+            WatchTogetherPanel()
+                .frostedPanel()
         }
         .onChange(of: room.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.watch.panel", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.watch.panel", false) }
@@ -34,7 +35,7 @@ struct WatchTogetherPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("一起看").font(.system(size: 14, weight: .semibold))
+            Text("一起看").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
             if case .failed(let m) = room.phase {
                 Label(m, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
             }
@@ -42,6 +43,8 @@ struct WatchTogetherPanel: View {
         }
         .padding(16)
         .frame(width: 340, alignment: .topLeading)
+        .foregroundStyle(.white)
+        .tint(Theme.accent)
         .onAppear { if !room.inRoom { room.startBrowsing() } }
         .onDisappear { room.stopBrowsing() }
     }
@@ -61,9 +64,7 @@ struct WatchTogetherPanel: View {
                     Text(p.name + (p.id == room.myId ? "（我）" : "")).font(.system(size: 12.5))
                 }
             }
-            if let n = room.notice { Text(n).font(.caption).foregroundStyle(.secondary) }
-            Text(room.isHost ? "大家都能播放、暂停、拖动进度和换集；你的进度每 2 秒同步给大家。" : "跟随房间播放；你的操作也会同步给大家。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let n = room.notice { Text(n).font(.caption).foregroundStyle(.white.opacity(0.65)) }
             Button("离开房间", role: .destructive) { room.leave() }
         }
     }
@@ -71,13 +72,16 @@ struct WatchTogetherPanel: View {
     private var lobby: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button("在局域网开房间") { room.create(relay: false) }.buttonStyle(.borderedProminent)
-                Button("通过中继开房间") { room.create(relay: true) }.disabled(room.relayURL.isEmpty)
+                Button("在局域网开房间") { room.create(relay: false) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
+                Button("通过中继开房间") { room.create(relay: true) }
+                    .disabled(room.relayURL.isEmpty)
             }
-            Divider().overlay(Color.white.opacity(0.1))
-            Text("局域网里的房间").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
+            Text("局域网里的房间").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.65))
             if room.lanRooms.isEmpty {
-                Text("正在查找…（对方需在同一网络里开好房间）").font(.caption).foregroundStyle(.secondary)
+                Text("正在查找…").font(.caption).foregroundStyle(.white.opacity(0.5))
             }
             ForEach(room.lanRooms) { r in
                 Button { room.join(r) } label: {
@@ -86,7 +90,7 @@ struct WatchTogetherPanel: View {
                 .buttonStyle(.link)
             }
             if !room.relayURL.isEmpty {
-                Divider().overlay(Color.white.opacity(0.1))
+                Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
                 HStack {
                     TextField("房间码", text: $code).textFieldStyle(.roundedBorder).onSubmit { room.join(code: code) }
                     Button("加入") { room.join(code: code) }.disabled(code.count < 4)
@@ -117,37 +121,58 @@ struct WatchTogetherHUD: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frostedPanel()
                     .frame(maxWidth: 260, alignment: .trailing)
                 }
                 Spacer()
             }
-            .padding(.top, 56)
+            .padding(.top, 64)
             .padding(.trailing, 20)
             .allowsHitTesting(false)
         }
     }
 }
 
+/// Module config view: clean grouped cards (no nested Form(.grouped)).
 struct WatchTogetherConfigView: View {
     @State private var room = WatchTogetherRoom.shared
 
     var body: some View {
-        Form {
-            Section {
-                TextField("显示名字", text: Binding(get: { room.myName }, set: { room.myName = $0 }))
-            } footer: {
-                Text("和朋友同步播放同一部片：同一网络里直接发现房间；不在一起时可通过中继服务器。").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            ArohaListBox {
+                HStack(spacing: 12) {
+                    Text("显示名字")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.onBackground)
+                        .frame(width: 86, alignment: .leading)
+                    TextField("昵称", text: Binding(get: { room.myName }, set: { room.myName = $0 }))
+                        .textFieldStyle(.roundedBorder)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
-            Section {
-                TextField("中继地址（可选）", text: Binding(get: { room.relayURL }, set: { room.relayURL = $0 }), prompt: Text("wss://example.com/aroha"))
-            } header: {
+
+            VStack(alignment: .leading, spacing: 6) {
                 Text("中继服务器")
-            } footer: {
-                Text("留空则只在局域网使用。中继只需把同一房间（连接参数 ?room=房间码）里的文本消息原样转发给其他人；Examples/watch-relay 里有一个最小实现。")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.leading, 4)
+                ArohaListBox {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            Text("中继地址")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Theme.onBackground)
+                                .frame(width: 86, alignment: .leading)
+                            TextField("wss://example.com/aroha（留空则仅局域网）",
+                                      text: Binding(get: { room.relayURL }, set: { room.relayURL = $0 }))
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
             }
         }
-        .formStyle(.grouped)
     }
 }

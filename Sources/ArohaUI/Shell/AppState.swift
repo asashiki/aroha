@@ -25,6 +25,13 @@ enum Route: Hashable {
     case artist(MediaItem)
     /// "查看全部" of a home shelf without a library (all of the section's items).
     case section(HomeSection)
+
+    var usesFullBleedHero: Bool {
+        switch self {
+        case .item, .itemInSeason: true
+        default: false
+        }
+    }
 }
 
 /// Window-wide UI state: selection, navigation stack, refresh / focus requests from menu commands.
@@ -36,9 +43,11 @@ final class AppState {
         didSet { if oldValue != selection { path = [] } }
     }
     var path: [Route] = []
+    /// Whether the left sidebar column is shown.
+    var sidebarVisible = true
     /// Bumped by ⌘R; pages reload (bypassing the cache's instant value only for the refetch).
     var refreshTick = 0
-    /// Bumped by ⌘F; the sidebar search field takes focus.
+    /// Bumped by ⌘F / ⌘K; the sidebar search field takes focus.
     var searchFocusTick = 0
     var searchText = ""
     /// Sheet: add a server.
@@ -60,9 +69,20 @@ final class AppState {
         if !path.isEmpty { path.removeLast() }
     }
 
+    func toggleSidebar() {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            sidebarVisible.toggle()
+        }
+    }
+
     func refresh() { refreshTick &+= 1 }
 
     func focusSearch() {
+        if !sidebarVisible {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                sidebarVisible = true
+            }
+        }
         selection = .search
         searchFocusTick &+= 1
     }

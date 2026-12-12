@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import ArohaCore
 
 /// Per-file bookkeeping of `PlayerModel` (not observed).
@@ -17,6 +18,7 @@ final class PlayerSession {
     var nextObserveId: UInt64 = 1000
     var engineToken = 0
     var seekTarget: Double?
+    var seekTargetTask: Task<Void, Never>?
     var pausedForCache = false
     var seeking = false
     var system: PlaybackSystemIntegration?
@@ -78,11 +80,74 @@ public extension PlayerModel {
 
     func togglePictureInPicture() { surface?.pictureInPicture.toggle() }
 
-    /// Apply and persist a subtitle look (`sub-scale`, `sub-pos`, `sub-font`, `sub-color`, `sub-border-size`).
+    /// Apply and persist a subtitle look (`sub-scale`, `sub-pos`, `sub-font`, `sub-color`, `sub-outline-size`).
     func setSubtitleStyle(_ style: SubtitleStyle) {
         subtitleStyle = style
         style.save()
         for (name, value) in style.mpvProperties { engine?.setProperty(name, string: value) }
+    }
+
+    /// Select the secondary subtitle track (`secondary-sid`), or nil to turn off dual subtitles.
+    func selectSecondarySubtitle(_ id: Int?) {
+        if let id, id == selectedSubtitle?.id { return }
+        secondarySubtitleId = id
+        engine?.setProperty("secondary-sid", string: id.map(String.init) ?? "no")
+        if isPaused { engine?.redrawPausedFrame() }
+    }
+
+    /// Load a local external subtitle file via `sub-add` and select it.
+    func loadExternalSubtitle(_ url: URL) {
+        let track = ExternalTrack(
+            kind: .subtitle,
+            url: url,
+            title: url.deletingPathExtension().lastPathComponent,
+            language: nil,
+            select: true
+        )
+        addExternal(track)
+        if isPaused { engine?.redrawPausedFrame() }
+        osdMessage = "已加载字幕：\(url.lastPathComponent)"
+    }
+
+    /// Change video zoom / aspect presentation mode (`fit`, `fill`, `16:9`, `4:3`).
+    func setVideoZoomMode(_ mode: VideoZoomMode) {
+        videoZoomMode = mode
+        surface?.applyZoomMode(mode)
+        osdMessage = "画面：\(mode.label)"
+    }
+
+    /// Captures the current video frame as a `CGImage` (for watermarking and preview toast).
+    func captureRawFrame(includeSubtitles: Bool) async -> CGImage? {
+        guard let engine, request != nil else { return nil }
+        let box = await withCheckedContinuation { continuation in
+            engine.captureImage(includeSubtitles: includeSubtitles) { continuation.resume(returning: $0) }
+        }
+        return box.value
+    }
+
+    /// Returns a unique, sanitized PNG file URL inside `screenshotFolder` (appends `_2`, `_3` on collision).
+    func nextScreenshotURL() -> URL {
+        let folder = Self.screenshotFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var title = request?.title ?? "Aroha"
+        if let label = request?.item?.episodeLabel { title += " " + label.replacingOccurrences(of: ":", with: "") }
+        let invalid = CharacterSet(charactersIn: "/:\\?%*|\"<>")
+        let safeTitle = String(
+            title.components(separatedBy: invalid).joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(48)
+        )
+        let stem = safeTitle.isEmpty ? "Aroha" : safeTitle
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+        let stamp = formatter.string(from: Date())
+        var candidate = folder.appendingPathComponent("\(stem)_\(stamp).png")
+        var idx = 1
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            idx += 1
+            candidate = folder.appendingPathComponent("\(stem)_\(stamp)_\(idx).png")
+        }
+        return candidate
     }
 
     /// Next subtitle track (… → off → first …).
@@ -132,7 +197,7 @@ extension PlayerModel {
         session.lastTickSecond = -1
         session.skippedMarkers = []
         session.eof = false
-        session.seekTarget = nil
+        clearSeekTarget()
         session.pausedForCache = false
         session.seeking = false
         self.request = request
@@ -141,6 +206,7 @@ extension PlayerModel {
         duration = request.source?.duration ?? 0
         buffered = 0
         tracks = []
+        secondarySubtitleId = nil
         chapters = request.chapters
         session.chapterMarkers = Self.markers(fromChapters: request.chapters, duration: duration)
         activeMarker = nil
@@ -183,6 +249,7 @@ extension PlayerModel {
         session.loadToken += 1
         session.engineToken += 1
         session.started = false
+        clearSeekTarget()
         engine?.release()
         engine = nil
         surface = nil
@@ -195,11 +262,19 @@ extension PlayerModel {
         duration = 0
         buffered = 0
         tracks = []
+        secondarySubtitleId = nil
+        videoZoomMode = .fit
         chapters = []
         activeMarker = nil
         canPictureInPicture = false
         isPictureInPicture = false
         systemIntegration.update(self)
+    }
+
+    private func clearSeekTarget() {
+        session.seekTarget = nil
+        session.seekTargetTask?.cancel()
+        session.seekTargetTask = nil
     }
 
     private static func runProviders(_ providers: [TrackProvider], request: PlaybackRequest) async -> [ExternalTrack] {
@@ -246,14 +321,16 @@ extension PlayerModel {
         surface.pictureInPicture.onPause = { [weak self] in self?.pause() }
         surface.pictureInPicture.isPlaying = { [weak self] in !(self?.isPaused ?? true) }
         surface.pictureInPicture.onActiveChange = { [weak self] in self?.isPictureInPicture = $0 }
+        surface.onNeedsRedrawPausedFrame = { [weak self] in self?.engine?.redrawPausedFrame() }
+        surface.applyZoomMode(videoZoomMode)
         session.engineToken += 1
         let token = session.engineToken
-        let engine = MpvEngine(surface: surface, startup: Self.startup(style: subtitleStyle, volume: volume)) { event in
+        let engine = MpvEngine(surface: surface, startup: Self.startup(style: subtitleStyle, volume: volume)) { [weak self] event in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     // Events of a released engine, already on their way, are dropped.
-                    let model = PlayerModel.shared
-                    if model.session.engineToken == token { model.handle(event) }
+                    guard let self, self.session.engineToken == token else { return }
+                    self.handle(event)
                 }
             }
         }
@@ -321,6 +398,7 @@ extension PlayerModel {
         case .fileLoaded:
             break
         case .started:
+            clearSeekTarget()
             guard let request, !session.started else { return }
             session.started = true
             phase = isPaused ? .paused : .playing
@@ -328,10 +406,11 @@ extension PlayerModel {
             emit(.started(request, video))
             systemIntegration.update(self)
         case .seeked:
-            session.seekTarget = nil
+            clearSeekTarget()
             emit(.seeked(position))
             systemIntegration.update(self)
         case .endFile(let error):
+            clearSeekTarget()
             guard let error, request != nil else { return }
             phase = .failed(error)
             isBuffering = false
@@ -364,6 +443,12 @@ extension PlayerModel {
             case "volume": if let v = value.double { volume = v }
             case "mute": if let v = value.flag { isMuted = v }
             case "track-list": tracks = Self.parseTracks(value.string)
+            case "secondary-sid":
+                if let s = value.string, let id = Int(s) {
+                    secondarySubtitleId = id
+                } else {
+                    secondarySubtitleId = nil
+                }
             case "chapter-list":
                 let parsed = Self.parseChapters(value.string)
                 if !parsed.isEmpty || request?.chapters.isEmpty != false { chapters = parsed.isEmpty ? (request?.chapters ?? []) : parsed }
@@ -388,7 +473,11 @@ extension PlayerModel {
             }
         }
         if let v = values["paused-for-cache"]?.flag { session.pausedForCache = v }
-        if let v = values["seeking"]?.flag { session.seeking = v }
+        if let v = values["seeking"]?.flag {
+            let wasSeeking = session.seeking
+            session.seeking = v
+            if wasSeeking, !v { clearSeekTarget() }
+        }
         let buffering = session.pausedForCache || session.seeking
         if buffering != isBuffering { isBuffering = buffering }
         stats.cacheSeconds = buffered
@@ -476,6 +565,13 @@ extension PlayerModel {
         target = max(target, 0)
         position = target
         session.seekTarget = target
+        session.seekTargetTask?.cancel()
+        session.seekTargetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled, let self else { return }
+            self.session.seekTarget = nil
+            self.session.seekTargetTask = nil
+        }
         engine.command(["seek", String(format: "%.3f", target), "absolute"])
         updateMarker()
     }
@@ -491,7 +587,7 @@ extension PlayerModel {
                 engine?.setProperty(name, double: v)
             case "speed":
                 let v = min(max(v, 0.25), 4)
-                engine?.setProperty(name, double: v)
+                engine?.setSpeed(v)
             default:
                 engine?.setProperty(name, double: v)
             }
@@ -506,6 +602,10 @@ extension PlayerModel {
     func _selectTrack(_ kind: Track.Kind, id: Int?) {
         let property = switch kind { case .video: "vid"; case .audio: "aid"; case .subtitle: "sid" }
         let value = id.map(String.init) ?? (kind == .subtitle ? "no" : "auto")
+        if kind == .subtitle, let id, id == secondarySubtitleId {
+            secondarySubtitleId = nil
+            engine?.setProperty("secondary-sid", string: "no")
+        }
         tracks = tracks.map { t in
             var t = t
             if t.kind == kind { t.isSelected = t.id == id }
@@ -513,7 +613,7 @@ extension PlayerModel {
         }
         engine?.setProperty(property, string: value)
         // A paused frame keeps the old subtitles until it is decoded again.
-        if kind == .subtitle, isPaused { engine?.command(["seek", "0", "relative+exact"]) }
+        if kind == .subtitle, isPaused { engine?.redrawPausedFrame() }
     }
 
     func _addExternal(_ track: ExternalTrack) { engine?.addExternal(track) }
@@ -552,23 +652,13 @@ extension PlayerModel {
 
     func _screenshot(includeSubtitles: Bool) async -> URL? {
         guard let engine, request != nil else { return nil }
-        let file = Self.screenshotFolder.appendingPathComponent(screenshotName())
+        let file = nextScreenshotURL()
         let ok = await withCheckedContinuation { continuation in
             engine.screenshot(to: file, includeSubtitles: includeSubtitles) { continuation.resume(returning: $0) }
         }
         osdMessage = ok ? "已截图" : "截图失败"
         if ok { Log.info("player", "screenshot \(file.lastPathComponent)") }
         return ok ? file : nil
-    }
-
-    /// v1's naming: "<title> <S2E10>_<yyyy-MM-dd_HH-mm-ss>.png".
-    private func screenshotName() -> String {
-        var name = request?.title ?? "Aroha"
-        if let label = request?.item?.episodeLabel { name += " " + label.replacingOccurrences(of: ":", with: "") }
-        name = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        return "\(name)_\(formatter.string(from: Date())).png"
     }
 
     // MARK: Parsing

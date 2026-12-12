@@ -1,16 +1,18 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-/// 模块 — v1's modules centre: 已安装 (plugin cards with on/off, click to configure) and 发现 (planned modules).
+/// 模块 — Magpie-inspired modules center: 已安装 (monochrome cards with Azure switch) and 发现 (roadmap).
 struct ModulesPage: View {
     @State private var tab = 0
     @State private var searchText = ""
     @State private var category = "全部"
     @State private var configuring: String?
     @State private var inspecting: PluginManifest?
+    @State private var dropTargeted = false
 
     private static let columns = [GridItem(.adaptive(minimum: 268, maximum: 380), spacing: 12, alignment: .top)]
 
@@ -25,52 +27,109 @@ struct ModulesPage: View {
             guard !query.isEmpty else { return true }
             return "\(m.name) \(m.summary) \(m.category)".lowercased().contains(query)
         }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .center, spacing: 14) {
-                    Text("模块").font(.title.weight(.bold)).foregroundStyle(Theme.onBackground)
-                    ArohaSegments(items: ["已安装 · \(host.entries.count)", "发现"], selection: $tab)
-                    Spacer(minLength: 12)
-                    if tab == 0 {
-                        ArohaPill("安装本地插件…", symbol: "plus") { installLocal() }
-                    }
-                    ArohaSearchField("搜索模块…", text: $searchText)
-                }
-                if categories.count > 2 {
-                    HStack(spacing: 6) {
-                        ForEach(categories, id: \.self) { c in
-                            ArohaChip(c, selected: category == c) { category = c }
+        ZStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header(installedCount: host.entries.count)
+                    if categories.count > 2 {
+                        FlowLayout(spacing: 6, lineSpacing: 6) {
+                            ForEach(categories, id: \.self) { c in
+                                ArohaChip(c, selected: category == c) { category = c }
+                            }
                         }
-                        Spacer()
                     }
-                }
-                if shown.isEmpty {
-                    emptyState(tab == 0 && source.isEmpty && query.isEmpty)
-                } else {
-                    LazyVGrid(columns: Self.columns, spacing: 12) {
-                        ForEach(shown) { m in
-                            if tab == 0 {
-                                ModuleCard(manifest: m) { configuring = m.id }
-                            } else {
-                                PlannedCard(manifest: m) { inspecting = m }
+                    if shown.isEmpty {
+                        emptyState(tab == 0 && source.isEmpty && query.isEmpty)
+                    } else {
+                        LazyVGrid(columns: Self.columns, spacing: 12) {
+                            ForEach(shown) { m in
+                                if tab == 0 {
+                                    ModuleCard(manifest: m) { configuring = m.id }
+                                } else {
+                                    PlannedCard(manifest: m) { inspecting = m }
+                                }
                             }
                         }
                     }
                 }
+                .frame(maxWidth: 1120, alignment: .leading)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
-            .frame(maxWidth: 1120, alignment: .leading)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .background(Theme.background)
+
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.accent.opacity(0.08))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    )
+                    .overlay {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus.square.on.square")
+                                .font(.system(size: 28, weight: .medium))
+                                .foregroundStyle(Theme.accent)
+                            Text("松开以安装 .arohaplugin 插件")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Theme.onBackground)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 14)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.outline))
+                    }
+                    .padding(16)
+                    .allowsHitTesting(false)
+            }
         }
-        .background(Theme.background)
         .navigationTitle("模块")
         .onChange(of: tab) { category = "全部" }
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .sheet(item: Binding(get: { configuring.map(IdBox.init) }, set: { configuring = $0?.id })) { box in
             ModuleConfigSheet(pluginId: box.id) { configuring = nil }
         }
         .sheet(item: $inspecting) { m in
             PlannedDetailSheet(manifest: m) { inspecting = nil }
+        }
+    }
+
+    private func header(installedCount: Int) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text("模块")
+                .font(.title.weight(.bold))
+                .foregroundStyle(Theme.onBackground)
+                .lineLimit(1)
+                .fixedSize()
+            ArohaSegments(items: ["已安装 · \(installedCount)", "发现"], selection: $tab)
+                .fixedSize()
+            Spacer(minLength: 8)
+            ArohaSearchField("搜索模块…", text: $searchText, width: 184)
+            Menu {
+                Button {
+                    installLocal()
+                } label: {
+                    Label("安装本地插件…", systemImage: "plus.square.on.square")
+                }
+                Button {
+                    NSWorkspace.shared.open(ArohaPaths.plugins)
+                } label: {
+                    Label("打开插件文件夹", systemImage: "folder")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 30, height: 30)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("更多操作")
         }
     }
 
@@ -96,16 +155,43 @@ struct ModulesPage: View {
         panel.message = "选择一个 .arohaplugin 插件文件夹"
         panel.prompt = "安装"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        if Self.installBundle(url) { tab = 0 }
+    }
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        let matching = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !matching.isEmpty else { return false }
+        for provider in matching {
+            let stream = AsyncStream<URL> { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                    if let data, let url = URL(dataRepresentation: data, relativeTo: nil) {
+                        continuation.yield(url)
+                    }
+                    continuation.finish()
+                }
+            }
+            Task { @MainActor in
+                for await url in stream {
+                    if Self.installBundle(url) { tab = 0 }
+                }
+            }
+        }
+        return true
+    }
+
+    @MainActor
+    private static func installBundle(_ url: URL) -> Bool {
         guard url.pathExtension == "arohaplugin" else {
             PluginHost.shared.toast = "请选择 .arohaplugin 插件文件夹"
-            return
+            return false
         }
         do {
             let m = try ScriptPlugins.install(from: url)
             PluginHost.shared.toast = "已安装「\(m.name)」"
-            tab = 0
+            return true
         } catch {
             PluginHost.shared.toast = "安装失败：\(error.localizedDescription)"
+            return false
         }
     }
 }
@@ -120,22 +206,28 @@ struct ModuleCard: View {
     var body: some View {
         let host = PluginHost.shared
         let isOn = host.isEnabled(manifest.id)
-        let tint = Color(hex: manifest.tint)
+        let active = host.isActive(manifest.id)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: manifest.symbol)
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(isOn ? tint : Theme.tertiaryText)
+                    .foregroundStyle(isOn ? Theme.onBackground : Theme.tertiaryText)
                     .frame(width: 36, height: 36)
-                    .background((isOn ? tint.opacity(0.14) : Theme.onBackground.opacity(0.06)),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(manifest.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.onBackground).lineLimit(1)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.tertiaryText).lineLimit(1)
+                    Text(manifest.name)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.onBackground)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 6)
                 Toggle("", isOn: Binding(get: { isOn }, set: { host.setEnabled(manifest.id, $0) }))
                     .toggleStyle(.switch)
+                    .tint(Theme.accent)
                     .controlSize(.mini)
                     .labelsHidden()
             }
@@ -145,20 +237,22 @@ struct ModuleCard: View {
                 .foregroundStyle(Theme.tertiaryText)
                 .lineLimit(2, reservesSpace: true)
             HStack {
-                Text(isOn ? (host.isActive(manifest.id) ? "已启用" : "正在启用…") : "已关闭")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(isOn ? Theme.onBackground : Theme.tertiaryText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Theme.onBackground.opacity(isOn ? 0.07 : 0.04), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(isOn ? Theme.accent : Theme.tertiaryText.opacity(0.45))
+                        .frame(width: 6, height: 6)
+                    Text(isOn ? (active ? "已启用" : "正在启用…") : "已关闭")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(isOn ? Theme.secondaryText : Theme.tertiaryText)
+                }
                 Spacer()
                 ArohaPill("配置", action: onConfigure)
             }
         }
         .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hovering ? Theme.onBackground.opacity(0.22) : Theme.outline, lineWidth: 1))
+            .strokeBorder(hovering ? Theme.onBackground.opacity(0.18) : Theme.outline, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onConfigure)
         .onHover { hovering = $0 }
@@ -175,38 +269,49 @@ struct PlannedCard: View {
     let manifest: PluginManifest
     let onOpen: () -> Void
     @State private var hovering = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: manifest.symbol)
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Theme.tertiaryText)
+                    .foregroundStyle(Theme.secondaryText)
                     .frame(width: 36, height: 36)
-                    .background(Theme.onBackground.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(manifest.name).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
-                    Text(manifest.category).font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
+                    Text(manifest.name)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.onBackground)
+                        .lineLimit(1)
+                    Text(manifest.category)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiaryText)
                 }
                 Spacer()
             }
-            Text(manifest.summary).font(.system(size: 12)).lineSpacing(2).foregroundStyle(Theme.tertiaryText)
+            Text(manifest.summary)
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundStyle(Theme.tertiaryText)
                 .lineLimit(2, reservesSpace: true)
             HStack {
-                Text("即将推出")
+                Text("计划中")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.tertiaryText)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Theme.onBackground.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 Spacer()
             }
         }
         .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hovering ? Theme.onBackground.opacity(0.22) : Theme.outline, lineWidth: 1))
+            .strokeBorder(hovering ? Theme.onBackground.opacity(0.18) : Theme.outline, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onOpen)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
     }
 }
 
@@ -215,7 +320,7 @@ struct PlannedDetailSheet: View {
     let close: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SheetHeader(symbol: manifest.symbol, tint: nil, title: manifest.name, subtitle: "\(manifest.category) · 即将推出", close: close)
+            SheetHeader(symbol: manifest.symbol, title: manifest.name, subtitle: "\(manifest.category) · 计划中", close: close)
             Text(manifest.summary)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondaryText)
@@ -226,14 +331,13 @@ struct PlannedDetailSheet: View {
             Spacer(minLength: 0)
         }
         .padding(20)
-        .frame(width: 460, height: 300)
+        .frame(width: 440, height: 260)
         .background(Theme.background)
     }
 }
 
 struct SheetHeader: View {
     let symbol: String
-    let tint: Color?
     let title: String
     let subtitle: String
     let close: () -> Void
@@ -241,11 +345,11 @@ struct SheetHeader: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(tint ?? Theme.onBackground)
-                .frame(width: 34, height: 34)
-                .background((tint ?? Theme.onBackground).opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .foregroundStyle(Theme.onBackground)
+                .frame(width: 36, height: 36)
+                .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title3.weight(.semibold))
+                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.onBackground)
                 Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
             }
             Spacer()

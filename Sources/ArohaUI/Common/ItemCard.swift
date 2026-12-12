@@ -33,11 +33,15 @@ enum Cards {
         }
         switch shape {
         case .wide:
+            let widePx = max(ArtworkPipeline.pixels(width), 800)
             if item.kind == .episode || item.kind == .video || item.kind == .recording || item.kind == .musicVideo,
-               let u = client.imageURL(for: item, kind: .primary, maxWidth: px), item.images[.primary] != nil { return u }
-            return client.imageURL(for: item, kind: .thumb, maxWidth: px)
-                ?? client.imageURL(for: item, kind: .backdrop, maxWidth: px)
-                ?? client.imageURL(for: item, kind: .primary, maxWidth: px)
+               item.images[.primary] != nil,
+               let u = client.imageURL(for: item, kind: .primary, maxWidth: widePx) {
+                return u
+            }
+            return client.imageURL(for: item, kind: .backdrop, maxWidth: widePx)
+                ?? client.imageURL(for: item, kind: .thumb, maxWidth: widePx)
+                ?? client.imageURL(for: item, kind: .primary, maxWidth: widePx)
         default:
             return client.imageURL(for: item, kind: .primary, maxWidth: px)
                 ?? client.imageURL(for: item, kind: .thumb, maxWidth: px)

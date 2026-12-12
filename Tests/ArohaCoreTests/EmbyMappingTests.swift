@@ -140,6 +140,25 @@ private let embyEpisode = """
     #expect(t.imageFallbackItemId == "a1" && t.imageFallbackTags[.primary] == "ap" && t.runtime == 200)
     let sdr = EmbyMapper.item(json(#"{"Id":"x","Type":"Movie","MediaStreams":[{"Type":"Video","Index":0,"VideoRange":"SDR","ExtendedVideoType":"None"}]}"#), serverId: "s")
     #expect(!sdr.isHDR)
+    let bt709 = EmbyMapper.item(json(#"{"Id":"x2","Type":"Movie","MediaStreams":[{"Type":"Video","Index":0,"VideoRange":"BT709","VideoRangeType":"BT709"}]}"#), serverId: "s")
+    #expect(!bt709.isHDR)
+    let na = EmbyMapper.item(json(#"{"Id":"x3","Type":"Movie","MediaStreams":[{"Type":"Video","Index":0,"VideoRange":"NA","ExtendedVideoType":"N/A"}]}"#), serverId: "s")
+    #expect(!na.isHDR)
+}
+
+@Test func embyAbsoluteSubpathDedup() {
+    let acct = ServerAccount(id: "s", kind: .emby, name: "Proxy", url: "https://host.example:8096/emby/", userId: "u", userName: nil, tokenRef: nil)
+    let c = EmbyClient(account: acct, token: "T")
+    #expect(c.absolute("/emby/Videos/42/stream?static=true") == "https://host.example:8096/emby/Videos/42/stream?static=true")
+    #expect(c.absolute("/Videos/42/stream?static=true") == "https://host.example:8096/emby/Videos/42/stream?static=true")
+    #expect(c.absolute("Videos/42/stream") == "https://host.example:8096/emby/Videos/42/stream")
+    #expect(c.absolute("/emby2/Videos/42/stream") == "https://host.example:8096/emby/emby2/Videos/42/stream")
+    #expect(c.absolute("https://cdn.example/video.mkv") == "https://cdn.example/video.mkv")
+
+    let deepAcct = ServerAccount(id: "s2", kind: .emby, name: "Deep", url: "https://host.example/media/emby", userId: "u", userName: nil, tokenRef: nil)
+    let deep = EmbyClient(account: deepAcct, token: "T")
+    #expect(deep.absolute("/media/emby/Videos/1/stream") == "https://host.example/media/emby/Videos/1/stream")
+    #expect(deep.absolute("/Videos/1/stream") == "https://host.example/media/emby/Videos/1/stream")
 }
 
 @Test func embyClientImageURLAndQuery() async {
