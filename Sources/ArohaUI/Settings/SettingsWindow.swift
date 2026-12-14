@@ -180,6 +180,40 @@ private struct SettingsRow<Trailing: View>: View {
     }
 }
 
+private struct SettingsAccentButtonStyle: ButtonStyle {
+    var compact: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, compact ? 11 : 13)
+            .frame(height: compact ? 26 : 28)
+            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
+private struct SettingsTrashButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "trash")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(hovering ? Theme.error : Theme.tertiaryText)
+                .frame(width: 24, height: 24)
+                .background(hovering ? Theme.error.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("移除服务器")
+    }
+}
+
 @MainActor
 private func applyAppAppearance(_ mode: String) {
     switch mode {
@@ -218,8 +252,7 @@ struct ServersSettings: View {
                 }
                 .disabled(checking || accounts.isEmpty)
                 Button("添加服务器…") { adding = true }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .buttonStyle(SettingsAccentButtonStyle())
             }
 
             if accounts.isEmpty {
@@ -232,9 +265,7 @@ struct ServersSettings: View {
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Theme.secondaryText)
                         Button("添加服务器…") { adding = true }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Theme.accent)
-                            .controlSize(.small)
+                            .buttonStyle(SettingsAccentButtonStyle(compact: true))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
@@ -313,9 +344,11 @@ struct ServersSettings: View {
                         ServerManager.shared.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
                     } label: {
                         Image(systemName: "chevron.up").font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(index == 0 ? Theme.tertiaryText.opacity(0.35) : Theme.tertiaryText)
                             .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(index == 0)
                     .help("上移")
 
@@ -323,25 +356,20 @@ struct ServersSettings: View {
                         ServerManager.shared.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
                     } label: {
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(index == total - 1 ? Theme.tertiaryText.opacity(0.35) : Theme.tertiaryText)
                             .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(index == total - 1)
                     .help("下移")
                 }
-                .foregroundStyle(Theme.tertiaryText)
             }
 
             Button("编辑") { editing = a }
                 .controlSize(.small)
 
-            Button(role: .destructive) {
-                removing = a
-            } label: {
-                Image(systemName: "trash").font(.system(size: 12))
-            }
-            .buttonStyle(.borderless)
-            .help("移除服务器")
+            SettingsTrashButton { removing = a }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -512,18 +540,19 @@ private struct ServerEditorSheet: View {
                 }
                 .disabled(busy || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
+                let canReauth = !(busy || account.kind == .plex || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || userName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button {
                     save(reauthenticate: true)
                 } label: {
                     if busy {
-                        ProgressView().controlSize(.small).frame(width: 90)
+                        ProgressView().controlSize(.small).tint(Theme.onAccent).frame(width: 90)
                     } else {
                         Text("重新验证并保存")
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .disabled(busy || account.kind == .plex || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || userName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(SettingsAccentButtonStyle())
+                .opacity(canReauth ? 1 : 0.45)
+                .disabled(!canReauth)
             }
         }
         .padding(22)
