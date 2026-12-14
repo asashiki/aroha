@@ -110,8 +110,12 @@ private struct SidebarCategoryRow: View {
             .padding(.horizontal, 10)
             .frame(height: 32)
             .background(
-                selected ? Theme.accent.opacity(0.14) : (hovering ? Theme.surfaceHover : .clear),
+                selected ? Theme.accentSoft : (hovering ? Theme.surfaceHover : .clear),
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -236,7 +240,7 @@ struct ServersSettings: View {
                     .padding(.vertical, 32)
                 }
             } else {
-                SettingsSection("已登录的服务器（点击编辑）") {
+                SettingsSection("已登录的服务器") {
                     ForEach(Array(accounts.enumerated()), id: \.element.id) { idx, a in
                         if idx > 0 { ArohaHairline() }
                         serverRow(a, index: idx, total: accounts.count)
@@ -274,7 +278,6 @@ struct ServersSettings: View {
 
     private func serverRow(_ a: ServerAccount, index: Int, total: Int) -> some View {
         HStack(spacing: 10) {
-            reachDot(a.id)
             Button {
                 editing = a
             } label: {
@@ -301,6 +304,8 @@ struct ServersSettings: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            reachLabel(a.id)
 
             if total > 1 {
                 HStack(spacing: 2) {
@@ -343,14 +348,20 @@ struct ServersSettings: View {
     }
 
     @ViewBuilder
-    private func reachDot(_ id: String) -> some View {
+    private func reachLabel(_ id: String) -> some View {
         switch status[id] {
         case true?:
-            Circle().fill(Color.green).frame(width: 8, height: 8).help("在线")
+            Text("已连接")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
         case false?:
-            Circle().fill(Color.red).frame(width: 8, height: 8).help("无法连接")
+            Text("无法连接")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Theme.error)
         case nil:
-            ProgressView().controlSize(.mini).frame(width: 8, height: 8)
+            Text("检测中…")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.tertiaryText)
         }
     }
 
@@ -479,7 +490,7 @@ private struct ServerEditorSheet: View {
             } else if let statusMessage {
                 Label(statusMessage, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.accent)
             }
 
             HStack(spacing: 8) {
@@ -1045,7 +1056,7 @@ struct StorageSettings: View {
             } else if let backupNotice {
                 Label(backupNotice, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.accent)
             }
         }
         .task { await measure() }

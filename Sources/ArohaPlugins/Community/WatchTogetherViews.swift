@@ -4,24 +4,35 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// Control-bar button: opens the room panel.
+/// Control-bar button: uniform 28pt glass icon opening the room panel.
 struct WatchTogetherButton: View {
     @State private var room = WatchTogetherRoom.shared
+    @State private var hovering = false
 
     var body: some View {
+        let highlighted = room.inRoom || room.panelOpen
         Button { room.panelOpen.toggle() } label: {
             Image(systemName: room.inRoom ? "person.2.fill" : "person.2")
-                .font(.system(size: 16, weight: .medium))
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 28, height: 28)
+                .foregroundStyle(highlighted ? Theme.accent : .white.opacity(hovering ? 1 : 0.88))
+                .background(
+                    room.panelOpen ? Theme.accentSoft : (hovering ? Color.white.opacity(0.10) : .clear),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(room.panelOpen ? Theme.accentBorder : .clear, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(room.inRoom ? Theme.accent : .white.opacity(0.9))
+        .onHover { hovering = $0 }
         .help(room.inRoom ? "一起看：房间 \(room.code ?? "") · \(room.peers.count) 人" : "一起看")
         .accessibilityLabel("一起看")
         .popover(isPresented: $room.panelOpen, arrowEdge: .top) {
             WatchTogetherPanel()
-                .frostedPanel()
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: room.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.watch.panel", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.watch.panel", false) }
@@ -121,7 +132,7 @@ struct WatchTogetherHUD: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .frostedPanel()
+                    .frostedPanel(cornerRadius: 12)
                     .frame(maxWidth: 260, alignment: .trailing)
                 }
                 Spacer()

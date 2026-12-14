@@ -181,7 +181,7 @@ struct DetailView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11))
-                            .foregroundStyle(Color(rgb: 0xF5B53A))
+                            .foregroundStyle(Theme.accent)
                         Text(String(format: "%.1f", r))
                             .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                             .foregroundStyle(Theme.onBackground)
@@ -500,7 +500,7 @@ private struct DetailPlayButton: View {
                 if busy {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(.white)
+                        .tint(Theme.onAccent)
                 } else {
                     Image(systemName: "play.fill")
                         .font(.system(size: 12.5, weight: .bold))
@@ -510,17 +510,17 @@ private struct DetailPlayButton: View {
                     .lineLimit(1)
                 if let progress {
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.28))
-                        Capsule().fill(Color.white).frame(width: 34 * min(max(progress, 0), 1))
+                        Capsule().fill(Theme.onAccent.opacity(0.26))
+                        Capsule().fill(Theme.onAccent).frame(width: 34 * min(max(progress, 0), 1))
                     }
                     .frame(width: 34, height: 3.5)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 20)
             .frame(height: 36)
             .background(Theme.accent.opacity(hovered ? 0.9 : 1), in: Capsule())
-            .shadow(color: Theme.accent.opacity(0.25), radius: 10, y: 4)
+            .shadow(color: Theme.accent.opacity(0.26), radius: 12, y: 4)
             .contentShape(Capsule())
         }
         .buttonStyle(CardButtonStyle())
@@ -551,12 +551,12 @@ private struct DetailIconButton: View {
                 .frame(width: 34, height: 34)
                 .background(
                     active
-                        ? Theme.accent.opacity(hovered ? 0.22 : 0.15)
+                        ? Theme.accentSoft
                         : Theme.onBackground.opacity(hovered ? 0.16 : 0.11),
                     in: Circle()
                 )
                 .overlay(
-                    Circle().strokeBorder(active ? Theme.accent.opacity(0.35) : Theme.outline, lineWidth: 1)
+                    Circle().strokeBorder(active ? Theme.accentBorder : Theme.outline, lineWidth: 1)
                 )
                 .contentShape(Circle())
         }

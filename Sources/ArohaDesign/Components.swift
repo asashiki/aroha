@@ -20,7 +20,8 @@ public struct ArohaSegments: View {
                             if selection == i {
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                                     .fill(Theme.surface)
-                                    .shadow(color: .black.opacity(0.09), radius: 2, y: 1)
+                                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+                                    .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
                                     .matchedGeometryEffect(id: "seg", in: ns)
                             }
                         }
@@ -30,7 +31,8 @@ public struct ArohaSegments: View {
             }
         }
         .padding(3)
-        .background(Theme.onBackground.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
     }
 }
 
@@ -48,7 +50,7 @@ public struct ArohaListBox<Content: View>: View {
 
 public struct ArohaHairline: View {
     public init() {}
-    public var body: some View { Rectangle().fill(Theme.outline.opacity(0.7)).frame(height: 1) }
+    public var body: some View { Rectangle().fill(Theme.divider).frame(height: 1) }
 }
 
 /// Outlined capsule button.
@@ -66,6 +68,7 @@ public struct ArohaPill: View {
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(Theme.onBackground)
             .padding(.horizontal, 12).frame(height: 26)
+            .background(Theme.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
             .contentShape(Capsule())
         }
@@ -73,7 +76,7 @@ public struct ArohaPill: View {
     }
 }
 
-/// Filter chip (selected = filled tint).
+/// Filter chip (selected = subtle warm-gold Midnight Tube tint).
 public struct ArohaChip: View {
     let title: String
     let selected: Bool
@@ -83,11 +86,11 @@ public struct ArohaChip: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Theme.onBackground : Theme.tertiaryText)
+                .foregroundStyle(selected ? Theme.accent : Theme.tertiaryText)
                 .padding(.horizontal, 11)
                 .frame(height: 26)
-                .background(selected ? Theme.onBackground.opacity(0.08) : Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? Theme.onBackground.opacity(0.22) : Theme.outline, lineWidth: 1))
+                .background(selected ? Theme.accentSoft : Theme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(selected ? Theme.accentBorder : Theme.outline, lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -224,22 +227,22 @@ public struct ErrorBanner: View {
 
 // MARK: - Toast
 
-/// Frosted capsule at the window's bottom (v1 Toast).
+/// Frosted capsule at the window's bottom.
 public struct ToastView: View {
     let message: String
     public init(_ message: String) { self.message = message }
     public var body: some View {
         Text(message)
             .font(.callout.weight(.medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(rgb: 0xF5F3EE))
             .lineLimit(3)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 18).padding(.vertical, 10)
+            .background(Color(rgb: 0x0F101C, opacity: 0.72), in: Capsule())
             .background(.ultraThinMaterial, in: Capsule())
-            .background(Color.black.opacity(0.35), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.1)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
             .environment(\.colorScheme, .dark)
-            .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+            .shadow(color: .black.opacity(0.32), radius: 14, y: 6)
     }
 }
 
@@ -296,7 +299,7 @@ public struct FlowLayout: Layout {
     }
 }
 
-/// Smooth custom tickless slider (4pt rounded track, `Theme.accent` active fill, 12pt white knob).
+/// Smooth custom tickless slider (4pt rounded track, `Theme.accent` active fill, 12pt warm-ivory knob).
 public struct ArohaSlider: View {
     @Binding private var value: Double
     private let range: ClosedRange<Double>
@@ -307,6 +310,8 @@ public struct ArohaSlider: View {
 
     private let trackHeight: CGFloat = 4
     private let knobSize: CGFloat = 12
+    private static let trackFill = Color(light: Color.black.opacity(0.12), dark: Color.white.opacity(0.18))
+    private static let thumbFill = Color(rgb: 0xF5F3EE)
 
     public init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil) {
         self._value = value
@@ -329,7 +334,7 @@ public struct ArohaSlider: View {
 
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Theme.onBackground.opacity(0.16))
+                    .fill(Self.trackFill)
                     .frame(height: trackHeight)
 
                 Capsule()
@@ -337,9 +342,9 @@ public struct ArohaSlider: View {
                     .frame(width: max(trackHeight, knobCenter), height: trackHeight)
 
                 Circle()
-                    .fill(Color.white)
+                    .fill(Self.thumbFill)
                     .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.28), radius: 2.5, y: 1)
+                    .shadow(color: .black.opacity(0.30), radius: 2.5, y: 1)
                     .frame(width: knobSize, height: knobSize)
                     .scaleEffect(isDragging ? 1.12 : (isHovering ? 1.06 : 1.0))
                     .offset(x: knobCenter - knobSize / 2)
@@ -361,7 +366,7 @@ public struct ArohaSlider: View {
                     }
             )
         }
-        .frame(height: 20)
+        .frame(height: 22)
         .accessibilityElement()
         .accessibilityValue(Text("\(value, specifier: "%.2f")"))
         .accessibilityAdjustableAction { direction in

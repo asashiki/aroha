@@ -85,22 +85,22 @@ struct PlayerOSD: View {
             if let message = model.osdMessage {
                 Text(message)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(rgb: 0xF5F3EE))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background {
                         Capsule()
                             .fill(.ultraThinMaterial)
-                            .overlay(Capsule().fill(Color(rgb: 0x14151A, opacity: 0.78)))
+                            .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: 0.68)))
                     }
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.75))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
                     .environment(\.colorScheme, .dark)
                     .transition(.opacity)
                     .id(message)
             }
             Spacer()
         }
-        .padding(.top, 74)
+        .padding(.top, 58)
         .allowsHitTesting(false)
         .animation(.easeInOut(duration: 0.18), value: model.osdMessage)
         .task(id: model.osdMessage) {
@@ -128,12 +128,11 @@ struct PlayerStatsHUD: View {
             line("缓存", String(format: "%.1f s", s.cacheSeconds))
         }
         .font(.system(size: 10.5, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.9))
+        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
         .padding(10)
-        .background(Color(rgb: 0x14151A, opacity: 0.78), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.10), lineWidth: 0.75))
+        .frostedPanel(cornerRadius: 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.top, 74)
+        .padding(.top, 56)
         .padding(.leading, 18)
         .allowsHitTesting(false)
     }
@@ -180,7 +179,7 @@ struct PlayerScreenshotToast: View {
                 Spacer()
                 if let item = chrome.screenshot {
                     ScreenshotPreviewCard(item: item, chrome: chrome)
-                        .padding(.top, chrome.isFullscreen ? 58 : 74)
+                        .padding(.top, 56)
                         .padding(.trailing, 20)
                         .transition(.asymmetric(
                             insertion: .move(edge: .trailing).combined(with: .opacity),
@@ -351,9 +350,10 @@ private struct ScreenshotPreviewCard: View {
                 }
             }
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(active ? Theme.accent : .white.opacity(0.92))
+            .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.92))
             .frame(height: 24)
-            .background(active ? Theme.accent.opacity(0.18) : .white.opacity(0.10), in: Capsule())
+            .background(active ? Theme.accentSoft : .white.opacity(0.10), in: Capsule())
+            .overlay(Capsule().strokeBorder(active ? Theme.accentBorder : .clear, lineWidth: 0.75))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

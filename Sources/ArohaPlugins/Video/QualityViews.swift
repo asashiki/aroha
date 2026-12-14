@@ -11,33 +11,35 @@ struct QualityButton: View {
     let state: QualityState
     let player: PlayerModel
     @State private var open = false
+    @State private var hovering = false
 
     var body: some View {
+        let highlighted = open || state.compare
         Button { open.toggle() } label: {
-            HStack(spacing: 5) {
-                Image(systemName: state.compare ? "rectangle.split.2x1" : "sparkles.tv")
-                    .font(.system(size: 14, weight: .medium))
-                Text(state.shortLabel)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .fixedSize()
-            .foregroundStyle(.white.opacity(open ? 1 : 0.88))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(open ? 0.16 : 0), in: Capsule())
-            .overlay(alignment: .topTrailing) {
-                if state.compare { Circle().fill(Theme.accent).frame(width: 6, height: 6) }
-            }
-            .contentShape(Capsule())
+            Text(state.compare ? "原画" : "画质")
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(highlighted ? Theme.accent : .white.opacity(hovering ? 1 : 0.88))
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(
+                    highlighted ? Theme.accentSoft : (hovering ? Color.white.opacity(0.10) : .clear),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(highlighted ? Theme.accentBorder : .clear, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .help("画质：\(state.qualityPillLabel)")
         .accessibilityIdentifier("aroha.quality")
         .popover(isPresented: $open, arrowEdge: .top) {
             QualityPopover(state: state)
-                .frostedPanel()
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: open) { _, isOpen in player.holdControls("aroha.quality.panel", isOpen) }
         .onDisappear { player.holdControls("aroha.quality.panel", false) }
@@ -193,10 +195,10 @@ struct QualityPopover: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, compact ? 9 : 10)
             .padding(.vertical, compact ? 6 : 8)
-            .background(selected ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05),
+            .background(selected ? Theme.accentSoft : Color.white.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous)
-                .strokeBorder(selected ? Theme.accent.opacity(0.75) : Color.white.opacity(0.10), lineWidth: selected ? 1 : 0.75))
+                .strokeBorder(selected ? Theme.accentBorder : Color.white.opacity(0.10), lineWidth: selected ? 1 : 0.75))
             .contentShape(Rectangle())
         }
         .buttonStyle(QualityCardButtonStyle())
@@ -226,10 +228,10 @@ struct QualityPopover: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(active ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05),
+            .background(active ? Theme.accentSoft : Color.white.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(active ? Theme.accent.opacity(0.75) : Color.white.opacity(0.10), lineWidth: active ? 1 : 0.75))
+                .strokeBorder(active ? Theme.accentBorder : Color.white.opacity(0.10), lineWidth: active ? 1 : 0.75))
             .opacity(disabled ? 0.42 : 1)
             .contentShape(Rectangle())
         }
@@ -249,18 +251,16 @@ struct QualityCompareOverlay: View {
         if state.compare && player.isActive {
             VStack {
                 HStack(spacing: 7) {
-                    Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                    Image(systemName: "rectangle.split.2x1")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
                     Text("原画对比中 · 按 C 恢复")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(.ultraThinMaterial, in: Capsule())
-                .background(Color(rgb: 0x14151A, opacity: 0.78), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
-                .environment(\.colorScheme, .dark)
-                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                .frostedPanel(cornerRadius: 999)
                 .padding(.top, 60)
                 Spacer()
             }
@@ -351,7 +351,7 @@ struct QualityHud: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(minWidth: 300, maxWidth: 440, alignment: .leading)
-            .frostedPanel()
+            .frostedPanel(cornerRadius: 12)
             .allowsHitTesting(false)
             .accessibilityIdentifier("aroha.hud")
             .padding(.top, 64)

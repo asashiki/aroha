@@ -35,7 +35,7 @@ final class CastPlugin: BuiltinPlugin {
             id: "cast.airplay.menu", title: "AirPlay 声音输出…", symbol: "airplayaudio", kind: .action { CastController.openSoundSettings() }
         )) { _ in
             AirPlayRouteButton()
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
                 .help("AirPlay 音频输出")
         })
 

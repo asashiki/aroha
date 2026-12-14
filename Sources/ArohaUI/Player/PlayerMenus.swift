@@ -6,12 +6,14 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-// MARK: - Shared popover row / chrome helpers
+// MARK: - Unified translucent glass popover primitives
 
 private struct PopoverOptionRow: View {
     let title: String
+    var symbol: String? = nil
     var badge: String? = nil
-    let selected: Bool
+    var selected: Bool = false
+    var showCheckSlot: Bool = true
     var disabled: Bool = false
     let action: () -> Void
     @State private var hovering = false
@@ -19,21 +21,28 @@ private struct PopoverOptionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 14)
-                    .opacity(selected ? 1 : 0)
+                if showCheckSlot {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 14)
+                        .opacity(selected ? 1 : 0)
+                } else if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(disabled ? .white.opacity(0.32) : Color(rgb: 0xF5F3EE, opacity: 0.80))
+                        .frame(width: 16)
+                }
                 Text(title)
                     .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(disabled ? .white.opacity(0.35) : (selected ? .white : .white.opacity(0.86)))
+                    .foregroundStyle(disabled ? .white.opacity(0.35) : (selected ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.90)))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 4)
                 if let badge, !badge.isEmpty {
                     Text(badge)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.65))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(.white.opacity(0.10), in: Capsule())
@@ -42,8 +51,12 @@ private struct PopoverOptionRow: View {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Theme.accent.opacity(0.16) : (hovering && !disabled ? .white.opacity(0.08) : .clear))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? Theme.accentSoft : (hovering && !disabled ? .white.opacity(0.08) : .clear))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 0.75)
             )
             .contentShape(Rectangle())
         }
@@ -58,10 +71,18 @@ private struct PopoverSectionHeader: View {
     var body: some View {
         Text(title)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
             .padding(.horizontal, 10)
             .padding(.top, 4)
             .padding(.bottom, 2)
+    }
+}
+
+private struct PopoverDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(.white.opacity(0.08))
+            .frame(height: 1)
     }
 }
 
@@ -73,11 +94,12 @@ struct PlayerAudioButton: View {
     @State private var open = false
 
     var body: some View {
-        PlayerIconButton(symbol: "waveform", help: "音轨 (A)", active: open) {
+        PlayerIconButton(symbol: "waveform", help: "音轨 (A)", size: 14, active: open) {
             open.toggle()
         }
         .popover(isPresented: $open, arrowEdge: .top) {
             PlayerAudioPopover(model: model, dismiss: { open = false })
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: open) { _, isOpen in chrome.setPopover("audio", isOpen) }
         .onDisappear { chrome.setPopover("audio", false) }
@@ -90,26 +112,26 @@ private struct PlayerAudioPopover: View {
 
     var body: some View {
         let tracks = model.tracks.filter { $0.kind == .audio }
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("音轨")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(rgb: 0xF5F3EE))
                 Spacer()
                 if !tracks.isEmpty {
                     Text("\(tracks.count) 条")
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 4)
 
-            Divider().overlay(.white.opacity(0.08))
+            PopoverDivider()
 
             if tracks.isEmpty {
                 Text("无音轨")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 14)
             } else {
@@ -130,10 +152,8 @@ private struct PlayerAudioPopover: View {
                 .frame(maxHeight: 240)
             }
         }
-        .padding(10)
+        .padding(12)
         .frame(width: 280)
-        .background(Color(rgb: 0x14151A, opacity: 0.92))
-        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -152,12 +172,14 @@ struct PlayerSubtitleButton: View {
         PlayerIconButton(
             symbol: hasActiveSubtitle ? "captions.bubble.fill" : "captions.bubble",
             help: "字幕 (S)",
+            size: 14,
             active: open || hasActiveSubtitle
         ) {
             open.toggle()
         }
         .popover(isPresented: $open, arrowEdge: .top) {
             PlayerSubtitlePopover(model: model, closePopover: { open = false })
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: open) { _, isOpen in chrome.setPopover("subtitle", isOpen) }
         .onDisappear { chrome.setPopover("subtitle", false) }
@@ -187,7 +209,7 @@ private struct PlayerSubtitlePopover: View {
                 }
             }
 
-            Divider().overlay(.white.opacity(0.08))
+            PopoverDivider()
 
             if tab == 0 {
                 tracksTab
@@ -195,10 +217,8 @@ private struct PlayerSubtitlePopover: View {
                 PlayerSubtitleStyleContent(model: model)
             }
         }
-        .padding(12)
-        .frame(width: 300)
-        .background(Color(rgb: 0x14151A, opacity: 0.92))
-        .environment(\.colorScheme, .dark)
+        .padding(14)
+        .frame(width: 304)
     }
 
     private func tabPill(_ title: String, index: Int) -> some View {
@@ -207,7 +227,7 @@ private struct PlayerSubtitlePopover: View {
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: tab == index ? .semibold : .medium))
-                .foregroundStyle(tab == index ? .white : .white.opacity(0.62))
+                .foregroundStyle(tab == index ? Color(rgb: 0xF5F3EE) : Color(rgb: 0xF5F3EE, opacity: 0.60))
                 .padding(.horizontal, 12)
                 .frame(height: 24)
                 .background(
@@ -239,7 +259,7 @@ private struct PlayerSubtitlePopover: View {
                     }
 
                     if !subs.isEmpty {
-                        Divider().overlay(.white.opacity(0.08)).padding(.vertical, 4)
+                        PopoverDivider().padding(.vertical, 4)
                         PopoverSectionHeader(title: "第二字幕")
                         PopoverOptionRow(title: "关闭", selected: model.secondarySubtitleId == nil) {
                             model.selectSecondarySubtitle(nil)
@@ -260,7 +280,7 @@ private struct PlayerSubtitlePopover: View {
             }
             .frame(maxHeight: 280)
 
-            Divider().overlay(.white.opacity(0.08))
+            PopoverDivider()
 
             Button {
                 closePopover()
@@ -273,10 +293,10 @@ private struct PlayerSubtitlePopover: View {
                         .font(.system(size: 12.5, weight: .medium))
                     Spacer()
                 }
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
                 .padding(.horizontal, 10)
                 .frame(height: 30)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -303,7 +323,7 @@ private struct PlayerSubtitlePopover: View {
     }
 }
 
-// MARK: - Speed popover (Fixed-width slot — ZERO layout shift)
+// MARK: - Speed popover (Fixed-width 46×28 slot — ZERO layout shift)
 
 struct PlayerSpeedButton: View {
     let model: PlayerModel
@@ -317,12 +337,12 @@ struct PlayerSpeedButton: View {
         Button { open.toggle() } label: {
             Text(PlayerFormat.speed(model.speed))
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle((open || isCustom) ? Theme.accent : .white.opacity(0.92))
+                .foregroundStyle((open || isCustom) ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.90))
                 .lineLimit(1)
-                .frame(width: 44, height: 30)
+                .frame(width: 46, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(.white.opacity(hovering || open ? 0.14 : 0))
+                        .fill((open || isCustom) ? Theme.accentSoft : .white.opacity(hovering ? 0.12 : 0))
                 )
                 .contentShape(Rectangle())
         }
@@ -332,6 +352,7 @@ struct PlayerSpeedButton: View {
         .accessibilityLabel("播放速度 \(PlayerFormat.speed(model.speed))")
         .popover(isPresented: $open, arrowEdge: .top) {
             PlayerSpeedPopover(model: model)
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: open) { _, isOpen in chrome.setPopover("speed", isOpen) }
         .onDisappear { chrome.setPopover("speed", false) }
@@ -346,7 +367,7 @@ private struct PlayerSpeedPopover: View {
             HStack {
                 Text("播放速度")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(rgb: 0xF5F3EE))
                 Spacer()
                 Text(PlayerFormat.speed(model.speed))
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -355,7 +376,7 @@ private struct PlayerSpeedPopover: View {
                     Button("重置") { model.setSpeed(1) }
                         .buttonStyle(.plain)
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.65))
                         .padding(.leading, 4)
                 }
             }
@@ -366,16 +387,16 @@ private struct PlayerSpeedPopover: View {
                     Button { model.setSpeed(speed) } label: {
                         Text(PlayerFormat.speed(speed))
                             .font(.system(size: 11.5, weight: selected ? .semibold : .medium).monospacedDigit())
-                            .foregroundStyle(selected ? Theme.accent : .white.opacity(0.85))
+                            .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.85))
                             .frame(maxWidth: .infinity)
                             .frame(height: 26)
                             .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(selected ? Theme.accent.opacity(0.20) : .white.opacity(0.07))
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(selected ? Theme.accent.opacity(0.55) : .clear, lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
                             )
                             .contentShape(Rectangle())
                     }
@@ -394,66 +415,288 @@ private struct PlayerSpeedPopover: View {
         }
         .padding(14)
         .frame(width: 316)
-        .background(Color(rgb: 0x14151A, opacity: 0.92))
-        .environment(\.colorScheme, .dark)
     }
 }
 
-// MARK: - "…" menu
+// MARK: - "…" More unified translucent glass popover (ZERO native NSMenu!)
 
-struct PlayerMoreMenu: View {
+struct PlayerMoreButton: View {
     let model: PlayerModel
     let chrome: PlayerChrome
-    @State private var hovering = false
+    @State private var open = false
 
     var body: some View {
-        Menu {
-            if !model.chapters.isEmpty {
-                Menu("章节") {
-                    ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
-                        Button("\(PlayerFormat.time(chapter.start))  \(chapter.title ?? "第 \(index + 1) 章")") {
-                            model.seek(to: chapter.start)
+        PlayerIconButton(symbol: "ellipsis.circle", help: "更多", size: 14, active: open) {
+            open.toggle()
+        }
+        .popover(isPresented: $open, arrowEdge: .top) {
+            PlayerMorePopover(model: model, chrome: chrome, dismiss: { open = false })
+                .frostedPanel(cornerRadius: 16)
+        }
+        .onChange(of: open) { _, isOpen in chrome.setPopover("more", isOpen) }
+        .onDisappear { chrome.setPopover("more", false) }
+    }
+}
+
+private struct PlayerMorePopover: View {
+    let model: PlayerModel
+    let chrome: PlayerChrome
+    let dismiss: () -> Void
+    @State private var chaptersExpanded = false
+
+    var body: some View {
+        let pluginItems = PluginHost.shared.menuItems(.moreMenu, player: model)
+        VStack(alignment: .leading, spacing: 10) {
+            // Video zoom / aspect segmented pills
+            VStack(alignment: .leading, spacing: 6) {
+                Text("画面比例")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.58))
+                    .padding(.horizontal, 4)
+                HStack(spacing: 4) {
+                    ForEach(VideoZoomMode.allCases) { mode in
+                        let selected = model.videoZoomMode == mode
+                        Button { model.setVideoZoomMode(mode) } label: {
+                            Text(shortZoomLabel(mode))
+                                .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.85))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 26)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
+                                )
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            Menu("画面比例") {
-                ForEach(VideoZoomMode.allCases) { mode in
-                    Toggle(mode.label, isOn: Binding(
-                        get: { model.videoZoomMode == mode },
-                        set: { _ in model.setVideoZoomMode(mode) }
-                    ))
+
+            PopoverDivider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    // Chapters (collapsible inline list)
+                    if !model.chapters.isEmpty {
+                        Button {
+                            withAnimation(.snappy(duration: 0.18)) { chaptersExpanded.toggle() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "list.bullet")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                                    .frame(width: 16)
+                                Text("章节")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                                Spacer()
+                                Text("\(model.chapters.count)")
+                                    .font(.system(size: 11).monospacedDigit())
+                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.48))
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
+                                    .rotationEffect(.degrees(chaptersExpanded ? 90 : 0))
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if chaptersExpanded {
+                            VStack(spacing: 1) {
+                                ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
+                                    let isCurrent = currentChapterIndex == index
+                                    PopoverOptionRow(
+                                        title: chapter.title.flatMap { $0.isEmpty ? nil : $0 } ?? "第 \(index + 1) 章",
+                                        badge: PlayerFormat.time(chapter.start),
+                                        selected: isCurrent
+                                    ) {
+                                        model.seek(to: chapter.start)
+                                        dismiss()
+                                    }
+                                }
+                            }
+                            .padding(.leading, 8)
+                        }
+                    }
+
+                    // Stats HUD toggle
+                    HStack(spacing: 8) {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                            .frame(width: 16)
+                        Text("播放信息")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                        Text("I")
+                            .font(.system(size: 10, weight: .medium).monospaced())
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.45))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        Spacer()
+                        Toggle("", isOn: Binding(get: { chrome.showStats }, set: { chrome.showStats = $0 }))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                            .tint(Theme.accent)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+
+                    // Open screenshot folder
+                    PopoverOptionRow(title: "打开截图文件夹", symbol: "folder", showCheckSlot: false) {
+                        let folder = PlayerModel.screenshotFolder
+                        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        NSWorkspace.shared.open(folder)
+                        dismiss()
+                    }
+
+                    // Plugin moreMenu items rendered in the exact same glass row language
+                    if !pluginItems.isEmpty {
+                        PopoverDivider().padding(.vertical, 4)
+                        GlassPluginMenuRows(items: pluginItems, dismiss: dismiss)
+                    }
                 }
             }
-            Toggle("播放信息 (I)", isOn: Binding(get: { chrome.showStats }, set: { chrome.showStats = $0 }))
-            Button("打开截图文件夹") {
-                let folder = PlayerModel.screenshotFolder
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                NSWorkspace.shared.open(folder)
-            }
-            let items = PluginHost.shared.menuItems(.moreMenu, player: model)
-            if !items.isEmpty {
-                Divider()
-                PluginMenuContent(items)
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(.white.opacity(hovering ? 0.14 : 0)))
-                .contentShape(Circle())
+            .frame(maxHeight: 320)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .onHover { hovering = $0 }
-        .help("更多")
+        .padding(12)
+        .frame(width: 280)
+    }
+
+    private var currentChapterIndex: Int? {
+        model.chapters.lastIndex { $0.start <= model.position + 0.5 }
+    }
+
+    private func shortZoomLabel(_ mode: VideoZoomMode) -> String {
+        switch mode {
+        case .fit: "适应"
+        case .fill: "铺满"
+        case .aspect16x9: "16:9"
+        case .aspect4x3: "4:3"
+        }
     }
 }
 
-// MARK: - Right-click on the video
+/// Renders `PluginMenuItem` trees inside obsidian frosted popovers (no native NSMenu fallback).
+private struct GlassPluginMenuRows: View {
+    let items: [PluginMenuItem]
+    let dismiss: () -> Void
+    @State private var expandedSubmenus: Set<String> = []
+    @State private var refreshTick = 0
+
+    var body: some View {
+        let _ = refreshTick
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(items) { item in
+                row(for: item)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(for item: PluginMenuItem) -> some View {
+        switch item.kind {
+        case .divider:
+            PopoverDivider().padding(.vertical, 4)
+        case .action(let run):
+            PopoverOptionRow(
+                title: item.title,
+                symbol: item.symbol,
+                showCheckSlot: false,
+                disabled: item.disabled
+            ) {
+                run()
+                dismiss()
+            }
+        case .toggle(let isOn, let set):
+            HStack(spacing: 8) {
+                if let symbol = item.symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                        .frame(width: 16)
+                }
+                Text(item.title)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                    .lineLimit(1)
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { isOn() },
+                    set: { newValue in
+                        set(newValue)
+                        refreshTick += 1
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(Theme.accent)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+        case .picker(let options, let selected, let select):
+            let current = selected()
+            VStack(alignment: .leading, spacing: 2) {
+                PopoverSectionHeader(title: item.title)
+                ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
+                    PopoverOptionRow(title: opt.1, selected: current == opt.0) {
+                        select(opt.0)
+                        refreshTick += 1
+                    }
+                }
+            }
+        case .submenu(let children):
+            let expanded = expandedSubmenus.contains(item.id)
+            VStack(alignment: .leading, spacing: 2) {
+                Button {
+                    withAnimation(.snappy(duration: 0.18)) {
+                        if expanded { expandedSubmenus.remove(item.id) } else { expandedSubmenus.insert(item.id) }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if let symbol = item.symbol {
+                            Image(systemName: symbol)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                                .frame(width: 16)
+                        }
+                        Text(item.title)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                            .lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if expanded {
+                    AnyView(GlassPluginMenuRows(items: children, dismiss: dismiss))
+                        .padding(.leading, 10)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Right-click context menu on the video surface
 
 struct PlayerContextMenu: View {
     let model: PlayerModel
@@ -518,7 +761,7 @@ struct PlayerContextMenu: View {
     }
 }
 
-// MARK: - Subtitle style (tickless ArohaSlider, zero AI footnotes)
+// MARK: - Subtitle style (tickless ArohaSlider, glass pills, zero AI footnotes)
 
 struct PlayerSubtitleStyleContent: View {
     let model: PlayerModel
@@ -566,13 +809,31 @@ struct PlayerSubtitleStyleContent: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 label("字体")
-                Picker("", selection: Binding(get: { model.subtitleStyle.font }, set: { f in
-                    var s = model.subtitleStyle; s.font = f; model.setSubtitleStyle(s)
-                })) {
-                    ForEach(Self.fonts, id: \.0) { Text($0.1).tag($0.0) }
+                HStack(spacing: 4) {
+                    ForEach(Self.fonts, id: \.0) { value, name in
+                        let selected = style.font == value
+                        Button {
+                            var s = model.subtitleStyle; s.font = value; model.setSubtitleStyle(s)
+                        } label: {
+                            Text(name)
+                                .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.85))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 26)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
             }
         }
     }
@@ -586,7 +847,7 @@ struct PlayerSubtitleStyleContent: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.62))
+        Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.60))
     }
 
     private func sliderRow<C: View>(_ title: String, value: String, @ViewBuilder content: () -> C) -> some View {
@@ -594,7 +855,7 @@ struct PlayerSubtitleStyleContent: View {
             HStack {
                 label(title)
                 Spacer()
-                Text(value).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(.white.opacity(0.8))
+                Text(value).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.82))
             }
             content()
         }

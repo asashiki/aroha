@@ -34,9 +34,9 @@ struct SidebarView: View {
 
         VStack(spacing: 0) {
             topDragStrip
+            brandRow
             searchField
                 .padding(.horizontal, 12)
-                .padding(.top, 2)
                 .padding(.bottom, 10)
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -110,7 +110,27 @@ struct SidebarView: View {
             .help("隐藏边栏 (⌥⌘S)")
             .padding(.trailing, 10)
         }
-        .frame(height: 38)
+        .frame(height: 36)
+    }
+
+    // MARK: - Brand row (app icon + Aroha wordmark, comfortably below traffic lights)
+
+    private var brandRow: some View {
+        HStack(spacing: 9) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 22, height: 22)
+                .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+            Text("Aroha")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.onBackground)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
+        .padding(.bottom, 10)
     }
 
     // MARK: - Search bar
@@ -200,9 +220,9 @@ struct SidebarView: View {
                             .lineLimit(1)
 
                         if isUnreachable {
-                            Circle()
-                                .fill(Theme.error)
-                                .frame(width: 6, height: 6)
+                            Text("离线")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(Theme.tertiaryText)
                                 .help("服务器无法连接")
                         }
                     }
@@ -376,10 +396,14 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Theme.accent.opacity(0.14) : (hovered ? Theme.surfaceHover : Color.clear))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? Theme.accentSoft : (hovered ? Theme.surfaceHover : Color.clear))
             )
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Theme.accentBorder : Color.clear, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { inside in
@@ -397,22 +421,12 @@ struct SidebarView: View {
 
     private func footer(accounts: [ServerAccount]) -> some View {
         let unreachableCount = accounts.filter { ServerManager.shared.unreachable.contains($0.id) }.count
-        let statusColor: Color = {
-            if accounts.isEmpty { return Theme.tertiaryText }
-            if unreachableCount == 0 { return Color(rgb: 0x34C759) }
-            if unreachableCount < accounts.count { return Color(rgb: 0xFF9F0A) }
-            return Theme.error
-        }()
 
         return HStack(spacing: 6) {
             Button {
                 showServersPopover.toggle()
             } label: {
                 HStack(spacing: 7) {
-                    Circle()
-                        .fill(statusColor)
-                        .frame(width: 6.5, height: 6.5)
-
                     Image(systemName: "server.rack")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
@@ -429,6 +443,10 @@ struct SidebarView: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Theme.onBackground.opacity(0.07), in: Capsule())
+                    } else if unreachableCount > 0 {
+                        Text("离线")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Theme.tertiaryText)
                     }
 
                     Spacer(minLength: 0)
@@ -583,13 +601,14 @@ private struct ServersQuickPopover: View {
                     ForEach(accounts) { account in
                         let isDown = ServerManager.shared.unreachable.contains(account.id)
                         HStack(spacing: 9) {
-                            Circle()
-                                .fill(isDown ? Theme.error : Color(rgb: 0x34C759))
-                                .frame(width: 7, height: 7)
+                            Image(systemName: "server.rack")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(isDown ? Theme.tertiaryText : Theme.secondaryText)
+                                .frame(width: 16)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(account.effectiveName)
                                     .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(Theme.onBackground)
+                                    .foregroundStyle(isDown ? Theme.secondaryText : Theme.onBackground)
                                     .lineLimit(1)
                                 Text("\(account.kind.displayName) · \(shortHost(account.url))")
                                     .font(.system(size: 11))
@@ -597,14 +616,9 @@ private struct ServersQuickPopover: View {
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 6)
-                            if isDown {
-                                Text("离线")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(Theme.error)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Theme.error.opacity(0.12), in: Capsule())
-                            }
+                            Text(isDown ? "离线" : "已连接")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(Theme.tertiaryText)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)

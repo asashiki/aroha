@@ -101,7 +101,7 @@ public struct CardArtwork: View {
     }
 }
 
-/// Bottom scrim + white capsule progress bar (v1).
+/// Bottom scrim + Midnight Tube warm-gold capsule progress bar.
 public struct ArtworkProgress: View {
     let value: Double
     public init(value: Double) { self.value = value }
@@ -109,13 +109,13 @@ public struct ArtworkProgress: View {
         GeometryReader { g in
             let track = max(g.size.width - 16, 0)
             ZStack(alignment: .bottom) {
-                LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0)], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0)], startPoint: .bottom, endPoint: .top)
                     .frame(height: g.size.height * 0.3)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.3))
-                    Capsule().fill(Color.white).frame(width: track * min(max(value, 0), 1))
+                    Capsule().fill(Color.white.opacity(0.24))
+                    Capsule().fill(Theme.accent).frame(width: track * min(max(value, 0), 1))
                 }
-                .frame(width: track, height: 4)
+                .frame(width: track, height: 3.5)
                 .padding(.bottom, 8)
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .bottom)

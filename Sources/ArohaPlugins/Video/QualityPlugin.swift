@@ -13,7 +13,8 @@ final class QualityPlugin: BuiltinPlugin {
     static let manifest = PluginManifest(
         id: id, name: "画质增强",
         summary: "按片源和这台 Mac 的性能自动选超分与修复配方，可补帧到屏幕刷新率",
-        symbol: "sparkles.tv", tint: "#4DA3FF", enabledByDefault: true, category: "画质")
+        symbol: "sparkles.tv", tint: "#4DA3FF", enabledByDefault: true, category: "画质",
+        homepageURL: "https://github.com/asashiki/aroha")
 
     /// The running instance (nil when the module is off).
     static var live: QualityPlugin? { PluginHost.shared.instance(QualityPlugin.self, id: id) }

@@ -4,30 +4,41 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// The control bar's danmaku button: opens the obsidian frosted panel; badged when nothing matched.
+/// The control bar's danmaku button: uniform 28pt glass pill opening the obsidian frosted panel.
 struct DanmakuButton: View {
     @State private var dm = DanmakuStore.shared
+    @State private var hovering = false
 
     var body: some View {
+        let highlighted = dm.panelOpen || dm.enabled
         Button {
             dm.panelOpen.toggle()
         } label: {
-            Image(systemName: dm.enabled ? "text.bubble.fill" : "text.bubble")
-                .font(.system(size: 17, weight: .medium))
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
-                .overlay(alignment: .topTrailing) {
-                    if dm.hasProblem { Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: -3, y: 4) }
-                }
+            Text("弹幕")
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(highlighted ? Theme.accent : .white.opacity(hovering ? 0.9 : 0.6))
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(
+                    dm.panelOpen ? Theme.accentSoft : (hovering ? Color.white.opacity(0.10) : .clear),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(dm.panelOpen ? Theme.accentBorder : .clear, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(dm.panelOpen ? 1 : 0.9))
+        .onHover { hovering = $0 }
         .help("弹幕：\(dm.statusLine)")
         .accessibilityLabel("弹幕")
         .accessibilityIdentifier("aroha.danmaku")
         .popover(isPresented: $dm.panelOpen, arrowEdge: .top) {
             DanmakuPanel()
-                .frostedPanel()
+                .frostedPanel(cornerRadius: 16)
         }
         .onChange(of: dm.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.danmaku.panel", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.danmaku.panel", false) }
@@ -273,7 +284,7 @@ struct DanmakuHUD: View {
             }
             if dm.inlinePanel {
                 DanmakuPanel()
-                    .frostedPanel()
+                    .frostedPanel(cornerRadius: 16)
                     .overlay(alignment: .topTrailing) {
                         Button { dm.inlinePanel = false } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -318,7 +329,7 @@ struct DanmakuHUD: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frostedPanel()
+        .frostedPanel(cornerRadius: 14)
         .accessibilityIdentifier("aroha.danmaku.banner")
         .task {
             try? await Task.sleep(for: .seconds(12))

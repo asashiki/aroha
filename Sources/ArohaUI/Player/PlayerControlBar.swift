@@ -5,7 +5,7 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// Top bar (back, title), the floating obsidian control bar, and the skip / next-episode pills.
+/// Top bar (back, title), the floating obsidian glass control bar, and the skip / next-episode pills.
 struct PlayerChromeLayer: View {
     let model: PlayerModel
     let chrome: PlayerChrome
@@ -15,9 +15,9 @@ struct PlayerChromeLayer: View {
             if chrome.controlsVisible {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [.black.opacity(0.62), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 120)
+                        .frame(height: 110)
                     Spacer()
-                    LinearGradient(colors: [.clear, .black.opacity(0.58)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [.clear, .black.opacity(0.60)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 180)
                 }
                 .allowsHitTesting(false)
@@ -45,7 +45,7 @@ struct PlayerChromeLayer: View {
 
 // MARK: - Top bar
 
-/// Positioned cleanly below the macOS titlebar/traffic-light drag strip so `< 返回` is 100% responsive at all times.
+/// Cleanly separated from macOS traffic lights so `< 返回` is unobstructed and responsive at all times.
 struct PlayerTopBar: View {
     let model: PlayerModel
     let chrome: PlayerChrome
@@ -56,18 +56,19 @@ struct PlayerTopBar: View {
             Button { chrome.close() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.backward")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                     Text("返回")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(rgb: 0xF5F3EE))
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(
+                .background {
                     Capsule()
-                        .fill(Color(rgb: 0x14151A, opacity: backHover ? 0.85 : 0.56))
-                )
-                .overlay(Capsule().strokeBorder(.white.opacity(backHover ? 0.22 : 0.10), lineWidth: 0.75))
+                        .fill(.ultraThinMaterial)
+                        .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: backHover ? 0.84 : 0.68)))
+                }
+                .overlay(Capsule().strokeBorder(.white.opacity(backHover ? 0.24 : 0.12), lineWidth: 1))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -82,16 +83,17 @@ struct PlayerTopBar: View {
                 if let subtitle = model.request?.subtitle {
                     Text(subtitle)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.72))
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(rgb: 0xF5F3EE))
             .shadow(color: .black.opacity(0.45), radius: 4)
             Spacer(minLength: 0)
         }
-        .padding(.top, chrome.isFullscreen ? 14 : 32)
-        .padding(.horizontal, 18)
+        .padding(.leading, chrome.isFullscreen ? 18 : 82)
+        .padding(.trailing, 18)
+        .padding(.top, chrome.isFullscreen ? 14 : 10)
         .padding(.bottom, 6)
         .onHover { chrome.setHovering("topBar", $0) }
     }
@@ -99,13 +101,22 @@ struct PlayerTopBar: View {
 
 // MARK: - Control bar
 
+/// Two strictly separated rows inside a unified translucent obsidian glass capsule:
+/// - Row 1 (TOP, 22pt): Full-width timeline scrubber with monospaced elapsed & duration labels.
+/// - Row 2 (BOTTOM, 36pt): Mathematically aligned 3-zone transport row (leading volume, true-center transport,
+///   trailing unified glass popover tools).
 struct PlayerControlBar: View {
     let model: PlayerModel
     let chrome: PlayerChrome
 
     var body: some View {
         let launcher = PlaybackLauncher.shared
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
+            // Row 1 (TOP): Full-width scrubber
+            PlayerTimelineRow(model: model, chrome: chrome)
+                .frame(height: 22)
+
+            // Row 2 (BOTTOM): 3-zone transport row
             ZStack {
                 // Leading: Volume
                 HStack(spacing: 0) {
@@ -113,80 +124,66 @@ struct PlayerControlBar: View {
                     Spacer(minLength: 0)
                 }
 
-                // True horizontal center: Transport cluster
-                HStack(spacing: 10) {
+                // True Center: Transport cluster
+                HStack(spacing: 12) {
                     if launcher.hasPrevious {
-                        PlayerIconButton(symbol: "backward.end.fill", help: "上一集") {
+                        PlayerIconButton(symbol: "backward.end.fill", help: "上一集", size: 13.5) {
                             Task { try? await launcher.previous() }
                         }
                     }
-                    PlayerIconButton(symbol: "gobackward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快退 (←)") {
+                    PlayerIconButton(symbol: "gobackward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快退 (←)", size: 15) {
                         chrome.seek(-model.seekShortSeconds)
                     }
                     PlayerPlayButton(model: model)
-                    PlayerIconButton(symbol: "goforward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快进 (→)") {
+                    PlayerIconButton(symbol: "goforward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快进 (→)", size: 15) {
                         chrome.seek(model.seekShortSeconds)
                     }
                     if launcher.hasNext {
-                        PlayerIconButton(symbol: "forward.end.fill", help: "下一集") {
+                        PlayerIconButton(symbol: "forward.end.fill", help: "下一集", size: 13.5) {
                             Task { try? await launcher.next() }
                         }
                     }
                 }
 
-                // Trailing: Tools & plugin controls
+                // Trailing: Unified glass popover controls
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    HStack(spacing: 2) {
+                    HStack(spacing: 4) {
                         ForEach(PluginHost.shared.visibleControls) { control in
                             control.content(model)
                         }
-                        PlayerAudioButton(model: model, chrome: chrome)
                         PlayerSubtitleButton(model: model, chrome: chrome)
+                        PlayerAudioButton(model: model, chrome: chrome)
                         PlayerSpeedButton(model: model, chrome: chrome)
-                        PlayerIconButton(symbol: "camera", help: "截图 (⌘⇧S)") {
+                        PlayerIconButton(symbol: "camera", help: "截图 (⌘⇧S)", size: 14) {
                             chrome.takeScreenshot()
                         }
                         if model.canPictureInPicture {
                             PlayerIconButton(
                                 symbol: model.isPictureInPicture ? "pip.exit" : "pip.enter",
                                 help: model.isPictureInPicture ? "退出画中画" : "画中画",
+                                size: 14,
                                 active: model.isPictureInPicture
                             ) {
                                 model.togglePictureInPicture()
                             }
                         }
-                        PlayerMoreMenu(model: model, chrome: chrome)
+                        PlayerMoreButton(model: model, chrome: chrome)
                         PlayerIconButton(
                             symbol: chrome.isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                            help: chrome.isFullscreen ? "退出全屏 (F)" : "全屏 (F)"
+                            help: chrome.isFullscreen ? "退出全屏 (F)" : "全屏 (F)",
+                            size: 13.5
                         ) { chrome.toggleFullscreen() }
                     }
                 }
             }
             .frame(height: 36)
-
-            PlayerTimelineRow(model: model, chrome: chrome)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 10)
-        .frame(maxWidth: 920)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(rgb: 0x14151A, opacity: 0.78))
-                )
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(.white.opacity(0.10), lineWidth: 0.75)
-        )
-        .shadow(color: .black.opacity(0.36), radius: 20, y: 8)
-        .environment(\.colorScheme, .dark)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 960)
+        .frostedPanel(cornerRadius: 20)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onHover { chrome.setHovering("controlBar", $0) }
     }
 
@@ -198,11 +195,11 @@ struct PlayerControlBar: View {
     }
 }
 
-/// Plain round icon button with a hover highlight (dark player chrome).
+/// Uniform 28×28 round icon button with restrained warm-gold active state.
 struct PlayerIconButton: View {
     let symbol: String
     var help: String = ""
-    var size: CGFloat = 15
+    var size: CGFloat = 14
     var active = false
     let action: () -> Void
     @State private var hovering = false
@@ -211,10 +208,13 @@ struct PlayerIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : .white.opacity(0.92))
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(.white.opacity(hovering ? 0.14 : 0)))
-                .contentShape(Circle())
+                .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.90))
+                .frame(width: 28, height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(active ? Theme.accentSoft : .white.opacity(hovering ? 0.12 : 0))
+                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -223,22 +223,29 @@ struct PlayerIconButton: View {
     }
 }
 
+/// Center solid warm-ivory 36×36 play/pause circle with dark cinema-ink glyph.
 struct PlayerPlayButton: View {
     let model: PlayerModel
     @State private var hovering = false
 
+    private var showsPlay: Bool { model.isPaused || model.phase == .ended }
+
     var body: some View {
         Button { model.togglePause() } label: {
-            Image(systemName: model.isPaused || model.phase == .ended ? "play.fill" : "pause.fill")
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(.white)
+            Image(systemName: showsPlay ? "play.fill" : "pause.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Color(rgb: 0x121018))
+                .offset(x: showsPlay ? 1 : 0)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 40, height: 36)
-                .background(Circle().fill(.white.opacity(hovering ? 0.14 : 0)))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color(rgb: 0xF5F3EE, opacity: hovering ? 1.0 : 0.95)))
+                .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+                .scaleEffect(hovering ? 1.04 : 1.0)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .help(model.isPaused ? "播放 (空格)" : "暂停 (空格)")
     }
 }
@@ -249,7 +256,7 @@ struct PlayerVolumeControl: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            PlayerIconButton(symbol: volumeSymbol, help: model.isMuted ? "取消静音 (M)" : "静音 (M)") {
+            PlayerIconButton(symbol: volumeSymbol, help: model.isMuted ? "取消静音 (M)" : "静音 (M)", size: 14) {
                 let nextMuted = !model.isMuted
                 model.toggleMute()
                 model.osdMessage = nextMuted ? "静音" : "取消静音"
@@ -266,8 +273,13 @@ struct PlayerVolumeControl: View {
                 ),
                 in: 0...100
             )
-            .frame(width: 84)
+            .frame(width: 82)
             .help("音量 \(Int(model.isMuted ? 0 : model.volume))%（↑/↓）")
+
+            Text("\(Int(model.isMuted ? 0 : model.volume))%")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.62))
+                .frame(width: 34, alignment: .leading)
         }
     }
 
@@ -284,21 +296,17 @@ struct PlayerTimelineRow: View {
     let chrome: PlayerChrome
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Text(PlayerFormat.time(model.position))
-                .frame(minWidth: 42, alignment: .leading)
+                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                .frame(width: 48, alignment: .trailing)
             PlayerScrubber(model: model, chrome: chrome)
-                .frame(height: 16)
-            Text(remaining)
-                .frame(minWidth: 42, alignment: .trailing)
+                .frame(height: 22)
+            Text(model.duration > 0 ? PlayerFormat.time(model.duration) : "--:--")
+                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.64))
+                .frame(width: 48, alignment: .leading)
         }
-        .font(.system(size: 11, weight: .medium).monospacedDigit())
-        .foregroundStyle(.white.opacity(0.82))
-    }
-
-    private var remaining: String {
-        guard model.duration > 0 else { return "--:--" }
-        return "-\(PlayerFormat.time(max(model.duration - model.position, 0))) · \(PlayerFormat.time(model.duration))"
+        .font(.system(size: 11.5, weight: .medium).monospacedDigit())
     }
 }
 
@@ -357,15 +365,15 @@ struct PlayerPill: View {
                 Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
                 Text(title).font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(rgb: 0xF5F3EE))
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
             .background {
                 Capsule()
                     .fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(Color(rgb: 0x14151A, opacity: 0.78)))
+                    .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: 0.72)))
             }
-            .overlay(Capsule().strokeBorder(.white.opacity(hovering ? 0.36 : 0.14), lineWidth: 0.75))
+            .overlay(Capsule().strokeBorder(hovering ? Theme.accentBorder : .white.opacity(0.14), lineWidth: 1))
             .environment(\.colorScheme, .dark)
             .contentShape(Capsule())
         }

@@ -23,40 +23,48 @@ public extension Color {
 }
 
 public enum Theme {
-    public static let background = Color(light: Color(rgb: 0xF6F7F9), dark: Color(rgb: 0x0E0F12))
-    public static let sidebar = Color(light: Color(rgb: 0xECEEF2), dark: Color(rgb: 0x141519))
-    public static let onBackground = Color(light: .black, dark: .white)
-    public static let secondaryText = Color(light: Color(rgb: 0x1C1C1E, opacity: 0.84), dark: Color(rgb: 0xEBEBF5, opacity: 0.78))
-    public static let tertiaryText = Color(light: Color(rgb: 0x3C3C43, opacity: 0.78), dark: Color(rgb: 0xEBEBF5, opacity: 0.6))
-    public static let primary = Color(light: .black, dark: .white)
-    public static let onPrimary = Color(light: .white, dark: .black)
-    public static let outline = Color(light: Color.black.opacity(0.09), dark: Color.white.opacity(0.09))
+    public static let background = Color(light: Color(rgb: 0xF7F5F0), dark: Color(rgb: 0x0B0C14))
+    public static let sidebar = Color(light: Color(rgb: 0xEDE9E0), dark: Color(rgb: 0x11121D))
+    public static let onBackground = Color(light: Color(rgb: 0x181826), dark: Color(rgb: 0xF5F3EE))
+    public static let secondaryText = Color(light: Color(rgb: 0x4A4A5C), dark: Color(rgb: 0xF5F3EE, opacity: 0.78))
+    public static let tertiaryText = Color(light: Color(rgb: 0x78788C), dark: Color(rgb: 0x989CB2))
+    public static let primary = Color(light: Color(rgb: 0x181826), dark: Color(rgb: 0xF5F3EE))
+    public static let onPrimary = Color(light: Color(rgb: 0xFFFDF8), dark: Color(rgb: 0x121018))
+    public static let outline = Color(light: Color.black.opacity(0.09), dark: Color.white.opacity(0.08))
     public static let divider = Color(light: Color.black.opacity(0.07), dark: Color.white.opacity(0.07))
-    public static let surfaceLow = Color(light: Color(rgb: 0xF1F3F6), dark: Color(rgb: 0x15161B))
-    public static let surface = Color(light: Color(rgb: 0xFFFFFF), dark: Color(rgb: 0x1A1C22))
-    public static let surfaceHover = Color(light: Color(rgb: 0xEEF0F5), dark: Color(rgb: 0x22252D))
-    public static let surfaceHigh = Color(light: Color(rgb: 0xE4E7EE), dark: Color(rgb: 0x2A2D36))
-    public static let surfaceHighest = Color(light: Color(rgb: 0xD5D9E2), dark: Color(rgb: 0x363A46))
+    public static let surfaceLow = Color(light: Color(rgb: 0xF2EFE8), dark: Color(rgb: 0x131420))
+    public static let surface = Color(light: Color(rgb: 0xFDFCF9), dark: Color(rgb: 0x161824))
+    public static let surfaceHover = Color(light: Color(rgb: 0xEAE5DB), dark: Color(rgb: 0x1D2030))
+    public static let surfaceHigh = Color(light: Color(rgb: 0xE4DFD4), dark: Color(rgb: 0x232638))
+    public static let surfaceHighest = Color(light: Color(rgb: 0xD8D2C5), dark: Color(rgb: 0x2E3247))
     public static let error = Color(light: Color(rgb: 0xFF3B30), dark: Color(rgb: 0xFF453A))
-    /// Aroha Azure — restrained single accent.
-    public static let accent = Color(light: Color(rgb: 0x1D6FEB), dark: Color(rgb: 0x4B9BFF))
+    /// Midnight Tube cathode honey-gold accent.
+    public static let accent = Color(light: Color(rgb: 0xB86B11), dark: Color(rgb: 0xF5B942))
+    public static let onAccent = Color(light: Color(rgb: 0xFFFDF8), dark: Color(rgb: 0x121018))
+    public static let accentSoft = Color(light: Color(rgb: 0xB86B11, opacity: 0.14), dark: Color(rgb: 0xF5B942, opacity: 0.14))
+    public static let accentBorder = Color(light: Color(rgb: 0xB86B11, opacity: 0.32), dark: Color(rgb: 0xF5B942, opacity: 0.32))
 
     public static let cornerRadius: CGFloat = 8
     public static let cardCornerRadius: CGFloat = 6
 }
 
-/// Deep obsidian frosted panel used by player popovers and HUDs.
+/// Unified translucent obsidian frosted glass panel used by player chrome, popovers, and HUDs.
 public struct FrostedPanel: ViewModifier {
-    public init() {}
+    public var cornerRadius: CGFloat
+    public init(cornerRadius: CGFloat = 16) { self.cornerRadius = cornerRadius }
     public func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(Color(rgb: 0x14151A, opacity: 0.78), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.10), lineWidth: 1))
+            .background(Color(rgb: 0x0F101C, opacity: 0.68), in: shape)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
             .environment(\.colorScheme, .dark)
     }
 }
 
 public extension View {
-    func frostedPanel() -> some View { modifier(FrostedPanel()) }
+    func frostedPanel(cornerRadius: CGFloat = 16) -> some View {
+        modifier(FrostedPanel(cornerRadius: cornerRadius))
+    }
 }

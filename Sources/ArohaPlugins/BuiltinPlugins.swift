@@ -66,5 +66,21 @@ public enum BuiltinPlugins {
             tint: "#8E8E93",
             category: "追番"
         ),
+        PluginManifest(
+            id: "aroha.planned.watch-notes",
+            name: "观影手记与评论",
+            summary: "记录每部作品的观影短评与笔记，按剧集时间戳回溯想法",
+            symbol: "note.text",
+            tint: "#8E8E93",
+            category: "追番"
+        ),
+        PluginManifest(
+            id: "aroha.planned.collections",
+            name: "收藏与片单追踪",
+            summary: "整理个人收藏与自定义主题片单，跨媒体库统一追踪想看列表",
+            symbol: "bookmark",
+            tint: "#8E8E93",
+            category: "追番"
+        ),
     ]
 }

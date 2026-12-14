@@ -4,19 +4,14 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-private let bangumiPink = Color(red: 0.94, green: 0.57, blue: 0.6)
-
-/// Compact "bgm" mark.
+/// Restrained "bgm" typographic mark in warm-gold accent (no garish pink block).
 struct BangumiMark: View {
     var body: some View {
         Text("bgm")
-            .font(.system(size: 10, weight: .heavy))
+            .font(.system(size: 11.5, weight: .bold))
+            .foregroundStyle(Theme.accent)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1.5)
-            .background(bangumiPink, in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
-            .foregroundStyle(.white)
     }
 }
 
@@ -452,7 +447,7 @@ struct BangumiDetailBadge: View {
                                 .foregroundStyle(Theme.secondaryText)
                         }
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(Theme.surfaceHigh.opacity(0.85), in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
@@ -463,6 +458,7 @@ struct BangumiDetailBadge: View {
                 .accessibilityIdentifier("detail.bangumi")
                 .popover(isPresented: $popoverOpen, arrowEdge: .bottom) {
                     BangumiDetailPopover(item: item, info: $info)
+                        .frostedPanel(cornerRadius: 16)
                 }
             }
         }
@@ -475,7 +471,7 @@ struct BangumiDetailBadge: View {
     }
 }
 
-/// Clean popover for inspecting Bangumi sync progress and manually marking episodes without cluttering DetailView.
+/// Unified obsidian frosted popover for inspecting Bangumi sync progress and manually marking episodes.
 private struct BangumiDetailPopover: View {
     let item: MediaItem
     @Binding var info: BangumiSeriesInfo?
@@ -497,25 +493,25 @@ private struct BangumiDetailPopover: View {
                             BangumiMark()
                             Text(info.title)
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(Theme.onBackground)
+                                .foregroundStyle(.white)
                                 .lineLimit(2)
                         }
                         HStack(spacing: 8) {
                             if let s = info.score, s > 0 {
                                 Text(String(format: "评分 %.1f", s))
                                     .font(.system(size: 12, weight: .medium).monospacedDigit())
-                                    .foregroundStyle(Theme.secondaryText)
+                                    .foregroundStyle(.white.opacity(0.84))
                             }
                             if let r = info.rank, r > 0 {
                                 Text("排名 #\(r)")
                                     .font(.system(size: 12).monospacedDigit())
-                                    .foregroundStyle(Theme.tertiaryText)
+                                    .foregroundStyle(.white.opacity(0.58))
                             }
                             let prog = progressLine(info)
                             if !prog.isEmpty {
                                 Text(prog)
                                     .font(.system(size: 12))
-                                    .foregroundStyle(Theme.tertiaryText)
+                                    .foregroundStyle(.white.opacity(0.58))
                             }
                         }
                     }
@@ -523,9 +519,11 @@ private struct BangumiDetailPopover: View {
                     Button {
                         CommunityNav.openWeb("https://bgm.tv/subject/\(info.subject)")
                     } label: {
-                        Image(systemName: "arrow.up.right.square")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Theme.secondaryText)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .frame(width: 26, height: 26)
+                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .help("在 Bangumi 打开")
@@ -533,7 +531,7 @@ private struct BangumiDetailPopover: View {
 
                 if seasons.count > 1 {
                     HStack {
-                        Text("季度").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                        Text("季度").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                         Spacer()
                         Picker("", selection: Binding(get: { seasonKey ?? seasons.first ?? 1 }, set: { state.season[item.ref.itemId] = $0 })) {
                             ForEach(seasons, id: \.self) { Text("第 \($0) 季").tag($0) }
@@ -544,11 +542,11 @@ private struct BangumiDetailPopover: View {
                 }
 
                 if item.kind != .movie {
-                    Rectangle().fill(Theme.divider).frame(height: 1)
+                    Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
                     if loadingEpisodes {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("正在加载剧集进度…").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                            Text("正在加载剧集进度…").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                         }
                         .padding(.vertical, 8)
                     } else if !episodes.isEmpty {
@@ -561,9 +559,9 @@ private struct BangumiDetailPopover: View {
                                         Text("\(e.ep)")
                                             .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                                             .frame(width: 36, height: 26)
-                                            .background(e.watched ? Theme.accent : Theme.surfaceHigh,
+                                            .background(e.watched ? Theme.accent : Color.white.opacity(0.08),
                                                         in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                            .foregroundStyle(e.watched ? .white : Theme.secondaryText)
+                                            .foregroundStyle(e.watched ? Theme.onAccent : .white.opacity(0.75))
                                             .opacity(busy == e.id ? 0.5 : 1)
                                     }
                                     .buttonStyle(.plain)
@@ -587,7 +585,8 @@ private struct BangumiDetailPopover: View {
         }
         .padding(16)
         .frame(width: 336)
-        .background(Theme.surface)
+        .foregroundStyle(.white)
+        .tint(Theme.accent)
         .task(id: "\(item.id)#\(seasonKey ?? 0)#\(bgm.user ?? "")") { await load() }
     }
 

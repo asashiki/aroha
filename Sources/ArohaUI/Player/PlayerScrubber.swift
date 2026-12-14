@@ -1,9 +1,10 @@
 import SwiftUI
 import ArohaCore
+import ArohaDesign
 import ArohaPlayer
 
-/// The timeline: played and buffered ranges, chapter ticks, hover time (with the chapter's title), drag to seek
-/// (the seek is sent on release; the knob follows the drag meanwhile).
+/// Full-width timeline scrubber: buffered range, Midnight Tube warm-gold played bar, chapter ticks,
+/// ivory scrub knob, and a frosted timecode bubble floating cleanly above the track.
 struct PlayerScrubber: View {
     let model: PlayerModel
     let chrome: PlayerChrome
@@ -14,40 +15,51 @@ struct PlayerScrubber: View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             let duration = max(model.duration, 0)
-            let played = dragFraction ?? (duration > 0 ? min(model.position / duration, 1) : 0)
-            let bufferedEnd = duration > 0 ? min((model.position + model.buffered) / duration, 1) : 0
+            let played = dragFraction ?? (duration > 0 ? min(max(model.position / duration, 0), 1) : 0)
+            let bufferedEnd = duration > 0 ? min(max((model.position + model.buffered) / duration, 0), 1) : 0
             let active = hoverX != nil || dragFraction != nil
             let barHeight: CGFloat = active ? 6 : 4
+            let knobSize: CGFloat = 12
+            let knobX = min(max(width * played - knobSize / 2, 0), max(width - knobSize, 0))
+
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.2))
+                Capsule()
+                    .fill(.white.opacity(0.18))
                     .frame(height: barHeight)
-                Capsule().fill(.white.opacity(0.35))
+                Capsule()
+                    .fill(.white.opacity(0.32))
                     .frame(width: width * bufferedEnd, height: barHeight)
-                Capsule().fill(.white)
-                    .frame(width: max(width * played, barHeight), height: barHeight)
-                // Chapter ticks: gaps in the bar.
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: max(width * played, played > 0 ? barHeight : 0), height: barHeight)
+
+                // Chapter ticks: crisp hairline gaps in the track.
                 ForEach(Array(model.chapters.enumerated()), id: \.offset) { _, chapter in
                     if duration > 0, chapter.start > 0.5, chapter.start < duration - 0.5 {
-                        Rectangle().fill(.black.opacity(0.65))
+                        Rectangle()
+                            .fill(Color(rgb: 0x0B0C14, opacity: 0.72))
                             .frame(width: 2, height: barHeight)
                             .offset(x: width * chapter.start / duration - 1)
                     }
                 }
+
                 if active {
-                    Circle().fill(.white)
-                        .frame(width: 12, height: 12)
-                        .shadow(color: .black.opacity(0.3), radius: 2)
-                        .offset(x: width * played - 6)
+                    Circle()
+                        .fill(Color(rgb: 0xF5F3EE))
+                        .frame(width: knobSize, height: knobSize)
+                        .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                        .offset(x: knobX)
                 }
+
                 if let x = hoverX ?? dragFraction.map({ CGFloat($0) * width }), duration > 0 {
                     let time = Double(x / width) * duration
                     PlayerScrubBubble(time: time, chapter: chapterTitle(at: time))
                         .fixedSize()
-                        .position(x: min(max(x, 44), width - 44), y: proxy.size.height / 2 - 24)
+                        .position(x: min(max(x, 48), max(width - 48, 48)), y: -18)
                         .allowsHitTesting(false)
                 }
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
@@ -86,13 +98,15 @@ private struct PlayerScrubBubble: View {
         HStack(spacing: 6) {
             Text(PlayerFormat.time(time)).monospacedDigit()
             if let chapter, !chapter.isEmpty {
-                Text(chapter).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                Text(chapter)
+                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.72))
+                    .lineLimit(1)
             }
         }
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 8)
+        .foregroundStyle(Color(rgb: 0xF5F3EE))
+        .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .frostedPanel(cornerRadius: 8)
     }
 }

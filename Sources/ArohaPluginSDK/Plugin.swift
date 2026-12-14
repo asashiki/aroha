@@ -23,13 +23,15 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     public var config: [ConfigField]
     /// Free-form category for grouping in the Modules centre ("画质", "弹幕", "追番", "社交", "工具").
     public var category: String
+    /// Optional repository or homepage URL shown as an external link in the Modules centre.
+    public var homepageURL: String?
 
     public init(id: String, name: String, summary: String, symbol: String, tint: String, version: String = "1.0",
                 author: String? = "Aroha", kind: Kind = .builtin, enabledByDefault: Bool = false,
-                config: [ConfigField] = [], category: String = "工具") {
+                config: [ConfigField] = [], category: String = "工具", homepageURL: String? = nil) {
         self.id = id; self.name = name; self.summary = summary; self.symbol = symbol; self.tint = tint
         self.version = version; self.author = author; self.kind = kind; self.enabledByDefault = enabledByDefault
-        self.config = config; self.category = category
+        self.config = config; self.category = category; self.homepageURL = homepageURL
     }
 }
 

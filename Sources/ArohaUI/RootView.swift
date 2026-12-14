@@ -43,6 +43,7 @@ public struct RootView: View {
             ToastHost().zIndex(20)
         }
         .toolbar(.hidden, for: .windowToolbar)
+        .background(Theme.background.ignoresSafeArea())
         .environment(\.dimens, Dimens(density: PosterDensity(rawValue: density) ?? .regular))
         .environment(\.showsWatchedBadges, watchedBadges)
         .frame(minWidth: 960, minHeight: 600)
@@ -146,8 +147,8 @@ struct AppShell: View {
     /// Top breathing room + window drag region + optional expand-sidebar & back buttons.
     private func detailTopBar(showBack: Bool, overlay: Bool) -> some View {
         let needsTrafficLightClearance = !app.sidebarVisible && !isWindowFullscreen
-        let leadingPad: CGFloat = needsTrafficLightClearance ? 80 : 18
-        let height: CGFloat = overlay ? 46 : 38
+        let leadingPad: CGFloat = needsTrafficLightClearance ? 84 : 20
+        let height: CGFloat = overlay ? 54 : 38
 
         return ZStack(alignment: .leading) {
             WindowDragArea()
@@ -175,7 +176,8 @@ struct AppShell: View {
                 Spacer(minLength: 0)
             }
             .padding(.leading, leadingPad)
-            .padding(.trailing, 18)
+            .padding(.trailing, 20)
+            .padding(.top, overlay ? 10 : 0)
         }
         .frame(height: height)
         .background(overlay ? Color.clear : Theme.background)
@@ -235,14 +237,16 @@ private struct TopChromeButton: View {
                         .font(.system(size: 12.5, weight: .medium))
                 }
             }
-            .foregroundStyle(overMedia ? Color.white : Theme.onBackground)
-            .padding(.horizontal, title == nil ? 0 : 10)
-            .frame(minWidth: 28, minHeight: 28)
+            .foregroundStyle(overMedia ? Color(rgb: 0xF5F3EE) : Theme.onBackground)
+            .padding(.horizontal, title == nil ? 0 : 11)
+            .frame(minWidth: 30, minHeight: 30)
             .background {
                 if overMedia {
                     Capsule()
-                        .fill(Color.black.opacity(hovered ? 0.62 : 0.44))
+                        .fill(Color(rgb: 0x0F101C, opacity: hovered ? 0.78 : 0.58))
+                        .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                        .environment(\.colorScheme, .dark)
                 } else {
                     Capsule()
                         .fill(hovered ? Theme.surfaceHover : Theme.surface.opacity(title == nil ? 0 : 0.85))

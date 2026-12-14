@@ -18,6 +18,7 @@ struct ModuleConfigSheet: View {
                     symbol: m.symbol,
                     title: m.name,
                     subtitle: "\(m.kind == .builtin ? "内置" : "脚本插件") · v\(m.version)\(m.author.map { " · \($0)" } ?? "")",
+                    homepageURL: m.homepageURL,
                     close: close
                 )
                 .padding(20)

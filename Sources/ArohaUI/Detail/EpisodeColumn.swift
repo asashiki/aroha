@@ -137,15 +137,15 @@ private struct EpisodeCard: View {
                     }
 
                     if hovered {
-                        Color.black.opacity(0.28)
+                        Color.black.opacity(0.26)
                         ZStack {
                             Circle()
-                                .fill(Color.black.opacity(0.55))
+                                .fill(Color(rgb: 0x0F101C, opacity: 0.68))
                                 .frame(width: 42, height: 42)
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                             Image(systemName: "play.fill")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Color(rgb: 0xF5F3EE))
                                 .offset(x: 1.5)
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
@@ -155,10 +155,10 @@ private struct EpisodeCard: View {
                 .overlay(alignment: .topTrailing) {
                     if watchedBadges, episode.user.played {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.88))
-                            .frame(width: 20, height: 20)
-                            .background(Color.black.opacity(0.48), in: Circle())
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE).opacity(0.82))
+                            .frame(width: 19, height: 19)
+                            .background(Color(rgb: 0x0F101C, opacity: 0.56), in: Circle())
                             .padding(7)
                     }
                 }

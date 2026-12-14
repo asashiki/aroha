@@ -5,7 +5,16 @@ import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-/// 模块 — Magpie-inspired modules center: 已安装 (monochrome cards with Azure switch) and 发现 (roadmap).
+private func moduleHomepageURL(_ raw: String?) -> URL? {
+    guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !trimmed.isEmpty,
+          let url = URL(string: trimmed),
+          let scheme = url.scheme?.lowercased(),
+          scheme == "https" || scheme == "http" else { return nil }
+    return url
+}
+
+/// 模块 — Magpie-inspired uniform modules grid: 已安装 (monochrome cards with warm-gold switch) and 发现 (roadmap).
 struct ModulesPage: View {
     @State private var tab = 0
     @State private var searchText = ""
@@ -61,7 +70,7 @@ struct ModulesPage: View {
 
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Theme.accent.opacity(0.08))
+                    .fill(Theme.accentSoft)
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
@@ -207,6 +216,7 @@ struct ModuleCard: View {
         let host = PluginHost.shared
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)
+        let homepage = moduleHomepageURL(manifest.homepageURL)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: manifest.symbol)
@@ -225,6 +235,20 @@ struct ModuleCard: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 6)
+                if let homepage {
+                    Button {
+                        NSWorkspace.shared.open(homepage)
+                    } label: {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Theme.tertiaryText)
+                            .frame(width: 24, height: 24)
+                            .background(Theme.surfaceHigh.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("打开项目主页")
+                }
                 Toggle("", isOn: Binding(get: { isOn }, set: { host.setEnabled(manifest.id, $0) }))
                     .toggleStyle(.switch)
                     .tint(Theme.accent)
@@ -237,14 +261,9 @@ struct ModuleCard: View {
                 .foregroundStyle(Theme.tertiaryText)
                 .lineLimit(2, reservesSpace: true)
             HStack {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(isOn ? Theme.accent : Theme.tertiaryText.opacity(0.45))
-                        .frame(width: 6, height: 6)
-                    Text(isOn ? (active ? "已启用" : "正在启用…") : "已关闭")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(isOn ? Theme.secondaryText : Theme.tertiaryText)
-                }
+                Text(isOn ? (active ? "已启用" : "正在启用…") : "未启用")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(isOn ? Theme.secondaryText : Theme.tertiaryText)
                 Spacer()
                 ArohaPill("配置", action: onConfigure)
             }
@@ -252,7 +271,7 @@ struct ModuleCard: View {
         .padding(14)
         .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hovering ? Theme.onBackground.opacity(0.18) : Theme.outline, lineWidth: 1))
+            .strokeBorder(hovering ? Theme.onBackground.opacity(0.16) : Theme.outline, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onConfigure)
         .onHover { hovering = $0 }
@@ -271,6 +290,7 @@ struct PlannedCard: View {
     @State private var hovering = false
 
     var body: some View {
+        let homepage = moduleHomepageURL(manifest.homepageURL)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: manifest.symbol)
@@ -287,7 +307,21 @@ struct PlannedCard: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.tertiaryText)
                 }
-                Spacer()
+                Spacer(minLength: 6)
+                if let homepage {
+                    Button {
+                        NSWorkspace.shared.open(homepage)
+                    } label: {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Theme.tertiaryText)
+                            .frame(width: 24, height: 24)
+                            .background(Theme.surfaceHigh.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("打开项目主页")
+                }
             }
             Text(manifest.summary)
                 .font(.system(size: 12))
@@ -307,7 +341,7 @@ struct PlannedCard: View {
         .padding(14)
         .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hovering ? Theme.onBackground.opacity(0.18) : Theme.outline, lineWidth: 1))
+            .strokeBorder(hovering ? Theme.onBackground.opacity(0.16) : Theme.outline, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onOpen)
         .onHover { hovering = $0 }
@@ -320,7 +354,13 @@ struct PlannedDetailSheet: View {
     let close: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SheetHeader(symbol: manifest.symbol, title: manifest.name, subtitle: "\(manifest.category) · 计划中", close: close)
+            SheetHeader(
+                symbol: manifest.symbol,
+                title: manifest.name,
+                subtitle: "\(manifest.category) · 计划中",
+                homepageURL: manifest.homepageURL,
+                close: close
+            )
             Text(manifest.summary)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondaryText)
@@ -340,6 +380,7 @@ struct SheetHeader: View {
     let symbol: String
     let title: String
     let subtitle: String
+    var homepageURL: String? = nil
     let close: () -> Void
     var body: some View {
         HStack(spacing: 12) {
@@ -353,6 +394,20 @@ struct SheetHeader: View {
                 Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
             }
             Spacer()
+            if let url = moduleHomepageURL(homepageURL) {
+                Button {
+                    NSWorkspace.shared.open(url)
+                } label: {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                        .frame(width: 28, height: 28)
+                        .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("打开项目主页")
+            }
             Button(action: close) {
                 Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Theme.tertiaryText)
             }
