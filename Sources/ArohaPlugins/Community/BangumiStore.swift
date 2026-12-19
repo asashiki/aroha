@@ -27,6 +27,9 @@ final class BangumiStore {
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var synced = Set<String>()
     @ObservationIgnored private var flushing = false
+    @ObservationIgnored private var mapCache: [String: Int]?
+    @ObservationIgnored private(set) var mapGeneration = 0
+    @ObservationIgnored private(set) var lastWatchingFetch: Date = .distantPast
 
     /// The token file, read once (rewritten only by `updateToken` / `disconnect`).
     @ObservationIgnored private var tokenCache: String??
@@ -41,7 +44,7 @@ final class BangumiStore {
 
     private init() {}
 
-    /// Reads the disk caches once (first use, never at app launch while the plugin is off).
+    /// Reads the disk caches once synchronously (lightweight fallback).
     func loadFromDisk() {
         guard !loaded else { return }
         loaded = true
@@ -51,6 +54,33 @@ final class BangumiStore {
         }
         watching = Self.cachedWatching()
         pending = CommunityFiles.read([PendingMark].self, Self.pendingFile) ?? []
+        if mapCache == nil {
+            mapCache = CommunityFiles.read([String: Int].self, "bangumi_map.json") ?? [:]
+        }
+    }
+
+    /// Reads disk caches off `@MainActor` so opening 追番 never stalls the UI thread.
+    func loadFromDiskAsync() async {
+        guard !loaded else { return }
+        let snap = await Task.detached(priority: .userInitiated) { () -> (String?, SavedUser?, [BangumiSubject], [PendingMark], [String: Int]) in
+            let tok = CommunityFiles.readSecret("bangumi_token")
+            let u = tok != nil ? CommunityFiles.read(SavedUser.self, "bangumi_user.json") : nil
+            let w = Self.cachedWatchingOffMain()
+            let p = CommunityFiles.read([PendingMark].self, Self.pendingFile) ?? []
+            let m = CommunityFiles.read([String: Int].self, "bangumi_map.json") ?? [:]
+            return (tok, u, w, p, m)
+        }.value
+        guard !loaded else { return }
+        loaded = true
+        tokenCache = .some(snap.0)
+        if let u = snap.1 {
+            user = u.user
+            nickname = u.nickname
+        }
+        watching = snap.2
+        pending = snap.3
+        mapCache = snap.4
+        mapGeneration &+= 1
     }
 
     // MARK: Account
@@ -78,7 +108,7 @@ final class BangumiStore {
         }
     }
 
-    private struct SavedUser: Codable { var user: String?; var nickname: String? }
+    private struct SavedUser: Codable, Sendable { var user: String?; var nickname: String? }
     private static func saveUser(_ u: String?, _ n: String?) {
         if let u { CommunityFiles.write(SavedUser(user: u, nickname: n), "bangumi_user.json") } else { CommunityFiles.remove("bangumi_user.json") }
     }
@@ -112,29 +142,37 @@ final class BangumiStore {
 
     // MARK: 在看
 
-    private struct WatchingCacheEnvelope: Codable { var updatedAt: Date; var subjects: [BangumiSubject] }
-    private static let maxCachedWatching = 500
+    private struct WatchingCacheEnvelope: Codable, Sendable { var updatedAt: Date; var subjects: [BangumiSubject] }
+    private nonisolated static let maxCachedWatching = 500
 
     private static func cachedWatching() -> [BangumiSubject] {
+        cachedWatchingOffMain()
+    }
+
+    private nonisolated static func cachedWatchingOffMain() -> [BangumiSubject] {
         if let env = CommunityFiles.read(WatchingCacheEnvelope.self, "watching_cache.json") {
             return Array(env.subjects.prefix(maxCachedWatching))
         }
         if let list = CommunityFiles.read([BangumiSubject].self, "watching_cache.json") { return Array(list.prefix(maxCachedWatching)) }
         if let list = CommunityFiles.read([BangumiSubject].self, "bangumi_watching.json") {
             let bounded = Array(list.prefix(maxCachedWatching))
-            saveWatchingCache(bounded)
+            CommunityFiles.write(WatchingCacheEnvelope(updatedAt: Date(), subjects: bounded), "watching_cache.json")
             return bounded
         }
         return []
     }
 
     private static func saveWatchingCache(_ subjects: [BangumiSubject]) {
-        CommunityFiles.write(WatchingCacheEnvelope(updatedAt: Date(), subjects: Array(subjects.prefix(maxCachedWatching))), "watching_cache.json")
+        let bounded = Array(subjects.prefix(maxCachedWatching))
+        Task.detached(priority: .utility) {
+            CommunityFiles.write(WatchingCacheEnvelope(updatedAt: Date(), subjects: bounded), "watching_cache.json")
+        }
     }
 
     /// 在看 (type 3) anime: three tries; a failure keeps the list shown and says why.
-    func loadWatching(silent: Bool = false) async {
+    func loadWatching(silent: Bool = false, force: Bool = false) async {
         guard !loadingWatching else { return }
+        if !force, !watching.isEmpty, Date().timeIntervalSince(lastWatchingFetch) < 300 { return }
         loadingWatching = true
         defer { loadingWatching = false }
         if user == nil { await refreshUser() }
@@ -153,6 +191,7 @@ final class BangumiStore {
         }
         watchingError = nil
         watching = list
+        lastWatchingFetch = Date()
         Self.saveWatchingCache(list)
     }
 
@@ -169,8 +208,20 @@ final class BangumiStore {
 
     // MARK: Series ↔ subject (`bangumi_map.json`: "<seriesId>#<season>" → subject id, v1 compatible)
 
-    func loadMap() -> [String: Int] { CommunityFiles.read([String: Int].self, "bangumi_map.json") ?? [:] }
-    func saveMap(_ m: [String: Int]) { CommunityFiles.write(m, "bangumi_map.json") }
+    func loadMap() -> [String: Int] {
+        if let mapCache { return mapCache }
+        let loaded = CommunityFiles.read([String: Int].self, "bangumi_map.json") ?? [:]
+        mapCache = loaded
+        return loaded
+    }
+
+    func saveMap(_ m: [String: Int]) {
+        mapCache = m
+        mapGeneration &+= 1
+        Task.detached(priority: .utility) {
+            CommunityFiles.write(m, "bangumi_map.json")
+        }
+    }
 
     /// Library series (+ season) → Bangumi subject: a saved match, the server's own Bangumi id, else a scored search.
     func subject(_ s: BangumiSeriesRef, episode: Int?) async -> Int? {
@@ -194,7 +245,7 @@ final class BangumiStore {
 
     // MARK: Marking 看过 (with a retry queue)
 
-    struct PendingMark: Codable, Hashable, Identifiable {
+    struct PendingMark: Codable, Hashable, Identifiable, Sendable {
         var ref: BangumiSeriesRef
         var episode: Int
         var added: Date
@@ -202,7 +253,7 @@ final class BangumiStore {
         var id: String { "\(ref.seriesId)#\(ref.season)#\(episode)" }
     }
 
-    private static let pendingFile = "bangumi_pending_marks.json"
+    private nonisolated static let pendingFile = "bangumi_pending_marks.json"
     private func savePending() { CommunityFiles.write(pending, Self.pendingFile) }
 
     /// Queues the episode and sends it now; whatever can't go now stays queued and is retried.

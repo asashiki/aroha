@@ -2,17 +2,42 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 
+private enum EpisodeViewMode: Hashable {
+    case cards
+    case compact
+}
+
+private struct EpisodeChunk: Identifiable, Hashable {
+    let index: Int
+    let start: Int
+    let end: Int
+    let label: String
+    var id: Int { index }
+}
+
 /// Full-width Episodes section below the Detail Hero:
-/// - Horizontal season tabs with crisp accent underline + episode count
-/// - Responsive 16:9 episode card grid (2–5 columns based on window width)
-/// - Clicking ANY episode card ALWAYS plays that episode.
+/// - Horizontal season tabs with crisp warm-gold underline + episode count
+/// - 正序 / 倒序 display order toggle + 卡片 / 选集 view mode toggle
+/// - Automatic 50-episode range chunks (`1–50`, `51–100`, …) for seasons with >30 episodes,
+///   auto-jumping to the chunk containing the currently watching / next-up episode
+/// - Clicking ANY episode card or number tile ALWAYS plays that episode immediately.
 struct EpisodesSection: View {
     let model: DetailModel
     let width: CGFloat
 
+    @State private var viewMode: EpisodeViewMode = .cards
+    @State private var userPickedMode = false
+    @State private var reversedOrder = false
+    @State private var selectedChunk = 0
+    @State private var lastSyncedSeasonKey = ""
     @State private var hoveredEpisode: String?
     @State private var hoveredSeason: String?
+    @State private var hoveredChunk: Int?
     @Environment(\.dimens) private var dimens
+
+    private static let chunkThreshold = 30
+    private static let compactDefaultThreshold = 50
+    private static let chunkSize = 50
 
     var body: some View {
         let usable = width > 0 ? width : 960
@@ -21,17 +46,27 @@ struct EpisodesSection: View {
         let maxCols = usable > 1520 ? 5 : 4
         let colCount = max(1, min(maxCols, Int((usable + gutter) / (minCardWidth + gutter))))
         let cellWidth = max(floor((usable - CGFloat(colCount - 1) * gutter) / CGFloat(colCount)), 160)
-        let columns = Array(repeating: GridItem(.fixed(cellWidth), spacing: gutter, alignment: .top), count: colCount)
+        let cardColumns = Array(repeating: GridItem(.fixed(cellWidth), spacing: gutter, alignment: .top), count: colCount)
+        let compactColumns = [GridItem(.adaptive(minimum: 52, maximum: 66), spacing: 8, alignment: .center)]
 
-        VStack(alignment: .leading, spacing: 16) {
-            seasonHeader
+        let chunks = buildChunks(model.episodes)
+        let displayedChunks = reversedOrder ? Array(chunks.reversed()) : chunks
+        let displayedEpisodes = visibleEpisodes(from: model.episodes, chunks: chunks)
+        let syncKey = "\(model.seasonId ?? "")#\(model.episodes.count)#\(model.nextUp?.id ?? "")"
+
+        VStack(alignment: .leading, spacing: 14) {
+            seasonAndControlsBar
+
+            if chunks.count > 1 {
+                chunkBar(displayedChunks)
+            }
 
             if let e = model.episodesError {
                 ErrorBanner(e) { Task { await model.loadSeasons() } }
             }
 
             if model.episodes.isEmpty && (model.loadingEpisodes || model.loadingItem) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: gutter + 6) {
+                LazyVGrid(columns: cardColumns, alignment: .leading, spacing: gutter + 6) {
                     ForEach(0..<(colCount * 2), id: \.self) { _ in
                         EpisodeSkeletonCard(width: cellWidth)
                     }
@@ -40,16 +75,35 @@ struct EpisodesSection: View {
             } else if model.episodes.isEmpty && model.episodesError == nil {
                 EmptyStateView(symbol: "tv", title: "暂无剧集")
                     .frame(height: 160)
-            } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: gutter + 8) {
-                    ForEach(model.episodes) { ep in
-                        EpisodeCard(
-                            episode: ep.current,
-                            width: cellWidth,
-                            highlighted: ep.ref == model.item.ref,
+            } else if viewMode == .compact {
+                LazyVGrid(columns: compactColumns, alignment: .leading, spacing: 8) {
+                    ForEach(displayedEpisodes, id: \.episode.id) { entry in
+                        let ep = entry.episode.current
+                        let isCurrent = ep.ref == model.item.ref || ep.ref == model.nextUp?.ref
+                        EpisodeNumberTile(
+                            episode: ep,
+                            fallbackNumber: entry.position + 1,
+                            isCurrent: isCurrent,
                             hovered: hoveredEpisode == ep.id
                         ) {
-                            Task { await Actions.play(ep) }
+                            Task { await Actions.play(entry.episode) }
+                        }
+                        .onHover { inside in
+                            if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
+                        }
+                    }
+                }
+            } else {
+                LazyVGrid(columns: cardColumns, alignment: .leading, spacing: gutter + 8) {
+                    ForEach(displayedEpisodes, id: \.episode.id) { entry in
+                        let ep = entry.episode.current
+                        EpisodeCard(
+                            episode: ep,
+                            width: cellWidth,
+                            highlighted: ep.ref == model.item.ref || ep.ref == model.nextUp?.ref,
+                            hovered: hoveredEpisode == ep.id
+                        ) {
+                            Task { await Actions.play(entry.episode) }
                         }
                         .onHover { inside in
                             if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
@@ -58,10 +112,14 @@ struct EpisodesSection: View {
                 }
             }
         }
+        .onAppear { syncChunkAndDefaultMode(force: true) }
+        .onChange(of: syncKey) { syncChunkAndDefaultMode(force: false) }
     }
 
-    private var seasonHeader: some View {
-        HStack(alignment: .center, spacing: 14) {
+    // MARK: - Season tabs + Episode controls
+
+    private var seasonAndControlsBar: some View {
+        HStack(alignment: .center, spacing: 12) {
             if model.seasons.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 20) {
@@ -99,20 +157,261 @@ struct EpisodesSection: View {
                     .foregroundStyle(Theme.onBackground)
             }
 
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
 
             if model.loadingEpisodes {
                 ProgressView().controlSize(.small)
             }
+
             if !model.episodes.isEmpty {
                 Text("\(model.episodes.count) 集")
-                    .font(.system(size: 12.5, weight: .medium).monospacedDigit())
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(Theme.tertiaryText)
                     .fixedSize()
+
+                // Order toggle (正序 / 倒序)
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        reversedOrder.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(reversedOrder ? "倒序" : "正序")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundStyle(reversedOrder ? Theme.accent : Theme.secondaryText)
+                    .padding(.horizontal, 9)
+                    .frame(height: 26)
+                    .background(
+                        reversedOrder ? Theme.accentSoft : Theme.surface,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(reversedOrder ? Theme.accentBorder : Theme.outline, lineWidth: 1)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(reversedOrder ? "当前倒序，点击切换为正序" : "当前正序，点击切换为倒序")
+
+                // View mode toggle (卡片 / 选集)
+                HStack(spacing: 2) {
+                    modeButton(.cards, title: "卡片", symbol: "square.grid.2x2")
+                    modeButton(.compact, title: "选集", symbol: "square.grid.3x3")
+                }
+                .padding(2)
+                .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
             }
         }
     }
+
+    private func modeButton(_ mode: EpisodeViewMode, title: String, symbol: String) -> some View {
+        let active = viewMode == mode
+        return Button {
+            userPickedMode = true
+            withAnimation(.snappy(duration: 0.2)) {
+                viewMode = mode
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10.5, weight: .medium))
+                Text(title)
+                    .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+            }
+            .foregroundStyle(active ? Theme.accent : Theme.tertiaryText)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(
+                active ? Theme.accentSoft : Color.clear,
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Range chunk bar (> 30 episodes)
+
+    private func chunkBar(_ chunks: [EpisodeChunk]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(chunks) { chunk in
+                        let selected = chunk.index == selectedChunk
+                        let hovered = hoveredChunk == chunk.index
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                selectedChunk = chunk.index
+                            }
+                        } label: {
+                            Text(chunk.label)
+                                .font(.system(size: 12, weight: selected ? .semibold : .medium).monospacedDigit())
+                                .foregroundStyle(selected ? Theme.accent : (hovered ? Theme.onBackground : Theme.secondaryText))
+                                .padding(.horizontal, 11)
+                                .frame(height: 26)
+                                .background(
+                                    selected ? Theme.accentSoft : (hovered ? Theme.surfaceHover : Theme.surface),
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule().strokeBorder(selected ? Theme.accentBorder : Theme.outline, lineWidth: 1)
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .id(chunk.index)
+                        .onHover { inside in
+                            if inside { hoveredChunk = chunk.index } else if hoveredChunk == chunk.index { hoveredChunk = nil }
+                        }
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+            .onChange(of: selectedChunk) { _, target in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(target, anchor: .center)
+                }
+            }
+            .onAppear {
+                proxy.scrollTo(selectedChunk, anchor: .center)
+            }
+        }
+    }
+
+    // MARK: - Chunking helpers
+
+    private func buildChunks(_ episodes: [MediaItem]) -> [EpisodeChunk] {
+        guard episodes.count > Self.chunkThreshold else { return [] }
+        var result: [EpisodeChunk] = []
+        var start = 0
+        var idx = 0
+        while start < episodes.count {
+            let end = min(start + Self.chunkSize, episodes.count)
+            let firstNum = episodes[start].index
+            let lastNum = episodes[end - 1].index
+            let label: String
+            if let f = firstNum, let l = lastNum, f > 0, l >= f {
+                label = f == l ? "\(f)" : "\(f)–\(l)"
+            } else {
+                label = "\(start + 1)–\(end)"
+            }
+            result.append(EpisodeChunk(index: idx, start: start, end: end, label: label))
+            start = end
+            idx += 1
+        }
+        return result
+    }
+
+    private func visibleEpisodes(from episodes: [MediaItem], chunks: [EpisodeChunk]) -> [(position: Int, episode: MediaItem)] {
+        let slice: [(position: Int, episode: MediaItem)]
+        if chunks.count > 1, let active = chunks.first(where: { $0.index == selectedChunk }) ?? chunks.first {
+            slice = (active.start..<active.end).map { ($0, episodes[$0]) }
+        } else {
+            slice = episodes.enumerated().map { ($0.offset, $0.element) }
+        }
+        return reversedOrder ? Array(slice.reversed()) : slice
+    }
+
+    private func syncChunkAndDefaultMode(force: Bool) {
+        let seasonKey = "\(model.seasonId ?? "")#\(model.episodes.count)"
+        if !force && seasonKey == lastSyncedSeasonKey { return }
+        if !model.episodes.isEmpty {
+            lastSyncedSeasonKey = seasonKey
+        }
+        if !userPickedMode {
+            viewMode = model.episodes.count > Self.compactDefaultThreshold ? .compact : .cards
+        }
+        let chunks = buildChunks(model.episodes)
+        guard chunks.count > 1 else {
+            selectedChunk = 0
+            return
+        }
+        let targetIdx: Int = {
+            if let i = model.episodes.firstIndex(where: { $0.ref == model.item.ref }) { return i }
+            if let next = model.nextUp, let i = model.episodes.firstIndex(where: { $0.ref == next.ref }) { return i }
+            if let i = model.episodes.firstIndex(where: { $0.current.progress != nil && !$0.current.user.played }) { return i }
+            if let i = model.episodes.firstIndex(where: { !$0.current.user.played }) { return i }
+            return 0
+        }()
+        selectedChunk = min(max(targetIdx / Self.chunkSize, 0), chunks.count - 1)
+    }
 }
+
+// MARK: - Compact Episode Number Tile (选集 mode)
+
+private struct EpisodeNumberTile: View {
+    let episode: MediaItem
+    let fallbackNumber: Int
+    let isCurrent: Bool
+    let hovered: Bool
+    let play: () -> Void
+
+    var body: some View {
+        let num = episode.index ?? fallbackNumber
+        let progress = episode.user.played ? nil : episode.progress
+        let inProgress = progress != nil
+        let highlighted = isCurrent || inProgress
+        let played = episode.user.played && !isCurrent
+
+        Button(action: play) {
+            ZStack(alignment: .bottom) {
+                Text("\(num)")
+                    .font(.system(size: 13.5, weight: highlighted || hovered ? .semibold : .medium).monospacedDigit())
+                    .foregroundStyle(
+                        highlighted || hovered
+                            ? Theme.accent
+                            : (played ? Theme.tertiaryText : Theme.onBackground)
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38)
+
+                if let progress {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(Theme.accent.opacity(0.18))
+                            Rectangle().fill(Theme.accent).frame(width: geo.size.width * min(max(progress, 0), 1))
+                        }
+                    }
+                    .frame(height: 2.5)
+                }
+            }
+            .background(
+                highlighted
+                    ? Theme.accentSoft
+                    : (hovered ? Theme.surfaceHover : (played ? Theme.surfaceLow : Theme.surface)),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        isCurrent
+                            ? Theme.accent
+                            : (inProgress || hovered ? Theme.accentBorder : Theme.outline.opacity(played ? 0.55 : 1)),
+                        lineWidth: isCurrent ? 1.25 : 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .help(tooltip(num: num))
+        .contextMenu { ItemContextMenu(item: episode) }
+    }
+
+    private func tooltip(num: Int) -> String {
+        var parts: [String] = ["第 \(num) 集"]
+        if !episode.title.isEmpty { parts.append(episode.title) }
+        if let r = episode.runtime, r > 0 { parts.append("\(Int((r / 60).rounded())) 分") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - Episode Thumbnail Card (卡片 mode)
 
 private struct EpisodeCard: View {
     let episode: MediaItem

@@ -14,7 +14,7 @@ private func moduleHomepageURL(_ raw: String?) -> URL? {
     return url
 }
 
-/// 模块 — Magpie-inspired uniform modules grid: 已安装 (monochrome cards with warm-gold switch) and 发现 (roadmap).
+/// 模块 — Clean uniform card grid: 已安装 (monochrome cards with warm-gold switch) and 发现 (roadmap).
 struct ModulesPage: View {
     @State private var tab = 0
     @State private var searchText = ""
@@ -94,6 +94,7 @@ struct ModulesPage: View {
             }
         }
         .navigationTitle("模块")
+        .tint(Theme.accent)
         .onChange(of: tab) { category = "全部" }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .sheet(item: Binding(get: { configuring.map(IdBox.init) }, set: { configuring = $0?.id })) { box in
@@ -217,23 +218,17 @@ struct ModuleCard: View {
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)
         let homepage = moduleHomepageURL(manifest.homepageURL)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: manifest.symbol)
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(isOn ? Theme.onBackground : Theme.tertiaryText)
                     .frame(width: 36, height: 36)
                     .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(manifest.name)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Theme.onBackground)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .lineLimit(1)
-                }
+                Text(manifest.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.onBackground)
+                    .lineLimit(1)
                 Spacer(minLength: 6)
                 if let homepage {
                     Button {
@@ -277,11 +272,6 @@ struct ModuleCard: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.14), value: hovering)
     }
-
-    private var subtitle: String {
-        let kind = manifest.kind == .builtin ? "内置" : "脚本插件"
-        return [kind, manifest.category, "v\(manifest.version)"].joined(separator: " · ")
-    }
 }
 
 struct PlannedCard: View {
@@ -291,22 +281,17 @@ struct PlannedCard: View {
 
     var body: some View {
         let homepage = moduleHomepageURL(manifest.homepageURL)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 10) {
                 Image(systemName: manifest.symbol)
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                     .frame(width: 36, height: 36)
                     .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(manifest.name)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Theme.onBackground)
-                        .lineLimit(1)
-                    Text(manifest.category)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiaryText)
-                }
+                Text(manifest.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.onBackground)
+                    .lineLimit(1)
                 Spacer(minLength: 6)
                 if let homepage {
                     Button {
@@ -357,7 +342,6 @@ struct PlannedDetailSheet: View {
             SheetHeader(
                 symbol: manifest.symbol,
                 title: manifest.name,
-                subtitle: "\(manifest.category) · 计划中",
                 homepageURL: manifest.homepageURL,
                 close: close
             )
@@ -371,15 +355,15 @@ struct PlannedDetailSheet: View {
             Spacer(minLength: 0)
         }
         .padding(20)
-        .frame(width: 440, height: 260)
+        .frame(width: 440, height: 240)
         .background(Theme.background)
+        .tint(Theme.accent)
     }
 }
 
 struct SheetHeader: View {
     let symbol: String
     let title: String
-    let subtitle: String
     var homepageURL: String? = nil
     let close: () -> Void
     var body: some View {
@@ -389,10 +373,10 @@ struct SheetHeader: View {
                 .foregroundStyle(Theme.onBackground)
                 .frame(width: 36, height: 36)
                 .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.onBackground)
-                Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
-            }
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.onBackground)
+                .lineLimit(1)
             Spacer()
             if let url = moduleHomepageURL(homepageURL) {
                 Button {

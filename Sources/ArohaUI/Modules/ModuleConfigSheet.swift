@@ -17,7 +17,6 @@ struct ModuleConfigSheet: View {
                 SheetHeader(
                     symbol: m.symbol,
                     title: m.name,
-                    subtitle: "\(m.kind == .builtin ? "内置" : "脚本插件") · v\(m.version)\(m.author.map { " · \($0)" } ?? "")",
                     homepageURL: m.homepageURL,
                     close: close
                 )
@@ -67,6 +66,7 @@ struct ModuleConfigSheet: View {
             }
             .frame(width: 520, height: 520)
             .background(Theme.background)
+            .tint(Theme.accent)
             .confirmationDialog("卸载「\(m.name)」？", isPresented: $confirmUninstall) {
                 Button("卸载", role: .destructive) {
                     host.uninstall(pluginId)
@@ -75,7 +75,7 @@ struct ModuleConfigSheet: View {
                 }
             } message: { Text("插件文件会从磁盘删除。") }
         } else {
-            VStack { Text("模块不存在"); Button("关闭", action: close) }.frame(width: 300, height: 160)
+            VStack { Text("模块不存在"); Button("关闭", action: close) }.frame(width: 300, height: 160).tint(Theme.accent)
         }
     }
 }
@@ -96,6 +96,7 @@ struct ConfigForm: View {
                     .padding(.vertical, 10)
             }
         }
+        .tint(Theme.accent)
     }
 
     @ViewBuilder private func row(_ f: ConfigField, _ s: PluginSettings) -> some View {
@@ -130,7 +131,7 @@ struct ConfigForm: View {
             HStack {
                 label(f)
                 Spacer()
-                Text(formatted(v, step: step)).font(.callout.monospacedDigit())
+                Text(formatted(v, step: step)).font(.callout.monospacedDigit()).foregroundStyle(Theme.secondaryText)
                 Stepper("", value: Binding(get: { v }, set: { s.set(f.key, clamp($0, f)) }), step: step).labelsHidden()
             }
         case .choice:

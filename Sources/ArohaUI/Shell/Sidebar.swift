@@ -4,18 +4,17 @@ import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-/// Restrained, opaque macOS sidebar:
-/// - Opaque `Theme.sidebar` surface (zero translucent vibrancy bleeding)
-/// - Top search entry with `⌘K` hint
-/// - Primary navigation (首页, plugin pages, 模块)
-/// - Collapsible per-server library sections with ordering & hiding
+/// Restrained, opaque matte Midnight Tube macOS sidebar:
+/// - Clean traffic-light top band (zero top-left brand/toggle clutter)
+/// - AppKit-backed search field (`⌘K` / `⌘F` reliably grabs macOS keyboard focus)
+/// - Strict-subtraction primary navigation (首页, active plugin pages, 模块)
+/// - Uniformly spaced collapsible multi-server library sections with ordering & hiding
 /// - Honest two-button utility footer (服务器 popover + 设置)
 struct SidebarView: View {
     @Bindable var app: AppState
 
-    private enum FocusField: Hashable { case list, search }
-    @FocusState private var focus: FocusField?
-
+    @FocusState private var listFocused: Bool
+    @State private var searchFocused = false
     @State private var collapsed: Set<String> = Self.loadCollapsed()
     @State private var hoveredItem: SidebarItem?
     @State private var hoveredHeader: String?
@@ -33,25 +32,34 @@ struct SidebarView: View {
         let pluginPages = PluginHost.shared.sidebarPages
 
         VStack(spacing: 0) {
-            topDragStrip
-            brandRow
+            // Pure traffic-lights drag band — no brand clutter or redundant toggle button.
+            WindowDragArea()
+                .frame(height: 38)
+
             searchField
                 .padding(.horizontal, 12)
-                .padding(.bottom, 10)
+                .padding(.top, 2)
+                .padding(.bottom, 12)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     // Primary navigation
-                    navRow("首页", symbol: "house", item: .home)
-                    ForEach(pluginPages) { page in
-                        navRow(page.title, symbol: page.symbol, item: .plugin(page.id))
+                    VStack(alignment: .leading, spacing: 2) {
+                        navRow("首页", symbol: "house", item: .home)
+                        ForEach(pluginPages) { page in
+                            navRow(page.title, symbol: page.symbol, item: .plugin(page.id))
+                        }
+                        navRow("模块", symbol: "puzzlepiece.extension", item: .modules)
                     }
-                    navRow("模块", symbol: "puzzlepiece.extension", item: .modules)
 
-                    // Multi-server library sections
-                    ForEach(accounts) { account in
-                        serverSection(account: account, accountsCount: accounts.count, store: store)
-                            .padding(.top, 14)
+                    // Uniformly spaced multi-server library sections
+                    if !accounts.isEmpty {
+                        VStack(alignment: .leading, spacing: 16) {
+                            ForEach(accounts) { account in
+                                serverSection(account: account, accountsCount: accounts.count, store: store)
+                            }
+                        }
+                        .padding(.top, 16)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -59,7 +67,7 @@ struct SidebarView: View {
             }
             .focusable()
             .focusEffectDisabled()
-            .focused($focus, equals: .list)
+            .focused($listFocused)
             .onKeyPress(.upArrow) {
                 moveSelection(by: -1)
                 return .handled
@@ -76,98 +84,61 @@ struct SidebarView: View {
             footer(accounts: accounts)
         }
         .background(Theme.sidebar.ignoresSafeArea())
-        .defaultFocus($focus, .list)
-        .onChange(of: app.searchFocusTick) {
-            focus = .search
-        }
+        .defaultFocus($listFocused, true)
         .onChange(of: ServerManager.shared.accounts.map(\.id)) {
             Task { await LibraryStore.shared.load(force: false) }
         }
     }
 
-    // MARK: - Top drag strip (traffic lights clearance + collapse toggle)
-
-    private var topDragStrip: some View {
-        ZStack(alignment: .trailing) {
-            WindowDragArea()
-            Button {
-                app.toggleSidebar()
-            } label: {
-                Image(systemName: "sidebar.left")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .frame(width: 26, height: 26)
-                    .background(
-                        hoveredFooterButton == "collapse" ? Theme.surfaceHover : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { inside in
-                hoveredFooterButton = inside ? "collapse" : (hoveredFooterButton == "collapse" ? nil : hoveredFooterButton)
-            }
-            .help("隐藏边栏 (⌥⌘S)")
-            .padding(.trailing, 10)
-        }
-        .frame(height: 36)
-    }
-
-    // MARK: - Brand row (app icon + Aroha wordmark, comfortably below traffic lights)
-
-    private var brandRow: some View {
-        HStack(spacing: 9) {
-            Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 22, height: 22)
-                .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
-            Text("Aroha")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.onBackground)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
-    }
-
     // MARK: - Search bar
 
     private var searchField: some View {
-        let isFocused = focus == .search
-        return HStack(spacing: 7) {
+        HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isFocused ? Theme.accent : Theme.tertiaryText)
+                .foregroundStyle(searchFocused ? Theme.accent : Theme.tertiaryText)
 
-            TextField("搜索", text: $app.searchText)
-                .textFieldStyle(.plain)
-                .font(.system(size: 13))
-                .focused($focus, equals: .search)
-                .onSubmit {
-                    app.selection = .search
-                }
-                .onKeyPress(.escape) {
-                    if !app.searchText.isEmpty {
-                        app.searchText = ""
-                    } else {
-                        focus = .list
+            SidebarSearchTextField(
+                text: $app.searchText,
+                isFocused: $searchFocused,
+                focusTick: app.searchFocusTick,
+                placeholder: "搜索",
+                onTextChange: { newText in
+                    let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        if app.selection != .search {
+                            app.previousSelectionBeforeSearch = app.selection
+                            app.selection = .search
+                        }
+                    } else if app.selection == .search {
+                        app.exitSearch()
                     }
-                    return .handled
+                },
+                onSubmit: {
+                    if !app.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if app.selection != .search {
+                            app.previousSelectionBeforeSearch = app.selection
+                            app.selection = .search
+                        }
+                    }
+                },
+                onCancel: {
+                    app.exitSearch()
+                    listFocused = true
                 }
+            )
+            .frame(height: 18)
 
             if !app.searchText.isEmpty {
                 Button {
-                    app.searchText = ""
+                    app.exitSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.tertiaryText)
                 }
                 .buttonStyle(.plain)
-            } else if !isFocused {
+            } else if !searchFocused {
                 Text("⌘K")
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
                     .foregroundStyle(Theme.tertiaryText)
@@ -178,19 +149,20 @@ struct SidebarView: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 30)
-        .background(Theme.surface.opacity(isFocused ? 1 : 0.78), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Theme.surface.opacity(searchFocused ? 1 : 0.78), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(isFocused ? Theme.accent.opacity(0.7) : Theme.outline, lineWidth: 1)
+                .strokeBorder(searchFocused ? Theme.accent.opacity(0.7) : Theme.outline, lineWidth: 1)
         )
-        .onChange(of: app.searchText) { _, text in
-            if !text.trimmingCharacters(in: .whitespaces).isEmpty, app.selection != .search {
-                app.selection = .search
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture {
+            if !searchFocused {
+                app.searchFocusTick &+= 1
             }
         }
     }
 
-    // MARK: - Server library section
+    // MARK: - Server library section (uniform 16pt section gap, 4pt header-to-row gap, 2pt row gap)
 
     @ViewBuilder
     private func serverSection(account: ServerAccount, accountsCount: Int, store: LibraryStore) -> some View {
@@ -201,7 +173,7 @@ struct SidebarView: View {
         let isUnreachable = ServerManager.shared.unreachable.contains(account.id)
         let sectionTitle = accountsCount > 1 ? account.effectiveName : "媒体库"
 
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Button {
                     toggleCollapsed(account.id)
@@ -261,7 +233,7 @@ struct SidebarView: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .frame(height: 22)
             .onHover { inside in
                 hoveredHeader = inside ? account.id : (hoveredHeader == account.id ? nil : hoveredHeader)
             }
@@ -274,93 +246,93 @@ struct SidebarView: View {
             }
 
             if !isCollapsed {
-                if allLibs.isEmpty {
-                    if store.loading.contains(account.id) {
-                        HStack(spacing: 7) {
-                            ProgressView().controlSize(.small)
-                            Text("正在载入…")
-                                .font(.system(size: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    if allLibs.isEmpty {
+                        if store.loading.contains(account.id) {
+                            HStack(spacing: 7) {
+                                ProgressView().controlSize(.small)
+                                Text("正在载入…")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                        } else if let e = store.errors[account.id] {
+                            Button { Task { await store.load(force: true) } } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "exclamationmark.triangle")
+                                        .font(.system(size: 12))
+                                    Text("无法连接 · 重试")
+                                        .font(.system(size: 12, weight: .medium))
+                                }
+                                .foregroundStyle(Theme.error)
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(e)
+                        }
+                    } else {
+                        ForEach(Array(visibleLibs.enumerated()), id: \.element.id) { index, lib in
+                            navRow(lib.name, symbol: LibraryStore.symbol(for: lib), item: .library(lib))
+                                .help(lib.name)
+                                .contextMenu {
+                                    if index > 0 {
+                                        Button {
+                                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                                store.moveLibrary(lib, in: account.id, direction: -1, includeHidden: false)
+                                            }
+                                        } label: {
+                                            Label("上移", systemImage: "arrow.up")
+                                        }
+                                    }
+                                    if index + 1 < visibleLibs.count {
+                                        Button {
+                                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                                store.moveLibrary(lib, in: account.id, direction: 1, includeHidden: false)
+                                            }
+                                        } label: {
+                                            Label("下移", systemImage: "arrow.down")
+                                        }
+                                    }
+                                    Button {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                            store.setHidden(lib, true)
+                                        }
+                                    } label: {
+                                        Label("隐藏此媒体库", systemImage: "eye.slash")
+                                    }
+                                    Divider()
+                                    Button {
+                                        managingServerId = account.id
+                                    } label: {
+                                        Label("管理媒体库…", systemImage: "slider.horizontal.3")
+                                    }
+                                }
+                        }
+
+                        if visibleLibs.isEmpty && hiddenCount > 0 {
+                            Button {
+                                managingServerId = account.id
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "eye.slash")
+                                        .font(.system(size: 11.5))
+                                    Text("已隐藏 \(hiddenCount) 个媒体库")
+                                        .font(.system(size: 12))
+                                }
                                 .foregroundStyle(Theme.tertiaryText)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                    } else if let e = store.errors[account.id] {
-                        Button { Task { await store.load(force: true) } } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "exclamationmark.triangle")
-                                    .font(.system(size: 12))
-                                Text("无法连接 · 重试")
-                                    .font(.system(size: 12, weight: .medium))
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .foregroundStyle(Theme.error)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .help(e)
-                    }
-                } else {
-                    ForEach(Array(visibleLibs.enumerated()), id: \.element.id) { index, lib in
-                        navRow(lib.name, symbol: LibraryStore.symbol(for: lib), item: .library(lib))
-                            .help(lib.name)
-                            .contextMenu {
-                                if index > 0 {
-                                    Button {
-                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                            store.moveLibrary(lib, in: account.id, direction: -1, includeHidden: false)
-                                        }
-                                    } label: {
-                                        Label("上移", systemImage: "arrow.up")
-                                    }
-                                }
-                                if index + 1 < visibleLibs.count {
-                                    Button {
-                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                            store.moveLibrary(lib, in: account.id, direction: 1, includeHidden: false)
-                                        }
-                                    } label: {
-                                        Label("下移", systemImage: "arrow.down")
-                                    }
-                                }
-                                Button {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                        store.setHidden(lib, true)
-                                    }
-                                } label: {
-                                    Label("隐藏此媒体库", systemImage: "eye.slash")
-                                }
-                                Divider()
-                                Button {
-                                    managingServerId = account.id
-                                } label: {
-                                    Label("管理媒体库…", systemImage: "slider.horizontal.3")
-                                }
-                            }
-                    }
 
-                    if visibleLibs.isEmpty && hiddenCount > 0 {
-                        Button {
-                            managingServerId = account.id
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "eye.slash")
-                                    .font(.system(size: 11.5))
-                                Text("已隐藏 \(hiddenCount) 个媒体库")
-                                    .font(.system(size: 12))
-                            }
-                            .foregroundStyle(Theme.tertiaryText)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                        if store.hasLiveTV(account.id) {
+                            navRow("直播", symbol: "antenna.radiowaves.left.and.right", item: .liveTV(serverId: account.id))
                         }
-                        .buttonStyle(.plain)
-                    }
-
-                    if store.hasLiveTV(account.id) {
-                        navRow("直播", symbol: "antenna.radiowaves.left.and.right", item: .liveTV(serverId: account.id))
                     }
                 }
             }
@@ -374,11 +346,9 @@ struct SidebarView: View {
         let hovered = hoveredItem == item
 
         return Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
-                app.selection = item
-                app.path = []
-            }
-            focus = .list
+            app.selection = item
+            app.path = []
+            listFocused = true
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: symbol)
@@ -526,10 +496,8 @@ struct SidebarView: View {
         if let idx = items.firstIndex(of: app.selection) {
             let next = min(max(idx + delta, 0), items.count - 1)
             if next != idx {
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                    app.selection = items[next]
-                    app.path = []
-                }
+                app.selection = items[next]
+                app.path = []
             }
         } else {
             app.selection = delta > 0 ? items[0] : items[items.count - 1]
@@ -549,6 +517,103 @@ struct SidebarView: View {
 
     private static func loadCollapsed() -> Set<String> {
         Set(UserDefaults.standard.stringArray(forKey: collapsedDefaultsKey) ?? [])
+    }
+}
+
+// MARK: - Reliable AppKit Search TextField (⌘K / ⌘F focus guaranteed)
+
+private struct SidebarSearchTextField: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    var focusTick: Int
+    var placeholder: String
+    var onTextChange: (String) -> Void
+    var onSubmit: () -> Void
+    var onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: text)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 13)
+        field.textColor = NSColor(Theme.onBackground)
+        field.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        field.placeholderAttributedString = NSAttributedString(
+            string: placeholder,
+            attributes: [
+                .foregroundColor: NSColor(Theme.tertiaryText),
+                .font: NSFont.systemFont(ofSize: 13),
+            ]
+        )
+        field.delegate = context.coordinator
+        context.coordinator.lastFocusTick = focusTick
+        return field
+    }
+
+    func updateNSView(_ nsView: NSTextField, context: Context) {
+        context.coordinator.parent = self
+        if nsView.stringValue != text {
+            nsView.stringValue = text
+        }
+        if context.coordinator.lastFocusTick != focusTick {
+            context.coordinator.lastFocusTick = focusTick
+            Task { @MainActor in
+                guard let window = nsView.window else { return }
+                window.makeFirstResponder(nsView)
+                nsView.currentEditor()?.selectAll(nil)
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: SidebarSearchTextField
+        var lastFocusTick = 0
+
+        init(_ parent: SidebarSearchTextField) {
+            self.parent = parent
+        }
+
+        func controlTextDidBeginEditing(_ obj: Notification) {
+            if !parent.isFocused {
+                parent.isFocused = true
+            }
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            if parent.isFocused {
+                parent.isFocused = false
+            }
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField else { return }
+            let value = field.stringValue
+            if parent.text != value {
+                parent.text = value
+            }
+            parent.onTextChange(value)
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                parent.onCancel()
+                control.window?.makeFirstResponder(nil)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                parent.onSubmit()
+                return true
+            }
+            return false
+        }
     }
 }
 

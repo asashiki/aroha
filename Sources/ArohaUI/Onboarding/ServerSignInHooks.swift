@@ -65,13 +65,21 @@ struct PlexSignInView: View {
                     }
                     HStack {
                         Spacer()
-                        Button("添加") {
+                        Button {
                             do {
                                 try PlexSignIn.add(servers.filter { chosen.contains($0.id) }, userToken: token)
                                 onDone()
                             } catch { phase = .failed(error.localizedDescription) }
+                        } label: {
+                            Text("添加")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.onAccent)
+                                .padding(.horizontal, 14)
+                                .frame(height: 28)
+                                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.plain)
+                        .opacity(chosen.isEmpty ? 0.45 : 1)
                         .disabled(chosen.isEmpty)
                     }
                 }

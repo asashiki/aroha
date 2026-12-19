@@ -84,3 +84,22 @@ private func tempCache(memoryLimit: Int = 48 << 20) -> (MediaCache, URL) {
     #expect(MediaCache.prefixUpperBound("a/") == "a0")
     #expect(MediaCache.prefixUpperBound("中文/") == "中文0")
 }
+
+@Test func cacheValueAsyncMemoryHitAndDiskMiss() async {
+    let (cache, _) = tempCache()
+    let item = MediaItem(ref: ItemRef(serverId: "s", itemId: "async1"), kind: .movie, title: "异步缓存")
+    cache.store([item], key: "s/async")
+    // Fast-path memory hit
+    let hit = await cache.valueAsync([MediaItem].self, key: "s/async")
+    #expect(hit?.first?.title == "异步缓存")
+
+    cache.flush()
+    cache.purgeMemory()
+    // Background SQLite + JSONDecoder miss path
+    let fromDisk = await cache.valueAsync([MediaItem].self, key: "s/async")
+    #expect(fromDisk?.first?.ref.itemId == "async1")
+
+    cache.remove(prefix: "s/")
+    let removed = await cache.valueAsync([MediaItem].self, key: "s/async")
+    #expect(removed == nil)
+}

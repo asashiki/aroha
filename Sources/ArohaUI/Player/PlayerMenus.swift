@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import AVKit
 import UniformTypeIdentifiers
 import ArohaCore
 import ArohaDesign
@@ -12,6 +13,7 @@ private struct PopoverOptionRow: View {
     let title: String
     var symbol: String? = nil
     var badge: String? = nil
+    var trailingChevron: Bool = false
     var selected: Bool = false
     var showCheckSlot: Bool = true
     var disabled: Bool = false
@@ -30,7 +32,7 @@ private struct PopoverOptionRow: View {
                 } else if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(disabled ? .white.opacity(0.32) : Color(rgb: 0xF5F3EE, opacity: 0.80))
+                        .foregroundStyle(disabled ? .white.opacity(0.32) : (selected ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.80)))
                         .frame(width: 16)
                 }
                 Text(title)
@@ -41,11 +43,16 @@ private struct PopoverOptionRow: View {
                 Spacer(minLength: 4)
                 if let badge, !badge.isEmpty {
                     Text(badge)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.65))
+                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.62))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(.white.opacity(0.10), in: Capsule())
+                        .background(.white.opacity(0.09), in: Capsule())
+                }
+                if trailingChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.45))
                 }
             }
             .padding(.horizontal, 10)
@@ -83,6 +90,42 @@ private struct PopoverDivider: View {
         Rectangle()
             .fill(.white.opacity(0.08))
             .frame(height: 1)
+    }
+}
+
+/// Built-in native AirPlay / audio output route picker embedded cleanly inside glass popovers.
+private struct BuiltinAirPlayPicker: NSViewRepresentable {
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.isRoutePickerButtonBordered = false
+        view.setRoutePickerButtonColor(NSColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 0.86), for: .normal)
+        view.setRoutePickerButtonColor(NSColor(red: 0.96, green: 0.73, blue: 0.26, alpha: 1.0), for: .active)
+        return view
+    }
+
+    func updateNSView(_ nsView: AVRoutePickerView, context: Context) {}
+}
+
+private struct PopoverAirPlayRow: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "airplayaudio")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                .frame(width: 16)
+            Text(title)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            BuiltinAirPlayPicker()
+                .frame(width: 24, height: 24)
+                .help("选择隔空播放 / 音频输出设备")
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
     }
 }
 
@@ -151,6 +194,9 @@ private struct PlayerAudioPopover: View {
                 }
                 .frame(maxHeight: 240)
             }
+
+            PopoverDivider()
+            PopoverAirPlayRow(title: "隔空播放 / 音频输出")
         }
         .padding(12)
         .frame(width: 280)
@@ -418,7 +464,7 @@ private struct PlayerSpeedPopover: View {
     }
 }
 
-// MARK: - "…" More unified translucent glass popover (ZERO native NSMenu!)
+// MARK: - "…" More unified translucent glass popover (drill-down navigation, ZERO accordion clipping!)
 
 struct PlayerMoreButton: View {
     let model: PlayerModel
@@ -438,15 +484,40 @@ struct PlayerMoreButton: View {
     }
 }
 
+private struct MoreSubmenuPage {
+    let title: String
+    let items: [PluginMenuItem]
+}
+
 private struct PlayerMorePopover: View {
     let model: PlayerModel
     let chrome: PlayerChrome
     let dismiss: () -> Void
-    @State private var chaptersExpanded = false
+
+    @State private var showChapters = false
+    @State private var submenuStack: [MoreSubmenuPage] = []
+    @State private var refreshTick = 0
 
     var body: some View {
-        let pluginItems = PluginHost.shared.menuItems(.moreMenu, player: model)
+        let _ = refreshTick
         VStack(alignment: .leading, spacing: 10) {
+            if showChapters {
+                chaptersPage
+            } else if let subpage = submenuStack.last {
+                submenuView(subpage)
+            } else {
+                rootPage
+            }
+        }
+        .padding(12)
+        .frame(width: 280)
+        .animation(.snappy(duration: 0.18), value: showChapters)
+        .animation(.snappy(duration: 0.18), value: submenuStack.count)
+    }
+
+    private var rootPage: some View {
+        let overflowItems = PluginHost.shared.overflowMoreMenuItems(player: model)
+        return VStack(alignment: .leading, spacing: 10) {
             // Video zoom / aspect segmented pills
             VStack(alignment: .leading, spacing: 6) {
                 Text("画面比例")
@@ -481,53 +552,32 @@ private struct PlayerMorePopover: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    // Chapters (collapsible inline list)
                     if !model.chapters.isEmpty {
-                        Button {
-                            withAnimation(.snappy(duration: 0.18)) { chaptersExpanded.toggle() }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "list.bullet")
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
-                                    .frame(width: 16)
-                                Text("章节")
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
-                                Spacer()
-                                Text("\(model.chapters.count)")
-                                    .font(.system(size: 11).monospacedDigit())
-                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.48))
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
-                                    .rotationEffect(.degrees(chaptersExpanded ? 90 : 0))
-                            }
-                            .padding(.horizontal, 10)
-                            .frame(height: 30)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        if chaptersExpanded {
-                            VStack(spacing: 1) {
-                                ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
-                                    let isCurrent = currentChapterIndex == index
-                                    PopoverOptionRow(
-                                        title: chapter.title.flatMap { $0.isEmpty ? nil : $0 } ?? "第 \(index + 1) 章",
-                                        badge: PlayerFormat.time(chapter.start),
-                                        selected: isCurrent
-                                    ) {
-                                        model.seek(to: chapter.start)
-                                        dismiss()
-                                    }
-                                }
-                            }
-                            .padding(.leading, 8)
+                        PopoverOptionRow(
+                            title: "章节",
+                            symbol: "list.bullet",
+                            badge: "\(model.chapters.count)",
+                            trailingChevron: true,
+                            showCheckSlot: false
+                        ) {
+                            showChapters = true
                         }
                     }
 
-                    // Stats HUD toggle
+                    if model.canPictureInPicture {
+                        PopoverOptionRow(
+                            title: model.isPictureInPicture ? "退出画中画" : "画中画",
+                            symbol: model.isPictureInPicture ? "pip.exit" : "pip.enter",
+                            selected: model.isPictureInPicture,
+                            showCheckSlot: false
+                        ) {
+                            model.togglePictureInPicture()
+                            dismiss()
+                        }
+                    }
+
+                    PopoverAirPlayRow(title: "投屏 / 隔空播放")
+
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle")
                             .font(.system(size: 12.5, weight: .medium))
@@ -552,7 +602,6 @@ private struct PlayerMorePopover: View {
                     .padding(.horizontal, 10)
                     .frame(height: 32)
 
-                    // Open screenshot folder
                     PopoverOptionRow(title: "打开截图文件夹", symbol: "folder", showCheckSlot: false) {
                         let folder = PlayerModel.screenshotFolder
                         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -560,17 +609,152 @@ private struct PlayerMorePopover: View {
                         dismiss()
                     }
 
-                    // Plugin moreMenu items rendered in the exact same glass row language
-                    if !pluginItems.isEmpty {
+                    if !overflowItems.isEmpty {
                         PopoverDivider().padding(.vertical, 4)
-                        GlassPluginMenuRows(items: pluginItems, dismiss: dismiss)
+                        flatPluginRows(overflowItems)
+                    }
+                }
+            }
+            .frame(maxHeight: 340)
+        }
+    }
+
+    private var chaptersPage: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            subpageHeader("章节", trailing: "\(model.chapters.count)") {
+                showChapters = false
+            }
+            PopoverDivider()
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
+                        let isCurrent = currentChapterIndex == index
+                        PopoverOptionRow(
+                            title: chapter.title.flatMap { $0.isEmpty ? nil : $0 } ?? "第 \(index + 1) 章",
+                            badge: PlayerFormat.time(chapter.start),
+                            selected: isCurrent
+                        ) {
+                            model.seek(to: chapter.start)
+                            dismiss()
+                        }
                     }
                 }
             }
             .frame(maxHeight: 320)
         }
-        .padding(12)
-        .frame(width: 280)
+    }
+
+    private func submenuView(_ page: MoreSubmenuPage) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            subpageHeader(page.title) {
+                if !submenuStack.isEmpty { submenuStack.removeLast() }
+            }
+            PopoverDivider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    flatPluginRows(page.items)
+                }
+            }
+            .frame(maxHeight: 320)
+        }
+    }
+
+    private func subpageHeader(_ title: String, trailing: String? = nil, onBack: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Button(action: onBack) {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("返回")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(Theme.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 4)
+            Text(title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Color(rgb: 0xF5F3EE))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.48))
+            } else {
+                Color.clear.frame(width: 36, height: 1)
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(height: 24)
+    }
+
+    @ViewBuilder
+    private func flatPluginRows(_ items: [PluginMenuItem]) -> some View {
+        ForEach(items) { item in
+            switch item.kind {
+            case .divider:
+                PopoverDivider().padding(.vertical, 4)
+            case .action(let run):
+                PopoverOptionRow(
+                    title: item.title,
+                    symbol: item.symbol,
+                    showCheckSlot: false,
+                    disabled: item.disabled
+                ) {
+                    run()
+                    dismiss()
+                }
+            case .toggle(let isOn, let set):
+                HStack(spacing: 8) {
+                    if let symbol = item.symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                            .frame(width: 16)
+                    }
+                    Text(item.title)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+                        .lineLimit(1)
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { isOn() },
+                        set: { newValue in
+                            set(newValue)
+                            refreshTick += 1
+                        }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .tint(Theme.accent)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+            case .picker(let options, let selected, let select):
+                let current = selected()
+                VStack(alignment: .leading, spacing: 2) {
+                    PopoverSectionHeader(title: item.title)
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
+                        PopoverOptionRow(title: opt.1, selected: current == opt.0) {
+                            select(opt.0)
+                            refreshTick += 1
+                        }
+                    }
+                }
+            case .submenu(let children):
+                PopoverOptionRow(
+                    title: item.title,
+                    symbol: item.symbol,
+                    trailingChevron: true,
+                    showCheckSlot: false
+                ) {
+                    submenuStack.append(MoreSubmenuPage(title: item.title, items: children))
+                }
+            }
+        }
     }
 
     private var currentChapterIndex: Int? {
@@ -583,115 +767,6 @@ private struct PlayerMorePopover: View {
         case .fill: "铺满"
         case .aspect16x9: "16:9"
         case .aspect4x3: "4:3"
-        }
-    }
-}
-
-/// Renders `PluginMenuItem` trees inside obsidian frosted popovers (no native NSMenu fallback).
-private struct GlassPluginMenuRows: View {
-    let items: [PluginMenuItem]
-    let dismiss: () -> Void
-    @State private var expandedSubmenus: Set<String> = []
-    @State private var refreshTick = 0
-
-    var body: some View {
-        let _ = refreshTick
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(items) { item in
-                row(for: item)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func row(for item: PluginMenuItem) -> some View {
-        switch item.kind {
-        case .divider:
-            PopoverDivider().padding(.vertical, 4)
-        case .action(let run):
-            PopoverOptionRow(
-                title: item.title,
-                symbol: item.symbol,
-                showCheckSlot: false,
-                disabled: item.disabled
-            ) {
-                run()
-                dismiss()
-            }
-        case .toggle(let isOn, let set):
-            HStack(spacing: 8) {
-                if let symbol = item.symbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
-                        .frame(width: 16)
-                }
-                Text(item.title)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
-                    .lineLimit(1)
-                Spacer()
-                Toggle("", isOn: Binding(
-                    get: { isOn() },
-                    set: { newValue in
-                        set(newValue)
-                        refreshTick += 1
-                    }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .tint(Theme.accent)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-        case .picker(let options, let selected, let select):
-            let current = selected()
-            VStack(alignment: .leading, spacing: 2) {
-                PopoverSectionHeader(title: item.title)
-                ForEach(Array(options.enumerated()), id: \.offset) { _, opt in
-                    PopoverOptionRow(title: opt.1, selected: current == opt.0) {
-                        select(opt.0)
-                        refreshTick += 1
-                    }
-                }
-            }
-        case .submenu(let children):
-            let expanded = expandedSubmenus.contains(item.id)
-            VStack(alignment: .leading, spacing: 2) {
-                Button {
-                    withAnimation(.snappy(duration: 0.18)) {
-                        if expanded { expandedSubmenus.remove(item.id) } else { expandedSubmenus.insert(item.id) }
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if let symbol = item.symbol {
-                            Image(systemName: symbol)
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
-                                .frame(width: 16)
-                        }
-                        Text(item.title)
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
-                            .lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.50))
-                            .rotationEffect(.degrees(expanded ? 90 : 0))
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(height: 30)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if expanded {
-                    AnyView(GlassPluginMenuRows(items: children, dismiss: dismiss))
-                        .padding(.leading, 10)
-                }
-            }
         }
     }
 }

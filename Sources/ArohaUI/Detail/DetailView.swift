@@ -30,7 +30,7 @@ struct DetailView: View {
         let usableWidth = max((containerWidth > 0 ? containerWidth : 1040) - pad * 2, 320)
 
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
                 heroSection(item: item, pad: pad)
 
                 if let e = model.error {
@@ -78,25 +78,25 @@ struct DetailView: View {
     private func heroSection(item: MediaItem, pad: CGFloat) -> some View {
         let url = backdropURL
         let hasBackdrop = url != nil
-        let minHeroHeight: CGFloat = hasBackdrop ? 430 : 250
+        let minHeroHeight: CGFloat = hasBackdrop ? 408 : 232
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 11) {
             if item.title.isEmpty && model.loadingItem {
                 LoadingStateView("正在载入…")
-                    .frame(height: 160)
+                    .frame(height: 150)
             } else {
                 headline(item)
                 metadataRow(item)
                 badgesRow(item)
                 actionsRow(item)
-                    .padding(.top, 2)
+                    .padding(.top, 3)
                 overviewBlock(item)
                     .padding(.top, 2)
             }
         }
         .padding(.horizontal, pad)
-        .padding(.top, hasBackdrop ? 96 : 64)
-        .padding(.bottom, 22)
+        .padding(.top, hasBackdrop ? 88 : 62)
+        .padding(.bottom, 20)
         .frame(minHeight: minHeroHeight, alignment: .bottomLeading)
         .frame(maxWidth: .infinity, alignment: .bottomLeading)
         .background {
@@ -453,29 +453,31 @@ private struct DetailHeroBackdrop: View {
                 // Subtle top scrim for floating back button readability
                 LinearGradient(
                     stops: [
-                        .init(color: Color.black.opacity(url == nil ? 0 : 0.34), location: 0),
-                        .init(color: Color.clear, location: 0.24),
+                        .init(color: Color.black.opacity(url == nil ? 0 : 0.36), location: 0),
+                        .init(color: Color.black.opacity(url == nil ? 0 : 0.12), location: 0.14),
+                        .init(color: Color.clear, location: 0.28),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                // Smooth left gradient for text legibility
+                // Smooth left gradient for Infuse-like text legibility while preserving right backdrop glow
                 LinearGradient(
                     stops: [
-                        .init(color: bg.opacity(0.84), location: 0),
-                        .init(color: bg.opacity(0.42), location: 0.42),
-                        .init(color: bg.opacity(0.06), location: 0.78),
-                        .init(color: bg.opacity(0), location: 1),
+                        .init(color: bg.opacity(0.88), location: 0),
+                        .init(color: bg.opacity(0.56), location: 0.34),
+                        .init(color: bg.opacity(0.16), location: 0.64),
+                        .init(color: bg.opacity(0), location: 0.92),
                     ],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                // Smooth bottom gradient melting seamlessly into Theme.background
+                // Multi-stop bottom melt seamlessly into Theme.background (no harsh seam)
                 LinearGradient(
                     stops: [
-                        .init(color: bg.opacity(0), location: 0.18),
-                        .init(color: bg.opacity(0.38), location: 0.56),
-                        .init(color: bg.opacity(0.88), location: 0.84),
+                        .init(color: bg.opacity(0), location: 0.15),
+                        .init(color: bg.opacity(0.22), location: 0.44),
+                        .init(color: bg.opacity(0.66), location: 0.72),
+                        .init(color: bg.opacity(0.94), location: 0.90),
                         .init(color: bg, location: 1),
                     ],
                     startPoint: .top,

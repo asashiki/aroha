@@ -83,9 +83,17 @@ struct WatchTogetherPanel: View {
     private var lobby: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button("在局域网开房间") { room.create(relay: false) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                Button {
+                    room.create(relay: false)
+                } label: {
+                    Text("在局域网开房间")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
                 Button("通过中继开房间") { room.create(relay: true) }
                     .disabled(room.relayURL.isEmpty)
             }
@@ -96,9 +104,11 @@ struct WatchTogetherPanel: View {
             }
             ForEach(room.lanRooms) { r in
                 Button { room.join(r) } label: {
-                    Label(r.name, systemImage: "person.2.wave.2").font(.system(size: 12.5))
+                    Label(r.name, systemImage: "person.2.wave.2")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
             }
             if !room.relayURL.isEmpty {
                 Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)

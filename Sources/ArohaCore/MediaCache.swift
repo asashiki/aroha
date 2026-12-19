@@ -21,6 +21,7 @@ public final class MediaCache: @unchecked Sendable {
 
     public let fileURL: URL
     private let queue = DispatchQueue(label: "win.aroha.cache", qos: .utility)
+    private let readQueue = DispatchQueue(label: "win.aroha.cache.read", qos: .userInitiated)
     /// Reader connection (guarded by `readLock`), writer connection (used only on `queue`).
     private var readDB: OpaquePointer?
     private var writeDB: OpaquePointer?
@@ -57,6 +58,24 @@ public final class MediaCache: @unchecked Sendable {
     public func value<T: Decodable>(_ type: T.Type, key: String) -> T? {
         guard let data = data(key: key) else { return nil }
         return try? JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// Non-blocking cache read: checks in-memory cache synchronously first, then runs SQLite + JSON decoding off the
+    /// caller's actor on a background queue on memory miss so `@MainActor` never stalls.
+    public func valueAsync<T: Decodable & Sendable>(_ type: T.Type, key: String) async -> T? {
+        switch memoryLookup(key: key) {
+        case .hit(let data):
+            return try? JSONDecoder().decode(T.self, from: data)
+        case .removed:
+            return nil
+        case .miss:
+            return await withCheckedContinuation { cont in
+                readQueue.async {
+                    let decoded = self.data(key: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+                    cont.resume(returning: decoded)
+                }
+            }
+        }
     }
 
     public func store<T: Encodable>(_ value: T, key: String) {
@@ -190,6 +209,25 @@ public final class MediaCache: @unchecked Sendable {
             }
         }
         return nil
+    }
+
+    private enum MemoryLookup {
+        case hit(Data)
+        case removed
+        case miss
+    }
+
+    private func memoryLookup(key: String) -> MemoryLookup {
+        lock.lock()
+        defer { lock.unlock() }
+        if var e = memory[key] {
+            tick += 1; e.tick = tick; memory[key] = e
+            return .hit(e.data)
+        }
+        if pendingRemovedPrefixes.contains(where: { key.hasPrefix($0.prefix) }) {
+            return .removed
+        }
+        return .miss
     }
 
     private func data(key: String) -> Data? {

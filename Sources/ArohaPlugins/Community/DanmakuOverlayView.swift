@@ -75,12 +75,39 @@ final class DanmakuView: NSView {
         super.viewDidMoveToWindow()
         link?.invalidate()
         link = nil
-        guard let window else { clear(); return }
+        guard let window else {
+            clear()
+            PlayerModel.shared.danmakuSnapshotProvider = nil
+            return
+        }
         let l = displayLink(target: self, selector: #selector(step))
         let maxFps = Float(window.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 120)
         l.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maxFps), maximum: max(60, maxFps), preferred: max(60, maxFps))
         l.add(to: .main, forMode: .common)
         link = l
+        PlayerModel.shared.danmakuSnapshotProvider = { [weak self] in self?.snapshot() }
+    }
+
+    /// Renders active danmaku layers into a transparent Retina `CGImage` for optional screenshot compositing.
+    func snapshot() -> CGImage? {
+        guard snap.enabled, !live.isEmpty, let rootLayer = layer,
+              bounds.width > 10, bounds.height > 10 else { return nil }
+        let scale = max(window?.backingScaleFactor ?? 2, 1)
+        let pxW = Int((bounds.width * scale).rounded())
+        let pxH = Int((bounds.height * scale).rounded())
+        guard pxW > 0, pxH > 0,
+              let ctx = CGContext(
+                  data: nil,
+                  width: pxW,
+                  height: pxH,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        ctx.scaleBy(x: scale, y: scale)
+        rootLayer.render(in: ctx)
+        return ctx.makeImage()
     }
 
     private func clear() {

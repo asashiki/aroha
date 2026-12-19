@@ -174,12 +174,17 @@ struct DownloadsConfigView: View {
                 Button {
                     NSWorkspace.shared.open(store.folderURL)
                 } label: {
-                    Text((store.folderURL.path as NSString).abbreviatingWithTildeInPath)
-                        .font(.system(size: 12))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    HStack(spacing: 4) {
+                        Text((store.folderURL.path as NSString).abbreviatingWithTildeInPath)
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10.5, weight: .medium))
+                    }
+                    .foregroundStyle(Theme.accent)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

@@ -150,14 +150,18 @@ struct DanmakuPanel: View {
                 Spacer(minLength: 0)
             }
             HStack(alignment: .center, spacing: 8) {
-                Text("防遮挡")
+                Text("选项")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.84))
                     .frame(width: 58, alignment: .leading)
-                Toggle("避让字幕", isOn: $dm.avoidSubtitles)
-                    .toggleStyle(.checkbox)
-                    .tint(Theme.accent)
-                    .font(.system(size: 12))
+                HStack(spacing: 12) {
+                    Toggle("避让字幕", isOn: $dm.avoidSubtitles)
+                    Toggle("繁转简", isOn: $dm.simplifiedChinese)
+                }
+                .toggleStyle(.checkbox)
+                .tint(Theme.accent)
+                .font(.system(size: 12))
+                .fixedSize()
                 Spacer(minLength: 0)
             }
         }
@@ -190,12 +194,20 @@ struct DanmakuPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
                     .onSubmit { dm.runSearch() }
                     .accessibilityIdentifier("aroha.danmaku.search")
-                Button("搜索") { dm.runSearch() }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .controlSize(.small)
-                    .disabled(dm.searching)
+                Button {
+                    dm.runSearch()
+                } label: {
+                    Text("搜索")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.defaultAction)
+                .opacity(dm.searching ? 0.5 : 1)
+                .disabled(dm.searching)
             }
             if dm.searching { ProgressView().controlSize(.small) }
             if let e = dm.searchError { Text(e).font(.system(size: 12)).foregroundStyle(.orange) }
@@ -310,13 +322,18 @@ struct DanmakuHUD: View {
                 Text({ if case .notMatched(let q) = dm.status { return "「\(q)」" }; return dm.statusLine }())
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
             }
-            Button("手动搜索") {
+            Button {
                 dm.bannerShown = false
                 dm.inlinePanel = true
+            } label: {
+                Text("手动搜索")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
-            .controlSize(.small)
+            .buttonStyle(.plain)
             Button {
                 dm.bannerShown = false
             } label: {
@@ -348,6 +365,8 @@ struct DanmakuConfigView: View {
                 toggleRow("打开视频时默认显示弹幕", isOn: $dm.enabled)
                 ArohaHairline()
                 toggleRow("避让字幕", isOn: $dm.avoidSubtitles)
+                ArohaHairline()
+                toggleRow("繁体弹幕转简体", isOn: $dm.simplifiedChinese)
             }
 
             VStack(alignment: .leading, spacing: 6) {

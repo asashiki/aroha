@@ -73,9 +73,11 @@ final class LibraryGridModel {
         UserDefaults.standard.set(sort.rawValue, forKey: "library.sort.\(library.id)")
         UserDefaults.standard.set(ascending, forKey: "library.asc.\(library.id)")
         let key = queryKey
-        if let cached = MediaCache.shared.value(ItemPage.self, key: key) {
+        if let cached = await MediaCache.shared.valueAsync(ItemPage.self, key: key) {
+            guard gen == generation else { return }
             items = cached.items; total = cached.total
         } else {
+            guard gen == generation else { return }
             items = []; total = 0
         }
         guard let client = ServerManager.shared.client(library.serverId) else { error = "服务器未登录"; return }

@@ -154,13 +154,16 @@ struct ScreenshotItem: Identifiable, Equatable {
     let id: UUID
     let fileURL: URL
     let rawImage: CGImage
+    let danmakuImage: CGImage?
     var renderedImage: CGImage
     let title: String
     let timeLabel: String
+    let dateLabel: String
     var watermark: Bool
+    var includeDanmaku: Bool
 
     static func == (lhs: ScreenshotItem, rhs: ScreenshotItem) -> Bool {
-        lhs.id == rhs.id && lhs.watermark == rhs.watermark
+        lhs.id == rhs.id && lhs.watermark == rhs.watermark && lhs.includeDanmaku == rhs.includeDanmaku
     }
 }
 
@@ -267,7 +270,7 @@ private struct ScreenshotPreviewCard: View {
             chrome.setHovering("screenshotToast", isHovering)
         }
         .onDisappear { chrome.setHovering("screenshotToast", false) }
-        .task(id: "\(item.id.uuidString)|\(item.watermark)|\(hovering)") {
+        .task(id: "\(item.id.uuidString)|\(item.watermark)|\(item.includeDanmaku)|\(hovering)") {
             guard !hovering else { return }
             try? await Task.sleep(for: .seconds(5.5))
             guard !Task.isCancelled, !hovering, chrome.screenshot?.id == item.id else { return }
@@ -315,6 +318,16 @@ private struct ScreenshotPreviewCard: View {
                 NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
             }
             Spacer(minLength: 2)
+            if item.danmakuImage != nil {
+                actionChip(
+                    item.includeDanmaku ? "含弹幕" : "弹幕",
+                    icon: "text.bubble",
+                    showTitle: false,
+                    active: item.includeDanmaku
+                ) {
+                    chrome.toggleScreenshotDanmaku()
+                }
+            }
             actionChip(
                 item.watermark ? "去水印" : "加水印",
                 icon: item.watermark ? "seal.fill" : "seal",
@@ -385,9 +398,23 @@ private struct ShareAnchorView: NSViewRepresentable {
     }
 }
 
-// MARK: - CoreGraphics watermark renderer
+// MARK: - CoreGraphics watermark & optional danmaku compositor
 
 enum ScreenshotWatermark {
+    @MainActor
+    static func loadAppLogoCGImage() -> CGImage? {
+        let image: NSImage? = {
+            if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+               let fromBundle = NSImage(contentsOf: url) {
+                return fromBundle
+            }
+            return NSApp?.applicationIconImage
+        }()
+        guard let image else { return nil }
+        var rect = CGRect(origin: .zero, size: CGSize(width: 128, height: 128))
+        return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+    }
+
     nonisolated static func writePNG(_ image: CGImage, to url: URL) -> Bool {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
@@ -397,8 +424,16 @@ enum ScreenshotWatermark {
         return CGImageDestinationFinalize(dest)
     }
 
-    nonisolated static func render(_ raw: CGImage, watermark: Bool, title: String, timeLabel: String) -> CGImage {
-        guard watermark else { return raw }
+    nonisolated static func render(
+        _ raw: CGImage,
+        danmaku: CGImage?,
+        watermark: Bool,
+        logo: CGImage?,
+        title: String,
+        timeLabel: String,
+        dateLabel: String
+    ) -> CGImage {
+        guard watermark || danmaku != nil else { return raw }
         let w = raw.width
         let h = raw.height
         guard w > 0, h > 0, let cs = CGColorSpace(name: CGColorSpace.sRGB),
@@ -407,17 +442,23 @@ enum ScreenshotWatermark {
                   space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               ) else { return raw }
 
-        ctx.draw(raw, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let canvas = CGRect(x: 0, y: 0, width: w, height: h)
+        ctx.draw(raw, in: canvas)
+        if let danmaku {
+            ctx.draw(danmaku, in: canvas)
+        }
+        guard watermark else { return ctx.makeImage() ?? raw }
 
         let scale = max(0.75, min(1.6, CGFloat(h) / 1080.0))
-        let fontSize = 15.0 * scale
-        let logoSize = 18.0 * scale
+        let fontSize = 14.5 * scale
+        let logoSize: CGFloat = logo != nil ? 22.0 * scale : 0
+        let logoGap: CGFloat = logo != nil ? 9.0 * scale : 0
         let padX = 14.0 * scale
         let padY = 8.0 * scale
         let margin = 24.0 * scale
-        let text = "Aroha · \(title) · \(timeLabel)"
+        let text = "Aroha · \(title) · \(timeLabel) · \(dateLabel)"
         let font = CTFontCreateWithName("SF Pro Text" as CFString, fontSize, nil)
-        let textColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.94)
+        let textColor = CGColor(srgbRed: 0.96, green: 0.95, blue: 0.93, alpha: 0.95)
         let attrs = [
             kCTFontAttributeName as String: font,
             kCTForegroundColorAttributeName as String: textColor,
@@ -430,14 +471,14 @@ enum ScreenshotWatermark {
         var descent: CGFloat = 0
         let textWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
 
-        let pillW = padX * 2 + logoSize + 8 * scale + textWidth
+        let pillW = padX * 2 + logoSize + logoGap + textWidth
         let pillH = max(logoSize, ascent + descent) + padY * 2
         let pillRect = CGRect(x: CGFloat(w) - margin - pillW, y: margin, width: pillW, height: pillH)
         let pillPath = CGPath(roundedRect: pillRect, cornerWidth: pillH / 2, cornerHeight: pillH / 2, transform: nil)
 
         ctx.saveGState()
         ctx.addPath(pillPath)
-        ctx.setFillColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 0.56)
+        ctx.setFillColor(red: 0.06, green: 0.06, blue: 0.11, alpha: 0.66)
         ctx.fillPath()
         ctx.addPath(pillPath)
         ctx.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 0.16)
@@ -445,66 +486,30 @@ enum ScreenshotWatermark {
         ctx.strokePath()
         ctx.restoreGState()
 
-        let logoY = pillRect.minY + (pillH - logoSize) * 0.5
-        drawArohaLogo(in: ctx, origin: CGPoint(x: pillRect.minX + padX, y: logoY), size: logoSize)
+        if let logo {
+            let logoRect = CGRect(
+                x: pillRect.minX + padX,
+                y: pillRect.minY + (pillH - logoSize) * 0.5,
+                width: logoSize,
+                height: logoSize
+            )
+            let radius = logoSize * 0.24
+            let clipPath = CGPath(roundedRect: logoRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            ctx.saveGState()
+            ctx.addPath(clipPath)
+            ctx.clip()
+            ctx.interpolationQuality = .high
+            ctx.draw(logo, in: logoRect)
+            ctx.restoreGState()
+        }
 
         ctx.saveGState()
         ctx.textMatrix = .identity
         let baselineY = pillRect.midY - (ascent - descent) * 0.5
-        ctx.textPosition = CGPoint(x: pillRect.minX + padX + logoSize + 8 * scale, y: baselineY)
+        ctx.textPosition = CGPoint(x: pillRect.minX + padX + logoSize + logoGap, y: baselineY)
         CTLineDraw(line, ctx)
         ctx.restoreGState()
 
         return ctx.makeImage() ?? raw
-    }
-
-    nonisolated private static func drawArohaLogo(in ctx: CGContext, origin: CGPoint, size: CGFloat) {
-        let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.96)
-        ctx.saveGState()
-        ctx.translateBy(x: origin.x, y: origin.y + size)
-        ctx.scaleBy(x: size / 24.0, y: -size / 24.0)
-        ctx.setFillColor(white)
-        ctx.setStrokeColor(white)
-
-        let p1 = CGMutablePath()
-        p1.move(to: CGPoint(x: 4.6, y: 18.8))
-        p1.addLine(to: CGPoint(x: 10.1, y: 6.2))
-        p1.addCurve(to: CGPoint(x: 12.2, y: 6.0), control1: CGPoint(x: 10.5, y: 5.3), control2: CGPoint(x: 11.7, y: 5.2))
-        p1.addLine(to: CGPoint(x: 13.4, y: 7.7))
-        p1.addLine(to: CGPoint(x: 8.9, y: 19.0))
-        p1.addCurve(to: CGPoint(x: 7.3, y: 20.0), control1: CGPoint(x: 8.6, y: 19.6), control2: CGPoint(x: 8.0, y: 20.0))
-        p1.addLine(to: CGPoint(x: 5.6, y: 20.0))
-        p1.addCurve(to: CGPoint(x: 4.6, y: 18.8), control1: CGPoint(x: 4.7, y: 20.0), control2: CGPoint(x: 4.2, y: 19.5))
-        p1.closeSubpath()
-        ctx.addPath(p1)
-        ctx.fillPath()
-
-        let p2 = CGMutablePath()
-        p2.move(to: CGPoint(x: 12.1, y: 7.0))
-        p2.addCurve(to: CGPoint(x: 14.0, y: 7.0), control1: CGPoint(x: 12.5, y: 6.3), control2: CGPoint(x: 13.5, y: 6.3))
-        p2.addLine(to: CGPoint(x: 19.6, y: 15.0))
-        p2.addCurve(to: CGPoint(x: 19.0, y: 16.9), control1: CGPoint(x: 20.1, y: 15.7), control2: CGPoint(x: 19.8, y: 16.7))
-        p2.addLine(to: CGPoint(x: 10.9, y: 19.4))
-        p2.addCurve(to: CGPoint(x: 9.8, y: 18.0), control1: CGPoint(x: 10.1, y: 19.7), control2: CGPoint(x: 9.4, y: 18.8))
-        p2.addLine(to: CGPoint(x: 11.0, y: 15.5))
-        p2.addLine(to: CGPoint(x: 15.7, y: 14.2))
-        p2.addLine(to: CGPoint(x: 12.1, y: 9.3))
-        p2.closeSubpath()
-        ctx.addPath(p2)
-        ctx.fillPath()
-
-        let p3 = CGMutablePath()
-        p3.move(to: CGPoint(x: 11.8, y: 12.2))
-        p3.addLine(to: CGPoint(x: 14.2, y: 13.6))
-        p3.addLine(to: CGPoint(x: 11.8, y: 15.0))
-        p3.closeSubpath()
-        ctx.addPath(p3)
-        ctx.fillPath()
-
-        ctx.translateBy(x: 13.2, y: 6.2)
-        ctx.rotate(by: 16.0 * .pi / 180.0)
-        ctx.setLineWidth(1.35)
-        ctx.strokeEllipse(in: CGRect(x: -5.6, y: -1.65, width: 11.2, height: 3.3))
-        ctx.restoreGState()
     }
 }

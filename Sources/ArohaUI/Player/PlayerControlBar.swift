@@ -131,11 +131,19 @@ struct PlayerControlBar: View {
                             Task { try? await launcher.previous() }
                         }
                     }
-                    PlayerIconButton(symbol: "gobackward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快退 (←)", size: 15) {
+                    PlayerIconButton(
+                        symbol: "gobackward.\(Self.seekSymbol(model.seekShortSeconds))",
+                        help: "快退 \(Int(model.seekShortSeconds)) 秒 (←)",
+                        size: 15
+                    ) {
                         chrome.seek(-model.seekShortSeconds)
                     }
                     PlayerPlayButton(model: model)
-                    PlayerIconButton(symbol: "goforward.\(Self.seekSymbol(model.seekShortSeconds))", help: "快进 (→)", size: 15) {
+                    PlayerIconButton(
+                        symbol: "goforward.\(Self.seekSymbol(model.seekShortSeconds))",
+                        help: "快进 \(Int(model.seekShortSeconds)) 秒 (→)",
+                        size: 15
+                    ) {
                         chrome.seek(model.seekShortSeconds)
                     }
                     if launcher.hasNext {
@@ -145,28 +153,33 @@ struct PlayerControlBar: View {
                     }
                 }
 
-                // Trailing: Unified glass popover controls
+                // Trailing: Unified glass popover controls with crisp visual rhythm
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    HStack(spacing: 4) {
-                        ForEach(PluginHost.shared.visibleControls) { control in
-                            control.content(model)
+                    let pluginControls = PluginHost.shared.visibleControls
+                    HStack(spacing: 6) {
+                        Rectangle()
+                            .fill(.white.opacity(0.14))
+                            .frame(width: 1, height: 16)
+                            .padding(.trailing, 4)
+
+                        if !pluginControls.isEmpty {
+                            HStack(spacing: 6) {
+                                ForEach(pluginControls) { control in
+                                    control.content(model)
+                                }
+                            }
+                            Rectangle()
+                                .fill(.white.opacity(0.12))
+                                .frame(width: 1, height: 14)
+                                .padding(.horizontal, 2)
                         }
+
                         PlayerSubtitleButton(model: model, chrome: chrome)
                         PlayerAudioButton(model: model, chrome: chrome)
                         PlayerSpeedButton(model: model, chrome: chrome)
                         PlayerIconButton(symbol: "camera", help: "截图 (⌘⇧S)", size: 14) {
                             chrome.takeScreenshot()
-                        }
-                        if model.canPictureInPicture {
-                            PlayerIconButton(
-                                symbol: model.isPictureInPicture ? "pip.exit" : "pip.enter",
-                                help: model.isPictureInPicture ? "退出画中画" : "画中画",
-                                size: 14,
-                                active: model.isPictureInPicture
-                            ) {
-                                model.togglePictureInPicture()
-                            }
                         }
                         PlayerMoreButton(model: model, chrome: chrome)
                         PlayerIconButton(

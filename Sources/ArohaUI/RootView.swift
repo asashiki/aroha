@@ -366,13 +366,25 @@ enum ShellEventMonitor {
                     guard let win = event.window else { return false }
                     if let main = mainWindow, win !== main { return false }
                     guard win.attachedSheet == nil else { return false }
+                    let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+                    // ⌘K / ⌘F reliably focus the sidebar search field immediately without jumping to a blank page.
+                    if mods == .command,
+                       let chars = event.charactersIgnoringModifiers?.lowercased(),
+                       chars == "k" || chars == "f" {
+                        AppState.shared.focusSearch()
+                        return true
+                    }
                     if win.firstResponder is NSText { return false }
 
-                    let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
-                    // Escape pops navigation stack when on a pushed page.
-                    if event.keyCode == 53, mods.isEmpty, !AppState.shared.path.isEmpty {
-                        AppState.shared.back()
-                        return true
+                    // Escape pops navigation stack when on a pushed page, or exits Search back to previous tab.
+                    if event.keyCode == 53, mods.isEmpty {
+                        if !AppState.shared.path.isEmpty {
+                            AppState.shared.back()
+                            return true
+                        } else if AppState.shared.selection == .search {
+                            AppState.shared.exitSearch()
+                            return true
+                        }
                     }
                     return false
                 }

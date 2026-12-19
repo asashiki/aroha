@@ -5,12 +5,13 @@ import ArohaCore
 /// The anime series of all signed-in libraries, fetched per library (anime libraries by name — 番, 漫, 动画, Anime —
 /// else every TV library) and cached on disk (`emby_anime_index.json`), tracking which `serverIds` were indexed so
 /// adding or changing a server immediately re-indexes across all servers.
+/// Disk decoding, index construction, and per-subject matches are cached/backgrounded so 追番 opens instantaneously.
 @MainActor @Observable
 final class BangumiLibraryIndex {
     static let shared = BangumiLibraryIndex()
 
-    struct Entry: Codable, Hashable { let id: String; let name: String; let original: String?; let year: Int?; var serverId: String? }
-    private struct Stored: Codable { let date: Date; let entries: [Entry]; let serverIds: [String]? }
+    struct Entry: Codable, Hashable, Sendable { let id: String; let name: String; let original: String?; let year: Int?; var serverId: String? }
+    private struct Stored: Codable, Sendable { let date: Date; let entries: [Entry]; let serverIds: [String]? }
 
     private(set) var entries: [Entry] = []
     private(set) var loading = false
@@ -18,8 +19,32 @@ final class BangumiLibraryIndex {
     @ObservationIgnored private var keys: [String: [Entry]] = [:]
     @ObservationIgnored private var indexedServerIds: Set<String> = []
     @ObservationIgnored private var loaded = false
+    @ObservationIgnored private var indexGeneration = 0
+    @ObservationIgnored private var matchCache: [Int: [Hit]] = [:]
+    @ObservationIgnored private var matchCacheSignature = ""
 
     private static let file = "emby_anime_index.json"
+
+    // Precompiled season regexes (avoid recompiling 4 regexes per title on the main thread).
+    private struct SeasonPattern: @unchecked Sendable {
+        let regex: NSRegularExpression
+        let extract: @Sendable (String) -> Int?
+    }
+
+    private nonisolated static let seasonPatterns: [SeasonPattern] = {
+        let cn: [String: Int] = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10]
+        let roman: [String: Int] = ["Ⅱ": 2, "Ⅲ": 3, "Ⅳ": 4, "Ⅴ": 5, "Ⅵ": 6]
+        let defs: [(String, @Sendable (String) -> Int?)] = [
+            (#"第([一二三四五六七八九十]|\d+)(季|期|部)"#, { Int($0) ?? cn[$0] }),
+            (#"(?i)season\s*(\d+)"#, { Int($0) }),
+            (#"(?i)(\d+)(?:st|nd|rd|th)\s*season"#, { Int($0) }),
+            (#"(Ⅱ|Ⅲ|Ⅳ|Ⅴ|Ⅵ)"#, { roman[$0] }),
+        ]
+        return defs.compactMap { pattern, fn in
+            guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
+            return SeasonPattern(regex: re, extract: fn)
+        }
+    }()
 
     private init() {}
 
@@ -28,7 +53,25 @@ final class BangumiLibraryIndex {
         loaded = true
         if let s = CommunityFiles.read(Stored.self, Self.file) {
             indexedServerIds = Set(s.serverIds ?? s.entries.compactMap(\.serverId))
-            use(s.entries)
+            apply(entries: s.entries, builtKeys: Self.buildKeys(s.entries))
+        }
+    }
+
+    /// Loads `emby_anime_index.json` and builds the normalized lookup table off `@MainActor`.
+    func loadFromDiskAsync() async {
+        guard !loaded else { return }
+        let file = Self.file
+        let result = await Task.detached(priority: .userInitiated) { () -> (entries: [Entry], serverIds: Set<String>, keys: [String: [Entry]])? in
+            guard let s = CommunityFiles.read(Stored.self, file) else { return nil }
+            let sids = Set(s.serverIds ?? s.entries.compactMap(\.serverId))
+            let built = Self.buildKeys(s.entries)
+            return (s.entries, sids, built)
+        }.value
+        guard !loaded else { return }
+        loaded = true
+        if let result {
+            indexedServerIds = result.serverIds
+            apply(entries: result.entries, builtKeys: result.keys)
         }
     }
 
@@ -39,12 +82,12 @@ final class BangumiLibraryIndex {
 
     /// Re-indexes immediately when servers were added/changed, or when the stored index is older than 12 hours / forced.
     func refresh(force: Bool = false) async {
-        loadFromDisk()
+        await loadFromDiskAsync()
         let clients = ServerManager.shared.allClients
         guard !clients.isEmpty else {
             if !entries.isEmpty || !indexedServerIds.isEmpty {
                 indexedServerIds = []
-                use([])
+                apply(entries: [], builtKeys: [:])
             }
             return
         }
@@ -77,14 +120,28 @@ final class BangumiLibraryIndex {
             }
         }
         guard anyServer else { failed = true; return }
-        indexedServerIds = succeededServerIds
-        use(out)
-        CommunityFiles.write(Stored(date: Date(), entries: out, serverIds: Array(succeededServerIds).sorted()), Self.file)
+        let finalOut = out
+        let finalServerIds = succeededServerIds
+        let builtKeys = await Task.detached(priority: .userInitiated) { Self.buildKeys(finalOut) }.value
+        indexedServerIds = finalServerIds
+        apply(entries: finalOut, builtKeys: builtKeys)
+        let file = Self.file
+        Task.detached(priority: .utility) {
+            CommunityFiles.write(Stored(date: Date(), entries: finalOut, serverIds: Array(finalServerIds).sorted()), file)
+        }
     }
 
-    private func use(_ list: [Entry]) {
+    private func apply(entries list: [Entry], builtKeys: [String: [Entry]]) {
         entries = list
+        keys = builtKeys
+        indexGeneration &+= 1
+        matchCache.removeAll(keepingCapacity: true)
+        matchCacheSignature = ""
+    }
+
+    private nonisolated static func buildKeys(_ list: [Entry]) -> [String: [Entry]] {
         var k: [String: [Entry]] = [:]
+        k.reserveCapacity(list.count * 2)
         for e in list {
             for n in [e.name, e.original].compactMap({ $0 }) where !n.isEmpty {
                 for key in [Self.norm(n), Self.seasonless(n).key] where !key.isEmpty {
@@ -96,7 +153,7 @@ final class BangumiLibraryIndex {
                 }
             }
         }
-        keys = k
+        return k
     }
 
     /// The server a series id belongs to (v1 entries have none: the first server).
@@ -106,39 +163,38 @@ final class BangumiLibraryIndex {
 
     /// A name with its season mark taken out wherever it sits (「无职转生 第三季 ～…～」, "無職転生Ⅲ ～…～"), normalised,
     /// and the season the mark said.
-    static func seasonless(_ s: String) -> (key: String, season: Int?) {
-        let cn = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10]
-        let roman = ["Ⅱ": 2, "Ⅲ": 3, "Ⅳ": 4, "Ⅴ": 5, "Ⅵ": 6]
+    nonisolated static func seasonless(_ s: String) -> (key: String, season: Int?) {
         var t = s
         var season: Int?
-        let patterns: [(String, (String) -> Int?)] = [
-            (#"第([一二三四五六七八九十]|\d+)(季|期|部)"#, { Int($0) ?? cn[$0] }),
-            (#"(?i)season\s*(\d+)"#, { Int($0) }),
-            (#"(?i)(\d+)(?:st|nd|rd|th)\s*season"#, { Int($0) }),
-            (#"(Ⅱ|Ⅲ|Ⅳ|Ⅴ|Ⅵ)"#, { roman[$0] }),
-        ]
-        for (p, f) in patterns {
-            guard let re = try? NSRegularExpression(pattern: p),
-                  let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+        for p in seasonPatterns {
+            guard let m = p.regex.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
                   let r = Range(m.range(at: 1), in: t), let whole = Range(m.range, in: t) else { continue }
-            season = season ?? f(String(t[r]))
+            season = season ?? p.extract(String(t[r]))
             t.removeSubrange(whole)
         }
         return (norm(t), season)
     }
 
     /// Letters and digits only, lower-cased, full-width folded: 「幼女战记！」and "幼女战记" are one name.
-    static func norm(_ s: String) -> String {
+    nonisolated static func norm(_ s: String) -> String {
         let folded = s.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? s
         return String(folded.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 
-    struct Hit: Hashable { var serverId: String; var series: String; var season: Int }
+    struct Hit: Hashable, Sendable { var serverId: String; var series: String; var season: Int }
 
     /// All servers that hold a copy of this Bangumi subject, ordered by `ServerManager.shared.accounts`.
+    /// Memoized per `(indexGeneration, accountOrder, mapGeneration)` so SwiftUI grid renders in O(1).
     func matches(_ s: BangumiSubject) -> [Hit] {
         let bgm = BangumiStore.shared
         let accounts = ServerManager.shared.accounts
+        let sig = "\(indexGeneration)|\(bgm.mapGeneration)|\(accounts.map(\.id).joined(separator: ","))"
+        if sig != matchCacheSignature {
+            matchCache.removeAll(keepingCapacity: true)
+            matchCacheSignature = sig
+        }
+        if let cached = matchCache[s.id] { return cached }
+
         let order = Dictionary(uniqueKeysWithValues: accounts.enumerated().map { ($0.element.id, $0.offset) })
         let fallbackServer = accounts.first?.id
         var byServer: [String: Hit] = [:]
@@ -150,7 +206,7 @@ final class BangumiLibraryIndex {
             }
         }
 
-        // 1. Saved matches (do not early-return so other servers are still discovered).
+        // 1. Saved matches (in-memory cached map; no synchronous disk I/O).
         let savedMap = bgm.loadMap()
         for (key, subjectId) in savedMap where subjectId == s.id {
             let parts = key.split(separator: "#")
@@ -199,29 +255,36 @@ final class BangumiLibraryIndex {
             }
         }
 
-        // 4. Prefix match for long-subtitled later seasons (per server not yet matched).
-        var bestByServer: [String: (keyLen: Int, entry: Entry)] = [:]
-        for title in [s.nameCN, s.name] where !title.isEmpty {
-            let n = Self.norm(title)
-            for (key, bucket) in keys where key.count >= 3 && key.count < n.count && n.hasPrefix(key) {
-                for e in bucket {
-                    guard let sid = e.serverId ?? fallbackServer, order[sid] != nil, byServer[sid] == nil else { continue }
-                    if key.count > (bestByServer[sid]?.keyLen ?? 0) {
-                        bestByServer[sid] = (key.count, e)
+        // 4. Prefix match for long-subtitled later seasons (only for servers not yet matched).
+        if byServer.count < accounts.count {
+            var bestByServer: [String: (keyLen: Int, entry: Entry)] = [:]
+            for title in [s.nameCN, s.name] where !title.isEmpty {
+                let n = Self.norm(title)
+                for (key, bucket) in keys where key.count >= 3 && key.count < n.count && n.hasPrefix(key) {
+                    for e in bucket {
+                        guard let sid = e.serverId ?? fallbackServer, order[sid] != nil, byServer[sid] == nil else { continue }
+                        if key.count > (bestByServer[sid]?.keyLen ?? 0) {
+                            bestByServer[sid] = (key.count, e)
+                        }
                     }
                 }
             }
-        }
-        if !bestByServer.isEmpty {
-            let season = BangumiAPI.splitSeason(s.nameCN.isEmpty ? s.name : s.nameCN).1
-            for (_, pair) in bestByServer {
-                add(pair.entry, season: season > 1 ? season : 0)
+            if !bestByServer.isEmpty {
+                let season = BangumiAPI.splitSeason(s.nameCN.isEmpty ? s.name : s.nameCN).1
+                for (_, pair) in bestByServer {
+                    add(pair.entry, season: season > 1 ? season : 0)
+                }
             }
         }
 
-        if mapDirty { bgm.saveMap(updatedMap) }
-
-        return byServer.values.sorted { (order[$0.serverId] ?? .max) < (order[$1.serverId] ?? .max) }
+        let sorted = byServer.values.sorted { (order[$0.serverId] ?? .max) < (order[$1.serverId] ?? .max) }
+        if mapDirty {
+            bgm.saveMap(updatedMap)
+            // Keep our freshly computed entry valid under the bumped mapGeneration.
+            matchCacheSignature = "\(indexGeneration)|\(bgm.mapGeneration)|\(accounts.map(\.id).joined(separator: ","))"
+        }
+        matchCache[s.id] = sorted
+        return sorted
     }
 
     /// Preferred match (first server in user's server order).

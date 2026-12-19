@@ -62,7 +62,7 @@ struct MusicLibraryView: View {
     }
 
     private func load() async {
-        if let cached = MediaCache.shared.value(ItemPage.self, key: key) { items = cached.items; total = cached.total } else { items = [] }
+        if let cached = await MediaCache.shared.valueAsync(ItemPage.self, key: key) { items = cached.items; total = cached.total } else { items = [] }
         guard let client = ServerManager.shared.client(library.serverId) else { return }
         loading = true; error = nil
         defer { loading = false }
@@ -186,7 +186,7 @@ struct AlbumView: View {
 
     private func load() async {
         let key = "\(album.ref.serverId)/album/\(album.ref.itemId)"
-        if let cached = MediaCache.shared.value([MediaItem].self, key: key) { tracks = cached; loading = false }
+        if let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) { tracks = cached; loading = false }
         guard let client = ServerManager.shared.client(album.ref.serverId) else { return }
         do {
             let list = try await client.children(of: album.ref.itemId)

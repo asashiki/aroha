@@ -11,10 +11,10 @@ import ArohaPluginSDK
 final class QualityPlugin: BuiltinPlugin {
     static let id = "aroha.quality"
     static let manifest = PluginManifest(
-        id: id, name: "画质增强",
-        summary: "按片源和这台 Mac 的性能自动选超分与修复配方，可补帧到屏幕刷新率",
+        id: id, name: "Aroha 超分与补帧",
+        summary: "Apple Silicon 专用动漫超分与补帧引擎，显著降低功耗并提升清晰度与流畅度",
         symbol: "sparkles.tv", tint: "#4DA3FF", enabledByDefault: true, category: "画质",
-        homepageURL: "https://github.com/asashiki/aroha")
+        homepageURL: "https://github.com/asashiki/aroha-anime-engine")
 
     /// The running instance (nil when the module is off).
     static var live: QualityPlugin? { PluginHost.shared.instance(QualityPlugin.self, id: id) }

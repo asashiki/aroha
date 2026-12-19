@@ -40,14 +40,24 @@ final class AppState {
     static let shared = AppState()
 
     var selection: SidebarItem = .home {
-        didSet { if oldValue != selection { path = [] } }
+        didSet {
+            if oldValue != selection {
+                path = []
+                if selection != .search {
+                    previousSelectionBeforeSearch = selection
+                }
+            }
+        }
     }
+    /// Non-search tab to return to when clearing or cancelling search.
+    @ObservationIgnored var previousSelectionBeforeSearch: SidebarItem = .home
+
     var path: [Route] = []
     /// Whether the left sidebar column is shown.
     var sidebarVisible = true
     /// Bumped by ⌘R; pages reload (bypassing the cache's instant value only for the refetch).
     var refreshTick = 0
-    /// Bumped by ⌘F / ⌘K; the sidebar search field takes focus.
+    /// Bumped by ⌘F / ⌘K; the sidebar search field takes macOS keyboard focus.
     var searchFocusTick = 0
     var searchText = ""
     /// Sheet: add a server.
@@ -77,14 +87,26 @@ final class AppState {
 
     func refresh() { refreshTick &+= 1 }
 
+    /// Focuses the sidebar search box without jumping to an empty Search page.
     func focusSearch() {
         if !sidebarVisible {
             withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
                 sidebarVisible = true
             }
         }
-        selection = .search
+        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, selection != .search {
+            previousSelectionBeforeSearch = selection
+            selection = .search
+        }
         searchFocusTick &+= 1
+    }
+
+    /// Clears search text and returns to the previous non-search tab.
+    func exitSearch() {
+        searchText = ""
+        if selection == .search {
+            selection = previousSelectionBeforeSearch == .search ? .home : previousSelectionBeforeSearch
+        }
     }
 
     func open(_ item: MediaItem) {

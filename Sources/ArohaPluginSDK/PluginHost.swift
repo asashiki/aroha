@@ -293,4 +293,17 @@ public final class PluginHost {
     }
 
     public var visibleControls: [PlayerControl] { Array(playerControls.prefix(PlayerControlLimit)) }
+
+    public var visibleControlPluginIds: Set<String> { Set(visibleControls.map(\.pluginId)) }
+
+    /// Menu items for the player's `···` More popover: excludes plugins that already have a visible bar button,
+    /// plus fallback items for any controls overflowing `PlayerControlLimit`.
+    public func overflowMoreMenuItems(player: PlayerModel) -> [PluginMenuItem] {
+        let visible = visibleControlPluginIds
+        var items = playerMenu
+            .filter { $0.placement.contains(.moreMenu) && !visible.contains($0.pluginId) }
+            .compactMap { $0.make(player) }
+        items += playerControls.dropFirst(PlayerControlLimit).compactMap(\.fallbackMenu)
+        return items
+    }
 }

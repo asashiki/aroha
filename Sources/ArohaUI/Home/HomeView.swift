@@ -4,9 +4,14 @@ import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-/// Home of every server: cached sections at once, then the server's fresh ones (stale-while-revalidate).
+/// Persistent Home state across sidebar switches:
+/// - Cached sections render immediately (<16ms, zero skeleton/spinner) when returning to 首页.
+/// - Disk cache hydration runs off `@MainActor` via `MediaCache.shared.valueAsync`.
+/// - Observes `aroha.playbackDidStop` globally so Continue Watching stays fresh even when playback stops from Detail.
 @MainActor @Observable
 final class HomeModel {
+    static let shared = HomeModel()
+
     struct ServerHome {
         var sections: [HomeSection] = []
         var loaded = false
@@ -14,43 +19,115 @@ final class HomeModel {
         var error: String?
     }
     private(set) var servers: [String: ServerHome] = [:]
+    /// True only during an explicit user-triggered refresh (`⌘R`) or initial load with no cached data.
+    private(set) var showingRefreshIndicator = false
 
-    func load(force: Bool) async {
-        let accounts = ServerManager.shared.accounts
-        for a in accounts where servers[a.id] == nil {
-            var home = ServerHome()
-            if let cached = MediaCache.shared.value([HomeSection].self, key: "\(a.id)/home") {
-                home.sections = cached
-                home.loaded = true
-            }
-            servers[a.id] = home
-        }
-        // Drop removed servers.
-        let validIds = Set(accounts.map(\.id))
-        for id in servers.keys where !validIds.contains(id) {
-            servers[id] = nil
-        }
-        await withTaskGroup(of: Void.self) { group in
-            for a in accounts {
-                group.addTask { await self.fetch(a.id) }
+    @ObservationIgnored private var lastFetchedAt: Date?
+    @ObservationIgnored private var lastHandledRefreshTick = 0
+    @ObservationIgnored private var activeFetchTask: Task<Void, Never>?
+    @ObservationIgnored private var stopObserver: NSObjectProtocol?
+
+    private static let staleInterval: TimeInterval = 30
+
+    private init() {
+        stopObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name("aroha.playbackDidStop"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.triggerLoad(force: true, silent: true)
             }
         }
     }
 
-    private func fetch(_ id: String) async {
-        guard let client = ServerManager.shared.client(id) else {
-            servers[id, default: .init()].error = "未登录"
+    func triggerLoad(force: Bool, silent: Bool = false) {
+        activeFetchTask?.cancel()
+        activeFetchTask = Task { [weak self] in
+            await self?.load(force: force, silent: silent)
+        }
+    }
+
+    func loadIfNeeded(refreshTick: Int) async {
+        let force = refreshTick != lastHandledRefreshTick
+        lastHandledRefreshTick = refreshTick
+        await load(force: force, silent: everLoaded && !force)
+    }
+
+    func load(force: Bool, silent: Bool = false) async {
+        let accounts = ServerManager.shared.accounts
+        let validIds = Set(accounts.map(\.id))
+
+        // Drop removed servers.
+        for id in servers.keys where !validIds.contains(id) {
+            servers[id] = nil
+        }
+
+        // Hydrate any uncached servers asynchronously off @MainActor.
+        let unhydrated = accounts.filter { servers[$0.id] == nil }
+        if !unhydrated.isEmpty {
+            await withTaskGroup(of: (String, [HomeSection]?).self) { group in
+                for a in unhydrated {
+                    let id = a.id
+                    group.addTask {
+                        let cached = await MediaCache.shared.valueAsync([HomeSection].self, key: "\(id)/home")
+                        return (id, cached)
+                    }
+                }
+                for await (id, cached) in group {
+                    guard servers[id] == nil else { continue }
+                    var home = ServerHome()
+                    if let cached {
+                        home.sections = cached
+                        home.loaded = true
+                    }
+                    servers[id] = home
+                }
+            }
+        }
+
+        guard !Task.isCancelled else { return }
+
+        // If we already have fresh data and this isn't a forced refresh, return immediately with zero flicker.
+        let hasUnloadedServer = accounts.contains { servers[$0.id]?.loaded != true }
+        if !force, !hasUnloadedServer, let last = lastFetchedAt, Date().timeIntervalSince(last) < Self.staleInterval {
             return
         }
-        servers[id, default: .init()].loading = true
+
+        let shouldIndicate = !silent && (force || !everLoaded)
+        if shouldIndicate { showingRefreshIndicator = true }
+        defer { if shouldIndicate { showingRefreshIndicator = false } }
+
+        await withTaskGroup(of: Void.self) { group in
+            for a in accounts {
+                group.addTask { await self.fetch(a.id, silent: silent || self.servers[a.id]?.loaded == true) }
+            }
+        }
+        if !Task.isCancelled {
+            lastFetchedAt = Date()
+        }
+    }
+
+    private func fetch(_ id: String, silent: Bool) async {
+        guard let client = ServerManager.shared.client(id) else {
+            servers[id, default: .init()].error = "未登录"
+            servers[id, default: .init()].loaded = true
+            return
+        }
+        if !silent {
+            servers[id, default: .init()].loading = true
+        }
         do {
             let sections = try await client.homeSections()
+            guard !Task.isCancelled else { return }
             servers[id, default: .init()].sections = sections
             servers[id, default: .init()].error = nil
             MediaCache.shared.store(sections, key: "\(id)/home")
             ServerManager.shared.unreachable.remove(id)
         } catch is CancellationError {
         } catch {
+            guard !Task.isCancelled else { return }
             servers[id, default: .init()].error = error.localizedDescription
             ServerManager.shared.unreachable.insert(id)
         }
@@ -90,16 +167,17 @@ private struct HomeShelfOption: Identifiable {
 }
 
 struct HomeView: View {
-    @State private var model = HomeModel()
+    private var model: HomeModel { HomeModel.shared }
     @State private var editingHome = false
     @State private var hoveredEdit = false
+    @State private var hiddenSections: Set<String> = []
     @AppStorage(SettingKey.homeHiddenSections.rawValue) private var hiddenSectionsRaw = ""
     @Environment(\.dimens) private var dimens
     private var app: AppState { AppState.shared }
 
-    private var hiddenSections: Set<String> {
-        guard !hiddenSectionsRaw.isEmpty,
-              let data = hiddenSectionsRaw.data(using: .utf8),
+    private static func decodeHidden(_ raw: String) -> Set<String> {
+        guard !raw.isEmpty,
+              let data = raw.data(using: .utf8),
               let list = try? JSONDecoder().decode([String].self, from: data)
         else { return [] }
         return Set(list)
@@ -108,6 +186,7 @@ struct HomeView: View {
     private func setSectionHidden(_ id: String, _ hidden: Bool) {
         var next = hiddenSections
         if hidden { next.insert(id) } else { next.remove(id) }
+        hiddenSections = next
         if let data = try? JSONEncoder().encode(Array(next).sorted()),
            let str = String(data: data, encoding: .utf8) {
             hiddenSectionsRaw = str
@@ -115,6 +194,7 @@ struct HomeView: View {
     }
 
     private func showAllSections() {
+        hiddenSections = []
         hiddenSectionsRaw = ""
     }
 
@@ -151,7 +231,7 @@ struct HomeView: View {
                     SkeletonShelf(shape: .poster)
                 } else {
                     if !resume.isEmpty, !hidden.contains("continueWatching") {
-                        ShelfRow(model.titled(.continueWatching) ?? "继续观看", loading: model.anyLoading) {
+                        ShelfRow(model.titled(.continueWatching) ?? "继续观看", loading: model.showingRefreshIndicator) {
                             ForEach(resume) { item in
                                 ItemCard(item: item, style: .wide) { Task { await Actions.play(item) } }
                             }
@@ -199,11 +279,14 @@ struct HomeView: View {
         }
         .scrollIndicators(.automatic)
         .background(Theme.background)
-        .task(id: "\(app.refreshTick)#\(accounts.map(\.id).joined(separator: ","))") {
-            await model.load(force: app.refreshTick > 0)
+        .onAppear {
+            hiddenSections = Self.decodeHidden(hiddenSectionsRaw)
         }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.playbackDidStop"))) { _ in
-            Task { await model.load(force: true) }
+        .onChange(of: hiddenSectionsRaw) { _, raw in
+            hiddenSections = Self.decodeHidden(raw)
+        }
+        .task(id: "\(app.refreshTick)#\(accounts.map(\.id).joined(separator: ","))") {
+            await model.loadIfNeeded(refreshTick: app.refreshTick)
         }
     }
 
@@ -212,7 +295,7 @@ struct HomeView: View {
             Text("首页")
                 .font(.title.weight(.bold))
                 .foregroundStyle(Theme.onBackground)
-            if model.anyLoading && model.everLoaded {
+            if model.showingRefreshIndicator && model.everLoaded {
                 ProgressView().controlSize(.small)
             }
             Spacer(minLength: 12)

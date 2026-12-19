@@ -195,10 +195,14 @@ final class PlayerChrome {
     func takeScreenshot() {
         guard model.isActive else { return }
         let includeSubtitles = Settings.bool(.screenshotIncludeSubtitles, default: true)
+        let includeDanmaku = Settings.bool(.screenshotIncludeDanmaku, default: false)
         let watermark = Settings.bool(.screenshotWatermark, default: true)
         let title = screenshotTitle()
         let timeLabel = PlayerFormat.time(model.position)
+        let dateLabel = Self.screenshotDateFormatter.string(from: Date())
         let fileURL = model.nextScreenshotURL()
+        let danmakuImage = model.danmakuSnapshotProvider?()
+        let logoImage = ScreenshotWatermark.loadAppLogoCGImage()
 
         screenshotFlash = true
         Task { @MainActor [weak self] in
@@ -213,12 +217,17 @@ final class PlayerChrome {
                 return
             }
             let rawBox = ScreenshotImageBox(raw)
+            let danmakuBox = danmakuImage.map(ScreenshotImageBox.init)
+            let logoBox = logoImage.map(ScreenshotImageBox.init)
             let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox? in
                 let rendered = ScreenshotWatermark.render(
                     rawBox.image,
+                    danmaku: includeDanmaku ? danmakuBox?.image : nil,
                     watermark: watermark,
+                    logo: logoBox?.image,
                     title: title,
-                    timeLabel: timeLabel
+                    timeLabel: timeLabel,
+                    dateLabel: dateLabel
                 )
                 guard ScreenshotWatermark.writePNG(rendered, to: fileURL) else { return nil }
                 return ScreenshotImageBox(rendered)
@@ -232,10 +241,13 @@ final class PlayerChrome {
                 id: UUID(),
                 fileURL: fileURL,
                 rawImage: raw,
+                danmakuImage: danmakuImage,
                 renderedImage: renderedBox.image,
                 title: title,
                 timeLabel: timeLabel,
-                watermark: watermark
+                dateLabel: dateLabel,
+                watermark: watermark,
+                includeDanmaku: includeDanmaku
             )
             Log.info("player", "screenshot \(fileURL.lastPathComponent)")
         }
@@ -245,9 +257,23 @@ final class PlayerChrome {
         guard let current = screenshot else { return }
         let nextWatermark = !current.watermark
         Settings.set(.screenshotWatermark, nextWatermark)
+        rerenderScreenshot(current, watermark: nextWatermark, includeDanmaku: current.includeDanmaku)
+    }
+
+    func toggleScreenshotDanmaku() {
+        guard let current = screenshot else { return }
+        let nextDanmaku = !current.includeDanmaku
+        Settings.set(.screenshotIncludeDanmaku, nextDanmaku)
+        rerenderScreenshot(current, watermark: current.watermark, includeDanmaku: nextDanmaku)
+    }
+
+    private func rerenderScreenshot(_ current: ScreenshotItem, watermark: Bool, includeDanmaku: Bool) {
         let rawBox = ScreenshotImageBox(current.rawImage)
+        let danmakuBox = current.danmakuImage.map(ScreenshotImageBox.init)
+        let logoBox = ScreenshotWatermark.loadAppLogoCGImage().map(ScreenshotImageBox.init)
         let title = current.title
         let timeLabel = current.timeLabel
+        let dateLabel = current.dateLabel
         let fileURL = current.fileURL
         let itemId = current.id
 
@@ -255,9 +281,12 @@ final class PlayerChrome {
             let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox in
                 let rendered = ScreenshotWatermark.render(
                     rawBox.image,
-                    watermark: nextWatermark,
+                    danmaku: includeDanmaku ? danmakuBox?.image : nil,
+                    watermark: watermark,
+                    logo: logoBox?.image,
                     title: title,
-                    timeLabel: timeLabel
+                    timeLabel: timeLabel,
+                    dateLabel: dateLabel
                 )
                 _ = ScreenshotWatermark.writePNG(rendered, to: fileURL)
                 return ScreenshotImageBox(rendered)
@@ -267,13 +296,22 @@ final class PlayerChrome {
                 id: itemId,
                 fileURL: fileURL,
                 rawImage: current.rawImage,
+                danmakuImage: current.danmakuImage,
                 renderedImage: renderedBox.image,
                 title: title,
                 timeLabel: timeLabel,
-                watermark: nextWatermark
+                dateLabel: dateLabel,
+                watermark: watermark,
+                includeDanmaku: includeDanmaku
             )
         }
     }
+
+    private static let screenshotDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     private func screenshotTitle() -> String {
         guard let req = model.request else { return "Aroha" }

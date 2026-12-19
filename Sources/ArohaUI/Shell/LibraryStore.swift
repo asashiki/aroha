@@ -117,7 +117,9 @@ final class LibraryStore {
     func load(force: Bool = false) async {
         let accounts = ServerManager.shared.accounts
         for a in accounts where libraries[a.id] == nil {
-            if let cached = MediaCache.shared.value([Library].self, key: "\(a.id)/libraries") { libraries[a.id] = cached }
+            if let cached = await MediaCache.shared.valueAsync([Library].self, key: "\(a.id)/libraries") {
+                if libraries[a.id] == nil { libraries[a.id] = cached }
+            }
         }
         // Drop removed servers.
         for id in libraries.keys where !accounts.contains(where: { $0.id == id }) { libraries[id] = nil }

@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Observation
 import ArohaCore
 
@@ -67,6 +68,8 @@ public final class PlayerModel {
     @ObservationIgnored var propertyObservers: [UUID: PropertyObservation] = [:]
     /// Request rewriters (plugins), run before track providers and `loadfile`.
     @ObservationIgnored var requestRewriters: [(UUID, RequestRewriter)] = []
+    /// Optional snapshot provider registered by a danmaku overlay plugin to composite danmaku onto screenshots.
+    @ObservationIgnored public var danmakuSnapshotProvider: (@MainActor () -> CGImage?)?
     /// Ids holding the control bar visible (an open plugin popover …); see `holdControls`.
     public internal(set) var controlHolds: Set<String> = []
     /// Bumped when a new surface appears, so `PlayerVideoView` swaps it in.

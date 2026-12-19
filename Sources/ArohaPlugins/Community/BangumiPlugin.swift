@@ -18,8 +18,6 @@ final class BangumiPlugin: BuiltinPlugin {
     func activate(_ context: PluginContext) async {
         let bgm = BangumiStore.shared
         let settings = context.settings
-        bgm.loadFromDisk()
-        BangumiLibraryIndex.shared.loadFromDisk()
 
         context.add(SidebarPage(id: "aroha.bangumi.watching", title: "追番", symbol: "star.square.on.square", order: 20) {
             BangumiWatchingPage()
@@ -46,8 +44,10 @@ final class BangumiPlugin: BuiltinPlugin {
             }
         }
 
-        // Quiet refresh, then retry queued marks every five minutes while on.
+        // Preload disk caches off MainActor, quiet refresh, then retry queued marks every five minutes while on.
         context.task {
+            await bgm.loadFromDiskAsync()
+            await BangumiLibraryIndex.shared.loadFromDiskAsync()
             await bgm.silentRefresh()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300))

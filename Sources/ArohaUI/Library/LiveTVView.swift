@@ -101,7 +101,10 @@ struct LiveTVView: View {
 
     private func load() async {
         let key = "\(serverId)/livetv/channels"
-        if channels.isEmpty, let cached = MediaCache.shared.value([MediaItem].self, key: key) { channels = cached; loading = false }
+        if channels.isEmpty, let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) {
+            channels = cached
+            loading = false
+        }
         guard let client = ServerManager.shared.client(serverId) else { error = "服务器未登录"; return }
         loading = true
         defer { loading = false }

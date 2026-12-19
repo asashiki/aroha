@@ -25,10 +25,6 @@ final class DetailModel {
 
     init(item: MediaItem) {
         self.item = item
-        if let cached = MediaCache.shared.value(MediaItem.self, key: Self.key(item.ref)) {
-            self.item = cached
-            loadingItem = false
-        }
     }
 
     static func key(_ ref: ItemRef) -> String { "\(ref.serverId)/item/\(ref.itemId)" }
@@ -49,6 +45,10 @@ final class DetailModel {
     func load() async {
         guard let client else { error = "服务器未登录"; loadingItem = false; return }
         let ref = item.ref
+        if loadingItem, let cached = await MediaCache.shared.valueAsync(MediaItem.self, key: Self.key(ref)) {
+            item = cached
+            loadingItem = false
+        }
         async let similarTask: [MediaItem] = (try? await client.similar(to: ref.itemId)) ?? []
         do {
             let fresh = try await client.item(ref.itemId)
@@ -84,7 +84,7 @@ final class DetailModel {
         guard let client, let seriesId else { return }
         episodesTask?.cancel()
         let key = "\(item.ref.serverId)/seasons/\(seriesId)"
-        if seasons.isEmpty, let cached = MediaCache.shared.value([MediaItem].self, key: key) { seasons = cached }
+        if seasons.isEmpty, let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) { seasons = cached }
         do {
             let list = try await client.seasons(seriesId: seriesId)
             seasons = list
@@ -116,7 +116,13 @@ final class DetailModel {
         guard let client, let seriesId else { return }
         let sid = seasonId
         let key = "\(item.ref.serverId)/episodes/\(seriesId)/\(sid ?? "all")"
-        if let cached = MediaCache.shared.value([MediaItem].self, key: key) { episodes = cached } else { episodes = [] }
+        if let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) {
+            guard sid == seasonId else { return }
+            episodes = cached
+        } else {
+            guard sid == seasonId else { return }
+            episodes = []
+        }
         loadingEpisodes = true
         defer { if sid == seasonId { loadingEpisodes = false } }
         do {

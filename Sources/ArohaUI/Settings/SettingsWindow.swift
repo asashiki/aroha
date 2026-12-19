@@ -948,6 +948,7 @@ struct SubtitleSettings: View {
 
 struct ScreenshotSettings: View {
     @AppStorage(SettingKey.screenshotIncludeSubtitles.rawValue) private var subs = true
+    @AppStorage(SettingKey.screenshotIncludeDanmaku.rawValue) private var includeDanmaku = false
     @AppStorage(SettingKey.screenshotWatermark.rawValue) private var watermark = false
     @AppStorage(SettingKey.screenshotFolder.rawValue) private var folder = ""
 
@@ -958,6 +959,10 @@ struct ScreenshotSettings: View {
             SettingsSection {
                 SettingsRow("截图包含字幕") {
                     Toggle("", isOn: $subs).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                }
+                ArohaHairline()
+                SettingsRow("截图包含弹幕") {
+                    Toggle("", isOn: $includeDanmaku).toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
                 ArohaHairline()
                 SettingsRow("截图添加水印") {

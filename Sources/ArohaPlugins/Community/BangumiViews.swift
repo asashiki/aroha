@@ -46,9 +46,10 @@ struct BangumiSheet: View {
         }
         .frame(width: 580, height: 520)
         .background(Theme.background)
+        .tint(Theme.accent)
         .onChange(of: bgm.connected) { _, on in if on { close() } }
         .task {
-            bgm.loadFromDisk()
+            await bgm.loadFromDiskAsync()
             if bgm.user == nil, bgm.token != nil { await bgm.refreshUser() }
             checked = true
         }
@@ -68,12 +69,20 @@ struct BangumiSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .onSubmit(connect)
                         Button("粘贴") { token = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? token }
+                        let canConnect = !token.trimmingCharacters(in: .whitespaces).isEmpty && !saving
                         Button(action: connect) {
-                            if saving { ProgressView().controlSize(.small) } else { Text("连接") }
+                            Group {
+                                if saving { ProgressView().controlSize(.small).tint(Theme.onAccent) } else { Text("连接") }
+                            }
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 14)
+                            .frame(height: 26)
+                            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
-                        .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty || saving)
+                        .buttonStyle(.plain)
+                        .opacity(canConnect ? 1 : 0.45)
+                        .disabled(!canConnect)
                     }
                 }
                 if let error {
@@ -154,11 +163,12 @@ struct BangumiWatchingPage: View {
             if bgm.user == nil && bgm.token == nil { connect } else { list }
         }
         .background(Theme.background)
+        .tint(Theme.accent)
         .navigationTitle("追番")
         .sheet(isPresented: $sheet) { BangumiSheet(close: { sheet = false }) }
         .task(id: bgm.user) {
-            bgm.loadFromDisk()
-            index.loadFromDisk()
+            await bgm.loadFromDiskAsync()
+            await index.loadFromDiskAsync()
             guard bgm.token != nil else { return }
             async let a: Void = bgm.loadWatching(silent: !bgm.watching.isEmpty)
             async let b: Void = index.refresh()
@@ -180,10 +190,17 @@ struct BangumiWatchingPage: View {
             Text("看完自动同步进度，追番列表直达媒体库。")
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.tertiaryText)
-            Button("连接 Bangumi…") { sheet = true }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.large)
+            Button {
+                sheet = true
+            } label: {
+                Text("连接 Bangumi…")
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 18)
+                    .frame(height: 34)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            .buttonStyle(.plain)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -206,7 +223,7 @@ struct BangumiWatchingPage: View {
                     }
                     Button {
                         Task {
-                            async let a: Void = bgm.loadWatching()
+                            async let a: Void = bgm.loadWatching(force: true)
                             async let b: Void = index.refresh(force: true)
                             _ = await (a, b)
                         }
@@ -665,10 +682,17 @@ struct BangumiConfigView: View {
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(Theme.tertiaryText)
                                 Spacer()
-                                Button("连接 Bangumi…") { sheet = true }
-                                    .buttonStyle(.borderedProminent)
-                                    .tint(Theme.accent)
-                                    .controlSize(.small)
+                                Button {
+                                    sheet = true
+                                } label: {
+                                    Text("连接 Bangumi…")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Theme.onAccent)
+                                        .padding(.horizontal, 11)
+                                        .frame(height: 26)
+                                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         if let line = bgm.lastSync {
@@ -689,7 +713,7 @@ struct BangumiConfigView: View {
         }
         .sheet(isPresented: $sheet) { BangumiSheet(close: { sheet = false }) }
         .task {
-            bgm.loadFromDisk()
+            await bgm.loadFromDiskAsync()
             if bgm.user == nil, bgm.token != nil { await bgm.refreshUser() }
         }
     }

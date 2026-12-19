@@ -62,6 +62,19 @@ final class DanmakuStore {
         get { settings.bool("avoidSubtitles", default: true) }
         set { settings.set("avoidSubtitles", newValue) }
     }
+    /// Convert Traditional Chinese danmaku to Simplified Chinese live (merged from standalone 弹幕繁转简).
+    var simplifiedChinese: Bool {
+        get {
+            _ = PluginHost.shared.settingsVersion
+            let key = "plugin.\(Self.pluginId).s2t"
+            if let v = UserDefaults.standard.object(forKey: key) as? Bool { return v }
+            return UserDefaults.standard.object(forKey: "plugin.\(DanmakuS2T.pluginId).enabled") as? Bool ?? false
+        }
+        set {
+            settings.set("s2t", newValue)
+            DanmakuS2T.set(newValue)
+        }
+    }
     /// Seconds added to every comment's time (positive: later).
     var offset: Double = 0
 

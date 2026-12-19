@@ -87,13 +87,21 @@ struct SignInForm: View {
                 .disabled(busy)
                 .help("在浏览器中登录 Plex 账号，然后选择服务器")
                 Spacer()
+                let canSubmit = !(busy || url.trimmingCharacters(in: .whitespaces).isEmpty || user.isEmpty)
                 Button(action: signIn) {
-                    if busy { ProgressView().controlSize(.small).frame(width: 40) } else { Text("登录").frame(width: 40) }
+                    Group {
+                        if busy { ProgressView().controlSize(.small).tint(Theme.onAccent).frame(width: 40) } else { Text("登录").frame(width: 40) }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
+                .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .disabled(busy || url.trimmingCharacters(in: .whitespaces).isEmpty || user.isEmpty)
+                .opacity(canSubmit ? 1 : 0.45)
+                .disabled(!canSubmit)
             }
         }
         .onAppear { focus = .url }
