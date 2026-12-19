@@ -17,7 +17,7 @@ struct QualityButton: View {
     var body: some View {
         let highlighted = open || state.compare
         Button { open.toggle() } label: {
-            Text(state.compare ? "原画" : "画质")
+            Text(state.compare ? "原画" : "画面")
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
                 .fixedSize()
@@ -36,7 +36,7 @@ struct QualityButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("画质：\(state.qualityPillLabel)")
+        .help("画面：\(state.qualityPillLabel)")
         .accessibilityIdentifier("aroha.quality")
         .popover(isPresented: $open, arrowEdge: .top) {
             QualityPopover(state: state)
@@ -102,7 +102,7 @@ struct QualityPopover: View {
         let _ = ThemeState.shared.accent
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Text("画质与流畅度")
+                Text("画面")
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer(minLength: 6)
                 if state.hasShowOverride {
@@ -164,6 +164,8 @@ struct QualityPopover: View {
                         .help(f.note)
                     }
                 }
+                .animation(Self.glide, value: state.filter)
+                .animation(Self.glide, value: state.compare)
             }
 
             // Section 2: Clarity (compact 1-line pills with smooth gliding active highlight).
@@ -195,6 +197,8 @@ struct QualityPopover: View {
                         .help(r.note)
                     }
                 }
+                .animation(Self.glide, value: state.tier)
+                .animation(Self.glide, value: state.compare)
             }
 
             // Section 3: Interpolation (single clean 3-segment gliding pill bar).
@@ -214,6 +218,9 @@ struct QualityPopover: View {
                 .padding(3)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+                .animation(Self.glide, value: state.interpMode)
+                .animation(Self.glide, value: state.interpolation)
+                .animation(Self.glide, value: state.compare)
             }
 
             Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)

@@ -17,6 +17,8 @@ private struct PopoverOptionRow: View {
     var selected: Bool = false
     var showCheckSlot: Bool = true
     var disabled: Bool = false
+    var selectionNamespace: Namespace.ID? = nil
+    var selectionID: String? = nil
     let action: () -> Void
     @State private var hovering = false
 
@@ -57,14 +59,29 @@ private struct PopoverOptionRow: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Theme.accentSoft : (hovering && !disabled ? .white.opacity(0.08) : .clear))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 0.75)
-            )
+            .background {
+                if selected {
+                    if let ns = selectionNamespace, let id = selectionID {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Theme.accentSoft)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(Theme.accentBorder, lineWidth: 0.75)
+                            )
+                            .matchedGeometryEffect(id: id, in: ns)
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Theme.accentSoft)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(Theme.accentBorder, lineWidth: 0.75)
+                            )
+                    }
+                } else if hovering && !disabled {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(.white.opacity(0.08))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -166,8 +183,10 @@ struct PlayerAudioButton: View {
 private struct PlayerAudioPopover: View {
     let model: PlayerModel
     let dismiss: () -> Void
+    @Namespace private var audioNS
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let tracks = model.tracks.filter { $0.kind == .audio }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -198,13 +217,17 @@ private struct PlayerAudioPopover: View {
                             PopoverOptionRow(
                                 title: track.displayTitle,
                                 badge: track.isExternal ? "外挂" : nil,
-                                selected: track.isSelected
+                                selected: track.isSelected,
+                                selectionNamespace: audioNS,
+                                selectionID: "audioSelected"
                             ) {
-                                model.selectTrack(.audio, id: track.id)
-                                dismiss()
+                                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                    model.selectTrack(.audio, id: track.id)
+                                }
                             }
                         }
                     }
+                    .animation(.spring(response: 0.26, dampingFraction: 0.84), value: model.selectedAudio?.id)
                 }
                 .frame(maxHeight: 240)
             }
@@ -253,8 +276,11 @@ private struct PlayerSubtitlePopover: View {
     let closePopover: () -> Void
     @State private var tab = 0 // 0 = 轨道, 1 = 样式
     @Namespace private var tabNS
+    @Namespace private var primarySubNS
+    @Namespace private var secondarySubNS
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 HStack(spacing: 2) {
@@ -263,12 +289,17 @@ private struct PlayerSubtitlePopover: View {
                 }
                 .padding(2)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: tab)
                 Spacer()
                 if tab == 1 {
-                    Button("重置") { model.setSubtitleStyle(SubtitleStyle()) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                    Button("重置") {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                            model.setSubtitleStyle(SubtitleStyle())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.accent)
                 }
             }
 
@@ -311,36 +342,64 @@ private struct PlayerSubtitlePopover: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     PopoverSectionHeader(title: "主字幕")
-                    PopoverOptionRow(title: "关闭", selected: model.selectedSubtitle == nil) {
-                        model.selectTrack(.subtitle, id: nil)
-                    }
-                    ForEach(subs) { track in
+                    VStack(alignment: .leading, spacing: 2) {
                         PopoverOptionRow(
-                            title: track.displayTitle,
-                            badge: track.isExternal ? "外挂" : nil,
-                            selected: track.isSelected
+                            title: "关闭",
+                            selected: model.selectedSubtitle == nil,
+                            selectionNamespace: primarySubNS,
+                            selectionID: "primarySubSelected"
                         ) {
-                            model.selectTrack(.subtitle, id: track.id)
+                            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                model.selectTrack(.subtitle, id: nil)
+                            }
+                        }
+                        ForEach(subs) { track in
+                            PopoverOptionRow(
+                                title: track.displayTitle,
+                                badge: track.isExternal ? "外挂" : nil,
+                                selected: track.isSelected,
+                                selectionNamespace: primarySubNS,
+                                selectionID: "primarySubSelected"
+                            ) {
+                                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                    model.selectTrack(.subtitle, id: track.id)
+                                }
+                            }
                         }
                     }
+                    .animation(.spring(response: 0.26, dampingFraction: 0.84), value: model.selectedSubtitle?.id)
 
                     if !subs.isEmpty {
                         PopoverDivider().padding(.vertical, 4)
                         PopoverSectionHeader(title: "第二字幕")
-                        PopoverOptionRow(title: "关闭", selected: model.secondarySubtitleId == nil) {
-                            model.selectSecondarySubtitle(nil)
-                        }
-                        ForEach(subs) { track in
-                            let isPrimary = track.isSelected
+                        VStack(alignment: .leading, spacing: 2) {
                             PopoverOptionRow(
-                                title: track.displayTitle,
-                                badge: isPrimary ? "主" : (track.isExternal ? "外挂" : nil),
-                                selected: model.secondarySubtitleId == track.id,
-                                disabled: isPrimary
+                                title: "关闭",
+                                selected: model.secondarySubtitleId == nil,
+                                selectionNamespace: secondarySubNS,
+                                selectionID: "secondarySubSelected"
                             ) {
-                                model.selectSecondarySubtitle(track.id)
+                                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                    model.selectSecondarySubtitle(nil)
+                                }
+                            }
+                            ForEach(subs) { track in
+                                let isPrimary = track.isSelected
+                                PopoverOptionRow(
+                                    title: track.displayTitle,
+                                    badge: isPrimary ? "主" : (track.isExternal ? "外挂" : nil),
+                                    selected: model.secondarySubtitleId == track.id,
+                                    disabled: isPrimary,
+                                    selectionNamespace: secondarySubNS,
+                                    selectionID: "secondarySubSelected"
+                                ) {
+                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                        model.selectSecondarySubtitle(track.id)
+                                    }
+                                }
                             }
                         }
+                        .animation(.spring(response: 0.26, dampingFraction: 0.84), value: model.secondarySubtitleId)
                     }
                 }
             }
@@ -883,6 +942,7 @@ struct PlayerContextMenu: View {
 
 struct PlayerSubtitleStyleContent: View {
     let model: PlayerModel
+    @Namespace private var colorNS
     @Namespace private var fontNS
 
     static let colors: [(String, String)] = [
@@ -893,6 +953,7 @@ struct PlayerSubtitleStyleContent: View {
     ]
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let style = model.subtitleStyle
         VStack(alignment: .leading, spacing: 12) {
             sliderRow("大小", value: String(format: "%.0f%%", style.scale * 100)) {
@@ -910,21 +971,30 @@ struct PlayerSubtitleStyleContent: View {
                     ForEach(Self.colors, id: \.0) { hex, name in
                         let selected = style.color.uppercased() == hex
                         Button {
-                            var s = model.subtitleStyle; s.color = hex; model.setSubtitleStyle(s)
+                            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                var s = model.subtitleStyle; s.color = hex; model.setSubtitleStyle(s)
+                            }
                         } label: {
-                            Circle()
-                                .fill(Color(hexString: hex))
-                                .frame(width: 20, height: 20)
-                                .overlay(
+                            ZStack {
+                                Circle()
+                                    .fill(Color(hexString: hex))
+                                    .frame(width: 20, height: 20)
+                                    .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.75))
+                                if selected {
                                     Circle()
-                                        .strokeBorder(selected ? Theme.accent : .white.opacity(0.25), lineWidth: selected ? 2 : 0.75)
-                                        .padding(selected ? -3 : 0)
-                                )
+                                        .strokeBorder(Theme.accent, lineWidth: 2)
+                                        .frame(width: 26, height: 26)
+                                        .matchedGeometryEffect(id: "subColorRing", in: colorNS)
+                                }
+                            }
+                            .frame(width: 26, height: 26)
+                            .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .help(name)
                     }
                 }
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: style.color)
             }
             VStack(alignment: .leading, spacing: 6) {
                 label("字体")

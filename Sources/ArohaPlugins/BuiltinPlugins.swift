@@ -105,14 +105,6 @@ public enum BuiltinPlugins {
             category: "追番"
         ),
         PluginManifest(
-            id: "aroha.planned.intro-skip",
-            name: "片头片尾跳过",
-            summary: "结合媒体库章节与 AniSkip 社区时间戳，自动识别并一键跳过 OP、ED 与下集预告",
-            symbol: "forward.end.alt",
-            tint: "#8E8E93",
-            category: "工具"
-        ),
-        PluginManifest(
             id: "aroha.planned.local-webdav",
             name: "本地与网盘库",
             summary: "直连 SMB、WebDAV 与本地文件夹，自动刮削番剧元数据并生成海报墙，无需自建媒体服务器",

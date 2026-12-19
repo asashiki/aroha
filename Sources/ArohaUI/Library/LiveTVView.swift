@@ -19,8 +19,14 @@ struct LiveTVView: View {
         let shown = q.isEmpty ? channels : channels.filter { $0.title.lowercased().contains(q) || ($0.channelNumber ?? "").contains(q) }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeading("直播") {
+                HStack(alignment: .center, spacing: 10) {
+                    if !shown.isEmpty {
+                        Text("\(shown.count) 个频道")
+                            .font(.system(size: 13, weight: .medium).monospacedDigit())
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
                     if loading { ProgressView().controlSize(.small) }
+                    Spacer(minLength: 12)
                     ArohaSearchField("筛选频道…", text: $filter)
                 }
                 if let error { ErrorBanner(error) { Task { await load() } } }

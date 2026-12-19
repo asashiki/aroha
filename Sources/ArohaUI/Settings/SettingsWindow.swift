@@ -73,6 +73,7 @@ struct SettingsWindow: View {
             }
             Spacer(minLength: 0)
         }
+        .animation(.spring(response: 0.26, dampingFraction: 0.84), value: selection)
         .padding(.horizontal, 10)
         .frame(width: 186)
         .frame(maxHeight: .infinity)
@@ -174,6 +175,7 @@ private struct SettingsSegmentedControl<T: Hashable>: View {
         .padding(3)
         .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).strokeBorder(Theme.outline, lineWidth: 0.75))
+        .animation(.spring(response: 0.24, dampingFraction: 0.85), value: selection)
     }
 }
 
@@ -699,11 +701,8 @@ struct AppearanceSettings: View {
     @AppStorage(SettingKey.artworkQuality.rawValue) private var artworkQuality = ArtworkQuality.high.rawValue
     @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watched = true
     @AppStorage(SettingKey.startPage.rawValue) private var startPage = "home"
-    @Namespace private var accentNS
 
     var body: some View {
-        let themeState = ThemeState.shared
-        let currentAccent = themeState.accent
         VStack(alignment: .leading, spacing: 18) {
             Text("外观").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
 
@@ -714,50 +713,6 @@ struct AppearanceSettings: View {
                         selection: $appearanceMode
                     )
                     .frame(width: 224)
-                }
-                ArohaHairline()
-                SettingsRow("强调色") {
-                    HStack(spacing: 6) {
-                        ForEach(ThemeAccent.allCases, id: \.rawValue) { option in
-                            let selected = currentAccent == option
-                            Button {
-                                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                                    themeState.accent = option
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Circle()
-                                        .fill(option.swatchColor)
-                                        .frame(width: 11, height: 11)
-                                        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 0.75))
-                                    Text(option.label)
-                                        .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                                        .foregroundStyle(selected ? Theme.onBackground : Theme.secondaryText)
-                                }
-                                .padding(.horizontal, 10)
-                                .frame(height: 26)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(Theme.surfaceLow)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                                .strokeBorder(Theme.outline, lineWidth: 1)
-                                        )
-                                    if selected {
-                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                            .fill(Theme.accentSoft)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                                    .strokeBorder(Theme.accentBorder, lineWidth: 1)
-                                            )
-                                            .matchedGeometryEffect(id: "settingsAccentPill", in: accentNS)
-                                    }
-                                }
-                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
                 }
             }
 
@@ -1240,7 +1195,6 @@ struct StorageSettings: View {
             let data = try Data(contentsOf: url)
             let summary = try SettingsBackup.importJSON(data)
             applyAppAppearance(Settings.string(.appearanceMode, default: "system"))
-            ThemeState.shared.accent = ThemeAccent(rawValue: Settings.string(.themeAccent, default: ThemeAccent.monochrome.rawValue)) ?? .monochrome
             PlayerModel.shared.setSubtitleStyle(.load())
             ArtworkPipeline.updateCacheLimit(megabytes: Settings.int(.artworkCacheMB, default: 1024))
             LibraryStore.shared.reloadPreferences()

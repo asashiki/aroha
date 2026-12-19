@@ -64,7 +64,7 @@ struct ModulesPage: View {
                 }
                 .frame(maxWidth: 1120, alignment: .leading)
                 .padding(.horizontal, 28)
-                .padding(.vertical, 24)
+                .padding(.vertical, 18)
                 .frame(maxWidth: .infinity, alignment: .center)
             }
             .background(Theme.background)
@@ -108,15 +108,10 @@ struct ModulesPage: View {
 
     private func header(installedCount: Int) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("模块")
-                .font(.title.weight(.bold))
-                .foregroundStyle(Theme.onBackground)
-                .lineLimit(1)
-                .fixedSize()
             ArohaSegments(items: ["已安装 · \(installedCount)", "发现"], selection: $tab)
                 .fixedSize()
             Spacer(minLength: 8)
-            ArohaSearchField("搜索模块…", text: $searchText, width: 184)
+            ArohaSearchField("搜索模块…", text: $searchText, width: 196)
             Menu {
                 Button {
                     installLocal()

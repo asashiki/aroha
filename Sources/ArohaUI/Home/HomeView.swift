@@ -161,23 +161,40 @@ final class HomeModel {
             (a, (servers[a.id]?.sections ?? []).filter { $0.kind != .continueWatching && $0.kind != .nextUp && !$0.items.isEmpty })
         }
     }
-}
 
-private struct HomeShelfOption: Identifiable {
-    let id: String
-    let title: String
-}
+    func availableOptions() -> [HomeShelfOption] {
+        let accounts = ServerManager.shared.accounts
+        let multi = accounts.count > 1
+        let resume = merged(.continueWatching)
+        let next = merged(.nextUp)
+        let plugin = PluginHost.shared.homeShelves
+        let serverEntries = perServer()
 
-struct HomeView: View {
-    private var model: HomeModel { HomeModel.shared }
-    @State private var editingHome = false
-    @State private var hoveredEdit = false
-    @State private var hiddenSections: Set<String> = []
-    @AppStorage(SettingKey.homeHiddenSections.rawValue) private var hiddenSectionsRaw = ""
-    @Environment(\.dimens) private var dimens
-    private var app: AppState { AppState.shared }
+        var result: [HomeShelfOption] = []
+        if !resume.isEmpty {
+            result.append(HomeShelfOption(id: "continueWatching", title: titled(.continueWatching) ?? "继续观看"))
+        }
+        for shelf in plugin {
+            let name = PluginHost.shared.manifest(shelf.pluginId)?.name ?? shelf.id
+            result.append(HomeShelfOption(id: "plugin:\(shelf.id)", title: name))
+        }
+        if !next.isEmpty {
+            result.append(HomeShelfOption(id: "nextUp", title: titled(.nextUp) ?? "下一集"))
+        }
+        for entry in serverEntries {
+            for section in entry.sections {
+                let title = multi ? "\(section.title) · \(entry.account.effectiveName)" : section.title
+                result.append(HomeShelfOption(id: Self.serverSectionKey(entry.account.id, section.id), title: title))
+            }
+        }
+        return result
+    }
 
-    private static func decodeHidden(_ raw: String) -> Set<String> {
+    static func serverSectionKey(_ serverId: String, _ sectionId: String) -> String {
+        "server:\(serverId):\(sectionId)"
+    }
+
+    static func decodeHidden(_ raw: String) -> Set<String> {
         guard !raw.isEmpty,
               let data = raw.data(using: .utf8),
               let list = try? JSONDecoder().decode([String].self, from: data)
@@ -185,20 +202,119 @@ struct HomeView: View {
         return Set(list)
     }
 
-    private func setSectionHidden(_ id: String, _ hidden: Bool) {
-        var next = hiddenSections
-        if hidden { next.insert(id) } else { next.remove(id) }
-        hiddenSections = next
-        if let data = try? JSONEncoder().encode(Array(next).sorted()),
-           let str = String(data: data, encoding: .utf8) {
-            hiddenSectionsRaw = str
+    static func encodeHidden(_ set: Set<String>) -> String {
+        guard !set.isEmpty,
+              let data = try? JSONEncoder().encode(Array(set).sorted()),
+              let str = String(data: data, encoding: .utf8)
+        else { return "" }
+        return str
+    }
+}
+
+struct HomeShelfOption: Identifiable {
+    let id: String
+    let title: String
+}
+
+/// Top-bar trailing control for customizing visible Home shelves (lives in RootView's 44pt OpenAlice-style bar).
+struct HomeEditButton: View {
+    @State private var editingHome = false
+    @State private var hoveredEdit = false
+    @AppStorage(SettingKey.homeHiddenSections.rawValue) private var hiddenSectionsRaw = ""
+
+    var body: some View {
+        let _ = ThemeState.shared.accent
+        let _ = PluginHost.shared.settingsVersion
+        let options = HomeModel.shared.availableOptions()
+        if !options.isEmpty {
+            Button {
+                editingHome.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11.5, weight: .medium))
+                    Text("编辑首页")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(hoveredEdit || editingHome ? Theme.onBackground : Theme.tertiaryText)
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(
+                    (hoveredEdit || editingHome) ? Theme.surfaceHover : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveredEdit = $0 }
+            .popover(isPresented: $editingHome, arrowEdge: .bottom) {
+                editPopover(options: options)
+            }
         }
     }
 
-    private func showAllSections() {
-        hiddenSections = []
-        hiddenSectionsRaw = ""
+    private func editPopover(options: [HomeShelfOption]) -> some View {
+        let hidden = HomeModel.decodeHidden(hiddenSectionsRaw)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("首页栏目")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.onBackground)
+                Spacer()
+                if !hidden.isEmpty {
+                    Button("全部显示") { hiddenSectionsRaw = "" }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+
+            Rectangle().fill(Theme.divider).frame(height: 1)
+
+            ScrollView(.vertical) {
+                VStack(spacing: 2) {
+                    ForEach(options) { opt in
+                        let visible = !hidden.contains(opt.id)
+                        HStack(spacing: 10) {
+                            Text(opt.title)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(visible ? Theme.onBackground : Theme.tertiaryText)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Toggle("", isOn: Binding(
+                                get: { visible },
+                                set: { isOn in
+                                    var next = hidden
+                                    if isOn { next.remove(opt.id) } else { next.insert(opt.id) }
+                                    hiddenSectionsRaw = HomeModel.encodeHidden(next)
+                                }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                            .tint(Theme.accent)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .frame(maxHeight: 300)
+        }
+        .frame(width: 276)
+        .background(Theme.surface)
     }
+}
+
+struct HomeView: View {
+    private var model: HomeModel { HomeModel.shared }
+    @State private var hiddenSections: Set<String> = []
+    @AppStorage(SettingKey.homeHiddenSections.rawValue) private var hiddenSectionsRaw = ""
+    @Environment(\.dimens) private var dimens
+    private var app: AppState { AppState.shared }
 
     var body: some View {
         let _ = ThemeState.shared.accent
@@ -211,7 +327,6 @@ struct HomeView: View {
         let serverEntries = model.perServer()
         let hidden = hiddenSections
 
-        let options = availableOptions(resume: resume, next: next, plugin: plugin, serverEntries: serverEntries, multi: multi)
         let visiblePlugins: [(id: String, view: AnyView)] = plugin.compactMap { shelf in
             guard !hidden.contains("plugin:\(shelf.id)"), let v = shelf.content() else { return nil }
             return (shelf.id, v)
@@ -220,13 +335,12 @@ struct HomeView: View {
             (!resume.isEmpty && !hidden.contains("continueWatching"))
             || (!next.isEmpty && !hidden.contains("nextUp"))
             || serverEntries.contains { entry in
-                entry.sections.contains { !hidden.contains(serverSectionKey(entry.account.id, $0.id)) }
+                entry.sections.contains { !hidden.contains(HomeModel.serverSectionKey(entry.account.id, $0.id)) }
             }
         let hasAnyVisiblePlugin = !visiblePlugins.isEmpty
 
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: dimens.sectionSpacing + 8) {
-                header(options: options)
                 errors
                 if !model.everLoaded {
                     SkeletonShelf(shape: .wide, count: 6)
@@ -255,18 +369,21 @@ struct HomeView: View {
 
                     ForEach(serverEntries, id: \.account.id) { entry in
                         ForEach(entry.sections) { section in
-                            if !hidden.contains(serverSectionKey(entry.account.id, section.id)) {
+                            if !hidden.contains(HomeModel.serverSectionKey(entry.account.id, section.id)) {
                                 shelf(section, server: multi ? entry.account.effectiveName : nil)
                             }
                         }
                     }
 
                     if !hasAnyVisibleServerContent && !hasAnyVisiblePlugin && !model.anyLoading {
-                        if !options.isEmpty && !hidden.isEmpty {
+                        if !hidden.isEmpty && !model.availableOptions().isEmpty {
                             VStack(spacing: 12) {
                                 EmptyStateView(symbol: "slider.horizontal.3", title: "已隐藏全部首页栏目")
                                     .frame(height: 180)
-                                ArohaPill("恢复全部栏目") { showAllSections() }
+                                ArohaPill("恢复全部栏目") {
+                                    hiddenSections = []
+                                    hiddenSectionsRaw = ""
+                                }
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 32)
@@ -277,140 +394,20 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.top, 4)
+            .padding(.top, 18)
             .padding(.bottom, 36)
         }
         .scrollIndicators(.automatic)
         .background(Theme.background)
         .onAppear {
-            hiddenSections = Self.decodeHidden(hiddenSectionsRaw)
+            hiddenSections = HomeModel.decodeHidden(hiddenSectionsRaw)
         }
         .onChange(of: hiddenSectionsRaw) { _, raw in
-            hiddenSections = Self.decodeHidden(raw)
+            hiddenSections = HomeModel.decodeHidden(raw)
         }
         .task(id: "\(app.refreshTick)#\(accounts.map(\.id).joined(separator: ","))") {
             await model.loadIfNeeded(refreshTick: app.refreshTick)
         }
-    }
-
-    private func header(options: [HomeShelfOption]) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text("首页")
-                .font(.title.weight(.bold))
-                .foregroundStyle(Theme.onBackground)
-            if model.showingRefreshIndicator && model.everLoaded {
-                ProgressView().controlSize(.small)
-            }
-            Spacer(minLength: 12)
-            if !options.isEmpty {
-                Button {
-                    editingHome.toggle()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 11.5, weight: .medium))
-                        Text("编辑首页")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundStyle(hoveredEdit || editingHome ? Theme.onBackground : Theme.tertiaryText)
-                    .padding(.horizontal, 9)
-                    .frame(height: 26)
-                    .background(
-                        (hoveredEdit || editingHome) ? Theme.surfaceHover : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .onHover { hoveredEdit = $0 }
-                .popover(isPresented: $editingHome, arrowEdge: .bottom) {
-                    editPopover(options: options)
-                }
-            }
-        }
-        .padding(.horizontal, dimens.screenPadding)
-    }
-
-    private func editPopover(options: [HomeShelfOption]) -> some View {
-        let hidden = hiddenSections
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("首页栏目")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.onBackground)
-                Spacer()
-                if !hidden.isEmpty {
-                    Button("全部显示") { showAllSections() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-
-            Rectangle().fill(Theme.divider).frame(height: 1)
-
-            ScrollView(.vertical) {
-                VStack(spacing: 2) {
-                    ForEach(options) { opt in
-                        let visible = !hidden.contains(opt.id)
-                        HStack(spacing: 10) {
-                            Text(opt.title)
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(visible ? Theme.onBackground : Theme.tertiaryText)
-                                .lineLimit(1)
-                            Spacer(minLength: 8)
-                            Toggle("", isOn: Binding(
-                                get: { visible },
-                                set: { setSectionHidden(opt.id, !$0) }
-                            ))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.mini)
-                            .tint(Theme.accent)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(height: 32)
-                    }
-                }
-                .padding(.vertical, 6)
-            }
-            .frame(maxHeight: 300)
-        }
-        .frame(width: 276)
-        .background(Theme.surface)
-    }
-
-    private func availableOptions(
-        resume: [MediaItem],
-        next: [MediaItem],
-        plugin: [HomeShelf],
-        serverEntries: [(account: ServerAccount, sections: [HomeSection])],
-        multi: Bool
-    ) -> [HomeShelfOption] {
-        var result: [HomeShelfOption] = []
-        if !resume.isEmpty {
-            result.append(HomeShelfOption(id: "continueWatching", title: model.titled(.continueWatching) ?? "继续观看"))
-        }
-        for shelf in plugin {
-            let name = PluginHost.shared.manifest(shelf.pluginId)?.name ?? shelf.id
-            result.append(HomeShelfOption(id: "plugin:\(shelf.id)", title: name))
-        }
-        if !next.isEmpty {
-            result.append(HomeShelfOption(id: "nextUp", title: model.titled(.nextUp) ?? "下一集"))
-        }
-        for entry in serverEntries {
-            for section in entry.sections {
-                let title = multi ? "\(section.title) · \(entry.account.effectiveName)" : section.title
-                result.append(HomeShelfOption(id: serverSectionKey(entry.account.id, section.id), title: title))
-            }
-        }
-        return result
-    }
-
-    private func serverSectionKey(_ serverId: String, _ sectionId: String) -> String {
-        "server:\(serverId):\(sectionId)"
     }
 
     @ViewBuilder private var errors: some View {

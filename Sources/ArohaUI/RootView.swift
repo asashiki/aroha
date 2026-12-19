@@ -118,7 +118,7 @@ struct AppShell: View {
                                 .modifier(TransparentToolbarBackground())
                         } else {
                             VStack(spacing: 0) {
-                                opaqueTopBar(showExpandButton: false)
+                                opaqueTopBar(title: nil, showExpandButton: false, showHomeEdit: false)
                                 destination(route)
                                     .modifier(FlexiblePage())
                                     .clipped()
@@ -192,11 +192,15 @@ struct AppShell: View {
         }
     }
 
-    /// Root page strictly below an opaque `44pt` titlebar band with `.clipped()`, so headings and scrolling posters
-    /// never collide with or slide behind the macOS traffic lights — whether sidebar is expanded or collapsed.
+    /// Root page strictly below an OpenAlice-style useful `44pt` top bar (`[● ● ●] | [◧] <Title> ... [Action]`)
+    /// with a `1px Theme.divider` hairline and `.clipped()`, so headings and scrolling posters never collide with traffic lights.
     private var rootChromeWrapped: some View {
         VStack(spacing: 0) {
-            opaqueTopBar(showExpandButton: columnVisibility == .detailOnly)
+            opaqueTopBar(
+                title: activeRootTitle,
+                showExpandButton: columnVisibility == .detailOnly,
+                showHomeEdit: app.selection == .home
+            )
             activeRootPage
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
@@ -205,13 +209,48 @@ struct AppShell: View {
         .navigationTitle("")
     }
 
-    private func opaqueTopBar(showExpandButton: Bool) -> some View {
-        ZStack(alignment: .leading) {
-            WindowDragArea()
-            if showExpandButton {
-                SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
-                    .padding(.leading, isWindowFullscreen ? 16 : 82)
+    private var activeRootTitle: String {
+        switch app.selection {
+        case .home: "首页"
+        case .search: "搜索"
+        case .library(let lib): lib.name
+        case .liveTV: "直播"
+        case .modules: "模块"
+        case .plugin(let id):
+            PluginHost.shared.sidebarPages.first(where: { $0.id == id })?.title ?? "Aroha"
+        }
+    }
+
+    private func opaqueTopBar(title: String?, showExpandButton: Bool, showHomeEdit: Bool) -> some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .leading) {
+                WindowDragArea()
+                HStack(spacing: 8) {
+                    if showExpandButton {
+                        SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
+                    }
+                    if let title {
+                        Text(title)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Theme.onBackground)
+                            .lineLimit(1)
+                    }
+                    if showHomeEdit, HomeModel.shared.showingRefreshIndicator, HomeModel.shared.everLoaded {
+                        ProgressView().controlSize(.mini)
+                    }
+                    Spacer(minLength: 12)
+                    if showHomeEdit {
+                        HomeEditButton()
+                    }
+                }
+                .padding(.leading, showExpandButton ? (isWindowFullscreen ? 14 : 76) : 20)
+                .padding(.trailing, 18)
             }
+            .frame(height: 43)
+
+            Rectangle()
+                .fill(Theme.divider)
+                .frame(height: 1)
         }
         .frame(height: 44)
         .frame(maxWidth: .infinity)

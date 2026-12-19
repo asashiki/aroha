@@ -20,6 +20,8 @@ struct SidebarView: View {
     @State private var collapsed: Set<String> = Self.loadCollapsed()
     @State private var hoveredItem: SidebarItem?
     @State private var hoveredHeader: String?
+    @State private var draggedLibraryId: String?
+    @State private var dropTargetLibraryId: String?
     @State private var managingServerId: String?
     @State private var showServersPopover = false
     @State private var hoveredFooterButton: String?
@@ -285,28 +287,46 @@ struct SidebarView: View {
                             .help(e)
                         }
                     } else {
-                        ForEach(Array(visibleLibs.enumerated()), id: \.element.id) { index, lib in
+                        ForEach(visibleLibs) { lib in
+                            let isDropTarget = dropTargetLibraryId == lib.id && draggedLibraryId != lib.id
                             navRow(lib.name, symbol: LibraryStore.symbol(for: lib), item: .library(lib))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(isDropTarget ? Theme.accent : Color.clear, lineWidth: 1.5)
+                                )
+                                .draggable(lib.id) {
+                                    HStack(spacing: 7) {
+                                        Image(systemName: LibraryStore.symbol(for: lib))
+                                            .font(.system(size: 12, weight: .medium))
+                                        Text(lib.name)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                    }
+                                    .foregroundStyle(Theme.onBackground)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+                                    .onAppear { draggedLibraryId = lib.id }
+                                }
+                                .dropDestination(for: String.self) { items, _ in
+                                    defer {
+                                        dropTargetLibraryId = nil
+                                        draggedLibraryId = nil
+                                    }
+                                    guard let draggedId = items.first, draggedId != lib.id else { return false }
+                                    withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                        store.moveLibrary(serverId: account.id, draggedId: draggedId, toTargetId: lib.id, includeHidden: false)
+                                    }
+                                    return true
+                                } isTargeted: { targeted in
+                                    if targeted {
+                                        dropTargetLibraryId = lib.id
+                                    } else if dropTargetLibraryId == lib.id {
+                                        dropTargetLibraryId = nil
+                                    }
+                                }
                                 .help(lib.name)
                                 .contextMenu {
-                                    if index > 0 {
-                                        Button {
-                                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                                store.moveLibrary(lib, in: account.id, direction: -1, includeHidden: false)
-                                            }
-                                        } label: {
-                                            Label("上移", systemImage: "arrow.up")
-                                        }
-                                    }
-                                    if index + 1 < visibleLibs.count {
-                                        Button {
-                                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                                store.moveLibrary(lib, in: account.id, direction: 1, includeHidden: false)
-                                            }
-                                        } label: {
-                                            Label("下移", systemImage: "arrow.down")
-                                        }
-                                    }
                                     Button {
                                         withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
                                             store.setHidden(lib, true)
@@ -762,6 +782,10 @@ private struct ManageLibrariesPopover: View {
     let account: ServerAccount
     let store: LibraryStore
 
+    @State private var draggedId: String?
+    @State private var dropTargetId: String?
+    @State private var hoveredId: String?
+
     var body: some View {
         let libs = store.orderedLibraries(of: account.id, includeHidden: true)
         VStack(alignment: .leading, spacing: 0) {
@@ -788,22 +812,16 @@ private struct ManageLibrariesPopover: View {
 
             ScrollView(.vertical) {
                 VStack(spacing: 2) {
-                    ForEach(Array(libs.enumerated()), id: \.element.id) { index, lib in
+                    ForEach(libs) { lib in
                         let hidden = store.isHidden(lib)
+                        let isTarget = dropTargetId == lib.id && draggedId != lib.id
+                        let isHovered = hoveredId == lib.id
+
                         HStack(spacing: 8) {
-                            Button {
-                                withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
-                                    store.toggleHidden(lib)
-                                }
-                            } label: {
-                                Image(systemName: hidden ? "eye.slash" : "eye")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(hidden ? Theme.tertiaryText : Theme.accent)
-                                    .frame(width: 22, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help(hidden ? "显示此媒体库" : "隐藏此媒体库")
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Theme.tertiaryText)
+                                .frame(width: 16)
 
                             Image(systemName: LibraryStore.symbol(for: lib))
                                 .font(.system(size: 12))
@@ -815,42 +833,72 @@ private struct ManageLibrariesPopover: View {
                                 .foregroundStyle(hidden ? Theme.tertiaryText : Theme.onBackground)
                                 .lineLimit(1)
 
-                            Spacer(minLength: 4)
+                            Spacer(minLength: 6)
 
-                            HStack(spacing: 2) {
-                                Button {
-                                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
-                                        store.moveLibrary(lib, in: account.id, direction: -1, includeHidden: true)
-                                    }
-                                } label: {
-                                    Image(systemName: "chevron.up")
-                                        .font(.system(size: 10.5, weight: .semibold))
-                                        .foregroundStyle(index > 0 ? Theme.secondaryText : Theme.tertiaryText.opacity(0.35))
-                                        .frame(width: 22, height: 22)
-                                        .contentShape(Rectangle())
+                            Button {
+                                withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+                                    store.toggleHidden(lib)
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(index == 0)
-
-                                Button {
-                                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
-                                        store.moveLibrary(lib, in: account.id, direction: 1, includeHidden: true)
-                                    }
-                                } label: {
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 10.5, weight: .semibold))
-                                        .foregroundStyle(index + 1 < libs.count ? Theme.secondaryText : Theme.tertiaryText.opacity(0.35))
-                                        .frame(width: 22, height: 22)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(index + 1 >= libs.count)
+                            } label: {
+                                Image(systemName: hidden ? "eye.slash" : "eye")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(hidden ? Theme.tertiaryText : Theme.accent)
+                                    .frame(width: 24, height: 24)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .help(hidden ? "显示此媒体库" : "隐藏此媒体库")
                         }
                         .padding(.horizontal, 10)
                         .frame(height: 32)
+                        .background(
+                            isTarget
+                                ? Theme.accentSoft
+                                : (isHovered ? Theme.surfaceHover : Color.clear),
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(isTarget ? Theme.accent : Color.clear, lineWidth: 1.5)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .onHover { inside in
+                            if inside { hoveredId = lib.id } else if hoveredId == lib.id { hoveredId = nil }
+                        }
+                        .draggable(lib.id) {
+                            HStack(spacing: 7) {
+                                Image(systemName: LibraryStore.symbol(for: lib))
+                                    .font(.system(size: 12, weight: .medium))
+                                Text(lib.name)
+                                    .font(.system(size: 12.5, weight: .medium))
+                            }
+                            .foregroundStyle(Theme.onBackground)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+                            .onAppear { draggedId = lib.id }
+                        }
+                        .dropDestination(for: String.self) { items, _ in
+                            defer {
+                                dropTargetId = nil
+                                draggedId = nil
+                            }
+                            guard let sourceId = items.first, sourceId != lib.id else { return false }
+                            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                store.moveLibrary(serverId: account.id, draggedId: sourceId, toTargetId: lib.id, includeHidden: true)
+                            }
+                            return true
+                        } isTargeted: { targeted in
+                            if targeted {
+                                dropTargetId = lib.id
+                            } else if dropTargetId == lib.id {
+                                dropTargetId = nil
+                            }
+                        }
                     }
                 }
+                .padding(.horizontal, 6)
                 .padding(.vertical, 6)
             }
             .frame(maxHeight: 280)

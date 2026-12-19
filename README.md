@@ -1,6 +1,6 @@
 # Aroha
 
-面向 macOS（Apple Silicon）的原生动画与影音播放器。基于纯 **Swift 6**、**SwiftUI / AppKit** 与 **libmpv** 构建，支持直连 **Emby**、**Jellyfin** 与 **Plex** 媒体服务器，并采用热插拔模块化架构，按需启用动画画质增强、弹幕、Bangumi 追番等扩展能力。
+面向 macOS（Apple Silicon）的原生动画与影音播放器。基于纯 **Swift 6**、**SwiftUI / AppKit** 与 **libmpv** 构建，支持直连 **Emby**、**Jellyfin** 与 **Plex** 媒体服务器，并采用热插拔模块化架构，按需启用动画画面增强、弹幕、Bangumi 追番等扩展能力。
 
 > 系统要求：macOS 14.0 (Sonoma) 及以上 · Apple Silicon · GNU GPLv3
 
@@ -8,10 +8,10 @@
 
 ## 核心特性
 
-- **纯 Swift 6 原生体验**：采用 SwiftUI + AppKit 原生窗口与分栏交互，无跨端框架或浏览器壳；默认提供极简黑白（Monochrome）界面，并可在外观设置中实时切换强调色。
-- **libmpv 播放内核**：通过私有串行队列异步驱动 `libmpv`（`vo=avfoundation`），硬件解码 H.264 / HEVC / AV1 与 HDR，完整支持 ASS 特效字幕、多音轨/字幕切换、快捷键操作与原画对比。
+- **纯 Swift 6 原生体验**：采用 SwiftUI + AppKit 原生窗口与分栏交互，无跨端框架或浏览器壳；默认采用极简黑白（Monochrome）界面，支持跟随系统、浅色与深色模式。
+- **libmpv 播放内核**：通过私有串行队列异步驱动 `libmpv`（`vo=avfoundation`），硬件解码 H.264 / HEVC / AV1 与 HDR，完整支持 ASS 特效字幕、多音轨/双字幕切换、片头片尾自动跳过、快捷键操作与原画对比。
 - **多媒体服务器支持**：统一抽象 Emby、Jellyfin 与 Plex 客户端，支持多服务器账号切换、本地 SQLite 元数据缓存、继续观看进度同步、季集浏览、搜索及本地视频直接播放。
-- **Apple Silicon 动画增强引擎**：集成 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine)，面向动画片源提供基于 GLSL 着色器（Anime4K / ArtCNN / NVScaler）的清晰度配方，以及基于 VideoToolbox 的实时/离线补帧能力，并支持按番剧自动记忆画质偏好。
+- **Apple Silicon 动画增强引擎**：集成 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine)，面向动画片源提供基于 GLSL 着色器（Anime4K / ArtCNN / NVScaler）的清晰度配方，以及基于 VideoToolbox 的实时/离线补帧能力，并支持按番剧自动记忆画面偏好。
 - **零开销热插拔模块系统**：所有扩展功能均以模块形态运行——关闭即销毁实例并撤销所有 UI 入口与播放钩子，不占用常驻资源；除内置 Swift 模块外，还支持基于 `JavaScriptCore` 的 `.arohaplugin` 脚本插件，拖入「模块」页即可安装。
 
 ---
@@ -22,11 +22,10 @@
 
 | 模块 | 分类 | 默认启用 | 说明 |
 | --- | --- | :---: | --- |
-| **Aroha 超分与补帧** | 画质 | 是 | 基于 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 的 Apple Silicon 动画超分与补帧引擎，支持自动配方、原画对比与单番记忆 |
+| **Aroha 超分与补帧** | 画面 | 是 | 基于 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 的 Apple Silicon 动画超分与补帧引擎，支持自动配方、原画对比与单番记忆 |
 | **弹幕** | 弹幕 | 是 | 自动匹配剧集加载弹弹play 与自建源弹幕，支持避让字幕、繁转简与手动检索 |
 | **Bangumi 追番** | 追番 | 是 | 侧栏追番列表与首页货架、详情页评分与集数进度展示、看完自动同步标记 |
-| **离线预补帧** | 画质 | 否 | 提前对选定动画单集进行系统级离线补帧缓存，播放时降低实时功耗与发热 |
-| **更多滤镜** | 画质 | 否 | 在画质面板中扩展油画、赛璐璐等风格化画面滤镜 |
+| **离线预补帧** | 画面 | 否 | 提前对选定动画单集进行系统级离线补帧缓存，播放时降低实时功耗与发热 |
 | **离线下载** | 工具 | 否 | 将剧集下载至本机离线观看，播放时自动优先读取本地缓存文件 |
 
 ---
@@ -38,10 +37,10 @@
 ```text
 App/ (Aroha.app)
  ├── ArohaUI         主窗口壳、首页、媒体库、详情页、搜索、设置、模块中心、播放界面
- ├── ArohaPlugins    内置功能模块（画质、滤镜、弹幕、Bangumi、离线预补帧、离线下载）
+ ├── ArohaPlugins    内置功能模块（Aroha 超分与补帧、弹幕、Bangumi、离线预补帧、离线下载）
  ├── ArohaPluginSDK  ArohaPlugin 协议、PluginManifest、PluginHost、扩展槽与 JS 脚本运行时
  ├── ArohaPlayer     MpvEngine 异步封装、VideoSurface 渲染层、PlayerModel、播放会话回报
- ├── ArohaDesign     设计 Token、动态主题状态、海报卡/货架/控件组件、Nuke 图片管线
+ ├── ArohaDesign     设计 Token、主题状态、海报卡/货架/控件组件、Nuke 图片管线
  └── ArohaCore       媒体模型、Emby / Jellyfin / Plex 客户端、多账号凭证、SQLite 缓存与日志
 ```
 
@@ -74,7 +73,7 @@ App/ (Aroha.app)
 | **名场面台词卡** | 追番 | 截取当前帧与精准字幕生成台词卡片，结合心情标签沉淀个人追番资产与年度回顾 |
 | **观影手记与评论** | 追番 | 记录每部作品的观影笔记、短评与个人评分 |
 | **收藏与片单追踪** | 追番 | 自定义片单、想看清单与跨服务器收藏追踪 |
-| **片头片尾跳过** | 工具 | 结合媒体库章节与 AniSkip 社区时间戳，自动识别并一键跳过 OP、ED 与下集预告 |
+| **更多动漫滤镜** | 画面 | 风格化与胶片质感滤镜扩展，持续调校中 |
 | **本地与网盘库** | 工具 | 直连 SMB、WebDAV 与本地文件夹，自动刮削番剧元数据并生成海报墙，无需自建媒体服务器 |
 | **CLI 与 MCP 控制面** | 工具 | 通过命令行与外部自动化工具控制播放与检索媒体库 |
 | **一起看** | 社交 | 与朋友通过局域网或中继服务器同步观看同一部影片 |

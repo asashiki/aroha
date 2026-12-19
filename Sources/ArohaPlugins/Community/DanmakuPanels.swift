@@ -69,6 +69,7 @@ struct DanmakuPanel: View {
                 }
                 .padding(2)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: tab)
             }
             Text(dm.statusLine)
                 .font(.system(size: 11.5))

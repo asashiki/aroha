@@ -112,7 +112,7 @@ public enum ThemeAccent: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Live observable theme accent state persisted to `SettingKey.themeAccent`.
+/// Live observable theme accent state (locked to crisp Monochrome by default).
 @MainActor @Observable
 public final class ThemeState {
     public static let shared = ThemeState()
@@ -125,7 +125,8 @@ public final class ThemeState {
     }
 
     public init() {
-        self.accent = ThemeAccent(rawValue: Settings.string(.themeAccent, default: ThemeAccent.monochrome.rawValue)) ?? .monochrome
+        self.accent = .monochrome
+        Settings.set(.themeAccent, ThemeAccent.monochrome.rawValue)
     }
 }
 

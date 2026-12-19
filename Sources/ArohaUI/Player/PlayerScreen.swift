@@ -54,7 +54,7 @@ public struct PlayerScreen: View {
                     chrome.activity()
                 },
                 onMouseMove: {
-                    chrome.activity()
+                    chrome.checkPointerMoved()
                 }
             )
             .contextMenu { PlayerContextMenu(model: model, chrome: chrome) }
@@ -119,6 +119,7 @@ final class PlayerChrome {
     @ObservationIgnored private var openPopovers: Set<String> = []
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var lastActivity = Date()
+    @ObservationIgnored private var lastMouseLocation: NSPoint = NSEvent.mouseLocation
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var keyMonitor: Any?
     @ObservationIgnored private var mouseMonitor: Any?
@@ -161,9 +162,20 @@ final class PlayerChrome {
         }
     }
 
+    func checkPointerMoved() {
+        guard let window, model.isActive, window.isVisible else { return }
+        let loc = NSEvent.mouseLocation
+        guard window.frame.contains(loc) else { return }
+        if hypot(Double(loc.x - lastMouseLocation.x), Double(loc.y - lastMouseLocation.y)) > 1.5 {
+            lastMouseLocation = loc
+            activity()
+        }
+    }
+
     func start() {
+        lastMouseLocation = NSEvent.mouseLocation
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.10, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -172,12 +184,7 @@ final class PlayerChrome {
         }
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self, let window = self.window, event.window === window, self.model.isActive else { return }
-                if abs(event.deltaX) + abs(event.deltaY) > 0.25 {
-                    self.activity()
-                }
-            }
+            MainActor.assumeIsolated { self?.checkPointerMoved() }
             return event
         }
         activity()
@@ -208,14 +215,18 @@ final class PlayerChrome {
     }
 
     private func tick() {
+        checkPointerMoved()
         let keep = model.isPaused || model.phase != .playing || isHoveringChrome || isPopoverOpen || model.controlsHeld
             || window?.isKeyWindow == false
         let visible = keep || Date().timeIntervalSince(lastActivity) < Self.hideDelay
         guard visible != controlsVisible else { return }
         controlsVisible = visible
-        if !visible, let window, window.isKeyWindow,
-           window.contentView.map({ $0.bounds.contains($0.convert(window.mouseLocationOutsideOfEventStream, from: nil)) }) == true {
-            NSCursor.setHiddenUntilMouseMoves(true)
+        if !visible {
+            lastMouseLocation = NSEvent.mouseLocation
+            if let window, window.isKeyWindow,
+               window.contentView.map({ $0.bounds.contains($0.convert(window.mouseLocationOutsideOfEventStream, from: nil)) }) == true {
+                NSCursor.setHiddenUntilMouseMoves(true)
+            }
         }
     }
 
@@ -464,9 +475,7 @@ private struct PlayerVideoClickLayer: NSViewRepresentable {
         }
 
         override func mouseMoved(with event: NSEvent) {
-            if abs(event.deltaX) + abs(event.deltaY) > 0.25 {
-                onMouseMove?()
-            }
+            onMouseMove?()
         }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -580,7 +589,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
         }
 
         override func mouseMoved(with event: NSEvent) {
-            chrome?.activity()
+            chrome?.checkPointerMoved()
         }
 
         override func mouseExited(with event: NSEvent) {

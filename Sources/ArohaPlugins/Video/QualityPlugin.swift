@@ -246,7 +246,7 @@ final class QualityPlugin: BuiltinPlugin {
             items.append(PluginMenuItem(id: "aroha.quality.reset", title: "恢复全局（忘记本番设置）", symbol: "arrow.uturn.backward",
                                         kind: .action { s.resetShowOverride() }))
         }
-        return PluginMenuItem(id: "aroha.quality", title: "画质 · \(s.qualityPillLabel)", symbol: "sparkles.tv", kind: .submenu(items))
+        return PluginMenuItem(id: "aroha.quality", title: "画面 · \(s.qualityPillLabel)", symbol: "sparkles.tv", kind: .submenu(items))
     }
 
     // MARK: Per-show key

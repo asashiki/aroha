@@ -47,7 +47,7 @@ struct EpisodesSection: View {
         let usable = width > 0 ? width : 960
         let gutter = dimens.gutter
         let minCardWidth: CGFloat = 256
-        let maxCols = usable > 1520 ? 5 : 4
+        let maxCols = usable > 2000 ? 6 : (usable > 1520 ? 5 : 4)
         let colCount = max(1, min(maxCols, Int((usable + gutter) / (minCardWidth + gutter))))
         let cellWidth = max(floor((usable - CGFloat(colCount - 1) * gutter) / CGFloat(colCount)), 160)
         let cardColumns = Array(repeating: GridItem(.fixed(cellWidth), spacing: gutter, alignment: .top), count: colCount)

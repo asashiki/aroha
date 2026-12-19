@@ -75,6 +75,27 @@ final class LibraryStore {
         applyServerOrder(list.map(\.id), for: serverId)
     }
 
+    /// Moves `draggedId` to `targetId`'s position within `serverId`'s library list (drag-and-drop reorder).
+    func moveLibrary(serverId: String, draggedId: String, toTargetId targetId: String, includeHidden: Bool = true) {
+        guard draggedId != targetId else { return }
+        var list = orderedLibraries(of: serverId, includeHidden: includeHidden)
+        guard let fromIndex = list.firstIndex(where: { $0.id == draggedId }),
+              let toIndex = list.firstIndex(where: { $0.id == targetId }) else { return }
+        let moved = list.remove(at: fromIndex)
+        list.insert(moved, at: toIndex)
+        if !includeHidden {
+            let allOrdered = orderedLibraries(of: serverId, includeHidden: true)
+            var visibleIter = list.makeIterator()
+            let merged = allOrdered.map { lib -> String in
+                if hiddenIds.contains(lib.id) { return lib.id }
+                return visibleIter.next()?.id ?? lib.id
+            }
+            applyServerOrder(merged, for: serverId)
+        } else {
+            applyServerOrder(list.map(\.id), for: serverId)
+        }
+    }
+
     func applyServerOrder(_ orderedIds: [String], for serverId: String) {
         let serverSet = Set(libraries(of: serverId).map(\.id))
         var next = customOrder.filter { !serverSet.contains($0) }

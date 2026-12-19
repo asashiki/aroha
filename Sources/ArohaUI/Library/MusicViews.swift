@@ -22,11 +22,14 @@ struct MusicLibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Text(library.name).font(.title.weight(.bold))
                     ArohaSegments(items: ["专辑", "艺术家"], selection: $tab)
                     if loading { ProgressView().controlSize(.small) }
                     Spacer()
-                    if total > 0 { Text("\(total) 项").foregroundStyle(Theme.tertiaryText) }
+                    if total > 0 {
+                        Text("\(total) 项")
+                            .font(.system(size: 13, weight: .medium).monospacedDigit())
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
                 }
                 if let error { ErrorBanner(error) { Task { await load() } } }
                 if items.isEmpty && loading {

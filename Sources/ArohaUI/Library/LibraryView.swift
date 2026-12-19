@@ -188,9 +188,10 @@ struct LibraryGridView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text(model.library.name).font(.title.weight(.bold)).lineLimit(1)
             if model.total > 0 {
-                Text("\(model.total)").font(.title3.weight(.medium)).foregroundStyle(Theme.tertiaryText)
+                Text("\(model.total) 项")
+                    .font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Theme.tertiaryText)
             }
             if model.loading && !model.items.isEmpty { ProgressView().controlSize(.small) }
             Spacer(minLength: 12)

@@ -89,7 +89,9 @@ struct SearchView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: dimens.sectionSpacing + 6) {
                         HStack(spacing: 8) {
-                            Text("「\(model.term)」的搜索结果").font(.title2.weight(.bold))
+                            Text("「\(model.term)」的搜索结果")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Theme.secondaryText)
                             if model.searching { ProgressView().controlSize(.small) }
                         }
                         .padding(.horizontal, dimens.screenPadding)

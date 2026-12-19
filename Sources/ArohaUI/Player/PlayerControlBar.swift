@@ -34,7 +34,7 @@ struct PlayerChromeLayer: View {
                     .padding(.bottom, 12)
                 if chrome.controlsVisible, model.phase != .loading || model.duration > 0 {
                     PlayerControlBar(model: model, chrome: chrome)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, 20)
                         .padding(.bottom, 20)
                         .transition(.opacity.combined(with: .offset(y: 8)))
                 }
@@ -90,8 +90,8 @@ struct PlayerTopBar: View {
             .shadow(color: .black.opacity(0.45), radius: 4)
             Spacer(minLength: 0)
         }
-        .padding(.leading, chrome.isFullscreen ? 18 : 82)
-        .padding(.trailing, 18)
+        .padding(.leading, chrome.isFullscreen ? 14 : 70)
+        .padding(.trailing, 16)
         .padding(.top, chrome.isFullscreen ? 14 : 10)
         .padding(.bottom, 6)
         .onHover { chrome.setHovering("topBar", $0) }
@@ -197,7 +197,7 @@ struct PlayerControlBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .frame(maxWidth: 960)
+        .frame(maxWidth: 940)
         .frostedPanel(cornerRadius: 20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onHover { chrome.setHovering("controlBar", $0) }
