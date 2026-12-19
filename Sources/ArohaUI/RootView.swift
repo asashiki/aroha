@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Observation
 import UniformTypeIdentifiers
 import ArohaCore
 import ArohaDesign
@@ -162,6 +163,7 @@ struct AppShell: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
             if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
                 isWindowFullscreen = false
+                WindowChromeMetrics.shared.measure(window: w)
             }
         }
         .task { await LibraryStore.shared.load() }
@@ -222,39 +224,42 @@ struct AppShell: View {
     }
 
     private func opaqueTopBar(title: String?, showExpandButton: Bool, showHomeEdit: Bool) -> some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .leading) {
-                WindowDragArea()
-                HStack(spacing: 8) {
-                    if showExpandButton {
-                        SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
-                    }
-                    if let title {
-                        Text(title)
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(Theme.onBackground)
-                            .lineLimit(1)
-                    }
-                    if showHomeEdit, HomeModel.shared.showingRefreshIndicator, HomeModel.shared.everLoaded {
-                        ProgressView().controlSize(.mini)
-                    }
-                    Spacer(minLength: 12)
-                    if showHomeEdit {
-                        HomeEditButton()
-                    }
-                }
-                .padding(.leading, showExpandButton ? (isWindowFullscreen ? 14 : 76) : 20)
-                .padding(.trailing, 18)
-            }
-            .frame(height: 43)
+        let metrics = WindowChromeMetrics.shared
+        let barHeight = metrics.topBarHeight
+        let verticalNudge: CGFloat = isWindowFullscreen ? 0 : (metrics.trafficLightCenterY - barHeight / 2)
 
+        return ZStack(alignment: .leading) {
+            WindowDragArea()
+            HStack(spacing: 8) {
+                if showExpandButton {
+                    SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
+                }
+                if let title {
+                    Text(title)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.onBackground)
+                        .lineLimit(1)
+                }
+                if showHomeEdit, HomeModel.shared.showingRefreshIndicator, HomeModel.shared.everLoaded {
+                    ProgressView().controlSize(.mini)
+                }
+                Spacer(minLength: 12)
+                if showHomeEdit {
+                    HomeEditButton()
+                }
+            }
+            .padding(.leading, showExpandButton ? (isWindowFullscreen ? 14 : 76) : 20)
+            .padding(.trailing, 18)
+            .offset(y: verticalNudge)
+        }
+        .frame(height: barHeight)
+        .frame(maxWidth: .infinity)
+        .background(Theme.background)
+        .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Theme.divider)
                 .frame(height: 1)
         }
-        .frame(height: 44)
-        .frame(maxWidth: .infinity)
-        .background(Theme.background)
     }
 
     /// Renders ONLY the active page (zero offscreen GPU scrollviews; `HomeModel.shared` and `BangumiStore.shared`
@@ -415,6 +420,37 @@ struct ToastHost: View {
     }
 }
 
+/// Live macOS window traffic-light centerline measurement so `[◧]` and page titles align pixel-for-pixel with
+/// `standardWindowButton(.closeButton)` across macOS 14, 15, and 26.
+@MainActor @Observable
+final class WindowChromeMetrics {
+    static let shared = WindowChromeMetrics()
+
+    /// Distance from the top edge of the window to the vertical center (`midY`) of the red close button.
+    var trafficLightCenterY: CGFloat = 17
+
+    /// Top bar height (`>= 36pt`) sized so both the traffic lights and `[◧] Title` sit dead-center inside it.
+    var topBarHeight: CGFloat {
+        max(36, (trafficLightCenterY * 2).rounded())
+    }
+
+    private init() {}
+
+    func measure(window: NSWindow) {
+        guard !window.styleMask.contains(.fullScreen),
+              let closeBtn = window.standardWindowButton(.closeButton),
+              !closeBtn.isHidden,
+              closeBtn.bounds.height > 0
+        else { return }
+        let rectInWindow = closeBtn.convert(closeBtn.bounds, to: nil)
+        let centerFromTop = window.frame.height - rectInWindow.midY
+        guard centerFromTop >= 12, centerFromTop <= 32 else { return }
+        if abs(trafficLightCenterY - centerFromTop) > 0.25 {
+            trafficLightCenterY = centerFromTop
+        }
+    }
+}
+
 /// Transparent title bar with full-size content under it; window remembers its frame and keeps traffic lights visible.
 struct WindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
@@ -424,7 +460,13 @@ struct WindowConfigurator: NSViewRepresentable {
             Self.configureChrome(on: w)
             w.setFrameAutosaveName("ArohaMain")
             Self.restoreTrafficLights(on: w)
+            WindowChromeMetrics.shared.measure(window: w)
             ShellEventMonitor.mainWindow = w
+            // Re-measure once AppKit finishes laying out the unified toolbar.
+            try? await Task.sleep(for: .milliseconds(80))
+            if let win = v.window {
+                WindowChromeMetrics.shared.measure(window: win)
+            }
         }
         return v
     }
@@ -436,6 +478,7 @@ struct WindowConfigurator: NSViewRepresentable {
             Self.configureChrome(on: w)
             if !PlayerScreen.shouldPresentFullScreen {
                 Self.restoreTrafficLights(on: w)
+                WindowChromeMetrics.shared.measure(window: w)
             }
         }
     }

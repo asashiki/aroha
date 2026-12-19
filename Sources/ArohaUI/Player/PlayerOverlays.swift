@@ -111,40 +111,120 @@ struct PlayerOSD: View {
     }
 }
 
-/// "播放信息": source, decoding, frame rates, drops, cache (I).
+/// "播放信息": Apple-Pro / IINA-grade telemetry card toggled with `I`.
 struct PlayerStatsHUD: View {
     let model: PlayerModel
 
     var body: some View {
         let v = model.video
         let s = model.stats
-        VStack(alignment: .leading, spacing: 3) {
-            line("片源", "\(v.width)×\(v.height) · \(fps(v.fps)) fps · \(v.codec.map(shortCodec) ?? "-")\(s.bitrate > 0 ? String(format: " · %.1f Mbps", s.bitrate / 1e6) : "")")
-            line("格式", "\(v.pixelFormat ?? "-")\(v.isHDR ? " · HDR" : "")")
-            line("解码", v.hwdec.map { $0 == "no" || $0.isEmpty ? "软解" : "硬解 \($0)" } ?? "-")
-            line("帧率", "滤镜后 \(fps(s.estimatedVFFPS)) · 屏幕 \(fps(s.displayFPS))")
-            line("丢帧", "输出 \(s.droppedFrames) · 解码 \(s.decoderDroppedFrames)")
-            line("同步", String(format: "%+.3f s", s.avsync))
-            line("缓存", String(format: "%.1f s", s.cacheSeconds))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Text("播放信息")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(rgb: 0xF5F5F7))
+                Spacer(minLength: 4)
+                if let badge = formatBadge(v) {
+                    Text(badge)
+                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.88))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(.white.opacity(0.10), in: Capsule())
+                }
+            }
+
+            hudDivider
+
+            // Group 1: Source & decoding
+            VStack(spacing: 5) {
+                metric("片源", sourceSummary(v, bitrate: s.bitrate))
+                metric("格式", formatSummary(v))
+                metric("解码", decodeSummary(v))
+            }
+
+            hudDivider
+
+            // Group 2: Output & A/V sync
+            VStack(spacing: 5) {
+                metric("帧率", "\(fps(s.estimatedVFFPS)) / \(fps(s.displayFPS)) Hz")
+                metric("丢帧", "输出 \(s.droppedFrames) · 解码 \(s.decoderDroppedFrames)")
+                metric("音画同步", String(format: "%+.3f s", s.avsync))
+            }
+
+            hudDivider
+
+            // Group 3: Buffer
+            metric("实时缓存", String(format: "%.1f s", max(s.cacheSeconds, 0)))
         }
-        .font(.system(size: 10.5, design: .monospaced))
-        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.90))
-        .padding(10)
-        .frostedPanel(cornerRadius: 12)
+        .padding(14)
+        .frame(width: 300, alignment: .leading)
+        .frostedPanel(cornerRadius: 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, 56)
-        .padding(.leading, 18)
+        .padding(.leading, 16)
         .allowsHitTesting(false)
     }
 
-    private func line(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title).foregroundStyle(.white.opacity(0.55)).frame(width: 34, alignment: .leading)
+    private var hudDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.08))
+            .frame(height: 1)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.52))
+                .frame(width: 56, alignment: .leading)
+            Spacer(minLength: 4)
             Text(value)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.92))
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
     }
 
-    private func fps(_ value: Double) -> String { value > 0 ? String(format: "%.3f", value) : "-" }
+    private func formatBadge(_ v: VideoInfo) -> String? {
+        var parts: [String] = []
+        if v.height >= 2100 || v.width >= 3800 {
+            parts.append("4K")
+        } else if v.height >= 1400 {
+            parts.append("1440p")
+        } else if v.height >= 1000 {
+            parts.append("1080p")
+        } else if v.height >= 700 {
+            parts.append("720p")
+        } else if v.height > 0 {
+            parts.append("\(v.height)p")
+        }
+        if v.isHDR { parts.append("HDR") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func sourceSummary(_ v: VideoInfo, bitrate: Double) -> String {
+        let dims = v.width > 0 && v.height > 0 ? "\(v.width)×\(v.height)" : "-"
+        var parts = [dims, "\(fps(v.fps)) fps"]
+        if bitrate > 0 { parts.append(String(format: "%.1f Mbps", bitrate / 1e6)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func formatSummary(_ v: VideoInfo) -> String {
+        var parts: [String] = []
+        if let codec = v.codec.map(shortCodec), !codec.isEmpty { parts.append(codec.uppercased()) }
+        if let pix = v.pixelFormat, !pix.isEmpty { parts.append(pix) }
+        if v.isHDR { parts.append("HDR") }
+        return parts.isEmpty ? "-" : parts.joined(separator: " · ")
+    }
+
+    private func decodeSummary(_ v: VideoInfo) -> String {
+        guard let hw = v.hwdec else { return "-" }
+        return (hw == "no" || hw.isEmpty) ? "软解" : "硬解 \(hw)"
+    }
+
+    private func fps(_ value: Double) -> String { value > 0 ? String(format: "%.2f", value) : "-" }
     private func shortCodec(_ codec: String) -> String { codec.components(separatedBy: " / ").first ?? codec }
 }
 

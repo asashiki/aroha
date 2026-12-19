@@ -723,11 +723,15 @@ private struct PlayerWindowBridge: NSViewRepresentable {
 
         private func updateTitleBarButtons() {
             guard let window = attachedWindow else { return }
-            let isFullScreen = window.styleMask.contains(.fullScreen)
-            let hidden = !isFullScreen && !controlsVisible && !window.isZoomed
             for button in titleBarButtons {
-                if button.isHidden != hidden { button.isHidden = hidden }
-                button.alphaValue = hidden ? 0 : 1
+                if !button.isHidden { button.isHidden = true }
+                if button.alphaValue != 0 { button.alphaValue = 0 }
+            }
+            for kind in Self.buttonKinds {
+                if let button = window.standardWindowButton(kind) {
+                    if !button.isHidden { button.isHidden = true }
+                    if button.alphaValue != 0 { button.alphaValue = 0 }
+                }
             }
             if let close = window.standardWindowButton(.closeButton) {
                 interceptCloseButton(close)

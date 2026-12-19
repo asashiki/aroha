@@ -84,11 +84,7 @@ struct QualityPopover: View {
         return state.recipe?.label ?? "自动"
     }
 
-    private var interpStatusText: String {
-        if state.isPreInterpolated { return "已启用预补帧" }
-        if isAbove1080pOrHDR { return "4K / HDR 不支持" }
-        return "\(Int((state.source?.fps ?? 23.976).rounded()))fps"
-    }
+    private var interpStatusText: String { state.interpFpsReadout }
 
     private func shortFilterName(_ f: QualityFilter) -> String {
         switch f.id {
@@ -369,83 +365,180 @@ struct QualityStats: Equatable, Sendable {
 
     var thermalLabel: String {
         switch thermal {
-        case .nominal: "nominal · 正常"
-        case .fair: "fair · 温热"
-        case .serious: "serious · 降频"
-        case .critical: "critical · 过热"
-        @unknown default: "unknown"
+        case .nominal: "正常"
+        case .fair: "温热"
+        case .serious: "降频"
+        case .critical: "过热"
+        @unknown default: "未知"
         }
     }
 }
 
-/// Render-chain debug HUD anchored at topTrailing with safe top clearance below PlayerTopBar.
+/// Apple-Pro telemetry HUD for the quality & interpolation engine, mirrored with `PlayerStatsHUD` at topTrailing.
 struct QualityHud: View {
     let state: QualityState
     let player: PlayerModel
     @State private var stats = QualityStats()
     @State private var history: [(t: Double, delayed: Int, dropped: Int)] = []
 
-    private var vtSummary: String {
-        if state.compare { return "旁路（原画对比）" }
-        if state.isPreInterpolated { return "离线预补帧 · 已启用" }
-        let s = stats
-        let modeName: String = switch s.interpMode {
-        case "ll": "VTLowLatency 2×"
-        case "frc": "VTFrameRateConversion"
-        case "off": "已关闭"
-        case "idle": "待机"
-        default: state.interpTarget != nil ? "准备中" : "关闭"
+    private var statusBadge: String {
+        if state.compare { return "原画对比" }
+        if state.isPreInterpolated { return "离线预补帧" }
+        if state.tier == "auto", let s = state.source, s.isAbove1080p || s.hdr { return "原画直通" }
+        return state.recipe?.label ?? (state.tier == "auto" ? "自动" : QualityRecipes.named(state.tier)?.label ?? "自动")
+    }
+
+    private var claritySummary: String {
+        if state.compare { return "原画对比 · 直通" }
+        if state.shaderPasses > 0 { return "\(state.tierLabel) · \(state.shaderPasses) Pass" }
+        return state.tierLabel
+    }
+
+    private var interpSummary: String {
+        let srcInt = Int(state.resolvedSourceFps.rounded())
+        if state.compare { return "原画对比 · \(srcInt)fps" }
+        if state.isPreInterpolated { return state.interpFpsReadout }
+        if let s = state.source, s.isAbove1080p || s.hdr { return "4K / HDR 不支持" }
+        if state.interpMode == 0 { return "关闭 · \(srcInt)fps" }
+        if let out = state.resolvedInterpOutputFps {
+            let outInt = Int(out.rounded())
+            let prefix = state.interpMode == 1 ? "2×" : "跟随"
+            if outInt > srcInt { return "\(prefix) · \(srcInt) → \(outInt)fps" }
         }
-        let targetStr = state.interpTarget.map { String(format: "→ %.0f fps", $0) } ?? state.source.map { String(format: "%.2f fps", $0.fps) } ?? ""
-        let actualStr = s.actualFps > 1 ? String(format: " · 实测 %.1f fps", s.actualFps) : ""
-        let msStr = s.interpMs > 0.01 ? String(format: " · %.1f ms/对", s.interpMs) : ""
-        let synthStr = s.synthesized > 0 ? " · 合成 \(s.synthesized)" : ""
-        if state.interpTarget == nil && s.interpMode.isEmpty { return "\(state.interpNote)\(actualStr)" }
-        return "\(modeName) \(targetStr)\(actualStr)\(msStr)\(synthStr)"
+        return "\(srcInt)fps"
+    }
+
+    private var sourceSummary: String {
+        if let s = state.source {
+            var parts = ["\(s.width)×\(s.height)", "\(Int(s.fps.rounded()))fps"]
+            let codec = s.codec.components(separatedBy: " / ").first ?? s.codec
+            if !codec.isEmpty { parts.append(codec.uppercased()) }
+            if s.hdr { parts.append("HDR") }
+            return parts.joined(separator: " · ")
+        }
+        let v = player.video
+        if v.width > 0 && v.height > 0 {
+            let fpsVal = v.fps > 0 ? v.fps : 23.976
+            return "\(v.width)×\(v.height) · \(Int(fpsVal.rounded()))fps"
+        }
+        return "-"
+    }
+
+    private var outputFpsSummary: String {
+        let disp = Int(state.resolvedDisplayFps.rounded())
+        if stats.actualFps > 1 {
+            return String(format: "%.1f fps / %d Hz", stats.actualFps, disp)
+        }
+        let expected = state.resolvedInterpOutputFps ?? state.resolvedSourceFps
+        return String(format: "%.0f fps / %d Hz", expected, disp)
+    }
+
+    private var droppedSummary: String {
+        if stats.delayed10s > 0 {
+            return "迟到 \(stats.delayed10s) · 丢帧 \(stats.dropped10s) / \(stats.totalDropped)"
+        }
+        return "10s \(stats.dropped10s) · 累计 \(stats.totalDropped)"
+    }
+
+    private var thermalSummary: String {
+        if stats.interpMs > 0.01 {
+            return "\(stats.thermalLabel) · \(String(format: "%.1f ms", stats.interpMs))"
+        }
+        return stats.thermalLabel
+    }
+
+    private var loadPercent: Int {
+        Int((max(0, state.predictedLoad) * 100).rounded())
     }
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         if state.debugHud && player.isActive {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 8) {
-                    Text("Aroha 渲染链路监测")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                    Spacer(minLength: 8)
-                    Text(stats.thermalLabel)
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.7))
+                    Text("画面引擎")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(rgb: 0xF5F5F7))
+                    Spacer(minLength: 4)
+                    Text(statusBadge)
+                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.88))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(.white.opacity(0.10), in: Capsule())
                 }
-                Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
-                if let s = state.source {
-                    line("片源", String(format: "%d×%d · %.3f fps · %@%@%@", s.width, s.height, s.fps, s.codec,
-                                         s.bitrateKbps.map { String(format: " · %.1f Mbps", $0 / 1000) } ?? "", s.hdr ? " · HDR" : ""))
+
+                hudDivider
+
+                // Group 1: Clarity recipe, filter, and interpolation
+                VStack(spacing: 5) {
+                    metric("清晰度", claritySummary)
+                    if let f = state.activeFilter {
+                        metric("滤镜", f.label)
+                    }
+                    metric("流畅度", interpSummary)
                 }
-                line("画质链", state.tierLabel + (state.recipeReason.isEmpty ? "" : "（\(state.recipeReason)）") + " · \(state.shaderPasses) Pass")
-                line("补帧", vtSummary)
-                line("丢帧", "10 秒内迟到 \(stats.delayed10s) · 丢帧 \(stats.dropped10s) · 累计丢帧 \(stats.totalDropped)")
-                line("渲染", "\(stats.vo.isEmpty ? "-" : stats.vo) · hwdec: \(stats.hwdec.isEmpty ? "sw" : stats.hwdec) · 屏幕 \(String(format: "%.0f Hz", state.displayFps))")
-                line("GPU 预测", String(format: "%.0f%%（参考估算）", state.predictedLoad * 100))
+
+                hudDivider
+
+                // Group 2: GPU estimated load bar
+                VStack(alignment: .leading, spacing: 6) {
+                    metric("GPU 负载", "\(loadPercent)%")
+                    GeometryReader { geo in
+                        let fraction = min(max(state.predictedLoad, 0), 1)
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(.white.opacity(0.12))
+                            if fraction > 0.001 {
+                                Capsule()
+                                    .fill(Theme.accent)
+                                    .frame(width: max(3, geo.size.width * fraction))
+                            }
+                        }
+                    }
+                    .frame(height: 3)
+                }
+
+                hudDivider
+
+                // Group 3: Source, live output FPS, dropped frames, thermal
+                VStack(spacing: 5) {
+                    metric("片源", sourceSummary)
+                    metric("输出帧率", outputFpsSummary)
+                    metric("丢帧", droppedSummary)
+                    metric("热状态", thermalSummary)
+                }
             }
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.9))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(minWidth: 300, maxWidth: 440, alignment: .leading)
-            .frostedPanel(cornerRadius: 12)
+            .padding(14)
+            .frame(width: 276, alignment: .leading)
+            .frostedPanel(cornerRadius: 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, 56)
+            .padding(.trailing, 16)
             .allowsHitTesting(false)
             .accessibilityIdentifier("aroha.hud")
-            .padding(.top, 64)
-            .padding(.trailing, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .task { await poll() }
         }
     }
 
-    private func line(_ k: String, _ v: String) -> some View {
+    private var hudDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.08))
+            .frame(height: 1)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(k).foregroundStyle(.white.opacity(0.55)).frame(width: 56, alignment: .leading)
-            Text(v).fixedSize(horizontal: false, vertical: true)
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.52))
+                .frame(width: 56, alignment: .leading)
+            Spacer(minLength: 4)
+            Text(value)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.92))
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
     }
 

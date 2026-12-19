@@ -423,10 +423,50 @@ final class QualityState {
         return tier == "auto" ? "自动 · \(name)" : name
     }
 
+    /// Resolved source frame rate (falls back to 23.976 before playback metadata arrives).
+    var resolvedSourceFps: Double {
+        if let fps = source?.fps, fps > 0 { return fps }
+        return 23.976
+    }
+
+    /// Resolved display refresh rate (falls back to the main screen refresh rate or 60Hz).
+    var resolvedDisplayFps: Double {
+        if displayFps > 1 { return displayFps }
+        return Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
+    }
+
+    /// Expected interpolated output frame rate for the current mode (nil when off, bypassed, or unsupported).
+    var resolvedInterpOutputFps: Double? {
+        if isPreInterpolated || compare || interpMode == 0 { return nil }
+        if let s = source, s.isAbove1080p || s.hdr { return nil }
+        if let target = interpTarget { return target }
+        let src = resolvedSourceFps
+        let disp = resolvedDisplayFps
+        if src * 1.05 >= disp { return nil }
+        if interpMode == 1 {
+            return src > 31 ? nil : src * 2
+        }
+        return disp
+    }
+
+    /// Clean FPS transition readout shared by the quality popover and debug HUD (e.g. `24 → 48fps`, `24 → 120fps`).
+    var interpFpsReadout: String {
+        if isPreInterpolated {
+            return source.map { "离线预补帧 · \(Int($0.fps.rounded()))fps" } ?? "离线预补帧"
+        }
+        if let s = source, s.isAbove1080p || s.hdr { return "4K / HDR 不支持" }
+        let srcInt = Int(resolvedSourceFps.rounded())
+        if let out = resolvedInterpOutputFps {
+            let outInt = Int(out.rounded())
+            if outInt > srcInt { return "\(srcInt) → \(outInt)fps" }
+        }
+        return "\(srcInt)fps"
+    }
+
     var effectiveFpsLabel: String {
         if isPreInterpolated { return "预补帧 \(Int((source?.fps ?? 60).rounded()))fps" }
-        if let target = interpTarget, !compare { return "\(Int(target.rounded()))fps" }
-        return "\(Int((source?.fps ?? 23.976).rounded()))fps"
+        if let out = resolvedInterpOutputFps { return "\(Int(out.rounded()))fps" }
+        return "\(Int(resolvedSourceFps.rounded()))fps"
     }
 
     var qualityPillLabel: String {

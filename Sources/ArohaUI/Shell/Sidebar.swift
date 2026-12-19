@@ -36,20 +36,25 @@ struct SidebarView: View {
         let accounts = ServerManager.shared.accounts
         let pluginPages = PluginHost.shared.sidebarPages
 
+        let metrics = WindowChromeMetrics.shared
+        let topBarHeight = metrics.topBarHeight
+        let topBarNudge = metrics.trafficLightCenterY - topBarHeight / 2
+
         VStack(spacing: 0) {
-            // Deterministic 44pt top band aligned with traffic lights + understated right-aligned collapse button.
+            // Top band matched to live traffic-light centerline + understated right-aligned collapse button.
             ZStack(alignment: .trailing) {
                 WindowDragArea()
                 if let onToggleSidebar {
                     SidebarToggleButton(help: "隐藏边栏 (⌥⌘S)", action: onToggleSidebar)
                         .padding(.trailing, 10)
+                        .offset(y: topBarNudge)
                 }
             }
-            .frame(height: 44)
+            .frame(height: topBarHeight)
 
             searchField
                 .padding(.horizontal, 12)
-                .padding(.top, 2)
+                .padding(.top, 4)
                 .padding(.bottom, 12)
 
             ScrollView(.vertical, showsIndicators: false) {

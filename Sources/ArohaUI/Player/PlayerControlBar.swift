@@ -90,9 +90,9 @@ struct PlayerTopBar: View {
             .shadow(color: .black.opacity(0.45), radius: 4)
             Spacer(minLength: 0)
         }
-        .padding(.leading, chrome.isFullscreen ? 14 : 70)
+        .padding(.leading, 16)
         .padding(.trailing, 16)
-        .padding(.top, chrome.isFullscreen ? 14 : 10)
+        .padding(.top, 14)
         .padding(.bottom, 6)
         .onHover { chrome.setHovering("topBar", $0) }
     }
