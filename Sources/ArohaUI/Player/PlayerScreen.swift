@@ -69,7 +69,7 @@ public struct PlayerScreen: View {
                     .transition(.opacity)
             }
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.all)
         .background(PlayerWindowBridge(chrome: chrome, controlsVisible: chrome.controlsVisible))
         .onAppear { chrome.start() }
         .onDisappear {
@@ -483,6 +483,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
     func updateNSView(_ view: BridgeView, context: Context) {
         view.chrome = chrome
         view.controlsVisible = controlsVisible
+        view.enforceCinemaWindowStyle()
     }
 
     static func dismantleNSView(_ view: BridgeView, coordinator: ()) {
@@ -506,6 +507,9 @@ private struct PlayerWindowBridge: NSViewRepresentable {
         private var titleBarButtons: [NSButton] = []
         private weak var interceptedCloseButton: NSButton?
         private var savedCloseAction: SavedCloseAction?
+        private var savedToolbarVisible: Bool?
+        private var titleVisibilityObs: NSKeyValueObservation?
+        private var titlebarTransparentObs: NSKeyValueObservation?
         private var observers: [NSObjectProtocol] = []
         private var titleBarWindows: [NSWindow] = []
         private var titleBarWindowMoves: [NSObjectProtocol] = []
@@ -551,6 +555,23 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             attachedWindow = window
             chrome?.window = window
             chrome?.isFullscreen = window.styleMask.contains(.fullScreen)
+            savedToolbarVisible = window.toolbar?.isVisible
+            enforceCinemaWindowStyle()
+
+            // SwiftUI can reset titleVisibility / titlebarAppearsTransparent when hiding the toolbar;
+            // re-assert immediately so no opaque grey titlebar strip ever appears above the video.
+            titleVisibilityObs = window.observe(\.titleVisibility) { [weak self] win, _ in
+                MainActor.assumeIsolated {
+                    guard self?.attachedWindow === win, win.titleVisibility != .hidden else { return }
+                    win.titleVisibility = .hidden
+                }
+            }
+            titlebarTransparentObs = window.observe(\.titlebarAppearsTransparent) { [weak self] win, _ in
+                MainActor.assumeIsolated {
+                    guard self?.attachedWindow === win, !win.titlebarAppearsTransparent else { return }
+                    win.titlebarAppearsTransparent = true
+                }
+            }
 
             titleBarButtons = Self.buttonKinds.compactMap { window.standardWindowButton($0) }
             interceptCloseButton(window.standardWindowButton(.closeButton))
@@ -587,9 +608,27 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             installScrollMonitor()
         }
 
+        func enforceCinemaWindowStyle() {
+            guard let window = attachedWindow else { return }
+            if !window.styleMask.contains(.fullSizeContentView) {
+                window.styleMask.insert(.fullSizeContentView)
+            }
+            if !window.titlebarAppearsTransparent {
+                window.titlebarAppearsTransparent = true
+            }
+            if window.titleVisibility != .hidden {
+                window.titleVisibility = .hidden
+            }
+            if window.toolbar?.isVisible == true {
+                window.toolbar?.isVisible = false
+            }
+        }
+
         func restore() {
             if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
             scrollMonitor = nil
+            titleVisibilityObs = nil
+            titlebarTransparentObs = nil
             restoreCloseButton()
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
@@ -599,6 +638,12 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                 button.alphaValue = 1
             }
             if let window = attachedWindow {
+                if let savedToolbarVisible {
+                    window.toolbar?.isVisible = savedToolbarVisible
+                }
+                window.titlebarAppearsTransparent = true
+                window.titleVisibility = .hidden
+                window.styleMask.insert(.fullSizeContentView)
                 for kind in Self.buttonKinds {
                     if let button = window.standardWindowButton(kind) {
                         button.isHidden = false
@@ -606,6 +651,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                     }
                 }
             }
+            savedToolbarVisible = nil
             titleBarButtons = []
             attachedWindow = nil
         }

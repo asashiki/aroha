@@ -54,8 +54,21 @@ public struct RootView: View {
         .onChange(of: playingFullScreen) { _, active in
             if active {
                 NSApp.keyWindow?.makeFirstResponder(nil)
-            } else if let w = ShellEventMonitor.mainWindow {
-                WindowConfigurator.restoreTrafficLights(on: w)
+            }
+            if let w = ShellEventMonitor.mainWindow {
+                WindowConfigurator.configureChrome(on: w)
+                if !active {
+                    WindowConfigurator.restoreTrafficLights(on: w)
+                }
+            }
+            // SwiftUI's `.toolbar(.hidden, for: .windowToolbar)` can reset `titleVisibility` on the next runloop turn.
+            Task { @MainActor in
+                if let w = ShellEventMonitor.mainWindow {
+                    WindowConfigurator.configureChrome(on: w)
+                    if !PlayerScreen.shouldPresentFullScreen {
+                        WindowConfigurator.restoreTrafficLights(on: w)
+                    }
+                }
             }
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -114,6 +127,16 @@ struct AppShell: View {
             let isShowing = vis != .detailOnly
             if app.sidebarVisible != isShowing {
                 app.sidebarVisible = isShowing
+            }
+        }
+        .onChange(of: app.selection) {
+            Task { @MainActor in
+                if let w = ShellEventMonitor.mainWindow { WindowConfigurator.configureChrome(on: w) }
+            }
+        }
+        .onChange(of: app.path.count) {
+            Task { @MainActor in
+                if let w = ShellEventMonitor.mainWindow { WindowConfigurator.configureChrome(on: w) }
             }
         }
         .task { await LibraryStore.shared.load() }
@@ -195,35 +218,27 @@ private struct PersistentRootContainer: View {
             }
         }
         .animation(.easeOut(duration: 0.16), value: app.selection)
-        .navigationTitle(currentTitle(pluginPages: pluginPages))
+        .navigationTitle("")
     }
 
     @ViewBuilder
     private func persistentTab<Content: View>(active: Bool, @ViewBuilder content: () -> Content) -> some View {
         content()
+            .navigationTitle("")
             .opacity(active ? 1 : 0)
             .allowsHitTesting(active)
             .accessibilityHidden(!active)
             .zIndex(active ? 1 : 0)
     }
-
-    private func currentTitle(pluginPages: [SidebarPage]) -> String {
-        switch app.selection {
-        case .home: "首页"
-        case .search: "搜索"
-        case .library(let lib): lib.name
-        case .liveTV: "直播"
-        case .modules: "模块"
-        case .plugin(let id): pluginPages.first(where: { $0.id == id })?.title ?? "Aroha"
-        }
-    }
 }
 
-/// Keeps the unified window toolbar background transparent across macOS 14 and macOS 15+.
+/// Keeps the unified window toolbar background transparent and suppresses stale toolbar title text across macOS 14 & 15+.
 private struct TransparentToolbarBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
-            content.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            content
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .toolbar(removing: .title)
         } else {
             content.toolbarBackground(.hidden, for: .windowToolbar)
         }
@@ -268,10 +283,7 @@ struct WindowConfigurator: NSViewRepresentable {
         let v = NSView()
         Task { @MainActor in
             guard let w = v.window else { return }
-            w.titlebarAppearsTransparent = true
-            w.titleVisibility = .hidden
-            w.styleMask.insert(.fullSizeContentView)
-            w.isMovableByWindowBackground = false
+            Self.configureChrome(on: w)
             w.setFrameAutosaveName("ArohaMain")
             Self.restoreTrafficLights(on: w)
             ShellEventMonitor.mainWindow = w
@@ -283,10 +295,19 @@ struct WindowConfigurator: NSViewRepresentable {
         Task { @MainActor in
             guard let w = nsView.window else { return }
             ShellEventMonitor.mainWindow = w
+            Self.configureChrome(on: w)
             if !PlayerScreen.shouldPresentFullScreen {
                 Self.restoreTrafficLights(on: w)
             }
         }
+    }
+
+    @MainActor
+    static func configureChrome(on window: NSWindow) {
+        if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
+        if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+        if !window.styleMask.contains(.fullSizeContentView) { window.styleMask.insert(.fullSizeContentView) }
+        if window.isMovableByWindowBackground { window.isMovableByWindowBackground = false }
     }
 
     @MainActor
