@@ -84,7 +84,26 @@ public extension PlayerModel {
     func setSubtitleStyle(_ style: SubtitleStyle) {
         subtitleStyle = style
         style.save()
-        for (name, value) in style.mpvProperties { engine?.setProperty(name, string: value) }
+        for (name, value) in style.mpvProperties where name != "sub-pos" {
+            engine?.setProperty(name, string: value)
+        }
+        applyEffectiveSubtitlePosition()
+    }
+
+    /// Temporarily lifts text subtitles while the floating control bar is visible so controls never cover them.
+    func setControlsOverlayVisible(_ visible: Bool) {
+        guard controlsOverlayVisible != visible else { return }
+        controlsOverlayVisible = visible
+        applyEffectiveSubtitlePosition()
+    }
+
+    var effectiveSubtitlePosition: Double {
+        controlsOverlayVisible ? min(subtitleStyle.position, 80) : subtitleStyle.position
+    }
+
+    private func applyEffectiveSubtitlePosition() {
+        engine?.setProperty("sub-pos", double: effectiveSubtitlePosition)
+        if isPaused { engine?.redrawPausedFrame() }
     }
 
     /// Select the secondary subtitle track (`secondary-sid`), or nil to turn off dual subtitles.
@@ -264,6 +283,7 @@ extension PlayerModel {
         tracks = []
         secondarySubtitleId = nil
         videoZoomMode = .fit
+        controlsOverlayVisible = false
         chapters = []
         activeMarker = nil
         canPictureInPicture = false
@@ -403,6 +423,7 @@ extension PlayerModel {
             session.started = true
             phase = isPaused ? .paused : .playing
             canPictureInPicture = surface?.pictureInPicture.possible ?? false
+            engine?.setProperty("sub-pos", double: effectiveSubtitlePosition)
             emit(.started(request, video))
             systemIntegration.update(self)
         case .seeked:

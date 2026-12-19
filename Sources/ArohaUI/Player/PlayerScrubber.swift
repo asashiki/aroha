@@ -3,8 +3,8 @@ import ArohaCore
 import ArohaDesign
 import ArohaPlayer
 
-/// Full-width timeline scrubber: buffered range, Midnight Tube warm-gold played bar, chapter ticks,
-/// ivory scrub knob, and a frosted timecode bubble floating cleanly above the track.
+/// Full-width timeline scrubber: buffered range, theme-accent played bar (crisp white in monochrome default),
+/// chapter ticks, clean circular knob, and a frosted timecode bubble floating cleanly above the track.
 struct PlayerScrubber: View {
     let model: PlayerModel
     let chrome: PlayerChrome
@@ -12,14 +12,15 @@ struct PlayerScrubber: View {
     @State private var dragFraction: Double?
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             let duration = max(model.duration, 0)
             let played = dragFraction ?? (duration > 0 ? min(max(model.position / duration, 0), 1) : 0)
             let bufferedEnd = duration > 0 ? min(max((model.position + model.buffered) / duration, 0), 1) : 0
             let active = hoverX != nil || dragFraction != nil
-            let barHeight: CGFloat = active ? 6 : 4
-            let knobSize: CGFloat = 12
+            let barHeight: CGFloat = active ? 5 : 3.5
+            let knobSize: CGFloat = 11
             let knobX = min(max(width * played - knobSize / 2, 0), max(width - knobSize, 0))
 
             ZStack(alignment: .leading) {
@@ -37,7 +38,7 @@ struct PlayerScrubber: View {
                 ForEach(Array(model.chapters.enumerated()), id: \.offset) { _, chapter in
                     if duration > 0, chapter.start > 0.5, chapter.start < duration - 0.5 {
                         Rectangle()
-                            .fill(Color(rgb: 0x0B0C14, opacity: 0.72))
+                            .fill(Color(rgb: 0x0F0F12, opacity: 0.72))
                             .frame(width: 2, height: barHeight)
                             .offset(x: width * chapter.start / duration - 1)
                     }
@@ -45,9 +46,9 @@ struct PlayerScrubber: View {
 
                 if active {
                     Circle()
-                        .fill(Color(rgb: 0xF5F3EE))
+                        .fill(Color(rgb: 0xF5F5F7))
                         .frame(width: knobSize, height: knobSize)
-                        .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                        .shadow(color: .black.opacity(0.42), radius: 3, y: 1)
                         .offset(x: knobX)
                 }
 
@@ -99,12 +100,12 @@ private struct PlayerScrubBubble: View {
             Text(PlayerFormat.time(time)).monospacedDigit()
             if let chapter, !chapter.isEmpty {
                 Text(chapter)
-                    .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.72))
+                    .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.72))
                     .lineLimit(1)
             }
         }
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(Color(rgb: 0xF5F3EE))
+        .foregroundStyle(Color(rgb: 0xF5F5F7))
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .frostedPanel(cornerRadius: 8)

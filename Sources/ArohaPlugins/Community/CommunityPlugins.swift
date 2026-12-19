@@ -5,6 +5,5 @@ extension BuiltinPlugins {
         host.register(DanmakuPlugin.self, config: { PluginConfigView { DanmakuConfigView() } })
         host.register(BangumiPlugin.self, config: { PluginConfigView { BangumiConfigView() } })
         host.register(DownloadsPlugin.self, config: { PluginConfigView { DownloadsConfigView() } })
-        host.register(WatchTogetherPlugin.self, config: { PluginConfigView { WatchTogetherConfigView() } })
     }
 }

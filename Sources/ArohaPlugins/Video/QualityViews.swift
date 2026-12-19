@@ -57,55 +57,86 @@ private struct QualityCardButtonStyle: ButtonStyle {
 
 struct QualityPopover: View {
     @Bindable var state: QualityState
+    @State private var filterPage = 0
 
     private var isAbove1080pOrHDR: Bool { state.source.map { $0.isAbove1080p || $0.hdr } ?? false }
     private var interpDisabled: Bool { isAbove1080pOrHDR || state.isPreInterpolated }
     private var moreFilters: Bool { QualityState.moreFiltersOn }
-
-    private var statusTag: String {
-        if state.compare { return "原画对比中" }
-        if state.isPreInterpolated { return "离线预补帧 · 已启用" }
-        if state.tier == "auto", let s = state.source, s.isAbove1080p || s.hdr { return "原画直通" }
-        if state.hasShowOverride { return "已记住本番" }
-        return state.tier == "auto" ? "自动推荐" : "手动配方"
+    private var visibleFilters: [QualityFilter] { QualityFilters.visible(styleOn: moreFilters) }
+    private var filterPageCount: Int { max(1, (visibleFilters.count + 5) / 6) }
+    private var currentFilters: [QualityFilter] {
+        let clamped = min(max(filterPage, 0), filterPageCount - 1)
+        let start = clamped * 6
+        let end = min(start + 6, visibleFilters.count)
+        return Array(visibleFilters[start..<end])
     }
 
-    private var sourceFpsLabel: String { "\(Int((state.source?.fps ?? 23.976).rounded()))fps" }
+    private var statusTag: String {
+        if state.compare { return "原画对比" }
+        if state.isPreInterpolated { return "离线预补帧" }
+        if state.tier == "auto", let s = state.source, s.isAbove1080p || s.hdr { return "原画直通" }
+        return state.recipe?.label ?? "自动"
+    }
+
+    private var interpStatusText: String {
+        if state.isPreInterpolated { return "已启用预补帧" }
+        if isAbove1080pOrHDR { return "4K / HDR 不支持" }
+        return "\(Int((state.source?.fps ?? 23.976).rounded()))fps"
+    }
+
+    private func shortFilterName(_ f: QualityFilter) -> String {
+        switch f.id {
+        case "warm": "暖调"
+        case "cool": "冷调"
+        default: f.label
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        let _ = ThemeState.shared.accent
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Text("画质与流畅度").font(.system(size: 13.5, weight: .semibold))
-                Spacer()
+                Text("画质与流畅度")
+                    .font(.system(size: 13.5, weight: .semibold))
+                Spacer(minLength: 6)
                 if state.hasShowOverride {
                     Button("恢复全局") { state.resetShowOverride() }
                         .buttonStyle(.plain)
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
+                        .foregroundStyle(.white.opacity(0.58))
                 }
                 Text(statusTag)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.84))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Color.white.opacity(0.10), in: Capsule())
+                    .help(state.liveExplanation)
             }
 
-            Text(state.liveExplanation)
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.86))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 6) {
-                sectionTitle("滤镜")
+            // Section 1: Filters (strictly at most 2 rows of 3, 1-line pills, optional pager when > 6).
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    sectionTitle("滤镜")
+                    Spacer()
+                    if filterPageCount > 1 {
+                        HStack(spacing: 4) {
+                            pagerButton("chevron.left", disabled: filterPage <= 0) {
+                                filterPage = max(0, filterPage - 1)
+                            }
+                            Text("\(min(filterPage, filterPageCount - 1) + 1)/\(filterPageCount)")
+                                .font(.system(size: 10.5).monospacedDigit())
+                                .foregroundStyle(.white.opacity(0.5))
+                            pagerButton("chevron.right", disabled: filterPage >= filterPageCount - 1) {
+                                filterPage = min(filterPageCount - 1, filterPage + 1)
+                            }
+                        }
+                    }
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    ForEach(QualityFilters.visible(styleOn: moreFilters), id: \.id) { f in
+                    ForEach(currentFilters, id: \.id) { f in
                         let selected = (state.activeFilter?.id ?? "none") == f.id && !state.compare
-                        choiceCard(title: f.label, note: f.note, selected: selected, compact: true) {
+                        compactPill(title: shortFilterName(f), selected: selected) {
                             withAnimation(.easeOut(duration: 0.14)) {
                                 state.compare = false
                                 state.filter = f.id
@@ -116,27 +147,54 @@ struct QualityPopover: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                sectionTitle("清晰度")
-                recipeCard(id: "auto", name: "自动（推荐）", desc: "按片源分辨率与码率匹配配方")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                    ForEach(QualityRecipes.all, id: \.id) { recipeCard(id: $0.id, name: $0.label, desc: $0.note) }
+            // Section 2: Clarity (compact 1-line pills only).
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    sectionTitle("清晰度")
+                    Spacer()
+                    Text(state.tierLabel)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.56))
+                        .lineLimit(1)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                    compactPill(title: "自动", selected: state.tier == "auto" && !state.compare) {
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            state.compare = false
+                            state.tier = "auto"
+                        }
+                    }
+                    .help("按片源分辨率与码率自动匹配配方")
+
+                    ForEach(QualityRecipes.all, id: \.id) { r in
+                        compactPill(title: r.label, selected: state.tier == r.id && !state.compare) {
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                state.compare = false
+                                state.tier = r.id
+                            }
+                        }
+                        .help(r.note)
+                    }
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            // Section 3: Interpolation (single clean 3-segment pill bar).
+            VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     sectionTitle("流畅度")
                     Spacer()
-                    if state.isPreInterpolated {
-                        Text("离线预补帧 · 已启用").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
-                    } else if isAbove1080pOrHDR {
-                        Text("4K / HDR 暂不支持实时补帧").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
-                    }
+                    Text(interpStatusText)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.56))
                 }
-                interpRow(0, title: "关闭（原帧 \(sourceFpsLabel)）", subtitle: "原生帧率直通", disabled: state.isPreInterpolated)
-                interpRow(1, title: "双倍流畅（24→48fps · 低功耗）", subtitle: "VTLowLatency 2× 补帧", disabled: interpDisabled)
-                interpRow(2, title: "跟随屏幕（24→60/120fps）", subtitle: "VTFrameRateConversion 匹配刷新率", disabled: interpDisabled)
+                HStack(spacing: 3) {
+                    interpSegment(0, title: "关闭", help: "原生帧率直通", disabled: state.isPreInterpolated)
+                    interpSegment(1, title: "2× 流畅", help: "VTLowLatency 2× 补帧（24→48fps · 低功耗）", disabled: interpDisabled)
+                    interpSegment(2, title: "跟随屏幕", help: "VTFrameRateConversion 匹配屏幕刷新率", disabled: interpDisabled)
+                }
+                .padding(3)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
             }
 
             Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
@@ -156,55 +214,47 @@ struct QualityPopover: View {
         .foregroundStyle(.white)
         .tint(Theme.accent)
         .padding(14)
-        .frame(width: 372)
-    }
-
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-    }
-
-    private func recipeCard(id: String, name: String, desc: String) -> some View {
-        choiceCard(title: name, note: desc, selected: state.tier == id && !state.compare, compact: false) {
-            withAnimation(.easeOut(duration: 0.14)) {
-                state.compare = false
-                state.tier = id
-            }
+        .frame(width: 340)
+        .onChange(of: filterPageCount) { _, count in
+            if filterPage >= count { filterPage = max(0, count - 1) }
         }
     }
 
-    private func choiceCard(title: String, note: String, selected: Bool, compact: Bool, action: @escaping () -> Void) -> some View {
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.62))
+    }
+
+    private func pagerButton(_ symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: compact ? 1.5 : 2) {
-                    Text(title)
-                        .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(note)
-                        .font(.system(size: compact ? 10.5 : 11))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if selected && !compact {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, compact ? 9 : 10)
-            .padding(.vertical, compact ? 6 : 8)
-            .background(selected ? Theme.accentSoft : Color.white.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: compact ? 8 : 9, style: .continuous)
-                .strokeBorder(selected ? Theme.accentBorder : Color.white.opacity(0.10), lineWidth: selected ? 1 : 0.75))
-            .contentShape(Rectangle())
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(disabled ? 0.25 : 0.78))
+                .frame(width: 20, height: 20)
+                .background(Color.white.opacity(disabled ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
+
+    private func compactPill(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Theme.accent : .white.opacity(0.84))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .background(selected ? Theme.accentSoft : Color.white.opacity(0.05),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Theme.accentBorder : Color.white.opacity(0.09), lineWidth: selected ? 1 : 0.75))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(QualityCardButtonStyle())
     }
 
-    private func interpRow(_ mode: Int, title: String, subtitle: String, disabled: Bool) -> some View {
+    private func interpSegment(_ mode: Int, title: String, help: String, disabled: Bool) -> some View {
         let active = !disabled && state.interpMode == mode && !state.compare
         return Button {
             guard !disabled else { return }
@@ -213,30 +263,21 @@ struct QualityPopover: View {
                 state.setInterpMode(mode)
             }
         } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1.5) {
-                    Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                if active {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(active ? Theme.accentSoft : Color.white.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(active ? Theme.accentBorder : Color.white.opacity(0.10), lineWidth: active ? 1 : 0.75))
-            .opacity(disabled ? 0.42 : 1)
-            .contentShape(Rectangle())
+            Text(title)
+                .font(.system(size: 12, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? Theme.accent : .white.opacity(disabled ? 0.32 : 0.78))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 26)
+                .background(active ? Theme.accentSoft : .clear,
+                            in: RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                    .strokeBorder(active ? Theme.accentBorder : .clear, lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(QualityCardButtonStyle())
         .disabled(disabled)
+        .help(help)
     }
 }
 

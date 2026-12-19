@@ -101,7 +101,7 @@ public struct CardArtwork: View {
     }
 }
 
-/// Bottom scrim + Midnight Tube warm-gold capsule progress bar.
+/// Bottom scrim + capsule progress bar.
 public struct ArtworkProgress: View {
     let value: Double
     public init(value: Double) { self.value = value }
@@ -115,7 +115,7 @@ public struct ArtworkProgress: View {
                     Capsule().fill(Color.white.opacity(0.24))
                     Capsule().fill(Theme.accent).frame(width: track * min(max(value, 0), 1))
                 }
-                .frame(width: track, height: 3.5)
+                .frame(width: track, height: 3)
                 .padding(.bottom, 8)
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .bottom)

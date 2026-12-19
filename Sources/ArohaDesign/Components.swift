@@ -234,13 +234,13 @@ public struct ToastView: View {
     public var body: some View {
         Text(message)
             .font(.callout.weight(.medium))
-            .foregroundStyle(Color(rgb: 0xF5F3EE))
+            .foregroundStyle(Color(rgb: 0xF5F5F7))
             .lineLimit(3)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 18).padding(.vertical, 10)
-            .background(Color(rgb: 0x0F101C, opacity: 0.72), in: Capsule())
+            .background(Color(rgb: 0x111115, opacity: 0.74), in: Capsule())
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.11), lineWidth: 1))
             .environment(\.colorScheme, .dark)
             .shadow(color: .black.opacity(0.32), radius: 14, y: 6)
     }
@@ -299,7 +299,7 @@ public struct FlowLayout: Layout {
     }
 }
 
-/// Smooth custom tickless slider (4pt rounded track, `Theme.accent` active fill, 12pt warm-ivory knob).
+/// Slim custom tickless slider (3pt rounded track, `Theme.accent` active fill, 11pt crisp circular knob).
 public struct ArohaSlider: View {
     @Binding private var value: Double
     private let range: ClosedRange<Double>
@@ -308,10 +308,10 @@ public struct ArohaSlider: View {
     @State private var isDragging = false
     @State private var isHovering = false
 
-    private let trackHeight: CGFloat = 4
-    private let knobSize: CGFloat = 12
+    private let trackHeight: CGFloat = 3
+    private let knobSize: CGFloat = 11
     private static let trackFill = Color(light: Color.black.opacity(0.12), dark: Color.white.opacity(0.18))
-    private static let thumbFill = Color(rgb: 0xF5F3EE)
+    private static let thumbFill = Color.white
 
     public init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil) {
         self._value = value
@@ -343,8 +343,8 @@ public struct ArohaSlider: View {
 
                 Circle()
                     .fill(Self.thumbFill)
-                    .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.30), radius: 2.5, y: 1)
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.16), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
                     .frame(width: knobSize, height: knobSize)
                     .scaleEffect(isDragging ? 1.12 : (isHovering ? 1.06 : 1.0))
                     .offset(x: knobCenter - knobSize / 2)
@@ -366,7 +366,7 @@ public struct ArohaSlider: View {
                     }
             )
         }
-        .frame(height: 22)
+        .frame(height: 20)
         .accessibilityElement()
         .accessibilityValue(Text("\(value, specifier: "%.2f")"))
         .accessibilityAdjustableAction { direction in

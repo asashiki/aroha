@@ -14,7 +14,7 @@ struct PlayerChromeLayer: View {
         ZStack {
             if chrome.controlsVisible {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(0.62), .clear], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [.black.opacity(0.60), .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: 110)
                     Spacer()
                     LinearGradient(colors: [.clear, .black.opacity(0.60)], startPoint: .top, endPoint: .bottom)
@@ -45,31 +45,30 @@ struct PlayerChromeLayer: View {
 
 // MARK: - Top bar
 
-/// Cleanly separated from macOS traffic lights so `< 返回` is unobstructed and responsive at all times.
+/// Clean, lightweight native-feeling top bar cleanly separated from macOS traffic lights.
 struct PlayerTopBar: View {
     let model: PlayerModel
     let chrome: PlayerChrome
     @State private var backHover = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button { chrome.close() } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     Image(systemName: "chevron.backward")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                     Text("返回")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 }
-                .foregroundStyle(Color(rgb: 0xF5F3EE))
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background {
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                        .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: backHover ? 0.84 : 0.68)))
-                }
-                .overlay(Capsule().strokeBorder(.white.opacity(backHover ? 0.24 : 0.12), lineWidth: 1))
-                .contentShape(Capsule())
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: backHover ? 1.0 : 0.88))
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(.white.opacity(backHover ? 0.14 : 0.0))
+                )
+                .shadow(color: .black.opacity(0.45), radius: 3)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { backHover = $0 }
@@ -83,11 +82,11 @@ struct PlayerTopBar: View {
                 if let subtitle = model.request?.subtitle {
                     Text(subtitle)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.72))
+                        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.72))
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(Color(rgb: 0xF5F3EE))
+            .foregroundStyle(Color(rgb: 0xF5F5F7))
             .shadow(color: .black.opacity(0.45), radius: 4)
             Spacer(minLength: 0)
         }
@@ -110,6 +109,7 @@ struct PlayerControlBar: View {
     let chrome: PlayerChrome
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let launcher = PlaybackLauncher.shared
         VStack(spacing: 10) {
             // Row 1 (TOP): Full-width scrubber
@@ -127,13 +127,14 @@ struct PlayerControlBar: View {
                 // True Center: Transport cluster
                 HStack(spacing: 12) {
                     if launcher.hasPrevious {
-                        PlayerIconButton(symbol: "backward.end.fill", help: "上一集", size: 13.5) {
+                        PlayerIconButton(symbol: "backward.end.fill", tooltip: "上一集", size: 13.5) {
                             Task { try? await launcher.previous() }
                         }
                     }
                     PlayerIconButton(
                         symbol: "gobackward.\(Self.seekSymbol(model.seekShortSeconds))",
-                        help: "快退 \(Int(model.seekShortSeconds)) 秒 (←)",
+                        tooltip: "快退 \(Int(model.seekShortSeconds)) 秒",
+                        shortcut: "←",
                         size: 15
                     ) {
                         chrome.seek(-model.seekShortSeconds)
@@ -141,13 +142,14 @@ struct PlayerControlBar: View {
                     PlayerPlayButton(model: model)
                     PlayerIconButton(
                         symbol: "goforward.\(Self.seekSymbol(model.seekShortSeconds))",
-                        help: "快进 \(Int(model.seekShortSeconds)) 秒 (→)",
+                        tooltip: "快进 \(Int(model.seekShortSeconds)) 秒",
+                        shortcut: "→",
                         size: 15
                     ) {
                         chrome.seek(model.seekShortSeconds)
                     }
                     if launcher.hasNext {
-                        PlayerIconButton(symbol: "forward.end.fill", help: "下一集", size: 13.5) {
+                        PlayerIconButton(symbol: "forward.end.fill", tooltip: "下一集", size: 13.5) {
                             Task { try? await launcher.next() }
                         }
                     }
@@ -178,13 +180,14 @@ struct PlayerControlBar: View {
                         PlayerSubtitleButton(model: model, chrome: chrome)
                         PlayerAudioButton(model: model, chrome: chrome)
                         PlayerSpeedButton(model: model, chrome: chrome)
-                        PlayerIconButton(symbol: "camera", help: "截图 (⌘⇧S)", size: 14) {
+                        PlayerIconButton(symbol: "camera", tooltip: "截图", shortcut: "⌘⇧S", size: 14) {
                             chrome.takeScreenshot()
                         }
                         PlayerMoreButton(model: model, chrome: chrome)
                         PlayerIconButton(
                             symbol: chrome.isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                            help: chrome.isFullscreen ? "退出全屏 (F)" : "全屏 (F)",
+                            tooltip: chrome.isFullscreen ? "退出全屏" : "全屏",
+                            shortcut: "F",
                             size: 13.5
                         ) { chrome.toggleFullscreen() }
                     }
@@ -208,20 +211,89 @@ struct PlayerControlBar: View {
     }
 }
 
-/// Uniform 28×28 round icon button with restrained warm-gold active state.
+// MARK: - Instant floating hover tooltip
+
+/// Lightweight obsidian hover label appearing ~0.25 s after hover cleanly above the control bar capsule
+/// so shortcuts (e.g. `截图 ⌘⇧S`) appear reliably without macOS `.help()`'s long delay.
+struct PlayerHoverTooltip: ViewModifier {
+    let title: String
+    var shortcut: String? = nil
+    let hovering: Bool
+    var yOffset: CGFloat = -54
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        let fullHelp = shortcut.map { "\(title) (\($0))" } ?? title
+        content
+            .help(fullHelp)
+            .accessibilityLabel(title)
+            .overlay(alignment: .top) {
+                if shown {
+                    HStack(spacing: 5) {
+                        Text(title)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color(rgb: 0xF5F5F7))
+                        if let shortcut, !shortcut.isEmpty {
+                            Text(shortcut)
+                                .font(.system(size: 10, weight: .semibold).monospaced())
+                                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.72))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }
+                    }
+                    .fixedSize()
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background {
+                        Capsule()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Capsule().fill(Color(rgb: 0x101016, opacity: 0.88)))
+                    }
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
+                    .offset(y: yOffset)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .offset(y: 3)))
+                    .zIndex(60)
+                }
+            }
+            .animation(.easeOut(duration: 0.14), value: shown)
+            .task(id: hovering) {
+                guard hovering else {
+                    shown = false
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, hovering else { return }
+                shown = true
+            }
+    }
+}
+
+extension View {
+    func playerHoverTooltip(_ title: String, shortcut: String? = nil, hovering: Bool, yOffset: CGFloat = -54) -> some View {
+        modifier(PlayerHoverTooltip(title: title, shortcut: shortcut, hovering: hovering, yOffset: yOffset))
+    }
+}
+
+/// Uniform 28×28 round icon button with restrained theme-accent active state and instant hover tooltip.
 struct PlayerIconButton: View {
     let symbol: String
-    var help: String = ""
+    var tooltip: String = ""
+    var shortcut: String? = nil
     var size: CGFloat = 14
     var active = false
+    var suppressTooltip = false
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.90))
+                .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.90))
                 .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -231,12 +303,11 @@ struct PlayerIconButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
+        .playerHoverTooltip(tooltip, shortcut: shortcut, hovering: hovering && !suppressTooltip && !tooltip.isEmpty)
     }
 }
 
-/// Center solid warm-ivory 36×36 play/pause circle with dark cinema-ink glyph.
+/// Center solid crisp-white 36×36 play/pause circle with dark cinema-ink glyph.
 struct PlayerPlayButton: View {
     let model: PlayerModel
     @State private var hovering = false
@@ -247,11 +318,11 @@ struct PlayerPlayButton: View {
         Button { model.togglePause() } label: {
             Image(systemName: showsPlay ? "play.fill" : "pause.fill")
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Color(rgb: 0x121018))
+                .foregroundStyle(Color(rgb: 0x111114))
                 .offset(x: showsPlay ? 1 : 0)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(Color(rgb: 0xF5F3EE, opacity: hovering ? 1.0 : 0.95)))
+                .background(Circle().fill(Color(rgb: 0xF5F5F7, opacity: hovering ? 1.0 : 0.95)))
                 .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
                 .scaleEffect(hovering ? 1.04 : 1.0)
                 .contentShape(Circle())
@@ -259,7 +330,7 @@ struct PlayerPlayButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(model.isPaused ? "播放 (空格)" : "暂停 (空格)")
+        .playerHoverTooltip(model.isPaused ? "播放" : "暂停", shortcut: "Space", hovering: hovering, yOffset: -50)
     }
 }
 
@@ -269,7 +340,12 @@ struct PlayerVolumeControl: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            PlayerIconButton(symbol: volumeSymbol, help: model.isMuted ? "取消静音 (M)" : "静音 (M)", size: 14) {
+            PlayerIconButton(
+                symbol: volumeSymbol,
+                tooltip: model.isMuted ? "取消静音" : "静音",
+                shortcut: "M",
+                size: 14
+            ) {
                 let nextMuted = !model.isMuted
                 model.toggleMute()
                 model.osdMessage = nextMuted ? "静音" : "取消静音"
@@ -287,7 +363,7 @@ struct PlayerVolumeControl: View {
                 in: 0...100
             )
             .frame(width: 82)
-            .help("音量 \(Int(model.isMuted ? 0 : model.volume))%（↑/↓）")
+            .help("音量 \(Int(model.isMuted ? 0 : model.volume))% (↑ / ↓)")
 
             Text("\(Int(model.isMuted ? 0 : model.volume))%")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
@@ -311,12 +387,12 @@ struct PlayerTimelineRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(PlayerFormat.time(model.position))
-                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.80))
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.82))
                 .frame(width: 48, alignment: .trailing)
             PlayerScrubber(model: model, chrome: chrome)
                 .frame(height: 22)
             Text(model.duration > 0 ? PlayerFormat.time(model.duration) : "--:--")
-                .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.64))
+                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.64))
                 .frame(width: 48, alignment: .leading)
         }
         .font(.system(size: 11.5, weight: .medium).monospacedDigit())
@@ -373,18 +449,19 @@ struct PlayerPill: View {
     @State private var hovering = false
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
                 Text(title).font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(Color(rgb: 0xF5F3EE))
+            .foregroundStyle(Color(rgb: 0xF5F5F7))
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
             .background {
                 Capsule()
                     .fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: 0.72)))
+                    .overlay(Capsule().fill(Color(rgb: 0x101016, opacity: 0.72)))
             }
             .overlay(Capsule().strokeBorder(hovering ? Theme.accentBorder : .white.opacity(0.14), lineWidth: 1))
             .environment(\.colorScheme, .dark)

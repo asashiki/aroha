@@ -13,7 +13,7 @@ struct ArohaApp: App {
         WindowGroup("Aroha", id: "main") {
             RootView()
         }
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
         .commands { ArohaCommands() }
 
         Settings {

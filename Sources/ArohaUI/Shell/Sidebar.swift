@@ -27,18 +27,15 @@ struct SidebarView: View {
     private static let collapsedDefaultsKey = "sidebar.collapsedServers"
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let store = LibraryStore.shared
         let accounts = ServerManager.shared.accounts
         let pluginPages = PluginHost.shared.sidebarPages
 
         VStack(spacing: 0) {
-            // Pure traffic-lights drag band — no brand clutter or redundant toggle button.
-            WindowDragArea()
-                .frame(height: 38)
-
             searchField
                 .padding(.horizontal, 12)
-                .padding(.top, 2)
+                .padding(.top, 4)
                 .padding(.bottom, 12)
 
             ScrollView(.vertical, showsIndicators: false) {

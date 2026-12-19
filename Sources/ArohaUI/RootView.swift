@@ -16,6 +16,7 @@ public struct RootView: View {
     @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watchedBadges = true
 
     public var body: some View {
+        let _ = ThemeState.shared.accent
         let app = AppState.shared
         let playingFullScreen = PlayerScreen.shouldPresentFullScreen
         ZStack {
@@ -23,10 +24,13 @@ public struct RootView: View {
                 WelcomeView()
                     .disabled(playingFullScreen)
                     .allowsHitTesting(!playingFullScreen)
+                    .toolbar(playingFullScreen ? .hidden : .automatic, for: .windowToolbar)
             } else {
                 AppShell(app: app)
                     .disabled(playingFullScreen)
                     .allowsHitTesting(!playingFullScreen)
+                    // Only hide the native split-view toolbar while full-screen video is active.
+                    .toolbar(playingFullScreen ? .hidden : .automatic, for: .windowToolbar)
                     // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if PlayerScreen.shouldPresentMiniPlayer {
@@ -42,7 +46,6 @@ public struct RootView: View {
             }
             ToastHost().zIndex(20)
         }
-        .toolbar(.hidden, for: .windowToolbar)
         .background(Theme.background.ignoresSafeArea())
         .environment(\.dimens, Dimens(density: PosterDensity(rawValue: density) ?? .regular))
         .environment(\.showsWatchedBadges, watchedBadges)
@@ -51,6 +54,8 @@ public struct RootView: View {
         .onChange(of: playingFullScreen) { _, active in
             if active {
                 NSApp.keyWindow?.makeFirstResponder(nil)
+            } else if let w = ShellEventMonitor.mainWindow {
+                WindowConfigurator.restoreTrafficLights(on: w)
             }
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -67,51 +72,50 @@ public struct RootView: View {
     }
 }
 
-/// Custom opaque sidebar + content navigation stack (replaces translucent `NavigationSplitView`).
+/// Native macOS `NavigationSplitView` (genuine traffic lights, native sidebar toggle/resize) +
+/// persistent top-level tab stack (0ms tab switching with 160ms fade).
 struct AppShell: View {
     @Bindable var app: AppState
-    @State private var isWindowFullscreen = false
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        HStack(spacing: 0) {
-            if app.sidebarVisible {
-                SidebarView(app: app)
-                    .frame(width: 232)
-                    .transition(.move(edge: .leading))
-                Rectangle()
-                    .fill(Theme.divider)
-                    .frame(width: 1)
-                    .ignoresSafeArea()
-            }
-
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            SidebarView(app: app)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 232, max: 300)
+                .scrollContentBackground(.hidden)
+                .background(Theme.sidebar.ignoresSafeArea())
+        } detail: {
             NavigationStack(path: $app.path) {
-                root
+                PersistentRootContainer(app: app)
                     .modifier(FlexiblePage())
-                    .safeAreaInset(edge: .top, spacing: 0) {
-                        detailTopBar(showBack: false, overlay: false)
-                    }
+                    .modifier(TransparentToolbarBackground())
                     .navigationDestination(for: Route.self) { route in
                         if route.usesFullBleedHero {
                             destination(route)
                                 .modifier(FlexiblePage())
-                                .navigationBarBackButtonHidden(true)
-                                .overlay(alignment: .top) {
-                                    detailTopBar(showBack: true, overlay: true)
-                                }
+                                .ignoresSafeArea(.container, edges: .top)
+                                .modifier(TransparentToolbarBackground())
                         } else {
                             destination(route)
                                 .modifier(FlexiblePage())
-                                .navigationBarBackButtonHidden(true)
-                                .safeAreaInset(edge: .top, spacing: 0) {
-                                    detailTopBar(showBack: true, overlay: false)
-                                }
+                                .modifier(TransparentToolbarBackground())
                         }
                     }
             }
             .background(Theme.background.ignoresSafeArea())
         }
-        .ignoresSafeArea(.container, edges: .top)
-        .background(Theme.background.ignoresSafeArea())
+        .onChange(of: app.sidebarVisible) { _, visible in
+            let target: NavigationSplitViewVisibility = visible ? .all : .detailOnly
+            if columnVisibility != target {
+                columnVisibility = target
+            }
+        }
+        .onChange(of: columnVisibility) { _, vis in
+            let isShowing = vis != .detailOnly
+            if app.sidebarVisible != isShowing {
+                app.sidebarVisible = isShowing
+            }
+        }
         .task { await LibraryStore.shared.load() }
         .task(id: app.refreshTick) { if app.refreshTick > 0 { await LibraryStore.shared.load(force: true) } }
         .onChange(of: LibraryStore.shared.all.count) { applyStartPage() }
@@ -121,16 +125,6 @@ struct AppShell: View {
         .onAppear {
             applyStartPage()
             ShellEventMonitor.install()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
-            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
-                isWindowFullscreen = true
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
-            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
-                isWindowFullscreen = false
-            }
         }
         // Plugins ask the shell to show an item: `aroha.openItem` with `serverId`, `itemId`, optional `seasonId`.
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.openItem"))) { note in
@@ -144,65 +138,10 @@ struct AppShell: View {
         }
     }
 
-    /// Top breathing room + window drag region + optional expand-sidebar & back buttons.
-    private func detailTopBar(showBack: Bool, overlay: Bool) -> some View {
-        let needsTrafficLightClearance = !app.sidebarVisible && !isWindowFullscreen
-        let leadingPad: CGFloat = needsTrafficLightClearance ? 84 : 20
-        let height: CGFloat = overlay ? 54 : 38
-
-        return ZStack(alignment: .leading) {
-            WindowDragArea()
-            HStack(spacing: 8) {
-                if !app.sidebarVisible {
-                    TopChromeButton(
-                        symbol: "sidebar.left",
-                        title: nil,
-                        overMedia: overlay,
-                        help: "显示边栏 (⌥⌘S)"
-                    ) {
-                        app.toggleSidebar()
-                    }
-                }
-                if showBack {
-                    TopChromeButton(
-                        symbol: "chevron.left",
-                        title: "返回",
-                        overMedia: overlay,
-                        help: "返回 (⌘[ 或 Esc)"
-                    ) {
-                        app.back()
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, leadingPad)
-            .padding(.trailing, 20)
-            .padding(.top, overlay ? 10 : 0)
-        }
-        .frame(height: height)
-        .background(overlay ? Color.clear : Theme.background)
-    }
-
     private func applyStartPage() {
         guard let id = app.pendingStartLibrary, let lib = LibraryStore.shared.library(id: id) else { return }
         app.pendingStartLibrary = nil
         app.selection = .library(lib)
-    }
-
-    @ViewBuilder private var root: some View {
-        switch app.selection {
-        case .home: HomeView()
-        case .search: SearchView(app: app)
-        case .library(let lib): LibraryRouter(library: lib).id(lib.id)
-        case .liveTV(let serverId): LiveTVView(serverId: serverId).id(serverId)
-        case .modules: ModulesPage()
-        case .plugin(let id):
-            if let page = PluginHost.shared.sidebarPages.first(where: { $0.id == id }) {
-                page.content().id(id).navigationTitle(page.title)
-            } else {
-                HomeView()
-            }
-        }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -218,64 +157,75 @@ struct AppShell: View {
     }
 }
 
-private struct TopChromeButton: View {
-    let symbol: String
-    let title: String?
-    let overMedia: Bool
-    let help: String
-    let action: () -> Void
-
-    @State private var hovered = false
+/// Keeps top-level tabs (`首页`, `模块`, and active plugin pages like `追番`) alive in a persistent `ZStack`
+/// so switching between them is instant (0ms rebuild, preserved scroll & decoded artwork) with a smooth 160ms fade.
+private struct PersistentRootContainer: View {
+    @Bindable var app: AppState
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                if let title {
-                    Text(title)
-                        .font(.system(size: 12.5, weight: .medium))
+        let pluginPages = PluginHost.shared.sidebarPages
+        ZStack {
+            persistentTab(active: app.selection == .home) {
+                HomeView()
+            }
+            persistentTab(active: app.selection == .modules) {
+                ModulesPage()
+            }
+            ForEach(pluginPages) { page in
+                persistentTab(active: app.selection == .plugin(page.id)) {
+                    page.content()
+                        .id(page.id)
                 }
             }
-            .foregroundStyle(overMedia ? Color(rgb: 0xF5F3EE) : Theme.onBackground)
-            .padding(.horizontal, title == nil ? 0 : 11)
-            .frame(minWidth: 30, minHeight: 30)
-            .background {
-                if overMedia {
-                    Capsule()
-                        .fill(Color(rgb: 0x0F101C, opacity: hovered ? 0.78 : 0.58))
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-                        .environment(\.colorScheme, .dark)
-                } else {
-                    Capsule()
-                        .fill(hovered ? Theme.surfaceHover : Theme.surface.opacity(title == nil ? 0 : 0.85))
-                        .overlay(
-                            Capsule().strokeBorder(title == nil && !hovered ? Color.clear : Theme.outline, lineWidth: 1)
-                        )
-                }
+
+            if case .search = app.selection {
+                SearchView(app: app)
+                    .transition(.opacity)
+                    .zIndex(2)
+            } else if case .library(let lib) = app.selection {
+                LibraryRouter(library: lib)
+                    .id(lib.id)
+                    .transition(.opacity)
+                    .zIndex(2)
+            } else if case .liveTV(let serverId) = app.selection {
+                LiveTVView(serverId: serverId)
+                    .id(serverId)
+                    .transition(.opacity)
+                    .zIndex(2)
             }
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .help(help)
+        .animation(.easeOut(duration: 0.16), value: app.selection)
+        .navigationTitle(currentTitle(pluginPages: pluginPages))
+    }
+
+    @ViewBuilder
+    private func persistentTab<Content: View>(active: Bool, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .opacity(active ? 1 : 0)
+            .allowsHitTesting(active)
+            .accessibilityHidden(!active)
+            .zIndex(active ? 1 : 0)
+    }
+
+    private func currentTitle(pluginPages: [SidebarPage]) -> String {
+        switch app.selection {
+        case .home: "首页"
+        case .search: "搜索"
+        case .library(let lib): lib.name
+        case .liveTV: "直播"
+        case .modules: "模块"
+        case .plugin(let id): pluginPages.first(where: { $0.id == id })?.title ?? "Aroha"
+        }
     }
 }
 
-/// Draggable titlebar strip: single drag moves the window, double-click zooms.
-struct WindowDragArea: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { DragView() }
-    func updateNSView(_ nsView: NSView, context: Context) {}
-
-    final class DragView: NSView {
-        override var mouseDownCanMoveWindow: Bool { true }
-        override func mouseDown(with event: NSEvent) {
-            if event.clickCount == 2 {
-                window?.performZoom(nil)
-            } else {
-                window?.performDrag(with: event)
-            }
+/// Keeps the unified window toolbar background transparent across macOS 14 and macOS 15+.
+private struct TransparentToolbarBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            content.toolbarBackground(.hidden, for: .windowToolbar)
         }
     }
 }
@@ -312,7 +262,7 @@ struct ToastHost: View {
     }
 }
 
-/// Transparent title bar with full-size content under it; window remembers its frame.
+/// Transparent title bar with full-size content under it; window remembers its frame and keeps traffic lights visible.
 struct WindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let v = NSView()
@@ -323,20 +273,34 @@ struct WindowConfigurator: NSViewRepresentable {
             w.styleMask.insert(.fullSizeContentView)
             w.isMovableByWindowBackground = false
             w.setFrameAutosaveName("ArohaMain")
+            Self.restoreTrafficLights(on: w)
             ShellEventMonitor.mainWindow = w
         }
         return v
     }
+
     func updateNSView(_ nsView: NSView, context: Context) {
         Task { @MainActor in
-            if let w = nsView.window {
-                ShellEventMonitor.mainWindow = w
+            guard let w = nsView.window else { return }
+            ShellEventMonitor.mainWindow = w
+            if !PlayerScreen.shouldPresentFullScreen {
+                Self.restoreTrafficLights(on: w)
+            }
+        }
+    }
+
+    @MainActor
+    static func restoreTrafficLights(on window: NSWindow) {
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            if let button = window.standardWindowButton(kind) {
+                button.isHidden = false
+                button.alphaValue = 1
             }
         }
     }
 }
 
-/// Mouse button 4 ("back") and Escape key pop the navigation stack when browsing.
+/// Mouse button 4 ("back"), `⌘K`/`⌘F` global search focus, and Escape key navigation when browsing.
 @MainActor
 enum ShellEventMonitor {
     static weak var mainWindow: NSWindow?
@@ -366,6 +330,7 @@ enum ShellEventMonitor {
                     guard let win = event.window else { return false }
                     if let main = mainWindow, win !== main { return false }
                     guard win.attachedSheet == nil else { return false }
+
                     let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
                     // ⌘K / ⌘F reliably focus the sidebar search field immediately without jumping to a blank page.
                     if mods == .command,
@@ -402,9 +367,6 @@ public struct ArohaCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
         }
         CommandGroup(after: .sidebar) {
-            Button("切换边栏") { AppState.shared.toggleSidebar() }
-                .keyboardShortcut("s", modifiers: [.command, .option])
-            Divider()
             Button("刷新") { AppState.shared.refresh() }
                 .keyboardShortcut("r", modifiers: .command)
             Button("搜索") { AppState.shared.focusSearch() }

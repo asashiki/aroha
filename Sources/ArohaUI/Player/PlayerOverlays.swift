@@ -85,13 +85,13 @@ struct PlayerOSD: View {
             if let message = model.osdMessage {
                 Text(message)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Color(rgb: 0xF5F3EE))
+                    .foregroundStyle(Color(rgb: 0xF5F5F7))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background {
                         Capsule()
                             .fill(.ultraThinMaterial)
-                            .overlay(Capsule().fill(Color(rgb: 0x0F101C, opacity: 0.68)))
+                            .overlay(Capsule().fill(Color(rgb: 0x101016, opacity: 0.72)))
                     }
                     .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
                     .environment(\.colorScheme, .dark)
@@ -128,7 +128,7 @@ struct PlayerStatsHUD: View {
             line("缓存", String(format: "%.1f s", s.cacheSeconds))
         }
         .font(.system(size: 10.5, design: .monospaced))
-        .foregroundStyle(Color(rgb: 0xF5F3EE, opacity: 0.90))
+        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.90))
         .padding(10)
         .frostedPanel(cornerRadius: 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -363,7 +363,7 @@ private struct ScreenshotPreviewCard: View {
                 }
             }
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F3EE, opacity: 0.92))
+            .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.92))
             .frame(height: 24)
             .background(active ? Theme.accentSoft : .white.opacity(0.10), in: Capsule())
             .overlay(Capsule().strokeBorder(active ? Theme.accentBorder : .clear, lineWidth: 0.75))

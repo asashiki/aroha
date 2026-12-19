@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import ArohaCore
 
 /// Corner radii (v1's `Radius`).
@@ -85,6 +86,46 @@ public enum ArtworkQuality: String, CaseIterable, Identifiable, Sendable {
 
     public static var current: ArtworkQuality {
         ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
+    }
+}
+
+/// Selectable app accent theme; defaults to timeless Monochrome (`极简黑白`).
+public enum ThemeAccent: String, CaseIterable, Identifiable, Sendable {
+    case monochrome, azure, amber
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .monochrome: "极简黑白"
+        case .azure: "晴空蔚蓝"
+        case .amber: "午夜暖金"
+        }
+    }
+
+    public var swatchColor: Color {
+        switch self {
+        case .monochrome: Color(light: Color(rgb: 0x18181B), dark: Color(rgb: 0xF5F5F7))
+        case .azure: Color(light: Color(rgb: 0x1D6FEB), dark: Color(rgb: 0x4B9BFF))
+        case .amber: Color(light: Color(rgb: 0xB86B11), dark: Color(rgb: 0xF5B942))
+        }
+    }
+}
+
+/// Live observable theme accent state persisted to `SettingKey.themeAccent`.
+@MainActor @Observable
+public final class ThemeState {
+    public static let shared = ThemeState()
+
+    public var accent: ThemeAccent {
+        didSet {
+            guard accent != oldValue else { return }
+            Settings.set(.themeAccent, accent.rawValue)
+        }
+    }
+
+    public init() {
+        self.accent = ThemeAccent(rawValue: Settings.string(.themeAccent, default: ThemeAccent.monochrome.rawValue)) ?? .monochrome
     }
 }
 

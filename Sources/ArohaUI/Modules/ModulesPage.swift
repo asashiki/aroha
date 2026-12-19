@@ -26,6 +26,7 @@ struct ModulesPage: View {
     private static let columns = [GridItem(.adaptive(minimum: 268, maximum: 380), spacing: 12, alignment: .top)]
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let host = PluginHost.shared
         let _ = host.settingsVersion
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -214,6 +215,7 @@ struct ModuleCard: View {
     @State private var hovering = false
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let host = PluginHost.shared
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)

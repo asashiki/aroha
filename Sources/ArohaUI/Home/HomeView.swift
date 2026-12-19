@@ -201,6 +201,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let _ = PluginHost.shared.settingsVersion
         let plugin = PluginHost.shared.homeShelves
         let accounts = ServerManager.shared.accounts
@@ -276,7 +277,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 4)
             .padding(.bottom, 36)
         }
         .scrollIndicators(.automatic)

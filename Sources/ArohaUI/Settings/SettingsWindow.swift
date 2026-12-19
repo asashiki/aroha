@@ -37,6 +37,7 @@ struct SettingsWindow: View {
     @State private var selection: Category = .servers
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         HStack(spacing: 0) {
             sidebar
             Rectangle().fill(Theme.divider).frame(width: 1)
@@ -184,14 +185,23 @@ private struct SettingsAccentButtonStyle: ButtonStyle {
     var compact: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
-            .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, compact ? 11 : 13)
-            .frame(height: compact ? 26 : 28)
-            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        BodyView(configuration: configuration, compact: compact)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        let compact: Bool
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, compact ? 11 : 13)
+                .frame(height: compact ? 26 : 28)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .opacity(configuration.isPressed ? 0.82 : 1)
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
     }
 }
 
@@ -639,6 +649,8 @@ struct AppearanceSettings: View {
     @AppStorage(SettingKey.startPage.rawValue) private var startPage = "home"
 
     var body: some View {
+        let themeState = ThemeState.shared
+        let currentAccent = themeState.accent
         VStack(alignment: .leading, spacing: 18) {
             Text("外观").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
 
@@ -652,6 +664,41 @@ struct AppearanceSettings: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .frame(width: 220)
+                }
+                ArohaHairline()
+                SettingsRow("强调色") {
+                    HStack(spacing: 6) {
+                        ForEach(ThemeAccent.allCases, id: \.rawValue) { option in
+                            let selected = currentAccent == option
+                            Button {
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    themeState.accent = option
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(option.swatchColor)
+                                        .frame(width: 11, height: 11)
+                                        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 0.75))
+                                    Text(option.label)
+                                        .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? Theme.onBackground : Theme.secondaryText)
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 26)
+                                .background(
+                                    selected ? Theme.accentSoft : Theme.surfaceLow,
+                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(selected ? Theme.accentBorder : Theme.outline, lineWidth: 1)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
             }
 
@@ -1136,6 +1183,7 @@ struct StorageSettings: View {
             let data = try Data(contentsOf: url)
             let summary = try SettingsBackup.importJSON(data)
             applyAppAppearance(Settings.string(.appearanceMode, default: "system"))
+            ThemeState.shared.accent = ThemeAccent(rawValue: Settings.string(.themeAccent, default: ThemeAccent.monochrome.rawValue)) ?? .monochrome
             PlayerModel.shared.setSubtitleStyle(.load())
             ArtworkPipeline.updateCacheLimit(megabytes: Settings.int(.artworkCacheMB, default: 1024))
             LibraryStore.shared.reloadPreferences()

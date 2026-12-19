@@ -24,6 +24,7 @@ struct DetailView: View {
     }
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let _ = PluginHost.shared.settingsVersion
         let item = model.item.current
         let pad = dimens.screenPadding
@@ -63,6 +64,8 @@ struct DetailView: View {
             }
             .padding(.bottom, 48)
         }
+        .coordinateSpace(name: "detailScroll")
+        .ignoresSafeArea(.container, edges: .top)
         .scrollIndicators(.automatic)
         .background(Theme.background.ignoresSafeArea())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
@@ -443,14 +446,18 @@ private struct DetailHeroBackdrop: View {
     var body: some View {
         let bg = Theme.background
         GeometryReader { geo in
+            let minY = geo.frame(in: .named("detailScroll")).minY
+            let stretch = max(minY, 0)
+            let totalHeight = geo.size.height + stretch
+
             ZStack {
                 bg
                 if let url {
                     ArtworkImage(url, size: nil, symbol: "photo", fadeIn: true)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                        .frame(width: geo.size.width, height: totalHeight)
                         .clipped()
                 }
-                // Subtle top scrim for floating back button readability
+                // Subtle top scrim for native back button readability
                 LinearGradient(
                     stops: [
                         .init(color: Color.black.opacity(url == nil ? 0 : 0.36), location: 0),
@@ -484,6 +491,8 @@ private struct DetailHeroBackdrop: View {
                     endPoint: .bottom
                 )
             }
+            .frame(width: geo.size.width, height: totalHeight)
+            .offset(y: -stretch)
         }
     }
 }
@@ -522,7 +531,7 @@ private struct DetailPlayButton: View {
             .padding(.horizontal, 20)
             .frame(height: 36)
             .background(Theme.accent.opacity(hovered ? 0.9 : 1), in: Capsule())
-            .shadow(color: Theme.accent.opacity(0.26), radius: 12, y: 4)
+            .shadow(color: Color.black.opacity(0.22), radius: 10, y: 4)
             .contentShape(Capsule())
         }
         .buttonStyle(CardButtonStyle())

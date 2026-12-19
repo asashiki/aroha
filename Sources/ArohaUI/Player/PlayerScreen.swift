@@ -72,7 +72,13 @@ public struct PlayerScreen: View {
         .ignoresSafeArea()
         .background(PlayerWindowBridge(chrome: chrome, controlsVisible: chrome.controlsVisible))
         .onAppear { chrome.start() }
-        .onDisappear { chrome.stop() }
+        .onDisappear {
+            PlayerModel.shared.setControlsOverlayVisible(false)
+            chrome.stop()
+        }
+        .onChange(of: chrome.controlsVisible, initial: true) { _, visible in
+            PlayerModel.shared.setControlsOverlayVisible(visible)
+        }
         .onChange(of: model.phase) { chrome.activity() }
         .animation(.easeInOut(duration: 0.25), value: chrome.controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: chrome.showStats)
@@ -164,8 +170,16 @@ final class PlayerChrome {
         hoveredRegions.removeAll()
         openPopovers.removeAll()
         NSCursor.setHiddenUntilMouseMoves(false)
-        if enteredFullscreen, let window, window.styleMask.contains(.fullScreen) {
-            window.toggleFullScreen(nil)
+        if let window {
+            for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                if let button = window.standardWindowButton(kind) {
+                    button.isHidden = false
+                    button.alphaValue = 1
+                }
+            }
+            if enteredFullscreen, window.styleMask.contains(.fullScreen) {
+                window.toggleFullScreen(nil)
+            }
         }
         enteredFullscreen = false
     }
@@ -583,6 +597,14 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             for button in titleBarButtons {
                 button.isHidden = false
                 button.alphaValue = 1
+            }
+            if let window = attachedWindow {
+                for kind in Self.buttonKinds {
+                    if let button = window.standardWindowButton(kind) {
+                        button.isHidden = false
+                        button.alphaValue = 1
+                    }
+                }
             }
             titleBarButtons = []
             attachedWindow = nil

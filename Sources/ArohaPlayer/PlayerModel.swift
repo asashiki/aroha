@@ -56,6 +56,8 @@ public final class PlayerModel {
     public internal(set) var isPictureInPicture: Bool = false
     /// The subtitle look (persisted in `SettingKey.subtitle*`); change it with `setSubtitleStyle`.
     public internal(set) var subtitleStyle: SubtitleStyle = .load()
+    /// Transient flag tracking whether the bottom player control bar is currently shown (lifts subtitles cleanly).
+    @ObservationIgnored var controlsOverlayVisible: Bool = false
     /// Selected secondary subtitle track id (`secondary-sid`), nil when off.
     public internal(set) var secondarySubtitleId: Int?
     /// Video aspect / zoom mode (fit, fill, 16:9, 4:3).

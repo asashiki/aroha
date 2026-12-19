@@ -40,6 +40,7 @@ struct EpisodesSection: View {
     private static let chunkSize = 50
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         let usable = width > 0 ? width : 960
         let gutter = dimens.gutter
         let minCardWidth: CGFloat = 256
