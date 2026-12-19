@@ -92,6 +92,7 @@ struct SidebarView: View {
 
             footer(accounts: accounts)
         }
+        .frame(minWidth: 208)
         .ignoresSafeArea(.container, edges: .top)
         .background(Theme.sidebar.ignoresSafeArea())
         .defaultFocus($listFocused, true)
@@ -422,6 +423,7 @@ struct SidebarView: View {
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.onBackground)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
 
                     if accounts.count > 1 {
                         Text("\(accounts.count)")

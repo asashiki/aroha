@@ -100,10 +100,10 @@ struct AppShell: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(app: app, onToggleSidebar: toggleSidebarVisibility)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 232, max: 300)
                 .scrollContentBackground(.hidden)
                 .background(Theme.sidebar.ignoresSafeArea())
                 .modifier(RemoveSidebarToggle())
+                .navigationSplitViewColumnWidth(min: 208, ideal: 232, max: 300)
         } detail: {
             NavigationStack(path: $app.path) {
                 rootChromeWrapped
