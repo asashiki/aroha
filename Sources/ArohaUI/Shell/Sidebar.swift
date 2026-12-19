@@ -12,7 +12,9 @@ import ArohaPluginSDK
 /// - Honest two-button utility footer (服务器 popover + 设置)
 struct SidebarView: View {
     @Bindable var app: AppState
+    var onToggleSidebar: (() -> Void)? = nil
 
+    @Namespace private var sidebarNavNS
     @FocusState private var listFocused: Bool
     @State private var searchFocused = false
     @State private var collapsed: Set<String> = Self.loadCollapsed()
@@ -33,9 +35,19 @@ struct SidebarView: View {
         let pluginPages = PluginHost.shared.sidebarPages
 
         VStack(spacing: 0) {
+            // Deterministic 44pt top band aligned with traffic lights + understated right-aligned collapse button.
+            ZStack(alignment: .trailing) {
+                WindowDragArea()
+                if let onToggleSidebar {
+                    SidebarToggleButton(help: "隐藏边栏 (⌥⌘S)", action: onToggleSidebar)
+                        .padding(.trailing, 10)
+                }
+            }
+            .frame(height: 44)
+
             searchField
                 .padding(.horizontal, 12)
-                .padding(.top, 4)
+                .padding(.top, 2)
                 .padding(.bottom, 12)
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -80,6 +92,7 @@ struct SidebarView: View {
 
             footer(accounts: accounts)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .background(Theme.sidebar.ignoresSafeArea())
         .defaultFocus($listFocused, true)
         .onChange(of: ServerManager.shared.accounts.map(\.id)) {
@@ -343,8 +356,10 @@ struct SidebarView: View {
         let hovered = hoveredItem == item
 
         return Button {
-            app.selection = item
-            app.path = []
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                app.selection = item
+                app.path = []
+            }
             listFocused = true
         } label: {
             HStack(spacing: 9) {
@@ -362,14 +377,20 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Theme.accentSoft : (hovered ? Theme.surfaceHover : Color.clear))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(selected ? Theme.accentBorder : Color.clear, lineWidth: 1)
-            )
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.accentSoft)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                        )
+                        .matchedGeometryEffect(id: "sidebarActivePill", in: sidebarNavNS)
+                } else if hovered {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.surfaceHover)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -380,7 +401,6 @@ struct SidebarView: View {
                 hoveredItem = nil
             }
         }
-        .animation(.spring(response: 0.22, dampingFraction: 0.86), value: selected)
         .animation(.easeOut(duration: 0.12), value: hovered)
     }
 
@@ -493,8 +513,10 @@ struct SidebarView: View {
         if let idx = items.firstIndex(of: app.selection) {
             let next = min(max(idx + delta, 0), items.count - 1)
             if next != idx {
-                app.selection = items[next]
-                app.path = []
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                    app.selection = items[next]
+                    app.path = []
+                }
             }
         } else {
             app.selection = delta > 0 ? items[0] : items[items.count - 1]

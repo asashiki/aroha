@@ -9,9 +9,8 @@ public enum BuiltinPlugins {
         host.register(DanmakuPlugin.self, config: { PluginConfigView { DanmakuConfigView() } })
         // 3. Bangumi tracking
         host.register(BangumiPlugin.self, config: { PluginConfigView { BangumiConfigView() } })
-        // 4-6. Optional video & utility modules (Cast is built-in; 一起看 lives in Discover)
+        // 4-5. Optional video & utility modules (Cast is built-in; 一起看 & 更多动漫滤镜 live in Discover)
         host.register(PreInterpPlugin.self, config: { PluginConfigView { PreInterpConfigView() } })
-        host.register(FiltersPlugin.self, config: { PluginConfigView { FiltersConfigView() } })
         host.register(DownloadsPlugin.self, config: { PluginConfigView { DownloadsConfigView() } })
         host.planned = plannedModules
     }
@@ -128,6 +127,14 @@ public enum BuiltinPlugins {
             symbol: "text.book.closed",
             tint: "#8E8E93",
             category: "字幕"
+        ),
+        PluginManifest(
+            id: "aroha.planned.filters",
+            name: "更多动漫滤镜",
+            summary: "风格化与胶片质感滤镜扩展，持续调校中",
+            symbol: "camera.filters",
+            tint: "#8E8E93",
+            category: "画质"
         ),
     ]
 }

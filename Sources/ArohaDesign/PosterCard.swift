@@ -65,74 +65,100 @@ public struct PosterCard: View {
     }
 }
 
-public struct CardArtwork: View {
+public struct CardArtwork: View, Equatable {
     let card: CardModel
     let size: CGSize
-    var showsWatched = true
+    let showsWatched: Bool
 
     public init(card: CardModel, size: CGSize, showsWatched: Bool = true) {
         self.card = card; self.size = size; self.showsWatched = showsWatched
     }
 
+    public nonisolated static func == (lhs: CardArtwork, rhs: CardArtwork) -> Bool {
+        lhs.card == rhs.card && lhs.size == rhs.size && lhs.showsWatched == rhs.showsWatched
+    }
+
+    private var hasMarks: Bool {
+        guard !card.circular else { return false }
+        let hasCount = (card.count ?? 0) > 0 && !card.played
+        let hasWatched = card.played && card.progress == nil && showsWatched
+        return hasCount || hasWatched || card.progress != nil
+    }
+
     public var body: some View {
-        ArtworkImage(card.artwork, size: size, symbol: card.symbol)
+        let base = ArtworkImage(card.artwork, size: size, symbol: card.symbol)
             .frame(width: size.width, height: size.height)
-            .overlay { marks }
-            .clipShape(card.circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)))
-            .contentShape(card.circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)))
+
+        if card.circular {
+            base
+                .clipShape(Circle())
+                .contentShape(Circle())
+        } else if hasMarks {
+            let shape = RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+            base
+                .overlay { marks }
+                .clipShape(shape)
+                .contentShape(shape)
+        } else {
+            let shape = RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+            base
+                .clipShape(shape)
+                .contentShape(shape)
+        }
     }
 
     @ViewBuilder private var marks: some View {
-        if !card.circular {
-            if let count = card.count, count > 0, !card.played {
-                BadgeView(text: "\(count)", emphasis: .strong)
-                    .padding(6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            } else if card.played, card.progress == nil, showsWatched {
-                Image(systemName: "checkmark.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, Color.black.opacity(0.55))
-                    .font(.title3)
-                    .padding(6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            }
-            if let p = card.progress { ArtworkProgress(value: p) }
+        if let count = card.count, count > 0, !card.played {
+            BadgeView(text: "\(count)", emphasis: .strong)
+                .padding(6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        } else if card.played, card.progress == nil, showsWatched {
+            Image(systemName: "checkmark.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color.black.opacity(0.55))
+                .font(.title3)
+                .padding(6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
+        if let p = card.progress { ArtworkProgress(value: p) }
     }
 }
 
-/// Bottom scrim + capsule progress bar.
+/// Bottom scrim + capsule progress bar (zero GeometryReader for 120fps scrolling).
 public struct ArtworkProgress: View {
     let value: Double
     public init(value: Double) { self.value = value }
     public var body: some View {
-        GeometryReader { g in
-            let track = max(g.size.width - 16, 0)
+        let clamped = min(max(value, 0), 1)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
             ZStack(alignment: .bottom) {
                 LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0)], startPoint: .bottom, endPoint: .top)
-                    .frame(height: g.size.height * 0.3)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.24))
-                    Capsule().fill(Theme.accent).frame(width: track * min(max(value, 0), 1))
-                }
-                .frame(width: track, height: 3)
-                .padding(.bottom, 8)
+                    .frame(height: 44)
+                Capsule()
+                    .fill(Color.white.opacity(0.24))
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(Theme.accent)
+                            .scaleEffect(x: clamped, y: 1, anchor: .leading)
+                    }
+                    .clipShape(Capsule())
+                    .frame(height: 3)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 8)
             }
-            .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
         }
         .allowsHitTesting(false)
     }
 }
 
-/// Press feedback only: dims while pressed; a faint ring on keyboard focus.
+/// Lightweight press feedback with zero per-card scroll animation overhead.
 public struct CardButtonStyle: ButtonStyle {
     var circular = false
     public init(circular: Bool = false) { self.circular = circular }
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.78 : 1)
     }
 }
 

@@ -318,6 +318,7 @@ struct BangumiWatchingCard: View {
     let opening: Bool
     var width: CGFloat? = nil
     let onOpen: (BangumiLibraryIndex.Hit?) -> Void
+    @State private var serverPickerOpen = false
 
     var body: some View {
         let posterSize = width.map { CGSize(width: $0, height: $0 * 1.5) } ?? CGSize(width: 185, height: 278)
@@ -341,30 +342,56 @@ struct BangumiWatchingCard: View {
                 .disabled(missing)
 
                 if hits.count > 1 {
-                    Menu {
-                        ForEach(hits, id: \.self) { hit in
-                            Button {
-                                onOpen(hit)
-                            } label: {
-                                Label(BangumiOpen.serverName(hit.serverId), systemImage: "server.rack")
-                            }
-                        }
+                    Button {
+                        serverPickerOpen.toggle()
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "server.rack").font(.system(size: 9, weight: .semibold))
-                            Text("\(hits.count)").font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            Text("\(hits.count)").font(.system(size: 10.5, weight: .bold).monospacedDigit())
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onPrimary)
                         .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.68), in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.75))
+                        .padding(.vertical, 2.5)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .shadow(color: .black.opacity(0.28), radius: 4, y: 1)
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+                    .buttonStyle(.plain)
                     .padding(6)
                     .help("在多个媒体服务器中找到，点击切换")
+                    .popover(isPresented: $serverPickerOpen, arrowEdge: .bottom) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("选择媒体服务器")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .padding(.horizontal, 8)
+                                .padding(.bottom, 2)
+                            ForEach(hits, id: \.self) { hit in
+                                Button {
+                                    serverPickerOpen = false
+                                    onOpen(hit)
+                                } label: {
+                                    HStack(spacing: 7) {
+                                        Image(systemName: "server.rack")
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(.white.opacity(0.75))
+                                        Text(BangumiOpen.serverName(hit.serverId))
+                                            .font(.system(size: 12.5, weight: .medium))
+                                            .foregroundStyle(.white)
+                                        Spacer(minLength: 8)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .frame(height: 28)
+                                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(10)
+                        .frame(minWidth: 168)
+                        .frostedPanel(cornerRadius: 12)
+                    }
                 }
             }
 

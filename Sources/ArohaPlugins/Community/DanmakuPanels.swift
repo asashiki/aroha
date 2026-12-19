@@ -49,6 +49,7 @@ struct DanmakuButton: View {
 struct DanmakuPanel: View {
     @State private var dm = DanmakuStore.shared
     @State private var tab = 0
+    @Namespace private var tabNS
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -91,14 +92,20 @@ struct DanmakuPanel: View {
     private func tabPill(_ title: String, index: Int) -> some View {
         let active = tab == index
         return Button {
-            withAnimation(.easeOut(duration: 0.14)) { tab = index }
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { tab = index }
         } label: {
             Text(title)
                 .font(.system(size: 11.5, weight: active ? .semibold : .medium))
                 .foregroundStyle(active ? .white : .white.opacity(0.6))
                 .padding(.horizontal, 11)
                 .frame(height: 23)
-                .background(active ? Color.white.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background {
+                    if active {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.white.opacity(0.16))
+                            .matchedGeometryEffect(id: "dmTab", in: tabNS)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

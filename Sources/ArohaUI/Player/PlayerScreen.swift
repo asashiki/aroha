@@ -52,6 +52,9 @@ public struct PlayerScreen: View {
                 onDoubleClick: {
                     chrome.toggleFullscreen()
                     chrome.activity()
+                },
+                onMouseMove: {
+                    chrome.activity()
                 }
             )
             .contextMenu { PlayerContextMenu(model: model, chrome: chrome) }
@@ -77,7 +80,12 @@ public struct PlayerScreen: View {
             chrome.stop()
         }
         .onChange(of: chrome.controlsVisible, initial: true) { _, visible in
-            PlayerModel.shared.setControlsOverlayVisible(visible)
+            PlayerModel.shared.setControlsOverlayVisible(visible, windowHeight: chrome.windowHeight)
+        }
+        .onChange(of: chrome.windowHeight) { _, height in
+            if chrome.controlsVisible {
+                PlayerModel.shared.setControlsOverlayVisible(true, windowHeight: height)
+            }
         }
         .onChange(of: model.phase) { chrome.activity() }
         .animation(.easeInOut(duration: 0.25), value: chrome.controlsVisible)
@@ -105,6 +113,7 @@ final class PlayerChrome {
     var showStats = false
     var screenshot: ScreenshotItem?
     var screenshotFlash = false
+    var windowHeight: CGFloat = 0
 
     @ObservationIgnored private var hoveredRegions: Set<String> = []
     @ObservationIgnored private var openPopovers: Set<String> = []
@@ -112,6 +121,7 @@ final class PlayerChrome {
     @ObservationIgnored private var lastActivity = Date()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var keyMonitor: Any?
+    @ObservationIgnored private var mouseMonitor: Any?
     @ObservationIgnored private var enteredFullscreen = false
 
     static let hideDelay: TimeInterval = 2.5
@@ -147,6 +157,7 @@ final class PlayerChrome {
         lastActivity = Date()
         if !controlsVisible {
             controlsVisible = true
+            NSCursor.setHiddenUntilMouseMoves(false)
         }
     }
 
@@ -159,6 +170,16 @@ final class PlayerChrome {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) ?? false } ? nil : event
         }
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, let window = self.window, event.window === window, self.model.isActive else { return }
+                if abs(event.deltaX) + abs(event.deltaY) > 0.25 {
+                    self.activity()
+                }
+            }
+            return event
+        }
         activity()
     }
 
@@ -167,6 +188,8 @@ final class PlayerChrome {
         timer = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        mouseMonitor = nil
         hoveredRegions.removeAll()
         openPopovers.removeAll()
         NSCursor.setHiddenUntilMouseMoves(false)
@@ -208,7 +231,7 @@ final class PlayerChrome {
 
     func takeScreenshot() {
         guard model.isActive else { return }
-        let includeSubtitles = Settings.bool(.screenshotIncludeSubtitles, default: true)
+        let includeSubtitles = Settings.bool(.screenshotIncludeSubtitles, default: false)
         let includeDanmaku = Settings.bool(.screenshotIncludeDanmaku, default: false)
         let watermark = Settings.bool(.screenshotWatermark, default: true)
         let title = screenshotTitle()
@@ -403,17 +426,20 @@ final class PlayerChrome {
 private struct PlayerVideoClickLayer: NSViewRepresentable {
     let onSingleClick: @MainActor () -> Void
     let onDoubleClick: @MainActor () -> Void
+    let onMouseMove: @MainActor () -> Void
 
     func makeNSView(context: Context) -> ClickView {
         let view = ClickView()
         view.onSingleClick = onSingleClick
         view.onDoubleClick = onDoubleClick
+        view.onMouseMove = onMouseMove
         return view
     }
 
     func updateNSView(_ view: ClickView, context: Context) {
         view.onSingleClick = onSingleClick
         view.onDoubleClick = onDoubleClick
+        view.onMouseMove = onMouseMove
     }
 
     static func dismantleNSView(_ view: ClickView, coordinator: ()) {
@@ -423,10 +449,25 @@ private struct PlayerVideoClickLayer: NSViewRepresentable {
     final class ClickView: NSView {
         var onSingleClick: (@MainActor () -> Void)?
         var onDoubleClick: (@MainActor () -> Void)?
+        var onMouseMove: (@MainActor () -> Void)?
         private var pendingSingle: DispatchWorkItem?
 
         override var acceptsFirstResponder: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if trackingAreas.isEmpty {
+                let options: NSTrackingArea.Options = [.mouseMoved, .activeAlways, .inVisibleRect]
+                addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil))
+            }
+        }
+
+        override func mouseMoved(with event: NSEvent) {
+            if abs(event.deltaX) + abs(event.deltaY) > 0.25 {
+                onMouseMove?()
+            }
+        }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             if newWindow == nil { cancelPending() }
@@ -508,6 +549,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
         private weak var interceptedCloseButton: NSButton?
         private var savedCloseAction: SavedCloseAction?
         private var savedToolbarVisible: Bool?
+        private var savedAcceptsMouseMovedEvents: Bool?
         private var titleVisibilityObs: NSKeyValueObservation?
         private var titlebarTransparentObs: NSKeyValueObservation?
         private var observers: [NSObjectProtocol] = []
@@ -555,7 +597,10 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             attachedWindow = window
             chrome?.window = window
             chrome?.isFullscreen = window.styleMask.contains(.fullScreen)
+            chrome?.windowHeight = window.contentView?.bounds.height ?? window.frame.height
             savedToolbarVisible = window.toolbar?.isVisible
+            savedAcceptsMouseMovedEvents = window.acceptsMouseMovedEvents
+            window.acceptsMouseMovedEvents = true
             enforceCinemaWindowStyle()
 
             // SwiftUI can reset titleVisibility / titlebarAppearsTransparent when hiding the toolbar;
@@ -597,7 +642,11 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                     }
                 },
                 center.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.updateTitleBarButtons() }
+                    MainActor.assumeIsolated {
+                        guard let self, let win = self.attachedWindow else { return }
+                        self.chrome?.windowHeight = win.contentView?.bounds.height ?? win.frame.height
+                        self.updateTitleBarButtons()
+                    }
                 },
             ]
 
@@ -610,6 +659,9 @@ private struct PlayerWindowBridge: NSViewRepresentable {
 
         func enforceCinemaWindowStyle() {
             guard let window = attachedWindow else { return }
+            if !window.acceptsMouseMovedEvents {
+                window.acceptsMouseMovedEvents = true
+            }
             if !window.styleMask.contains(.fullSizeContentView) {
                 window.styleMask.insert(.fullSizeContentView)
             }
@@ -638,6 +690,9 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                 button.alphaValue = 1
             }
             if let window = attachedWindow {
+                if let savedAcceptsMouseMovedEvents {
+                    window.acceptsMouseMovedEvents = savedAcceptsMouseMovedEvents
+                }
                 if let savedToolbarVisible {
                     window.toolbar?.isVisible = savedToolbarVisible
                 }
@@ -651,6 +706,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                     }
                 }
             }
+            savedAcceptsMouseMovedEvents = nil
             savedToolbarVisible = nil
             titleBarButtons = []
             attachedWindow = nil

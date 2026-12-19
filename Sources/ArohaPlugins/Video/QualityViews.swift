@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
@@ -58,6 +59,11 @@ private struct QualityCardButtonStyle: ButtonStyle {
 struct QualityPopover: View {
     @Bindable var state: QualityState
     @State private var filterPage = 0
+    @Namespace private var filterNS
+    @Namespace private var clarityNS
+    @Namespace private var interpNS
+
+    private static let glide = Animation.spring(response: 0.24, dampingFraction: 0.85)
 
     private var isAbove1080pOrHDR: Bool { state.source.map { $0.isAbove1080p || $0.hdr } ?? false }
     private var interpDisabled: Bool { isAbove1080pOrHDR || state.isPreInterpolated }
@@ -95,7 +101,7 @@ struct QualityPopover: View {
     var body: some View {
         let _ = ThemeState.shared.accent
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Text("画质与流畅度")
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer(minLength: 6)
@@ -112,6 +118,19 @@ struct QualityPopover: View {
                     .padding(.vertical, 3)
                     .background(Color.white.opacity(0.10), in: Capsule())
                     .help(state.liveExplanation)
+                Button {
+                    if let url = URL(string: "https://github.com/asashiki/aroha-anime-engine") {
+                        NSWorkspace.shared.open(url)
+                    }
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("了解画质与补帧引擎说明")
             }
 
             // Section 1: Filters (strictly at most 2 rows of 3, 1-line pills, optional pager when > 6).
@@ -136,8 +155,8 @@ struct QualityPopover: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(currentFilters, id: \.id) { f in
                         let selected = (state.activeFilter?.id ?? "none") == f.id && !state.compare
-                        compactPill(title: shortFilterName(f), selected: selected) {
-                            withAnimation(.easeOut(duration: 0.14)) {
+                        compactPill(title: shortFilterName(f), selected: selected, matchId: "filterActive", namespace: filterNS) {
+                            withAnimation(Self.glide) {
                                 state.compare = false
                                 state.filter = f.id
                             }
@@ -147,7 +166,7 @@ struct QualityPopover: View {
                 }
             }
 
-            // Section 2: Clarity (compact 1-line pills only).
+            // Section 2: Clarity (compact 1-line pills with smooth gliding active highlight).
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     sectionTitle("清晰度")
@@ -158,8 +177,8 @@ struct QualityPopover: View {
                         .lineLimit(1)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    compactPill(title: "自动", selected: state.tier == "auto" && !state.compare) {
-                        withAnimation(.easeOut(duration: 0.14)) {
+                    compactPill(title: "自动", selected: state.tier == "auto" && !state.compare, matchId: "clarityActive", namespace: clarityNS) {
+                        withAnimation(Self.glide) {
                             state.compare = false
                             state.tier = "auto"
                         }
@@ -167,8 +186,8 @@ struct QualityPopover: View {
                     .help("按片源分辨率与码率自动匹配配方")
 
                     ForEach(QualityRecipes.all, id: \.id) { r in
-                        compactPill(title: r.label, selected: state.tier == r.id && !state.compare) {
-                            withAnimation(.easeOut(duration: 0.14)) {
+                        compactPill(title: r.label, selected: state.tier == r.id && !state.compare, matchId: "clarityActive", namespace: clarityNS) {
+                            withAnimation(Self.glide) {
                                 state.compare = false
                                 state.tier = r.id
                             }
@@ -178,7 +197,7 @@ struct QualityPopover: View {
                 }
             }
 
-            // Section 3: Interpolation (single clean 3-segment pill bar).
+            // Section 3: Interpolation (single clean 3-segment gliding pill bar).
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     sectionTitle("流畅度")
@@ -237,7 +256,7 @@ struct QualityPopover: View {
         .disabled(disabled)
     }
 
-    private func compactPill(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func compactPill(title: String, selected: Bool, matchId: String, namespace: Namespace.ID, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .medium))
@@ -245,10 +264,19 @@ struct QualityPopover: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 30)
-                .background(selected ? Theme.accentSoft : Color.white.opacity(0.05),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(selected ? Theme.accentBorder : Color.white.opacity(0.09), lineWidth: selected ? 1 : 0.75))
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75))
+                    if selected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Theme.accentSoft)
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Theme.accentBorder, lineWidth: 1))
+                            .matchedGeometryEffect(id: matchId, in: namespace)
+                    }
+                }
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(QualityCardButtonStyle())
@@ -258,7 +286,7 @@ struct QualityPopover: View {
         let active = !disabled && state.interpMode == mode && !state.compare
         return Button {
             guard !disabled else { return }
-            withAnimation(.easeOut(duration: 0.14)) {
+            withAnimation(Self.glide) {
                 state.compare = false
                 state.setInterpMode(mode)
             }
@@ -269,10 +297,15 @@ struct QualityPopover: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 26)
-                .background(active ? Theme.accentSoft : .clear,
-                            in: RoundedRectangle(cornerRadius: 6.5, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                    .strokeBorder(active ? Theme.accentBorder : .clear, lineWidth: 1))
+                .background {
+                    if active {
+                        RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                            .fill(Theme.accentSoft)
+                            .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                .strokeBorder(Theme.accentBorder, lineWidth: 1))
+                            .matchedGeometryEffect(id: "interpActive", in: interpNS)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(QualityCardButtonStyle())

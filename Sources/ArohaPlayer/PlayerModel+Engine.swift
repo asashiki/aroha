@@ -90,15 +90,20 @@ public extension PlayerModel {
         applyEffectiveSubtitlePosition()
     }
 
-    /// Temporarily lifts text subtitles while the floating control bar is visible so controls never cover them.
-    func setControlsOverlayVisible(_ visible: Bool) {
-        guard controlsOverlayVisible != visible else { return }
+    /// Temporarily lifts text subtitles just above the floating control bar while controls are visible.
+    func setControlsOverlayVisible(_ visible: Bool, windowHeight: CGFloat = 0) {
+        let heightChanged = windowHeight > 0 && abs(windowHeight - controlsWindowHeight) > 4
+        if windowHeight > 0 { controlsWindowHeight = windowHeight }
+        guard controlsOverlayVisible != visible || (visible && heightChanged) else { return }
         controlsOverlayVisible = visible
         applyEffectiveSubtitlePosition()
     }
 
     var effectiveSubtitlePosition: Double {
-        controlsOverlayVisible ? min(subtitleStyle.position, 80) : subtitleStyle.position
+        guard controlsOverlayVisible else { return subtitleStyle.position }
+        let height = controlsWindowHeight > 0 ? Double(controlsWindowHeight) : 960.0
+        let barClearancePct = max(84.0, min(91.0, (1.0 - 118.0 / max(height, 600.0)) * 100.0))
+        return min(subtitleStyle.position, barClearancePct)
     }
 
     private func applyEffectiveSubtitlePosition() {
@@ -188,9 +193,9 @@ public extension PlayerModel {
         osdMessage = "音轨：\(next.displayTitle)"
     }
 
-    /// Screenshot with the user's subtitle setting (`SettingKey.screenshotIncludeSubtitles`).
+    /// Screenshot with the user's subtitle setting (`SettingKey.screenshotIncludeSubtitles`, default `false`).
     func screenshot() async -> URL? {
-        await screenshot(includeSubtitles: Settings.bool(.screenshotIncludeSubtitles, default: true))
+        await screenshot(includeSubtitles: Settings.bool(.screenshotIncludeSubtitles, default: false))
     }
 
     /// Where screenshots go: `SettingKey.screenshotFolder` or `~/Pictures/Aroha`.
@@ -284,6 +289,7 @@ extension PlayerModel {
         secondarySubtitleId = nil
         videoZoomMode = .fit
         controlsOverlayVisible = false
+        controlsWindowHeight = 0
         chapters = []
         activeMarker = nil
         canPictureInPicture = false

@@ -312,15 +312,14 @@ struct HomeView: View {
                         Text("编辑首页")
                             .font(.system(size: 12, weight: .medium))
                     }
-                    .foregroundStyle(hoveredEdit || editingHome ? Theme.onBackground : Theme.secondaryText)
-                    .padding(.horizontal, 10)
-                    .frame(height: 27)
+                    .foregroundStyle(hoveredEdit || editingHome ? Theme.onBackground : Theme.tertiaryText)
+                    .padding(.horizontal, 9)
+                    .frame(height: 26)
                     .background(
-                        (hoveredEdit || editingHome) ? Theme.surfaceHover : Theme.surface.opacity(0.65),
-                        in: Capsule()
+                        (hoveredEdit || editingHome) ? Theme.surfaceHover : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                     )
-                    .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
-                    .contentShape(Capsule())
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .onHover { hoveredEdit = $0 }

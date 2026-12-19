@@ -35,6 +35,7 @@ struct SettingsWindow: View {
     }
 
     @State private var selection: Category = .servers
+    @Namespace private var sidebarNS
 
     var body: some View {
         let _ = ThemeState.shared.accent
@@ -64,8 +65,10 @@ struct SettingsWindow: View {
                 .padding(.top, 16)
                 .padding(.bottom, 8)
             ForEach(Category.allCases) { cat in
-                SidebarCategoryRow(category: cat, selected: selection == cat) {
-                    selection = cat
+                SidebarCategoryRow(category: cat, selected: selection == cat, namespace: sidebarNS) {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                        selection = cat
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -93,6 +96,7 @@ struct SettingsWindow: View {
 private struct SidebarCategoryRow: View {
     let category: SettingsWindow.Category
     let selected: Bool
+    let namespace: Namespace.ID
     let action: () -> Void
     @State private var hovering = false
 
@@ -110,18 +114,66 @@ private struct SidebarCategoryRow: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(
-                selected ? Theme.accentSoft : (hovering ? Theme.surfaceHover : .clear),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
-            )
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.accentSoft)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                        )
+                        .matchedGeometryEffect(id: "settingsSidebarPill", in: namespace)
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.surfaceHover)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+private struct SettingsSegmentedControl<T: Hashable>: View {
+    let options: [(T, String)]
+    @Binding var selection: T
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, item in
+                let active = selection == item.0
+                Button {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                        selection = item.0
+                    }
+                } label: {
+                    Text(item.1)
+                        .font(.system(size: 12, weight: active ? .semibold : .regular))
+                        .foregroundStyle(active ? Theme.onBackground : Theme.tertiaryText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 24)
+                        .background {
+                            if active {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Theme.surface)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(Theme.outline, lineWidth: 0.75)
+                                    )
+                                    .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                                    .matchedGeometryEffect(id: "settingsSeg", in: ns)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).strokeBorder(Theme.outline, lineWidth: 0.75))
     }
 }
 
@@ -647,6 +699,7 @@ struct AppearanceSettings: View {
     @AppStorage(SettingKey.artworkQuality.rawValue) private var artworkQuality = ArtworkQuality.high.rawValue
     @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watched = true
     @AppStorage(SettingKey.startPage.rawValue) private var startPage = "home"
+    @Namespace private var accentNS
 
     var body: some View {
         let themeState = ThemeState.shared
@@ -656,14 +709,11 @@ struct AppearanceSettings: View {
 
             SettingsSection("界面主题") {
                 SettingsRow("外观模式") {
-                    Picker("", selection: $appearanceMode) {
-                        Text("跟随系统").tag("system")
-                        Text("浅色").tag("light")
-                        Text("深色").tag("dark")
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 220)
+                    SettingsSegmentedControl(
+                        options: [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")],
+                        selection: $appearanceMode
+                    )
+                    .frame(width: 224)
                 }
                 ArohaHairline()
                 SettingsRow("强调色") {
@@ -671,7 +721,7 @@ struct AppearanceSettings: View {
                         ForEach(ThemeAccent.allCases, id: \.rawValue) { option in
                             let selected = currentAccent == option
                             Button {
-                                withAnimation(.easeOut(duration: 0.14)) {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
                                     themeState.accent = option
                                 }
                             } label: {
@@ -686,14 +736,23 @@ struct AppearanceSettings: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .frame(height: 26)
-                                .background(
-                                    selected ? Theme.accentSoft : Theme.surfaceLow,
-                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                )
-                                .overlay(
+                                .background {
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(selected ? Theme.accentBorder : Theme.outline, lineWidth: 1)
-                                )
+                                        .fill(Theme.surfaceLow)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                .strokeBorder(Theme.outline, lineWidth: 1)
+                                        )
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(Theme.accentSoft)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                    .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                                            )
+                                            .matchedGeometryEffect(id: "settingsAccentPill", in: accentNS)
+                                    }
+                                }
                                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                             }
                             .buttonStyle(.plain)
@@ -704,21 +763,19 @@ struct AppearanceSettings: View {
 
             SettingsSection("海报与图片") {
                 SettingsRow("海报密度") {
-                    Picker("", selection: $density) {
-                        ForEach(PosterDensity.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 220)
+                    SettingsSegmentedControl(
+                        options: PosterDensity.allCases.map { ($0.rawValue, $0.label) },
+                        selection: $density
+                    )
+                    .frame(width: 224)
                 }
                 ArohaHairline()
                 SettingsRow("图片清晰度") {
-                    Picker("", selection: $artworkQuality) {
-                        ForEach(ArtworkQuality.allCases) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 220)
+                    SettingsSegmentedControl(
+                        options: ArtworkQuality.allCases.map { ($0.rawValue, $0.label) },
+                        selection: $artworkQuality
+                    )
+                    .frame(width: 224)
                 }
                 ArohaHairline()
                 SettingsRow("显示「已看」标记") {
@@ -994,7 +1051,7 @@ struct SubtitleSettings: View {
 // MARK: - 5. Screenshots
 
 struct ScreenshotSettings: View {
-    @AppStorage(SettingKey.screenshotIncludeSubtitles.rawValue) private var subs = true
+    @AppStorage(SettingKey.screenshotIncludeSubtitles.rawValue) private var subs = false
     @AppStorage(SettingKey.screenshotIncludeDanmaku.rawValue) private var includeDanmaku = false
     @AppStorage(SettingKey.screenshotWatermark.rawValue) private var watermark = false
     @AppStorage(SettingKey.screenshotFolder.rawValue) private var folder = ""

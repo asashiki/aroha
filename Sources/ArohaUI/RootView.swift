@@ -85,22 +85,30 @@ public struct RootView: View {
     }
 }
 
-/// Native macOS `NavigationSplitView` (genuine traffic lights, native sidebar toggle/resize) +
-/// persistent top-level tab stack (0ms tab switching with 160ms fade).
+/// Native macOS `NavigationSplitView` (genuine traffic lights, resizable split divider, `.sidebarToggle` removed
+/// so macOS 26 never draws an orphan Liquid Glass circle) + opaque `44pt` top titlebar clearance on root pages.
 struct AppShell: View {
     @Bindable var app: AppState
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var columnVisibility: NavigationSplitViewVisibility
+    @State private var isWindowFullscreen = false
+
+    init(app: AppState) {
+        self.app = app
+        _columnVisibility = State(initialValue: app.sidebarVisible ? .all : .detailOnly)
+    }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarView(app: app)
+            SidebarView(app: app, onToggleSidebar: toggleSidebarVisibility)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 232, max: 300)
                 .scrollContentBackground(.hidden)
                 .background(Theme.sidebar.ignoresSafeArea())
+                .modifier(RemoveSidebarToggle())
         } detail: {
             NavigationStack(path: $app.path) {
-                PersistentRootContainer(app: app)
+                rootChromeWrapped
                     .modifier(FlexiblePage())
+                    .ignoresSafeArea(.container, edges: .top)
                     .modifier(TransparentToolbarBackground())
                     .navigationDestination(for: Route.self) { route in
                         if route.usesFullBleedHero {
@@ -109,9 +117,14 @@ struct AppShell: View {
                                 .ignoresSafeArea(.container, edges: .top)
                                 .modifier(TransparentToolbarBackground())
                         } else {
-                            destination(route)
-                                .modifier(FlexiblePage())
-                                .modifier(TransparentToolbarBackground())
+                            VStack(spacing: 0) {
+                                opaqueTopBar(showExpandButton: false)
+                                destination(route)
+                                    .modifier(FlexiblePage())
+                                    .clipped()
+                            }
+                            .ignoresSafeArea(.container, edges: .top)
+                            .modifier(TransparentToolbarBackground())
                         }
                     }
             }
@@ -120,7 +133,9 @@ struct AppShell: View {
         .onChange(of: app.sidebarVisible) { _, visible in
             let target: NavigationSplitViewVisibility = visible ? .all : .detailOnly
             if columnVisibility != target {
-                columnVisibility = target
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+                    columnVisibility = target
+                }
             }
         }
         .onChange(of: columnVisibility) { _, vis in
@@ -137,6 +152,16 @@ struct AppShell: View {
         .onChange(of: app.path.count) {
             Task { @MainActor in
                 if let w = ShellEventMonitor.mainWindow { WindowConfigurator.configureChrome(on: w) }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
+            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
+                isWindowFullscreen = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
+            if let w = note.object as? NSWindow, w === ShellEventMonitor.mainWindow {
+                isWindowFullscreen = false
             }
         }
         .task { await LibraryStore.shared.load() }
@@ -161,6 +186,79 @@ struct AppShell: View {
         }
     }
 
+    private func toggleSidebarVisibility() {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+        }
+    }
+
+    /// Root page strictly below an opaque `44pt` titlebar band with `.clipped()`, so headings and scrolling posters
+    /// never collide with or slide behind the macOS traffic lights — whether sidebar is expanded or collapsed.
+    private var rootChromeWrapped: some View {
+        VStack(spacing: 0) {
+            opaqueTopBar(showExpandButton: columnVisibility == .detailOnly)
+            activeRootPage
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
+                .animation(.easeOut(duration: 0.14), value: app.selection)
+        }
+        .navigationTitle("")
+    }
+
+    private func opaqueTopBar(showExpandButton: Bool) -> some View {
+        ZStack(alignment: .leading) {
+            WindowDragArea()
+            if showExpandButton {
+                SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
+                    .padding(.leading, isWindowFullscreen ? 16 : 82)
+            }
+        }
+        .frame(height: 44)
+        .frame(maxWidth: .infinity)
+        .background(Theme.background)
+    }
+
+    /// Renders ONLY the active page (zero offscreen GPU scrollviews; `HomeModel.shared` and `BangumiStore.shared`
+    /// stay hot in memory for instant <16ms switching and 120fps scrolling).
+    @ViewBuilder
+    private var activeRootPage: some View {
+        switch app.selection {
+        case .home:
+            HomeView()
+                .navigationTitle("")
+                .transition(.opacity)
+        case .search:
+            SearchView(app: app)
+                .navigationTitle("")
+                .transition(.opacity)
+        case .library(let lib):
+            LibraryRouter(library: lib)
+                .id(lib.id)
+                .navigationTitle("")
+                .transition(.opacity)
+        case .liveTV(let serverId):
+            LiveTVView(serverId: serverId)
+                .id(serverId)
+                .navigationTitle("")
+                .transition(.opacity)
+        case .modules:
+            ModulesPage()
+                .navigationTitle("")
+                .transition(.opacity)
+        case .plugin(let id):
+            if let page = PluginHost.shared.sidebarPages.first(where: { $0.id == id }) {
+                page.content()
+                    .id(id)
+                    .navigationTitle("")
+                    .transition(.opacity)
+            } else {
+                HomeView()
+                    .navigationTitle("")
+                    .transition(.opacity)
+            }
+        }
+    }
+
     private func applyStartPage() {
         guard let id = app.pendingStartLibrary, let lib = LibraryStore.shared.library(id: id) else { return }
         app.pendingStartLibrary = nil
@@ -180,55 +278,56 @@ struct AppShell: View {
     }
 }
 
-/// Keeps top-level tabs (`首页`, `模块`, and active plugin pages like `追番`) alive in a persistent `ZStack`
-/// so switching between them is instant (0ms rebuild, preserved scroll & decoded artwork) with a smooth 160ms fade.
-private struct PersistentRootContainer: View {
-    @Bindable var app: AppState
+/// Understated flat monochrome sidebar toggle button (`28×28`), matching Aroha's minimalist aesthetic instead of
+/// macOS 26's orphan floating Liquid Glass toolbar circle.
+struct SidebarToggleButton: View {
+    let help: String
+    let action: () -> Void
+    @State private var hovered = false
 
     var body: some View {
-        let pluginPages = PluginHost.shared.sidebarPages
-        ZStack {
-            persistentTab(active: app.selection == .home) {
-                HomeView()
-            }
-            persistentTab(active: app.selection == .modules) {
-                ModulesPage()
-            }
-            ForEach(pluginPages) { page in
-                persistentTab(active: app.selection == .plugin(page.id)) {
-                    page.content()
-                        .id(page.id)
-                }
-            }
+        Button(action: action) {
+            Image(systemName: "sidebar.leading")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(hovered ? Theme.onBackground : Theme.secondaryText)
+                .frame(width: 28, height: 28)
+                .background(
+                    hovered ? Theme.surfaceHover : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(help)
+    }
+}
 
-            if case .search = app.selection {
-                SearchView(app: app)
-                    .transition(.opacity)
-                    .zIndex(2)
-            } else if case .library(let lib) = app.selection {
-                LibraryRouter(library: lib)
-                    .id(lib.id)
-                    .transition(.opacity)
-                    .zIndex(2)
-            } else if case .liveTV(let serverId) = app.selection {
-                LiveTVView(serverId: serverId)
-                    .id(serverId)
-                    .transition(.opacity)
-                    .zIndex(2)
+/// Draggable titlebar strip: single drag moves the window, double-click zooms.
+struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                window?.performZoom(nil)
+            } else {
+                window?.performDrag(with: event)
             }
         }
-        .animation(.easeOut(duration: 0.16), value: app.selection)
-        .navigationTitle("")
     }
+}
 
-    @ViewBuilder
-    private func persistentTab<Content: View>(active: Bool, @ViewBuilder content: () -> Content) -> some View {
-        content()
-            .navigationTitle("")
-            .opacity(active ? 1 : 0)
-            .allowsHitTesting(active)
-            .accessibilityHidden(!active)
-            .zIndex(active ? 1 : 0)
+/// Removes `NavigationSplitView`'s automatic `.sidebarToggle` toolbar button on macOS 15+ (avoids macOS 26 orphan Liquid Glass circle).
+private struct RemoveSidebarToggle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .sidebarToggle)
+        } else {
+            content
+        }
     }
 }
 
@@ -388,6 +487,9 @@ public struct ArohaCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
         }
         CommandGroup(after: .sidebar) {
+            Button("切换边栏") { AppState.shared.toggleSidebar() }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+            Divider()
             Button("刷新") { AppState.shared.refresh() }
                 .keyboardShortcut("r", modifiers: .command)
             Button("搜索") { AppState.shared.focusSearch() }

@@ -25,6 +25,9 @@ struct EpisodesSection: View {
     let model: DetailModel
     let width: CGFloat
 
+    @Namespace private var episodeModeNS
+    @Namespace private var seasonTabNS
+    @Namespace private var chunkPillNS
     @State private var viewMode: EpisodeViewMode = .cards
     @State private var userPickedMode = false
     @State private var reversedOrder = false
@@ -136,9 +139,15 @@ struct EpisodesSection: View {
                                     Text(season.title)
                                         .font(.system(size: 14, weight: selected ? .semibold : .medium))
                                         .foregroundStyle(selected ? Theme.onBackground : (isHovered ? Theme.secondaryText : Theme.tertiaryText))
-                                    Capsule()
-                                        .fill(selected ? Theme.accent : Color.clear)
-                                        .frame(height: 2.5)
+                                    ZStack {
+                                        Capsule().fill(Color.clear).frame(height: 2.5)
+                                        if selected {
+                                            Capsule()
+                                                .fill(Theme.accent)
+                                                .frame(height: 2.5)
+                                                .matchedGeometryEffect(id: "seasonUnderline", in: seasonTabNS)
+                                        }
+                                    }
                                 }
                                 .fixedSize()
                                 .contentShape(Rectangle())
@@ -214,7 +223,7 @@ struct EpisodesSection: View {
         let active = viewMode == mode
         return Button {
             userPickedMode = true
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
                 viewMode = mode
             }
         } label: {
@@ -227,10 +236,17 @@ struct EpisodesSection: View {
             .foregroundStyle(active ? Theme.accent : Theme.tertiaryText)
             .padding(.horizontal, 8)
             .frame(height: 22)
-            .background(
-                active ? Theme.accentSoft : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
+            .background {
+                if active {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Theme.accentSoft)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Theme.accentBorder, lineWidth: 0.75)
+                        )
+                        .matchedGeometryEffect(id: "episodeModePill", in: episodeModeNS)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -246,7 +262,7 @@ struct EpisodesSection: View {
                         let selected = chunk.index == selectedChunk
                         let hovered = hoveredChunk == chunk.index
                         Button {
-                            withAnimation(.snappy(duration: 0.2)) {
+                            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
                                 selectedChunk = chunk.index
                             }
                         } label: {
@@ -255,13 +271,18 @@ struct EpisodesSection: View {
                                 .foregroundStyle(selected ? Theme.accent : (hovered ? Theme.onBackground : Theme.secondaryText))
                                 .padding(.horizontal, 11)
                                 .frame(height: 26)
-                                .background(
-                                    selected ? Theme.accentSoft : (hovered ? Theme.surfaceHover : Theme.surface),
-                                    in: Capsule()
-                                )
-                                .overlay(
-                                    Capsule().strokeBorder(selected ? Theme.accentBorder : Theme.outline, lineWidth: 1)
-                                )
+                                .background {
+                                    if selected {
+                                        Capsule()
+                                            .fill(Theme.accentSoft)
+                                            .overlay(Capsule().strokeBorder(Theme.accentBorder, lineWidth: 1))
+                                            .matchedGeometryEffect(id: "chunkActivePill", in: chunkPillNS)
+                                    } else {
+                                        Capsule()
+                                            .fill(hovered ? Theme.surfaceHover : Theme.surface)
+                                            .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
+                                    }
+                                }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)

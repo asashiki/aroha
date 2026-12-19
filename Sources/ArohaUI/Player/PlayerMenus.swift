@@ -252,6 +252,7 @@ private struct PlayerSubtitlePopover: View {
     let model: PlayerModel
     let closePopover: () -> Void
     @State private var tab = 0 // 0 = 轨道, 1 = 样式
+    @Namespace private var tabNS
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -285,17 +286,20 @@ private struct PlayerSubtitlePopover: View {
 
     private func tabPill(_ title: String, index: Int) -> some View {
         Button {
-            withAnimation(.snappy(duration: 0.18)) { tab = index }
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { tab = index }
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: tab == index ? .semibold : .medium))
                 .foregroundStyle(tab == index ? Color(rgb: 0xF5F5F7) : Color(rgb: 0xF5F5F7, opacity: 0.60))
                 .padding(.horizontal, 12)
                 .frame(height: 24)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(tab == index ? .white.opacity(0.14) : .clear)
-                )
+                .background {
+                    if tab == index {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(.white.opacity(0.14))
+                            .matchedGeometryEffect(id: "subTabActive", in: tabNS)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -423,8 +427,10 @@ struct PlayerSpeedButton: View {
 
 private struct PlayerSpeedPopover: View {
     let model: PlayerModel
+    @Namespace private var speedNS
 
     var body: some View {
+        let _ = ThemeState.shared.accent
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("播放速度")
@@ -435,36 +441,46 @@ private struct PlayerSpeedPopover: View {
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Theme.accent)
                 if abs(model.speed - 1) > 0.01 {
-                    Button("重置") { model.setSpeed(1) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.65))
-                        .padding(.leading, 4)
+                    Button("重置") {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { model.setSpeed(1) }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.65))
+                    .padding(.leading, 4)
                 }
             }
 
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 ForEach(PlayerChrome.speeds, id: \.self) { speed in
                     let selected = abs(model.speed - speed) < 0.01
-                    Button { model.setSpeed(speed) } label: {
+                    Button {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { model.setSpeed(speed) }
+                    } label: {
                         Text(PlayerFormat.speed(speed))
                             .font(.system(size: 11.5, weight: selected ? .semibold : .medium).monospacedDigit())
-                            .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.85))
+                            .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.82))
                             .frame(maxWidth: .infinity)
                             .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
-                            )
+                            .background {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                        .fill(Theme.accentSoft)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                                .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                                        )
+                                        .matchedGeometryEffect(id: "speedActive", in: speedNS)
+                                }
+                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(2)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+            .animation(.spring(response: 0.24, dampingFraction: 0.85), value: model.speed)
 
             ArohaSlider(
                 value: Binding(
@@ -513,6 +529,7 @@ private struct PlayerMorePopover: View {
     @State private var showChapters = false
     @State private var submenuStack: [MoreSubmenuPage] = []
     @State private var refreshTick = 0
+    @Namespace private var zoomNS
 
     var body: some View {
         let _ = refreshTick
@@ -540,28 +557,38 @@ private struct PlayerMorePopover: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.58))
                     .padding(.horizontal, 4)
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     ForEach(VideoZoomMode.allCases) { mode in
                         let selected = model.videoZoomMode == mode
-                        Button { model.setVideoZoomMode(mode) } label: {
+                        Button {
+                            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                model.setVideoZoomMode(mode)
+                            }
+                        } label: {
                             Text(shortZoomLabel(mode))
                                 .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.85))
+                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.82))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 26)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
-                                )
+                                .background {
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                            .fill(Theme.accentSoft)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                                    .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                                            )
+                                            .matchedGeometryEffect(id: "zoomActive", in: zoomNS)
+                                    }
+                                }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(2)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: model.videoZoomMode)
             }
 
             PopoverDivider()
@@ -856,6 +883,7 @@ struct PlayerContextMenu: View {
 
 struct PlayerSubtitleStyleContent: View {
     let model: PlayerModel
+    @Namespace private var fontNS
 
     static let colors: [(String, String)] = [
         ("#FFFFFF", "白"), ("#FFE45C", "黄"), ("#7FE7FF", "青"), ("#A6F4A6", "绿"), ("#FFB3D1", "粉"),
@@ -900,31 +928,39 @@ struct PlayerSubtitleStyleContent: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 label("字体")
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     ForEach(Self.fonts, id: \.0) { value, name in
                         let selected = style.font == value
                         Button {
-                            var s = model.subtitleStyle; s.font = value; model.setSubtitleStyle(s)
+                            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                var s = model.subtitleStyle; s.font = value; model.setSubtitleStyle(s)
+                            }
                         } label: {
                             Text(name)
                                 .font(.system(size: 11, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.85))
+                                .foregroundStyle(selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.82))
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 26)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(selected ? Theme.accentSoft : .white.opacity(0.07))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(selected ? Theme.accentBorder : .clear, lineWidth: 1)
-                                )
+                                .background {
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                            .fill(Theme.accentSoft)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                                    .strokeBorder(Theme.accentBorder, lineWidth: 1)
+                                            )
+                                            .matchedGeometryEffect(id: "fontActive", in: fontNS)
+                                    }
+                                }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(2)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: style.font)
             }
         }
     }

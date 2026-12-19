@@ -73,6 +73,7 @@ public struct Shimmer: ViewModifier {
         content
             .opacity(dim ? 0.55 : 1)
             .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true } }
+            .onDisappear { dim = false }
     }
 }
 

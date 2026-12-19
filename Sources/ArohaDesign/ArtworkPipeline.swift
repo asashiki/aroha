@@ -11,21 +11,63 @@ import ArohaCore
 @MainActor
 public enum ArtworkPipeline {
     private static var done = false
+    private static var cachedBackingScale: CGFloat?
+    private static var cachedQuality: ArtworkQuality?
+
+    /// Cached display scale factor (updated automatically when screen parameters change) so hot scroll frames
+    /// never query `NSScreen.main` per card.
+    public static var backingScale: CGFloat {
+        if let s = cachedBackingScale { return s }
+        let s = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        cachedBackingScale = s
+        return s
+    }
+
+    /// Cached artwork quality (updated automatically on `UserDefaults.didChangeNotification`) so hot scroll frames
+    /// never hit `UserDefaults` per card.
+    public static var currentQuality: ArtworkQuality {
+        if let q = cachedQuality { return q }
+        let q = ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
+        cachedQuality = q
+        return q
+    }
 
     public static func setUp() {
         guard !done else { return }
         done = true
+        cachedBackingScale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        cachedQuality = ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                cachedBackingScale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+            }
+        }
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                cachedQuality = ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
+            }
+        }
+
         let session = URLSessionConfiguration.default
         session.urlCache = nil
         session.timeoutIntervalForRequest = 20
-        session.httpMaximumConnectionsPerHost = 6
+        session.httpMaximumConnectionsPerHost = 8
         var config = ImagePipeline.Configuration(dataLoader: DataLoader(configuration: session))
         config.isDecompressionEnabled = true
         config.dataCachePolicy = .storeOriginalData
         config.isProgressiveDecodingEnabled = false
-        config.dataLoadingQueue = TaskQueue(maxConcurrentOperationCount: 6)
-        config.imageProcessingQueue = TaskQueue(maxConcurrentOperationCount: 3)
-        config.imageDecompressingQueue = TaskQueue(maxConcurrentOperationCount: 3)
+        config.dataLoadingQueue = TaskQueue(maxConcurrentOperationCount: 8)
+        config.imageProcessingQueue = TaskQueue(maxConcurrentOperationCount: 4)
+        config.imageDecompressingQueue = TaskQueue(maxConcurrentOperationCount: 4)
         let memory = ImageCache(costLimit: 384 * 1024 * 1024, countLimit: 1500)
         config.imageCache = memory
         let cacheMB = max(128, Settings.int(.artworkCacheMB, default: 1024))
@@ -63,9 +105,9 @@ public enum ArtworkPipeline {
         ImagePipeline.shared.cache.removeAll()
     }
 
-    /// Pixel width to ask the server for when drawing `points` wide (respects `ArtworkQuality.current`).
+    /// Pixel width to ask the server for when drawing `points` wide (respects cached `currentQuality`).
     public static func pixels(_ points: CGFloat) -> Int {
-        switch ArtworkQuality.current {
+        switch currentQuality {
         case .original:
             return 2560
         case .high:
@@ -82,15 +124,20 @@ public enum ArtworkPipeline {
 }
 
 /// Server artwork, downsampled to `size`, with a grey placeholder while it loads and a symbol when it fails.
-public struct ArtworkImage: View {
+public struct ArtworkImage: View, Equatable {
     let url: URL?
     let size: CGSize?
-    var symbol: String
-    var contentMode: ContentMode
-    var fadeIn: Bool
+    let symbol: String
+    let contentMode: ContentMode
+    let fadeIn: Bool
 
     public init(_ url: URL?, size: CGSize?, symbol: String = "tv", contentMode: ContentMode = .fill, fadeIn: Bool = true) {
         self.url = url; self.size = size; self.symbol = symbol; self.contentMode = contentMode; self.fadeIn = fadeIn
+    }
+
+    public nonisolated static func == (lhs: ArtworkImage, rhs: ArtworkImage) -> Bool {
+        lhs.url == rhs.url && lhs.size == rhs.size && lhs.symbol == rhs.symbol
+            && lhs.contentMode == rhs.contentMode && lhs.fadeIn == rhs.fadeIn
     }
 
     public var body: some View {
@@ -112,10 +159,10 @@ public struct ArtworkImage: View {
     }
 
     @MainActor private func request(_ url: URL) -> ImageRequest {
-        guard ArtworkQuality.current != .original, let size, size.width > 0, size.height > 0 else {
+        guard ArtworkPipeline.currentQuality != .original, let size, size.width > 0, size.height > 0 else {
             return ImageRequest(url: url)
         }
-        let scale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        let scale = ArtworkPipeline.backingScale
         let pixelSize = CGSize(width: ceil(size.width * scale), height: ceil(size.height * scale))
         return ImageRequest(url: url, processors: [.resize(size: pixelSize, unit: .pixels, contentMode: .aspectFill, crop: false, upscale: false)])
     }

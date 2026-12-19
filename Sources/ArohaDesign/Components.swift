@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// v1 Aroha segmented control (pill segments on a faint track).
+/// Segmented control with a smooth spring-gliding pill (`matchedGeometryEffect`).
 public struct ArohaSegments: View {
     let items: [String]
     @Binding var selection: Int
@@ -10,7 +10,9 @@ public struct ArohaSegments: View {
     public var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, title in
-                Button { withAnimation(.snappy(duration: 0.22)) { selection = i } } label: {
+                Button {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) { selection = i }
+                } label: {
                     Text(title)
                         .font(.system(size: 12.5, weight: selection == i ? .semibold : .medium))
                         .foregroundStyle(selection == i ? Theme.onBackground : Theme.tertiaryText)
@@ -33,6 +35,80 @@ public struct ArohaSegments: View {
         .padding(3)
         .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+        .animation(.spring(response: 0.26, dampingFraction: 0.84), value: selection)
+    }
+}
+
+/// Generic segmented picker with a smooth spring-gliding capsule (`matchedGeometryEffect`).
+public struct ArohaSegmentedPicker<T: Hashable>: View {
+    public let options: [(T, String)]
+    @Binding public var selection: T
+    public var frosted: Bool
+    public var fullWidth: Bool
+    @Namespace private var ns
+
+    public init(
+        options: [(T, String)],
+        selection: Binding<T>,
+        frosted: Bool = false,
+        fullWidth: Bool = false
+    ) {
+        self.options = options
+        self._selection = selection
+        self.frosted = frosted
+        self.fullWidth = fullWidth
+    }
+
+    public var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                let isSelected = selection == option.0
+                Button {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                        selection = option.0
+                    }
+                } label: {
+                    Text(option.1)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(foregroundColor(selected: isSelected))
+                        .lineLimit(1)
+                        .padding(.horizontal, fullWidth ? 8 : 11)
+                        .frame(maxWidth: fullWidth ? .infinity : nil)
+                        .frame(height: 26)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(frosted ? Theme.accentSoft : Theme.surface)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .strokeBorder(frosted ? Theme.accentBorder : Theme.outline, lineWidth: 1)
+                                    )
+                                    .shadow(color: .black.opacity(frosted ? 0.16 : 0.08), radius: 2, y: 1)
+                                    .matchedGeometryEffect(id: "arohaSegmentPill", in: ns)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(
+            frosted ? Color.white.opacity(0.06) : Theme.surfaceLow,
+            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(frosted ? Color.white.opacity(0.10) : Theme.outline, lineWidth: 1)
+        )
+        .animation(.spring(response: 0.26, dampingFraction: 0.84), value: selection)
+    }
+
+    private func foregroundColor(selected: Bool) -> Color {
+        if frosted {
+            return selected ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.72)
+        }
+        return selected ? Theme.onBackground : Theme.tertiaryText
     }
 }
 

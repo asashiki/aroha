@@ -58,6 +58,8 @@ public final class PlayerModel {
     public internal(set) var subtitleStyle: SubtitleStyle = .load()
     /// Transient flag tracking whether the bottom player control bar is currently shown (lifts subtitles cleanly).
     @ObservationIgnored var controlsOverlayVisible: Bool = false
+    /// Current player window height in points (used to compute a gentle, non-intrusive subtitle lift).
+    @ObservationIgnored var controlsWindowHeight: CGFloat = 0
     /// Selected secondary subtitle track id (`secondary-sid`), nil when off.
     public internal(set) var secondarySubtitleId: Int?
     /// Video aspect / zoom mode (fit, fill, 16:9, 4:3).
