@@ -101,7 +101,9 @@ final class HomeModel {
 
         await withTaskGroup(of: Void.self) { group in
             for a in accounts {
-                group.addTask { await self.fetch(a.id, silent: silent || self.servers[a.id]?.loaded == true) }
+                let id = a.id
+                let isSilent = silent || servers[id]?.loaded == true
+                group.addTask { await self.fetch(id, silent: isSilent) }
             }
         }
         if !Task.isCancelled {
