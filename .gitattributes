@@ -1,0 +1,4 @@
+Resources/shaders/** linguist-vendored
+Resources/subtitle-fonts/** linguist-vendored
+docs/** linguist-documentation
+index.html linguist-documentation

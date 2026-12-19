@@ -2,7 +2,22 @@
 
 面向 macOS（Apple Silicon）的原生动画与影音播放器。基于纯 **Swift 6**、**SwiftUI / AppKit** 与 **libmpv** 构建，支持直连 **Emby**、**Jellyfin** 与 **Plex** 媒体服务器，并采用热插拔模块化架构，按需启用动画画面增强、弹幕、Bangumi 追番等扩展能力。
 
-> 系统要求：macOS 14.0 (Sonoma) 及以上 · Apple Silicon · GNU GPLv3
+> 系统要求：macOS 14.0 (Sonoma) 及以上 · Apple Silicon · GNU GPLv3 · 官网：[aroha.win](https://aroha.win)
+
+---
+
+## 下载安装（macOS Apple Silicon）
+
+- **直接下载安装包**：[Aroha-2.0.0-macOS-arm64.dmg](https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg)
+- **全部版本与校验值**：[GitHub Releases（Latest）](https://github.com/asashiki/aroha/releases/latest)
+
+下载 `.dmg` 后打开并将 `Aroha.app` 拖入 `Applications` 即可启动。
+
+> 如遇系统提示「已损坏」或「无法验证开发者」（开源项目未经过 Apple 商业公证），可在终端执行以下命令移除隔离属性后重新打开：
+>
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Aroha.app
+> ```
 
 ---
 

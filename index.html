@@ -644,8 +644,18 @@
       margin-top: 2px;
     }
 
-    /* ── Quick Build ── */
+    /* ── Download & Quick Build ── */
+    .install-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .install-card,
     .build-card {
+      display: flex;
+      flex-direction: column;
       background: var(--surface);
       border-radius: var(--radius-md);
       box-shadow: var(--card-shadow);
@@ -668,6 +678,82 @@
       color: var(--text-tertiary);
     }
 
+    .install-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 22px 22px 20px;
+    }
+
+    .install-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.016em;
+      color: var(--text);
+    }
+
+    .install-desc {
+      margin: 0 0 18px;
+      font-size: 13.75px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .install-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .install-actions .btn {
+      height: 38px;
+      padding: 0 15px;
+      font-size: 13.25px;
+    }
+
+    .gatekeeper-box {
+      padding: 13px 18px;
+      border-top: 1px solid var(--divider);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .gatekeeper-label {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-tertiary);
+    }
+
+    .gatekeeper-cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 10px;
+      border-radius: 8px;
+      background: var(--surface-code);
+      border: 1px solid var(--border);
+    }
+
+    .gatekeeper-cmd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .gatekeeper-cmd::-webkit-scrollbar {
+      display: none;
+    }
+
     .copy-btn {
       display: inline-flex;
       align-items: center;
@@ -679,6 +765,7 @@
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 500;
+      flex-shrink: 0;
       transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
@@ -689,13 +776,14 @@
     }
 
     .build-pre {
+      flex: 1;
       margin: 0;
-      padding: 20px 22px;
+      padding: 22px;
       overflow-x: auto;
       background: var(--surface-code);
       font-family: var(--font-mono);
-      font-size: 13.5px;
-      line-height: 1.75;
+      font-size: 13.25px;
+      line-height: 1.85;
       color: var(--text);
     }
 
@@ -706,9 +794,10 @@
     }
 
     .build-note {
-      padding: 13px 20px;
+      padding: 14px 18px;
       border-top: 1px solid var(--divider);
-      font-size: 12.75px;
+      font-size: 12.25px;
+      line-height: 1.55;
       color: var(--text-tertiary);
       display: flex;
       align-items: center;
@@ -719,7 +808,7 @@
 
     .build-note code {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       padding: 1px 5px;
       border-radius: 4px;
       background: var(--pill-bg);
@@ -780,6 +869,10 @@
       .roadmap-grid {
         grid-template-columns: 1fr;
       }
+
+      .install-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 600px) {
@@ -830,6 +923,7 @@
           <a class="nav-link" href="#features">特性</a>
           <a class="nav-link" href="#modules">核心模块</a>
           <a class="nav-link nav-link--hide-sm" href="#roadmap">开发路线</a>
+          <a class="nav-link" href="#download">下载</a>
           <a class="nav-link" href="https://github.com/asashiki/aroha" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         </nav>
         <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换浅色或深色外观" title="切换外观">
@@ -855,18 +949,26 @@
         <h1 class="hero-title"><span class="hero-phrase">为 macOS 而生的</span><span class="hero-phrase">原生动画与影音播放器</span></h1>
         <p class="hero-subtitle">纯 Swift 6 · libmpv · Emby / Jellyfin / Plex · 零开销热插拔模块</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/asashiki/aroha" target="_blank" rel="noopener noreferrer">
+          <a class="btn btn-primary" href="https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 20h14"></path>
+            </svg>
+            <span>下载 macOS 版 (.dmg)</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/asashiki/aroha" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
             </svg>
-            <span>前往 GitHub</span>
+            <span>GitHub 仓库</span>
           </a>
           <a class="btn btn-secondary" href="https://github.com/asashiki/aroha-anime-engine" target="_blank" rel="noopener noreferrer">
             <span>超分与补帧引擎 ↗</span>
           </a>
         </div>
         <div class="pill-strip" aria-label="技术规格">
-          <span class="spec-pill"><span class="dot"></span>Apple Silicon 原生</span>
+          <span class="spec-pill"><span class="dot"></span>v2.0.0 · Apple Silicon</span>
           <span class="spec-pill"><span class="dot"></span>macOS 14+</span>
           <span class="spec-pill"><span class="dot"></span>GPL-3.0 开源</span>
         </div>
@@ -1145,28 +1247,59 @@
       </div>
     </section>
 
-    <!-- Quick Build -->
-    <section class="section" id="build">
+    <!-- Download & Quick Build -->
+    <section class="section" id="download">
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-eyebrow">Quick Build</div>
-            <h2 class="section-title">从源码本地构建</h2>
-            <p class="section-desc">需要 macOS 14.0+（Apple Silicon）与 Xcode 16+（Swift 6.0 工具链），内置脚本自动准备 XcodeGen 并生成完整应用包。</p>
+            <div class="section-eyebrow">Download &amp; Build</div>
+            <h2 class="section-title">下载与本地构建</h2>
+            <p class="section-desc">支持 macOS 14.0+（Apple Silicon），可直接安装官方 DMG 镜像，或使用 Xcode 16+ 从源码自行编译。</p>
           </div>
         </div>
 
-        <div class="build-card">
-          <div class="build-bar">
-            <span class="build-meta">zsh · Apple Silicon · Swift 6</span>
-            <button class="copy-btn" id="copyBtn" type="button">复制命令</button>
+        <div class="install-grid">
+          <div class="install-card">
+            <div class="build-bar">
+              <span class="build-meta">DMG · v2.0.0 · Apple Silicon</span>
+              <span class="tag">直接安装 · 推荐</span>
+            </div>
+            <div class="install-body">
+              <h3 class="install-title">下载 macOS 安装包</h3>
+              <p class="install-desc">打开下载的镜像并将 <strong>Aroha.app</strong> 拖入 Applications 即可使用，内置超分、弹幕与 Bangumi 模块。</p>
+              <div class="install-actions">
+                <a class="btn btn-primary" href="https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3v12"></path>
+                    <path d="m7 10 5 5 5-5"></path>
+                    <path d="M5 20h14"></path>
+                  </svg>
+                  <span>Aroha-2.0.0-macOS-arm64.dmg</span>
+                </a>
+                <a class="inline-link" href="https://github.com/asashiki/aroha/releases/latest" target="_blank" rel="noopener noreferrer">查看 GitHub Releases ↗</a>
+              </div>
+            </div>
+            <div class="gatekeeper-box">
+              <span class="gatekeeper-label">如遇「已损坏 / 无法验证开发者」（开源未公证构建），打开终端执行：</span>
+              <div class="gatekeeper-cmd-row">
+                <code class="gatekeeper-cmd">xattr -dr com.apple.quarantine /Applications/Aroha.app</code>
+                <button class="copy-btn" id="copyQuarantineBtn" type="button">复制</button>
+              </div>
+            </div>
           </div>
-          <pre class="build-pre" id="buildCode"><span class="prompt">$</span>git clone https://github.com/asashiki/aroha.git
+
+          <div class="build-card">
+            <div class="build-bar">
+              <span class="build-meta">zsh · 从源码构建 · Swift 6</span>
+              <button class="copy-btn" id="copyBtn" type="button">复制命令</button>
+            </div>
+            <pre class="build-pre" id="buildCode"><span class="prompt">$</span>git clone https://github.com/asashiki/aroha.git
 <span class="prompt">$</span>cd aroha
 <span class="prompt">$</span>./Tools/build.sh Release</pre>
-          <div class="build-note">
-            <span>同级目录需准备 <code>../aroha-mpv-build</code>（提供含 <code>vtinterp</code> 补帧支持的 <code>MPVKit</code>），或运行 <code>swift test</code> 仅验证核心模块。</span>
-            <a class="inline-link" href="https://github.com/asashiki/aroha#本地构建" target="_blank" rel="noopener noreferrer">完整构建说明 ↗</a>
+            <div class="build-note">
+              <span>需准备 <code>../aroha-mpv-build</code>（含 <code>vtinterp</code> 补帧的 <code>MPVKit</code>），或运行 <code>swift test</code> 验证核心模块。</span>
+              <a class="inline-link" href="https://github.com/asashiki/aroha#本地构建" target="_blank" rel="noopener noreferrer">完整构建说明 ↗</a>
+            </div>
           </div>
         </div>
       </div>
@@ -1227,18 +1360,21 @@
         });
       });
 
-      var copyBtn = document.getElementById('copyBtn');
-      if (copyBtn) {
-        var cmd = 'git clone https://github.com/asashiki/aroha.git\ncd aroha\n./Tools/build.sh Release';
-        copyBtn.addEventListener('click', function () {
+      function bindCopy(id, text, defaultLabel) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('click', function () {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(cmd).then(function () {
-              copyBtn.textContent = '已复制';
-              setTimeout(function () { copyBtn.textContent = '复制命令'; }, 1800);
+            navigator.clipboard.writeText(text).then(function () {
+              el.textContent = '已复制';
+              setTimeout(function () { el.textContent = defaultLabel; }, 1800);
             });
           }
         });
       }
+
+      bindCopy('copyBtn', 'git clone https://github.com/asashiki/aroha.git\ncd aroha\n./Tools/build.sh Release', '复制命令');
+      bindCopy('copyQuarantineBtn', 'xattr -dr com.apple.quarantine /Applications/Aroha.app', '复制');
     })();
   </script>
 </body>
