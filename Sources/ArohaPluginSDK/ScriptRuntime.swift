@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import JavaScriptCore
 import Observation
+import os
 import SwiftUI
 import ArohaCore
 import ArohaPlayer
@@ -483,22 +484,103 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     nonisolated private static func performFetch(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
-        let (bytes, resp) = try await session.bytes(for: request)
-        if resp.expectedContentLength > Int64(maxFetchBytes) {
-            throw MediaServerError.network("fetch response exceeds 10 MB limit")
-        }
-        var data = Data()
-        if resp.expectedContentLength > 0 {
-            data.reserveCapacity(min(Int(resp.expectedContentLength), maxFetchBytes))
-        }
-        for try await byte in bytes {
-            try Task.checkCancellation()
-            data.append(byte)
-            if data.count > maxFetchBytes {
-                throw MediaServerError.network("fetch response exceeds 10 MB limit")
+        final class Collector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+            let maxBytes: Int
+            let state = OSAllocatedUnfairLock<(
+                task: URLSessionDataTask?,
+                response: URLResponse?,
+                data: Data,
+                continuation: CheckedContinuation<(Data, URLResponse), Error>?,
+                cancelled: Bool
+            )>(initialState: (nil, nil, Data(), nil, false))
+
+            init(maxBytes: Int) { self.maxBytes = maxBytes }
+
+            func finish(_ result: Result<(Data, URLResponse), Error>) {
+                let cont = state.withLock { st -> CheckedContinuation<(Data, URLResponse), Error>? in
+                    let c = st.continuation
+                    st.continuation = nil
+                    st.task = nil
+                    return c
+                }
+                cont?.resume(with: result)
+            }
+
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                            completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+                if response.expectedContentLength > Int64(maxBytes) {
+                    finish(.failure(MediaServerError.network("fetch response exceeds 10 MB limit")))
+                    completionHandler(.cancel)
+                    return
+                }
+                state.withLock { st in
+                    st.response = response
+                    if response.expectedContentLength > 0 {
+                        st.data.reserveCapacity(min(Int(response.expectedContentLength), maxBytes))
+                    }
+                }
+                completionHandler(.allow)
+            }
+
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+                let exceeded = state.withLock { st -> Bool in
+                    if st.data.count + chunk.count > maxBytes { return true }
+                    st.data.append(chunk)
+                    return false
+                }
+                if exceeded {
+                    finish(.failure(MediaServerError.network("fetch response exceeds 10 MB limit")))
+                    dataTask.cancel()
+                }
+            }
+
+            func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+                if let error {
+                    if (error as? URLError)?.code == .cancelled {
+                        finish(.failure(CancellationError()))
+                    } else {
+                        finish(.failure(error))
+                    }
+                    return
+                }
+                let result = state.withLock { st -> (Data, URLResponse)? in
+                    guard let resp = st.response else { return nil }
+                    return (st.data, resp)
+                }
+                if let result {
+                    finish(.success(result))
+                } else {
+                    finish(.failure(MediaServerError.network("fetch completed without response")))
+                }
             }
         }
-        return (data, resp)
+
+        let collector = Collector(maxBytes: maxFetchBytes)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(Data, URLResponse), Error>) in
+                let task = session.dataTask(with: request)
+                task.delegate = collector
+                let alreadyCancelled = collector.state.withLock { st -> Bool in
+                    if st.cancelled { return true }
+                    st.task = task
+                    st.continuation = cont
+                    return false
+                }
+                if alreadyCancelled {
+                    task.cancel()
+                    cont.resume(throwing: CancellationError())
+                } else {
+                    task.resume()
+                }
+            }
+        } onCancel: {
+            let task = collector.state.withLock { st -> URLSessionDataTask? in
+                st.cancelled = true
+                return st.task
+            }
+            task?.cancel()
+            collector.finish(.failure(CancellationError()))
+        }
     }
 
     // MARK: Playback events
@@ -630,27 +712,47 @@ final class ScriptPlugin: ArohaPlugin {
 
     private func invokeProvider(_ fn: JSValue, info: [String: Any], timeout: Int) async -> [Any] {
         guard !Task.isCancelled, jsContext != nil, let result = call(fn, [info]), !result.isUndefined, !result.isNull else { return [] }
-        let value: JSValue
+        let value: JSValue?
         if result.hasProperty("then") {
-            value = await withCheckedContinuation { (cont: CheckedContinuation<JSValue, Never>) in
-                let box = ContinuationBox(cont)
-                let ok: @convention(block) (JSValue) -> Void = { v in box.resume(v) }
-                let fail: @convention(block) (JSValue) -> Void = { e in
-                    MainActor.assumeIsolated { [weak self] in
-                        if let self { Log.warn(self.tag, "script provider failed") }
+            let cancelState = OSAllocatedUnfairLock<(box: ContinuationBox?, cancelled: Bool)>(initialState: (nil, false))
+            var timeoutTask: Task<Void, Never>?
+            value = await withTaskCancellationHandler {
+                await withCheckedContinuation { (cont: CheckedContinuation<JSValue?, Never>) in
+                    let box = ContinuationBox(cont)
+                    let alreadyCancelled = cancelState.withLock { st -> Bool in
+                        if st.cancelled { return true }
+                        st.box = box
+                        return false
                     }
-                    box.resume(JSValue(undefinedIn: e.context))
+                    if alreadyCancelled {
+                        box.resume(nil)
+                        return
+                    }
+                    let ok: @convention(block) (JSValue) -> Void = { v in box.resume(v) }
+                    let fail: @convention(block) (JSValue) -> Void = { _ in
+                        MainActor.assumeIsolated { [weak self] in
+                            if let self { Log.warn(self.tag, "script provider failed") }
+                        }
+                        box.resume(nil)
+                    }
+                    result.invokeMethod("then", withArguments: [ok, fail])
+                    timeoutTask = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(timeout))
+                        box.resume(nil)
+                    }
                 }
-                result.invokeMethod("then", withArguments: [ok, fail])
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(timeout))
-                    box.resume(JSValue(undefinedIn: result.context))
+            } onCancel: {
+                let box = cancelState.withLock { st -> ContinuationBox? in
+                    st.cancelled = true
+                    return st.box
                 }
+                box?.resume(nil)
             }
+            timeoutTask?.cancel()
         } else {
             value = result
         }
-        guard jsContext != nil, !Task.isCancelled, value.isArray else { return [] }
+        guard jsContext != nil, !Task.isCancelled, let value, value.isArray else { return [] }
         return value.toArray() ?? []
     }
 
@@ -670,10 +772,10 @@ final class ScriptPlugin: ArohaPlugin {
 
 /// Resumes a continuation once (a Promise may settle after the timeout, or the other way round).
 private final class ContinuationBox: @unchecked Sendable {
-    private var cont: CheckedContinuation<JSValue, Never>?
+    private var cont: CheckedContinuation<JSValue?, Never>?
     private let lock = NSLock()
-    init(_ c: CheckedContinuation<JSValue, Never>) { cont = c }
-    func resume(_ v: JSValue) {
+    init(_ c: CheckedContinuation<JSValue?, Never>) { cont = c }
+    func resume(_ v: sending JSValue?) {
         lock.lock(); let c = cont; cont = nil; lock.unlock()
         c?.resume(returning: v)
     }
