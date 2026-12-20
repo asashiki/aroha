@@ -5,13 +5,12 @@ import ArohaPluginSDK
 
 /// One directory entry. Installed state is read directly from the host so disabling,
 /// replacing or uninstalling a script is reflected in both tabs without a relaunch.
-struct CatalogRow: View {
+struct CatalogCard: View {
     let plugin: CatalogPlugin
     let featured: Bool
     let onConfigure: () -> Void
     @State private var installError: String?
     @State private var confirmUninstall = false
-    @State private var hovering = false
 
     private var host: PluginHost { .shared }
     private var catalog: PluginCatalog { .shared }
@@ -20,55 +19,30 @@ struct CatalogRow: View {
     var body: some View {
         let status = catalog.status(plugin)
         let busy = catalog.installing.contains(plugin.id)
-        HStack(alignment: .center, spacing: 14) {
-            Image(systemName: manifest.symbol)
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(featured ? Theme.accent : Theme.secondaryText)
-                .frame(width: 36, height: 36)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(manifest.name)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.onBackground)
-                        .lineLimit(2)
-                        .layoutPriority(1)
-                    if let url = moduleHomepageURL(manifest.homepageURL) {
-                        Button { NSWorkspace.shared.open(url) } label: {
-                            Image(systemName: "arrow.up.right").font(.caption)
-                        }
-                        .buttonStyle(.plain)
-                        .help("打开项目主页")
-                    }
-                }
-                Text(manifest.summary)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+        DiscoveryCard(manifest: manifest, featured: featured) {
+            HStack(spacing: 7) {
                 Text(metadata(status))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.tertiaryText)
-                if let installError {
-                    Text(installError)
-                        .font(.callout)
-                        .foregroundStyle(Theme.error)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                    .lineLimit(1)
+                    .help(metadata(status))
+                Spacer(minLength: 0)
+                if busy {
+                    ProgressView(status == .update ? "正在更新…" : "正在安装…")
+                        .controlSize(.small)
+                        .fixedSize()
+                } else {
+                    HStack(spacing: 7) { actions(status) }.fixedSize()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if busy {
-                ProgressView(status == .update ? "正在更新…" : "正在安装…")
-                    .controlSize(.small)
-                    .fixedSize()
-            } else {
-                actions(status)
+            if let installError {
+                Text(installError)
+                    .font(.callout)
+                    .foregroundStyle(Theme.error)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 15)
-        .background(featured ? Theme.accentSoft : (hovering ? Theme.surfaceHover : Color.clear))
-        .onHover { hovering = $0 }
         .onChange(of: plugin) { installError = nil }
         .confirmationDialog("卸载「\(manifest.name)」？", isPresented: $confirmUninstall) {
             Button("卸载", role: .destructive) {
@@ -85,9 +59,9 @@ struct CatalogRow: View {
     private func metadata(_ status: CatalogStatus) -> String {
         let version: String
         if status == .installed, let local = host.manifest(plugin.id) {
-            version = "已安装 v\(local.version)"
+            return "已安装 v\(local.version)"
         } else if status == .update, let local = host.manifest(plugin.id) {
-            version = "v\(local.version) → v\(manifest.version)"
+            return "v\(local.version) → v\(manifest.version)"
         } else {
             version = "v\(manifest.version)"
         }

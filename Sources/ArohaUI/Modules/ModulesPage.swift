@@ -23,7 +23,6 @@ struct ModulesPage: View {
     @State private var inspecting: PluginManifest?
     @State private var dropTargeted = false
     @State private var featuredID: String?
-    @State private var showPlanned = false
 
     private static let columns = [GridItem(.adaptive(minimum: 268, maximum: 380), spacing: 12, alignment: .top)]
     private var host: PluginHost { .shared }
@@ -54,7 +53,6 @@ struct ModulesPage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header(installedCount: host.entries.count)
-                            .id("modules-top")
                         if categories.count > 2 {
                             FlowLayout(spacing: 6, lineSpacing: 6) {
                                 ForEach(categories, id: \.self) { c in
@@ -70,6 +68,7 @@ struct ModulesPage: View {
                     .frame(maxWidth: 1120, alignment: .leading)
                     .padding(.horizontal, 28)
                     .padding(.vertical, 18)
+                    .id("modules-top")
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .background(Theme.background)
@@ -121,7 +120,6 @@ struct ModulesPage: View {
             if !available.contains(category) { category = "全部" }
         }
         .onChange(of: searchText) { if !query.isEmpty { featuredID = nil } }
-        .onChange(of: category) { if category != "全部" { showPlanned = true } }
         .onChange(of: AppState.shared.refreshTick) { if tab == 1 { refresh() } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .sheet(item: Binding(get: { configuring.map(IdBox.init) }, set: { configuring = $0?.id })) { box in
@@ -166,34 +164,17 @@ struct ModulesPage: View {
             retryRow("未能刷新插件目录", detail: error)
         } else if let featuredID, !catalog.isLoading, !visible.contains(where: { $0.id == featuredID }) {
             retryRow("目录里没有找到这个插件", detail: featuredID)
-        } else if visible.isEmpty && !catalog.isLoading && (upcoming.isEmpty || (query.isEmpty && category == "全部")) {
+        } else if visible.isEmpty && upcoming.isEmpty && !catalog.isLoading {
             emptyState(query.isEmpty && category == "全部")
         }
-        if !visible.isEmpty {
-            ArohaListBox {
-                ForEach(visible) { plugin in
-                    if plugin.id != visible.first?.id { ArohaHairline().padding(.leading, 66) }
-                    CatalogRow(plugin: plugin, featured: plugin.id == featuredID) {
-                        configuring = plugin.id
-                    }
+        LazyVGrid(columns: Self.columns, spacing: 12) {
+            ForEach(visible) { plugin in
+                CatalogCard(plugin: plugin, featured: plugin.id == featuredID) {
+                    configuring = plugin.id
                 }
             }
-        }
-        if !upcoming.isEmpty {
-            DisclosureGroup(isExpanded: $showPlanned) {
-                VStack(spacing: 0) {
-                    ForEach(upcoming) { manifest in
-                        PlannedRow(manifest: manifest) { inspecting = manifest }
-                    }
-                }
-                .padding(.top, 6)
-            } label: {
-                Text("规划中 · \(upcoming.count)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
-            }
-            .onChange(of: query, initial: true) {
-                if !query.isEmpty || category != "全部" { showPlanned = true }
+            ForEach(upcoming) { manifest in
+                PlannedCard(manifest: manifest) { inspecting = manifest }
             }
         }
     }
@@ -403,26 +384,77 @@ struct ModuleCard: View {
     }
 }
 
-private struct PlannedRow: View {
+private struct PlannedCard: View {
     let manifest: PluginManifest
     let onOpen: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: 10) {
-                Image(systemName: manifest.symbol).frame(width: 22)
-                Text(manifest.name).fontWeight(.medium)
-                Text(manifest.summary).foregroundStyle(Theme.tertiaryText).lineLimit(1)
+        DiscoveryCard(manifest: manifest) {
+            HStack {
+                Text("计划中")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 Spacer()
-                Image(systemName: "chevron.right").font(.caption)
             }
-            .font(.callout)
-            .foregroundStyle(Theme.secondaryText)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help(manifest.summary)
+        .onTapGesture(perform: onOpen)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+struct DiscoveryCard<Footer: View>: View {
+    let manifest: PluginManifest
+    var featured = false
+    @ViewBuilder let footer: () -> Footer
+    @State private var hovering = false
+
+    var body: some View {
+        let homepage = moduleHomepageURL(manifest.homepageURL)
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: manifest.symbol)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                Text(manifest.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.onBackground)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                if let homepage {
+                    Button {
+                        NSWorkspace.shared.open(homepage)
+                    } label: {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Theme.tertiaryText)
+                            .frame(width: 24, height: 24)
+                            .background(Theme.surfaceHigh.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("打开项目主页")
+                }
+            }
+            Text(manifest.summary)
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundStyle(Theme.tertiaryText)
+                .lineLimit(2, reservesSpace: true)
+                .help(manifest.summary)
+            footer().frame(minHeight: 26)
+        }
+        .padding(14)
+        .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(featured ? Theme.accentBorder : (hovering ? Theme.onBackground.opacity(0.16) : Theme.outline), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
     }
 }
 
