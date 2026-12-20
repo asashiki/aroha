@@ -1,9 +1,9 @@
-// Offline conformance check. Runs the exact plugin shipped with the Mac app, no dependencies.
+// Offline conformance check. Runs the exact plugin offered in Discover, no dependencies.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 
-const script = await readFile(new URL("../Resources/Plugins/aniskip.arohaplugin/main.js", import.meta.url), "utf8");
+const script = await readFile(new URL("../modules/aniskip.arohaplugin/main.js", import.meta.url), "utf8");
 const queries = [];
 let mappings = "";
 let provider;

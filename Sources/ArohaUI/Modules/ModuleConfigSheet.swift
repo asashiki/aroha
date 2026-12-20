@@ -6,6 +6,7 @@ import ArohaPluginSDK
 /// A module's sheet: enable switch, then its own config view or a form built from `manifest.config`.
 struct ModuleConfigSheet: View {
     let pluginId: String
+    let catalog: PluginCatalog
     let close: () -> Void
     @State private var confirmUninstall = false
     @State private var uninstallFailed = false
@@ -13,7 +14,7 @@ struct ModuleConfigSheet: View {
     var body: some View {
         let _ = ThemeState.shared.accent
         let host = PluginHost.shared
-        let busy = PluginCatalog.shared.installing.contains(pluginId)
+        let busy = catalog.installing.contains(pluginId)
         if let m = host.manifest(pluginId) {
             let isOn = host.isEnabled(pluginId)
             VStack(spacing: 0) {
@@ -53,12 +54,30 @@ struct ModuleConfigSheet: View {
                             custom.content()
                         } else if !m.config.isEmpty {
                             ConfigForm(pluginId: pluginId, fields: m.config)
-                        } else {
+                        } else if m.requires?.contains("video.filters") != true {
                             Text("此模块没有可配置的选项。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.tertiaryText)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 4)
+                        }
+
+                        let filters = host.videoFilters.filter { $0.pluginId == pluginId }
+                        if !filters.isEmpty {
+                            ArohaListBox {
+                                ForEach(filters) { filter in
+                                    if filter.id != filters.first?.id { ArohaHairline() }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(filter.title).font(.system(size: 13, weight: .medium))
+                                        Text(filter.note).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(14)
+                                }
+                            }
+                            if let quality = host.manifest("aroha.quality"), !host.isEnabled(quality.id) {
+                                Button("启用「\(quality.name)」以使用滤镜") { host.setEnabled(quality.id, true) }
+                            }
                         }
 
                         if host.canUninstall(pluginId) {

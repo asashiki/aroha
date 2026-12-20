@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "manifest": {
+        "id": "aroha.aniskip",
+        "name": "AniSkip 片头片尾",
+        "summary": "在「更多」开启自动跳过。片源缺少片头或片尾标记时，按本季 MAL 编号和集号查询。",
+        "symbol": "forward.end.alt",
+        "tint": "#97979F",
+        "version": "1.1.0",
+        "apiVersion": 1,
+        "requires": [
+          "settings",
+          "fetch",
+          "markers"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "工具",
+        "homepageURL": "https://www.aniskip.com/",
+        "config": [
+          {
+            "key": "mappings",
+            "title": "补充或纠正本季的 MyAnimeList 编号",
+            "type": "text",
+            "defaultValue": "",
+            "help": "没有 MAL 编号时可手动指定，如「进击的巨人#1=16498」。使用媒体库的完整系列名和季号，多季用分号分隔。"
+          }
+        ]
+      },
+      "path": "modules/aniskip.arohaplugin",
+      "sha256": "7f4800f7410f8f7ddb04df5520f607194c0800a5456620b321b769b49655863c"
+    },
+    {
+      "manifest": {
+        "id": "aroha.filters",
+        "name": "动漫滤镜",
+        "summary": "开启「Aroha 超分与补帧」后，在「画面 → 滤镜」里选择赛璐璐或油画。",
+        "symbol": "camera.filters",
+        "tint": "#F29E4D",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "requires": [
+          "video.filters"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "画质",
+        "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/filters.arohaplugin",
+        "config": []
+      },
+      "path": "modules/filters.arohaplugin",
+      "sha256": "e01d3ff0ab6cef9004b42aa75b91f439a8ff4c2ca43768cded997ee532f8ba95"
+    }
+  ]
+}

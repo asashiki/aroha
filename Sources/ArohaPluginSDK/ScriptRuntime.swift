@@ -23,6 +23,7 @@ import ArohaPlayer
 //   aroha.tracks.provide(fn)                        fn(info) → [{kind: "subtitle" | "audio", url, title, language,
 //                                                   select}] or a Promise of it, asked on every load
 //   aroha.markers.provide(fn)                       fn({item, duration, missing}) → [{kind, start, end}] in seconds
+//   aroha.filters.add({id, title, note, shader})     register one MAIN-pass filter during startup
 //   setTimeout(fn, ms) / clearTimeout(id)
 
 /// Lines a script plugin shows over the video (`aroha.overlay.text`).
@@ -83,6 +84,8 @@ final class ScriptPlugin: ArohaPlugin {
     private var nextTimer = 1
     private var observing = false
     private var overlay: ScriptOverlayModel?
+    private var filters: [VideoFilter] = []
+    private var registeringFilters = false
     /// The last uncaught script error (shown nowhere yet; for the self-check and debugging).
     private(set) var lastError: String?
 
@@ -138,11 +141,18 @@ final class ScriptPlugin: ArohaPlugin {
             lastError = "missing main.js"
             return
         }
+        registeringFilters = manifest.requires?.contains("video.filters") == true
         js.evaluateScript(source, withSourceURL: main)
+        registeringFilters = false
+        if lastError == nil, !filters.isEmpty {
+            context.host.videoFilters.append(contentsOf: filters)
+        }
         Log.info(tag, "script loaded")
     }
 
     func deactivate() {
+        for filter in filters { try? FileManager.default.removeItem(at: filter.file) }
+        filters = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
         fetchTasks.values.forEach { $0.cancel() }
@@ -288,6 +298,11 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("provideMarkers", provideMarkers)
 
+        let filterAdd: @convention(block) (JSValue) -> Void = { [weak self] item in
+            MainActor.assumeIsolated { self?.addFilter(item) }
+        }
+        def("filterAdd", filterAdd)
+
         let setTimeout: @convention(block) (JSValue, JSValue) -> Int = { [weak self] fn, ms in
             MainActor.assumeIsolated { self?.setTimer(fn, ms: ms.isUndefined ? 0 : ms.toDouble()) ?? 0 }
         }
@@ -332,6 +347,7 @@ final class ScriptPlugin: ArohaPlugin {
             overlay: { text: (id, text) => native.overlayText(String(id), text == null ? null : String(text)) },
             tracks: { provide: (fn) => native.provideTracks(fn) },
             markers: { provide: (fn) => { if (typeof fn === "function") native.provideMarkers(fn); } },
+            filters: { add: (item) => native.filterAdd(item) },
           };
           Object.freeze(aroha.player);
           globalThis.aroha = aroha;
@@ -341,6 +357,23 @@ final class ScriptPlugin: ArohaPlugin {
         })
         """
         js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities])
+    }
+
+    private func addFilter(_ item: JSValue) {
+        guard registeringFilters, filters.count < 12, item.isObject,
+              let key = item.forProperty("id")?.toObject() as? String,
+              let title = item.forProperty("title")?.toObject() as? String,
+              let shader = item.forProperty("shader")?.toObject() as? String,
+              !filters.contains(where: { $0.id == manifest.id + "/" + key }) else {
+            lastError = "Invalid or duplicate filter registration"
+            return
+        }
+        do {
+            let note = item.forProperty("note")?.toObject() as? String ?? ""
+            filters.append(try VideoFilter(pluginId: manifest.id, key: key, title: title, note: note, shader: shader))
+        } catch {
+            lastError = "Cannot register filter \(key): \(error.localizedDescription)"
+        }
     }
 
     private func settingValue(_ key: String, in js: JSContext) -> JSValue {

@@ -41,39 +41,44 @@
 
 ## 想用什么，就加什么
 
-在「模块 → 已安装」里，六个随应用提供的模块都可以单独开关。比如只开 Bangumi 记录追番进度，或者给喜欢的番单独选一套超分和补帧配置。
+在「模块 → 已安装」里，五个内置模块都可以单独开关。比如只开 Bangumi 记录追番进度，或者给喜欢的番单独选一套超分和补帧配置。
 
-![已安装的六个模块及独立开关，包含超分与补帧、弹幕、Bangumi、离线预补帧、离线下载和 AniSkip](docs/screenshots/installed.png)
+![五个内置模块及独立开关，包括超分与补帧、弹幕、Bangumi、离线预补帧和离线下载](docs/screenshots/installed.png)
 
 <details>
-<summary>查看六个模块的用途和默认开关</summary>
+<summary>查看五个内置模块的用途和默认开关</summary>
 
 | 模块 | 分类 | 默认启用 | 说明 |
 | --- | --- | :---: | --- |
 | **Aroha 超分与补帧** | 画面 | 是 | 基于 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 的 Apple Silicon 动画超分与补帧引擎，支持自动配方、原画对比与单番记忆 |
 | **弹幕** | 弹幕 | 是 | 自动匹配剧集加载弹弹play 与自建源弹幕，支持避让字幕、繁转简与手动检索 |
 | **Bangumi 追番** | 追番 | 是 | 侧栏追番列表与首页货架、详情页评分与集数进度展示、看完自动同步标记 |
-| **AniSkip 片头片尾** | 工具 | 是 | 自动跳过默认关闭。开启后优先采用片源章节或媒体库标记，缺少对应区间时才按本季的 MAL 编号和集号查询 |
 | **离线预补帧** | 画面 | 否 | 提前对选定动画单集进行系统级离线补帧缓存，播放时降低实时功耗与发热 |
 | **离线下载** | 工具 | 否 | 将剧集下载至本机离线观看，播放时自动优先读取本地缓存文件 |
 
 </details>
 
-### 去「发现」逛逛
+### 在「发现」里按需安装
 
-在「模块 → 发现」点一下「安装」，不用重启。播放时打开「更多」，就能找到这两个小工具。
+打开[模块中心](https://aroha.win/#module-center)，或在 Aroha 的「模块 → 发现」点「安装」。装好就能用，不用重启。需要停用或卸载时，打开「已安装」里的模块配置。
 
-| 模块 | 什么时候用 |
+| 模块 | 安装后怎么用 |
 | --- | --- |
-| [回看一句](modules/replay.arohaplugin) | 漏听一句对白时回退 5 秒，暂停时也能用。 |
-| [睡眠定时](modules/sleep-timer.arohaplugin) | 睡前看一集，默认 30 分钟后暂停。时间可以自己改。 |
+| [AniSkip 片头片尾](modules/aniskip.arohaplugin) | 在播放器「更多」里开启自动跳过片头或片尾。片源和媒体库缺少相应标记时，AniSkip 会按本季的 MAL 编号和集号查找时间段。从旧版升级后，安装即可沿用原来的编号。 |
+| [动漫滤镜](modules/filters.arohaplugin) | 启用「Aroha 超分与补帧」后，在「画面 → 滤镜」选择赛璐璐或油画，随时切回原画对比。鲜明、暖调、冷调和黑白仍然内置。 |
 
-**还有 14 个模块在计划中。** 我们想让你点字幕查词、把喜欢的台词做成分享卡，也想让你和远方的朋友一起看同一集。下图带「安装」按钮的模块已可使用，标着「计划中」的还在路上。
+同一帧海景在 Aroha 里的三种效果。点开大图，可以对比云层的明暗和远处的灯光。
 
-![发现页实拍。前两张卡片可以安装，其余 14 张标有计划中，涵盖字幕、追番、画面、工具和社交](docs/screenshots/discover.png)
+| 原画 | 赛璐璐 | 油画 |
+| :---: | :---: | :---: |
+| [![原画](docs/screenshots/original.png)](docs/screenshots/original.png) | [![赛璐璐](docs/screenshots/cel.png)](docs/screenshots/cel.png) | [![油画](docs/screenshots/oil.png)](docs/screenshots/oil.png) |
+
+下图是 v2.0.6 的「发现」页。前两项可直接安装，其余 13 项还在计划中。
+
+![发现页可安装 AniSkip 片头片尾和动漫滤镜，其余 13 个计划中模块涵盖字幕、追番、工具和社交](docs/screenshots/discover.png)
 
 <details>
-<summary>展开 14 个计划中模块的完整说明</summary>
+<summary>展开 13 个计划中模块的完整说明</summary>
 
 | 模块 | 分类 | 说明 |
 | --- | --- | --- |
@@ -87,7 +92,6 @@
 | **名场面台词卡** | 追番 | 把喜欢的画面和台词做成可以收藏、分享的卡片 |
 | **观影手记与评论** | 追番 | 记录每部作品的观影笔记、短评与个人评分 |
 | **收藏与片单追踪** | 追番 | 自定义片单、想看清单与跨服务器收藏追踪 |
-| **更多动漫滤镜** | 画面 | 风格化与胶片质感滤镜扩展，持续调校中 |
 | **本地与网盘库** | 工具 | 直连 SMB、WebDAV 与本地文件夹，自动刮削番剧元数据并生成海报墙，无需自建媒体服务器 |
 | **CLI 与 MCP 控制面** | 工具 | 通过命令行与外部自动化工具控制播放与检索媒体库 |
 | **一起看** | 社交 | 与朋友通过局域网或中继服务器同步观看同一部影片 |
@@ -139,7 +143,7 @@ App/ (Aroha.app)
 - 播放器底栏控件（`PlayerControl`）、更多菜单与右键菜单（`PluginMenuItem`）
 - 视频浮层（`PlayerOverlay`）、外挂轨道注入、条目右键动作及播放生命周期钩子
 
-外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道和片段查询。参见[最小示例](Examples/hello.arohaplugin)和[随包提供的 AniSkip 脚本](Resources/Plugins/aniskip.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
+外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道、片段查询和画面滤镜。参见[最小示例](Examples/hello.arohaplugin)、[AniSkip](modules/aniskip.arohaplugin) 和[动漫滤镜](modules/filters.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
 
 </details>
 

@@ -1115,13 +1115,13 @@
           <div>
             <div class="section-eyebrow">Module Library</div>
             <h2 class="section-title" id="catalog-title">模块中心</h2>
-            <p class="section-desc">在「模块 → 发现」中点「安装」即可启用。</p>
+            <p class="section-desc">在「模块 → 发现」中点「安装」即可启用，无需重启。可随时在「已安装」中停用或卸载。</p>
           </div>
           <a class="inline-link" href="https://github.com/asashiki/aroha/blob/main/docs/MODULES.md" target="_blank" rel="noopener noreferrer">模块开发指南 ↗</a>
         </div>
         <p id="catalog-status" role="status">请在 Aroha 的「模块 → 发现」中查看可用模块。</p>
         <ul class="catalog-list" id="catalog" aria-label="可安装的模块"></ul>
-        <p class="catalog-foot">需要 Mac 版 Aroha v2.0.4 或更高版本。<a class="inline-link" href="#download">下载最新版 ↓</a></p>
+        <p class="catalog-foot">需要 Mac 版 Aroha v2.0.6 或更高版本。<a class="inline-link" href="#download">下载最新版 ↓</a></p>
       </div>
       <template id="catalog-entry">
         <li class="catalog-row">
@@ -1153,7 +1153,7 @@
                 <span class="status-label status-label--on"><span class="status-dot"></span>默认启用</span>
               </div>
               <h3 class="card-title">Aroha 超分与补帧</h3>
-              <p class="card-body">面向 Apple Silicon 打造的动画画面增强引擎，提供基于 GLSL 着色器（Anime4K / ArtCNN / NVScaler）的清晰度配方与 VideoToolbox 实时补帧，支持原画对比与按番剧自动记忆偏好。</p>
+              <p class="card-body">面向 Apple Silicon 的动画增强引擎，提供 Anime4K、ArtCNN、NVScaler 与 VideoToolbox 实时补帧，支持原画对比和按番剧记忆偏好。内置鲜明、暖调、冷调和黑白滤镜。</p>
             </div>
             <div class="module-footer">
               <span>GLSL · VideoToolbox</span>
@@ -1188,21 +1188,6 @@
             <div class="module-footer">
               <span>Bangumi API</span>
               <span>进度同步</span>
-            </div>
-          </article>
-
-          <article class="card module-card">
-            <div>
-              <div class="module-top">
-                <span class="tag">工具</span>
-                <span class="status-label status-label--on"><span class="status-dot"></span>默认启用</span>
-              </div>
-              <h3 class="card-title">AniSkip 片头片尾</h3>
-              <p class="card-body">自动跳过默认关闭，可在播放器「更多」中单独开启。优先使用片源或媒体库标记，缺少时才用本季的 MAL 编号和集号查询。倒计时可取消。</p>
-            </div>
-            <div class="module-footer">
-              <span>AniSkip · 脚本扩展</span>
-              <span>按季匹配</span>
             </div>
           </article>
 
@@ -1249,11 +1234,10 @@
             <p class="section-desc">以下功能还在规划中。已可安装的扩展见<a class="inline-link" href="#module-center">模块中心</a>。</p>
           </div>
           <div class="filter-bar" role="group" aria-label="按分类筛选模块">
-            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">全部 14</button>
+            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">全部 13</button>
             <button class="filter-btn" type="button" data-filter="字幕" aria-pressed="false">字幕</button>
             <button class="filter-btn" type="button" data-filter="追番" aria-pressed="false">追番</button>
             <button class="filter-btn" type="button" data-filter="工具" aria-pressed="false">工具</button>
-            <button class="filter-btn" type="button" data-filter="画面" aria-pressed="false">画面</button>
             <button class="filter-btn" type="button" data-filter="社交" aria-pressed="false">社交</button>
           </div>
         </div>
@@ -1361,14 +1345,6 @@
               <p class="roadmap-desc">与朋友通过局域网或中继服务器同步观看同一部影片。</p>
             </div>
             <span class="tag roadmap-cat">社交</span>
-          </div>
-
-          <div class="roadmap-item" data-cat="画面">
-            <div>
-              <h3 class="roadmap-name">更多动漫滤镜</h3>
-              <p class="roadmap-desc">风格化与胶片质感滤镜扩展，持续调校中。</p>
-            </div>
-            <span class="tag roadmap-cat">画面</span>
           </div>
         </div>
       </div>
@@ -1512,8 +1488,8 @@
       const template = document.getElementById('catalog-entry');
       const status = document.getElementById('catalog-status');
       const icons = {
-        'aroha.sleep-timer': 'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z M17 3v6 M14 6h6',
-        'aroha.replay': 'M3 4v6h6 M3 10a9 9 0 1 1 2.4 8.3 M11 8.5l5 3.5-5 3.5Z'
+        'aroha.aniskip': 'M4 5.5v13L14 12Z M18 5.5v13',
+        'aroha.filters': 'M18 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z M13.5 15.5a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z M22.5 15.5a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z'
       };
       function entry(plugin, ids) {
         const m = plugin?.manifest;
@@ -1542,7 +1518,7 @@
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
-          const response = await fetch('modules/catalog.json', { signal: controller.signal, mode: 'same-origin' });
+          const response = await fetch('modules/catalog-v2.json', { signal: controller.signal, mode: 'same-origin' });
           if (!response.ok) throw new Error('Catalog unavailable');
           const data = await response.json();
           if (data?.schema !== 1 || !Array.isArray(data.plugins) || data.plugins.length > 200) {

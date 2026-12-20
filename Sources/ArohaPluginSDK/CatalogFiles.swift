@@ -6,7 +6,7 @@ import JavaScriptCore
 /// The store is a fixed-origin, two-file format. Never follow redirects or unpack archives.
 enum CatalogFiles {
     static let site = URL(string: "https://aroha.win/")!
-    static let feed = site.appendingPathComponent("modules/catalog.json")
+    static let feed = site.appendingPathComponent("modules/catalog-v2.json")
     static let maxCatalogSize = 512 * 1024
     static let maxScriptSize = 1024 * 1024
 
@@ -128,17 +128,25 @@ enum CatalogFiles {
         if let old {
             guard read(destination) == old else { throw CatalogError.conflict }
         }
-        let staging = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try fm.createDirectory(at: staging, withIntermediateDirectories: false)
-        var clean = true
-        defer { if clean { try? fm.removeItem(at: staging) } }
         let encoded = try JSONEncoder().encode(plugin.manifest)
         guard var manifest = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else { throw CatalogError.invalid }
         manifest["catalogSHA256"] = plugin.sha256
         let json = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
-        try json.write(to: staging.appendingPathComponent("manifest.json"))
-        try data.write(to: staging.appendingPathComponent("main.js"))
-        let operation = UInt32(old == nil ? RENAME_EXCL : RENAME_SWAP)
+        try exchange(into: destination, replacing: old != nil, prepare: { staging in
+            try fm.createDirectory(at: staging, withIntermediateDirectories: false)
+            try json.write(to: staging.appendingPathComponent("manifest.json"))
+            try data.write(to: staging.appendingPathComponent("main.js"))
+        }, activate: activate)
+    }
+
+    /// Both local and catalog installs must roll back the files before restarting the old script.
+    @MainActor static func exchange(into destination: URL, replacing: Bool,
+                                    prepare: (URL) throws -> Void, activate: () throws -> Void) throws {
+        let staging = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
+        var clean = true
+        defer { if clean { try? FileManager.default.removeItem(at: staging) } }
+        try prepare(staging)
+        let operation = UInt32(replacing ? RENAME_SWAP : RENAME_EXCL)
         guard renamex_np(staging.path, destination.path, operation) == 0 else { throw CatalogError.disk }
         do {
             try activate()

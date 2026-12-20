@@ -37,7 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ServerKinds.registerAll()
         ServerManager.shared.load()
         BuiltinPlugins.registerAll()
-        ScriptPlugins.discoverBundled()
         ScriptPlugins.discover()
         applyAppearanceIfNeeded()
     }
@@ -71,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.defaultsObserver = nil
         }
         PlayerScreen.stopPlayback()
+        let host = PluginHost.shared
+        for entry in host.entries where entry.manifest.kind == .script {
+            host.deactivate(entry.id)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

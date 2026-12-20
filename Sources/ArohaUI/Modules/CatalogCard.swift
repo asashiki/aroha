@@ -8,12 +8,12 @@ import ArohaPluginSDK
 struct CatalogCard: View {
     let plugin: CatalogPlugin
     let featured: Bool
+    let catalog: PluginCatalog
     let onConfigure: () -> Void
     @State private var installError: String?
     @State private var confirmUninstall = false
 
     private var host: PluginHost { .shared }
-    private var catalog: PluginCatalog { .shared }
     private var manifest: PluginManifest { plugin.manifest }
 
     var body: some View {

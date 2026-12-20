@@ -11,8 +11,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "2.0.5"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "2.0.6"
+    CURRENT_PROJECT_VERSION: "9"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
@@ -35,9 +35,6 @@ targets:
         type: folder
         buildPhase: resources
       - path: Resources/subtitle-fonts
-        type: folder
-        buildPhase: resources
-      - path: Resources/Plugins
         type: folder
         buildPhase: resources
     settings:

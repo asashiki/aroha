@@ -26,7 +26,7 @@ struct ModulesPage: View {
 
     private static let columns = [GridItem(.adaptive(minimum: 268, maximum: 380), spacing: 12, alignment: .top)]
     private var host: PluginHost { .shared }
-    private var catalog: PluginCatalog { .shared }
+    var catalog: PluginCatalog = .shared
     private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func matches(_ manifest: PluginManifest) -> Bool {
@@ -123,7 +123,7 @@ struct ModulesPage: View {
         .onChange(of: AppState.shared.refreshTick) { if tab == 1 { refresh() } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .sheet(item: Binding(get: { configuring.map(IdBox.init) }, set: { configuring = $0?.id })) { box in
-            ModuleConfigSheet(pluginId: box.id) { configuring = nil }
+            ModuleConfigSheet(pluginId: box.id, catalog: catalog) { configuring = nil }
         }
         .sheet(item: $inspecting) { m in
             PlannedDetailSheet(manifest: m) { inspecting = nil }
@@ -137,7 +137,7 @@ struct ModulesPage: View {
         } else {
             LazyVGrid(columns: Self.columns, spacing: 12) {
                 ForEach(shown) { manifest in
-                    ModuleCard(manifest: manifest) { configuring = manifest.id }
+                    ModuleCard(manifest: manifest, catalog: catalog) { configuring = manifest.id }
                 }
             }
         }
@@ -169,7 +169,7 @@ struct ModulesPage: View {
         }
         LazyVGrid(columns: Self.columns, spacing: 12) {
             ForEach(visible) { plugin in
-                CatalogCard(plugin: plugin, featured: plugin.id == featuredID) {
+                CatalogCard(plugin: plugin, featured: plugin.id == featuredID, catalog: catalog) {
                     configuring = plugin.id
                 }
             }
@@ -313,6 +313,7 @@ private struct IdBox: Identifiable { let id: String }
 
 struct ModuleCard: View {
     let manifest: PluginManifest
+    let catalog: PluginCatalog
     let onConfigure: () -> Void
     @State private var hovering = false
 
@@ -321,7 +322,7 @@ struct ModuleCard: View {
         let host = PluginHost.shared
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)
-        let busy = PluginCatalog.shared.installing.contains(manifest.id)
+        let busy = catalog.installing.contains(manifest.id)
         let homepage = moduleHomepageURL(manifest.homepageURL)
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {

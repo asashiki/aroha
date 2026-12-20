@@ -10,7 +10,7 @@ public final class PluginContext {
     public let settings: PluginSettings
     public var player: PlayerModel { PlayerModel.shared }
     public var servers: ServerManager { ServerManager.shared }
-    public var host: PluginHost { PluginHost.shared }
+    public unowned let host: PluginHost
 
     public private(set) var isInvalidated = false
 
@@ -22,8 +22,9 @@ public final class PluginContext {
     var controlHolds: Set<String> = []
     var tasks: [UUID: Task<Void, Never>] = [:]
 
-    init(pluginId: String) {
+    init(pluginId: String, host: PluginHost = .shared) {
         self.pluginId = pluginId
+        self.host = host
         self.settings = PluginSettings(pluginId: pluginId)
     }
 
@@ -38,6 +39,12 @@ public final class PluginContext {
     public func add(_ c: ItemAction) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.itemActions.append(c) }
 
     // MARK: Player hooks
+    fileprivate var filtersChanged: (() -> Void)?
+    public func onVideoFiltersChanged(_ handler: @escaping () -> Void) {
+        guard !isInvalidated else { return }
+        filtersChanged = handler
+    }
+
     public func onPlayback(_ handler: @escaping PlayerModel.EventHandler) {
         guard !isInvalidated else { return }
         playerObservers.append(player.addObserver(handler))
@@ -143,6 +150,12 @@ public final class PluginHost {
     public internal(set) var playerMenu: [PlayerMenuEntry] = []
     public internal(set) var playerOverlays: [PlayerOverlay] = []
     public internal(set) var itemActions: [ItemAction] = []
+    public internal(set) var videoFilters: [VideoFilter] = [] {
+        didSet {
+            guard oldValue != videoFilters else { return }
+            for context in contexts.values { context.filtersChanged?() }
+        }
+    }
     /// Placeholder cards for modules not built yet ("发现" page).
     public var planned: [PluginManifest] = []
 
@@ -232,7 +245,7 @@ public final class PluginHost {
         let gen = lifecycleGeneration[id, default: 0] &+ 1
         lifecycleGeneration[id] = gen
         let plugin = entry.make()
-        let ctx = PluginContext(pluginId: id)
+        let ctx = PluginContext(pluginId: id, host: self)
         instances[id] = plugin
         contexts[id] = ctx
         activeIds.insert(id)
@@ -281,7 +294,7 @@ public final class PluginHost {
         register(manifest: manifest, folder: folder, make: { ScriptPlugin(manifest: manifest, folder: folder) })
         if enabled {
             let plugin = ScriptPlugin(manifest: manifest, folder: folder)
-            let context = PluginContext(pluginId: id)
+            let context = PluginContext(pluginId: id, host: self)
             plugin.activate(context)
             guard plugin.jsContext != nil, plugin.lastError == nil else {
                 context.tearDown()
@@ -312,6 +325,7 @@ public final class PluginHost {
         playerMenu.removeAll { $0.pluginId == id }
         playerOverlays.removeAll { $0.pluginId == id }
         itemActions.removeAll { $0.pluginId == id }
+        videoFilters.removeAll { $0.pluginId == id }
     }
 
     func sortAll() {

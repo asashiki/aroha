@@ -1,0 +1,16 @@
+{
+  "id": "aroha.filters",
+  "name": "动漫滤镜",
+  "summary": "开启「Aroha 超分与补帧」后，在「画面 → 滤镜」里选择赛璐璐或油画。",
+  "symbol": "camera.filters",
+  "tint": "#F29E4D",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "requires": ["video.filters"],
+  "author": "Aroha",
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "画质",
+  "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/filters.arohaplugin",
+  "config": []
+}

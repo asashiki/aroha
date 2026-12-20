@@ -34,6 +34,13 @@ final class QualityPlugin: BuiltinPlugin {
 
     func activate(_ context: PluginContext) async {
         self.context = context
+        state.setFilters(context.host.videoFilters)
+        context.onVideoFiltersChanged { [weak self, weak context] in
+            guard let self, let context else { return }
+            let previous = self.state.activeFilter
+            self.state.setFilters(context.host.videoFilters)
+            if previous != self.state.activeFilter { self.apply(force: false) }
+        }
         state.onChoicesChanged = { [weak self] in
             guard let self, self.state.source != nil else { return }
             self.protection = QualityProtection()
@@ -292,7 +299,7 @@ final class QualityPlugin: BuiltinPlugin {
                 selected: { String(s.interpMode) },
                 select: { s.compare = false; s.setInterpMode(Int($0) ?? 0) })),
             PluginMenuItem(id: "aroha.quality.filter", title: "滤镜", symbol: "camera.filters", kind: .picker(
-                options: QualityFilters.visible(styleOn: QualityState.moreFiltersOn).map { ($0.id, $0.label) },
+                options: s.filters.map { ($0.id, $0.label) },
                 selected: { s.activeFilter?.id ?? "none" },
                 select: { s.compare = false; s.filter = $0 })),
             .divider("aroha.quality.div"),
@@ -332,7 +339,6 @@ final class QualityState {
     }
 
     static var settings: PluginSettings { PluginSettings(pluginId: QualityPlugin.id) }
-    static var moreFiltersOn: Bool { PluginHost.shared.isActive(FiltersPlugin.id) }
 
     @ObservationIgnored var onChoicesChanged: (() -> Void)?
     @ObservationIgnored private var suppressSave = false
@@ -378,11 +384,18 @@ final class QualityState {
     static var globalInterp: Bool { settings.bool("interp", default: true) }
     static var globalToDisplay: Bool { settings.bool("interpDisplay") }
 
-    /// The filter actually on: none while comparing, or for a style filter without 更多滤镜.
+    private(set) var filters = QualityFilters.builtins
+
+    func setFilters(_ installed: [VideoFilter]) {
+        filters = QualityFilters.builtins + installed.map {
+            QualityFilter(id: $0.id, label: $0.title, note: $0.note, shader: $0.file.path)
+        }
+    }
+
+    /// Keep the saved choice when its module is temporarily unavailable.
     var activeFilter: QualityFilter? {
-        guard !compare, let f = QualityFilters.named(filter), f.shader != nil else { return nil }
-        if f.style && !Self.moreFiltersOn { return nil }
-        return f
+        guard !compare else { return nil }
+        return filters.first { $0.id == filter && $0.shader != nil }
     }
 
     var interpMode: Int { !interpolation ? 0 : interpToDisplay ? 2 : 1 }

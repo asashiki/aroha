@@ -21,9 +21,17 @@ const plugins = readdirSync(root, { withFileTypes: true })
     new Script(data.toString("utf8"), { filename: dir + "/main.js" }); // Parse only.
     return { manifest, path: "modules/" + dir, sha256: createHash("sha256").update(data).digest("hex") };
   });
-const json = JSON.stringify({ schema: 1, plugins }, null, 2) + "\n";
-assert(plugins.length <= 200 && Buffer.byteLength(json) <= 524288);
-const file = new URL("catalog.json", root);
-if (process.argv.includes("--check")) assert.equal(readFileSync(file,"utf8"), json, "Run node Tools/build-catalog.mjs");
-else writeFileSync(file, json);
+function publish(name, entries) {
+  const json = JSON.stringify({ schema: 1, plugins: entries }, null, 2) + "\n";
+  assert(entries.length <= 200 && Buffer.byteLength(json) <= 524288);
+  const file = new URL(name, root);
+  if (process.argv.includes("--check")) assert.equal(readFileSync(file, "utf8"), json, "Run node Tools/build-catalog.mjs");
+  else writeFileSync(file, json);
+}
+
+publish("catalog-v2.json", plugins);
+// 2.0.4–2.0.5 already register AniSkip in the app and cannot install filter packs.
+const legacy = new Set(["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv"]);
+publish("catalog.json", plugins.filter(({ manifest }) =>
+  manifest.id !== "aroha.aniskip" && (manifest.requires ?? []).every(key => legacy.has(key))));
 console.log(plugins.length + " modules");

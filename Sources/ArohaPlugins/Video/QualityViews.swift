@@ -71,14 +71,12 @@ struct QualityPopover: View {
 
     private var isAbove1080pOrHDR: Bool { state.source.map { $0.isAbove1080p || $0.hdr } ?? false }
     private var interpDisabled: Bool { isAbove1080pOrHDR || state.isPreInterpolated }
-    private var moreFilters: Bool { QualityState.moreFiltersOn }
-    private var visibleFilters: [QualityFilter] { QualityFilters.visible(styleOn: moreFilters) }
-    private var filterPageCount: Int { max(1, (visibleFilters.count + 5) / 6) }
+    private var filterColumns: Int { state.filters.count > 6 ? 4 : 3 }
+    private var pageSize: Int { 2 * filterColumns }
+    private var filterPageCount: Int { max(1, (state.filters.count + pageSize - 1) / pageSize) }
     private var currentFilters: [QualityFilter] {
         let clamped = min(max(filterPage, 0), filterPageCount - 1)
-        let start = clamped * 6
-        let end = min(start + 6, visibleFilters.count)
-        return Array(visibleFilters[start..<end])
+        return Array(state.filters.dropFirst(clamped * pageSize).prefix(pageSize))
     }
 
     private var statusTag: String {
@@ -136,7 +134,7 @@ struct QualityPopover: View {
                 .help("了解画质与补帧引擎说明")
             }
 
-            // Section 1: Filters (strictly at most 2 rows of 3, 1-line pills, optional pager when > 6).
+            // Keep the first installed looks together in the same two rows.
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     sectionTitle("滤镜")
@@ -155,7 +153,7 @@ struct QualityPopover: View {
                         }
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: filterColumns), spacing: 6) {
                     ForEach(currentFilters, id: \.id) { f in
                         let selected = (state.activeFilter?.id ?? "none") == f.id && !state.compare
                         compactPill(title: shortFilterName(f), selected: selected, matchId: "filterActive", namespace: filterNS) {
