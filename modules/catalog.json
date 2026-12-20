@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "manifest": {
+        "id": "aroha.replay",
+        "name": "回看一句",
+        "symbol": "gobackward",
+        "summary": "没听清刚才的对白？从「更多」回退几秒，暂停时也能回看。",
+        "tint": "#C88D6C",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "kind": "script",
+        "author": "Aroha",
+        "enabledByDefault": false,
+        "category": "工具",
+        "requires": [
+          "menu",
+          "playback",
+          "settings"
+        ],
+        "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/replay.arohaplugin",
+        "config": [
+          {
+            "key": "seconds",
+            "title": "回退时长（秒）",
+            "type": "slider",
+            "defaultValue": "5",
+            "min": 1,
+            "max": 30,
+            "step": 1
+          }
+        ]
+      },
+      "path": "modules/replay.arohaplugin",
+      "sha256": "2be838699a2edc46491423a52f4b7afa3a5dd51f0497bacfd4192c4a3250655d"
+    },
+    {
+      "manifest": {
+        "id": "aroha.sleep-timer",
+        "name": "睡眠定时",
+        "symbol": "moon.zzz",
+        "summary": "播放时从「更多」开始倒计时，到点自动暂停。再次点击即可取消。",
+        "tint": "#8B95D6",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "kind": "script",
+        "author": "Aroha",
+        "enabledByDefault": false,
+        "category": "工具",
+        "requires": [
+          "menu",
+          "playback",
+          "settings"
+        ],
+        "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/sleep-timer.arohaplugin",
+        "config": [
+          {
+            "key": "minutes",
+            "title": "倒计时（分钟）",
+            "type": "slider",
+            "defaultValue": "30",
+            "min": 1,
+            "max": 120,
+            "step": 1
+          }
+        ]
+      },
+      "path": "modules/sleep-timer.arohaplugin",
+      "sha256": "165b6730e5eecd0edaa6a58bfcab51f342aa504772d60eaa25110f7bff2eabae"
+    }
+  ]
+}
