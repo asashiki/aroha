@@ -53,6 +53,22 @@ final class AppState {
     @ObservationIgnored var previousSelectionBeforeSearch: SidebarItem = .home
 
     var path: [Route] = []
+    var pendingCatalogPluginID: String?
+
+    /// A link selects an entry in the official directory. Only the install button can run code.
+    func openCatalog(_ url: URL) {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme?.lowercased() == "aroha", parts.host?.lowercased() == "modules",
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              parts.query == nil, parts.fragment == nil else { return }
+        let id = parts.path.hasPrefix("/") ? String(parts.path.dropFirst()) : parts.path
+        guard id.count <= 96,
+              id.isEmpty || id.range(of: #"\A[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)+\z"#, options: .regularExpression) != nil else { return }
+        path = []
+        pendingStartLibrary = nil
+        pendingCatalogPluginID = id
+        selection = .modules
+    }
     /// Whether the left sidebar column is shown.
     var sidebarVisible = true
     /// Bumped by ⌘R; pages reload (bypassing the cache's instant value only for the refetch).

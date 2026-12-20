@@ -476,6 +476,80 @@
       color: var(--text);
     }
 
+    /* ── Online modules ── */
+    .catalog-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .catalog-row {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      grid-template-areas: "icon heading launch" "icon summary launch";
+      align-items: center;
+      gap: 4px 18px;
+      padding: 19px 2px;
+      border-top: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+
+    .catalog-row svg {
+      grid-area: icon;
+      width: 26px;
+      height: 26px;
+    }
+
+    .catalog-heading {
+      grid-area: heading;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      align-items: baseline;
+    }
+
+    .catalog-heading h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .catalog-heading small {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .catalog-row p {
+      grid-area: summary;
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .catalog-row .btn {
+      grid-area: launch;
+      font-size: 13px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 18px;
+      white-space: nowrap;
+    }
+
+    .catalog-foot {
+      margin: 0;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    #module-center .inline-link {
+      font-size: 13.5px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--border-strong);
+    }
+
     /* ── Core Modules ── */
     .modules-grid {
       display: grid;
@@ -870,6 +944,10 @@
       }
     }
 
+    @media (max-width: 680px) {
+      .nav-link--hide-sm { display: none; }
+    }
+
     @media (max-width: 600px) {
       .hero {
         padding: 60px 0 54px;
@@ -900,9 +978,21 @@
         font-size: 12.5px;
       }
 
-      .nav-link--hide-sm {
-        display: none;
+      .catalog-row {
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        grid-template-areas: "icon heading launch" "summary summary summary";
+        gap: 8px 10px;
+        padding: 16px 0;
       }
+
+      .catalog-row svg { width: 22px; height: 22px; }
+      .catalog-row .btn { padding: 0 11px; font-size: 12px; }
+      .catalog-heading { flex-direction: column; }
+    }
+
+    @media (max-width: 440px) {
+      .nav-inner { gap: 8px; padding-inline: 14px; }
+      .nav-links a[href^="https://github.com/"] { display: none; }
     }
   </style>
 </head>
@@ -916,7 +1006,8 @@
       <div class="nav-right">
         <nav class="nav-links" aria-label="主导航">
           <a class="nav-link" href="#features">特性</a>
-          <a class="nav-link" href="#modules">核心模块</a>
+          <a class="nav-link" href="#module-center">模块中心</a>
+          <a class="nav-link nav-link--hide-sm" href="#modules">内置模块</a>
           <a class="nav-link nav-link--hide-sm" href="#roadmap">开发路线</a>
           <a class="nav-link" href="#download">下载</a>
           <a class="nav-link" href="https://github.com/asashiki/aroha" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -1012,10 +1103,36 @@
               </svg>
             </div>
             <h3 class="card-title">模块与脚本</h3>
-            <p class="card-body">把 <code>.arohaplugin</code> 文件夹拖入「模块」页即可安装脚本。通过 <a class="inline-link" href="https://github.com/asashiki/aroha/blob/main/docs/SCRIPT_API.md">脚本接口 v1 ↗</a> 可接入菜单、播放事件、字幕和片段查询。</p>
+            <p class="card-body">从<a class="inline-link" href="#module-center">模块中心</a>选择需要的功能，也可把 <code>.arohaplugin</code> 文件夹拖入「模块」页。<a class="inline-link" href="https://github.com/asashiki/aroha/blob/main/docs/SCRIPT_API.md">脚本接口 v1 ↗</a></p>
           </article>
         </div>
       </div>
+    </section>
+
+    <section class="section" id="module-center" aria-labelledby="catalog-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Module Library</div>
+            <h2 class="section-title" id="catalog-title">模块中心</h2>
+            <p class="section-desc">在「模块 → 发现」中点「安装」即可启用。</p>
+          </div>
+          <a class="inline-link" href="https://github.com/asashiki/aroha/blob/main/docs/MODULES.md" target="_blank" rel="noopener noreferrer">模块开发指南 ↗</a>
+        </div>
+        <p id="catalog-status" role="status">请在 Aroha 的「模块 → 发现」中查看可用模块。</p>
+        <ul class="catalog-list" id="catalog" aria-label="可安装的模块"></ul>
+        <p class="catalog-foot">需要 Mac 版 Aroha v2.0.4 或更高版本。<a class="inline-link" href="#download">下载最新版 ↓</a></p>
+      </div>
+      <template id="catalog-entry">
+        <li class="catalog-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v18M3 12h18M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18"></path>
+          </svg>
+          <div class="catalog-heading"><h3></h3><small></small></div>
+          <p></p>
+          <a class="btn btn-primary">在 Aroha 打开 ↗</a>
+        </li>
+      </template>
     </section>
 
     <!-- Core Installed Modules -->
@@ -1127,9 +1244,9 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-eyebrow">Discover · Roadmap</div>
-            <h2 class="section-title">期待开发中的模块（发现）</h2>
-            <p class="section-desc">以下 14 项能力已在「模块 → 发现」中规划，将以可热插拔模块分阶段落地。</p>
+            <div class="section-eyebrow">Roadmap</div>
+            <h2 class="section-title">开发路线</h2>
+            <p class="section-desc">以下功能还在规划中。已可安装的扩展见<a class="inline-link" href="#module-center">模块中心</a>。</p>
           </div>
           <div class="filter-bar" role="group" aria-label="按分类筛选模块">
             <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">全部 14</button>
@@ -1276,7 +1393,7 @@
             </div>
             <div class="install-body">
               <h3 class="install-title">下载 macOS 安装包</h3>
-              <p class="install-desc">打开 DMG，把 <strong>Aroha.app</strong> 拖入「应用程序」。从 v2.0.0 升级到 v2.0.3 时请先退出并手动替换一次。之后可在「设置 → 关于」选择自动检查、下载及退出时安装。</p>
+              <p class="install-desc">打开 DMG，把 <strong>Aroha.app</strong> 拖入「应用程序」。从 v2.0.0 升级时请先退出并手动替换一次。之后可在「设置 → 关于」选择自动检查、下载及退出时安装。</p>
               <div class="install-actions">
                 <a class="btn btn-primary" data-mac-download href="https://github.com/asashiki/aroha/releases/latest">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1387,6 +1504,67 @@
 
       bindCopy('copyBtn', 'git clone https://github.com/asashiki/aroha.git\ncd aroha\n./Tools/build.sh Release', '复制命令');
       bindCopy('copyChecksumBtn', 'shasum -a 256 ', '复制');
+    })();
+  </script>
+  <script>
+    (function () {
+      const list = document.getElementById('catalog');
+      const template = document.getElementById('catalog-entry');
+      const status = document.getElementById('catalog-status');
+      const icons = {
+        'aroha.sleep-timer': 'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z M17 3v6 M14 6h6',
+        'aroha.replay': 'M3 4v6h6 M3 10a9 9 0 1 1 2.4 8.3 M11 8.5l5 3.5-5 3.5Z'
+      };
+      function entry(plugin, ids) {
+        const m = plugin?.manifest;
+        if (!m || typeof m.id !== 'string' || m.id.length > 96 || ids.has(m.id) ||
+            !/^[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)+$/.test(m.id) ||
+            typeof m.version !== 'string' || !/^\d{1,8}(?:\.\d{1,8}){0,3}$/.test(m.version) ||
+            typeof m.name !== 'string' || !m.name.trim() || m.name.length > 80 ||
+            typeof m.summary !== 'string' || m.summary.length > 1000) {
+          throw new Error('Invalid module');
+        }
+        ids.add(m.id);
+        const row = template.content.cloneNode(true);
+        if (icons[m.id]) row.querySelector('path').setAttribute('d', icons[m.id]);
+        row.querySelector('h3').textContent = m.name;
+        const author = typeof m.author === 'string' ? m.author.trim() : '';
+        row.querySelector('small').textContent = (author ? author + ' · ' : '') + 'v' + m.version;
+        row.querySelector('p').textContent = m.summary;
+        const link = row.querySelector('a');
+        link.href = 'aroha://modules/' + m.id;
+        link.setAttribute('aria-label', '在 Aroha 打开「' + m.name + '」');
+        return row;
+      }
+
+      async function loadCatalog() {
+        status.textContent = '正在读取模块列表…';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        try {
+          const response = await fetch('modules/catalog.json', { signal: controller.signal, mode: 'same-origin' });
+          if (!response.ok) throw new Error('Catalog unavailable');
+          const data = await response.json();
+          if (data?.schema !== 1 || !Array.isArray(data.plugins) || data.plugins.length > 200) {
+            throw new Error('Invalid catalog');
+          }
+          const ids = new Set();
+          list.replaceChildren(...data.plugins.map(plugin => entry(plugin, ids)));
+          status.hidden = ids.size > 0;
+          status.textContent = ids.size ? '' : '暂时没有可安装的在线模块。';
+        } catch {
+          status.textContent = '暂时无法加载模块列表。';
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'copy-btn';
+          retry.textContent = '重新加载';
+          retry.addEventListener('click', loadCatalog);
+          status.append(retry);
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+      loadCatalog();
     })();
   </script>
   <script>

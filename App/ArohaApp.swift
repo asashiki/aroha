@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        RootView.prepareForTermination()
         if PlayerScreen.isPlaybackActive { PlayerScreen.stopPlayback() }
         Task { @MainActor in
             await PlayerScreen.flushPlaybackReports(timeout: .seconds(2))

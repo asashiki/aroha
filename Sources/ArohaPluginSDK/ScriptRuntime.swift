@@ -110,7 +110,7 @@ final class ScriptPlugin: ArohaPlugin {
 
     // MARK: Lifecycle
 
-    func activate(_ context: PluginContext) async {
+    func activate(_ context: PluginContext) {
         self.context = context
         let cfg = URLSessionConfiguration.ephemeral
         cfg.urlCache = nil
@@ -657,7 +657,7 @@ public enum ScriptPluginSelfCheck {
         out.append("manifest: \(manifest.id) v\(manifest.version)")
         let plugin = ScriptPlugin(manifest: manifest, folder: folder)
         let ctx = PluginContext(pluginId: manifest.id)
-        await plugin.activate(ctx)
+        plugin.activate(ctx)
         out.append("context: \(plugin.jsContext != nil ? "ok" : "FAIL")")
         let menus = host.playerMenu.filter { $0.pluginId == manifest.id }
         out.append("menu entries: \(menus.map(\.id))")

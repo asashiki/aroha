@@ -17,6 +17,17 @@
 	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>win.aroha.player2.modules</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>aroha</string></array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+		</dict>
+	</array>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>zh-Hans</string>

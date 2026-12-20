@@ -5,7 +5,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
 
-private func moduleHomepageURL(_ raw: String?) -> URL? {
+func moduleHomepageURL(_ raw: String?) -> URL? {
     guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
           !trimmed.isEmpty,
           let url = URL(string: trimmed),
@@ -14,7 +14,7 @@ private func moduleHomepageURL(_ raw: String?) -> URL? {
     return url
 }
 
-/// 模块 — Clean uniform card grid: 已安装 (monochrome cards with warm-gold switch) and 发现 (roadmap).
+/// Installed modules stay local. Fetch the script directory only when Discover opens.
 struct ModulesPage: View {
     @State private var tab = 0
     @State private var searchText = ""
@@ -22,52 +22,69 @@ struct ModulesPage: View {
     @State private var configuring: String?
     @State private var inspecting: PluginManifest?
     @State private var dropTargeted = false
+    @State private var featuredID: String?
+    @State private var showPlanned = false
 
     private static let columns = [GridItem(.adaptive(minimum: 268, maximum: 380), spacing: 12, alignment: .top)]
+    private var host: PluginHost { .shared }
+    private var catalog: PluginCatalog { .shared }
+    private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func matches(_ manifest: PluginManifest) -> Bool {
+        guard category == "全部" || manifest.category == category else { return false }
+        return query.isEmpty || [manifest.name, manifest.summary, manifest.category, manifest.author ?? "", manifest.id]
+            .contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    private var planned: [PluginManifest] {
+        let names = Set(catalog.plugins.map(\.manifest.name) + host.entries.map(\.manifest.name))
+        return host.planned.filter { !names.contains($0.name) }
+    }
+
+    private var categories: [String] {
+        let source = tab == 0 ? host.entries.map(\.manifest) : catalog.plugins.map(\.manifest) + planned
+        return ["全部"] + Set(source.map(\.category)).sorted()
+    }
 
     var body: some View {
         let _ = ThemeState.shared.accent
-        let host = PluginHost.shared
         let _ = host.settingsVersion
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let source: [PluginManifest] = tab == 0 ? host.entries.map(\.manifest) : host.planned
-        let categories = ["全部"] + Array(Set(source.map(\.category))).sorted()
-        let shown = source.filter { m in
-            if category != "全部" && m.category != category { return false }
-            guard !query.isEmpty else { return true }
-            return "\(m.name) \(m.summary) \(m.category)".lowercased().contains(query)
-        }
         ZStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header(installedCount: host.entries.count)
-                    if categories.count > 2 {
-                        FlowLayout(spacing: 6, lineSpacing: 6) {
-                            ForEach(categories, id: \.self) { c in
-                                ArohaChip(c, selected: category == c) { category = c }
-                            }
-                        }
-                    }
-                    if shown.isEmpty {
-                        emptyState(tab == 0 && source.isEmpty && query.isEmpty)
-                    } else {
-                        LazyVGrid(columns: Self.columns, spacing: 12) {
-                            ForEach(shown) { m in
-                                if tab == 0 {
-                                    ModuleCard(manifest: m) { configuring = m.id }
-                                } else {
-                                    PlannedCard(manifest: m) { inspecting = m }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        header(installedCount: host.entries.count)
+                            .id("modules-top")
+                        if categories.count > 2 {
+                            FlowLayout(spacing: 6, lineSpacing: 6) {
+                                ForEach(categories, id: \.self) { c in
+                                    ArohaChip(c, selected: category == c) {
+                                        featuredID = nil
+                                        category = c
+                                    }
                                 }
                             }
                         }
+                        if tab == 0 { installed } else { discover }
                     }
+                    .frame(maxWidth: 1120, alignment: .leading)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .frame(maxWidth: 1120, alignment: .leading)
-                .padding(.horizontal, 28)
-                .padding(.vertical, 18)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .background(Theme.background)
+                .onChange(of: AppState.shared.pendingCatalogPluginID, initial: true) { _, id in
+                    guard let id else { return }
+                    AppState.shared.pendingCatalogPluginID = nil
+                    configuring = nil
+                    inspecting = nil
+                    featuredID = id.isEmpty ? nil : id
+                    searchText = ""
+                    category = "全部"
+                    if tab == 1 { refresh() } else { tab = 1 }
+                    proxy.scrollTo("modules-top", anchor: .top)
+                }
             }
-            .background(Theme.background)
 
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -96,7 +113,16 @@ struct ModulesPage: View {
         }
         .navigationTitle("模块")
         .tint(Theme.accent)
-        .onChange(of: tab) { category = "全部" }
+        .onChange(of: tab) { _, selected in
+            category = "全部"
+            if selected == 1 { refresh() } else { featuredID = nil }
+        }
+        .onChange(of: categories) { _, available in
+            if !available.contains(category) { category = "全部" }
+        }
+        .onChange(of: searchText) { if !query.isEmpty { featuredID = nil } }
+        .onChange(of: category) { if category != "全部" { showPlanned = true } }
+        .onChange(of: AppState.shared.refreshTick) { if tab == 1 { refresh() } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .sheet(item: Binding(get: { configuring.map(IdBox.init) }, set: { configuring = $0?.id })) { box in
             ModuleConfigSheet(pluginId: box.id) { configuring = nil }
@@ -106,11 +132,111 @@ struct ModulesPage: View {
         }
     }
 
+    @ViewBuilder private var installed: some View {
+        let shown = host.entries.map(\.manifest).filter { matches($0) }
+        if shown.isEmpty {
+            emptyState(host.entries.isEmpty && query.isEmpty)
+        } else {
+            LazyVGrid(columns: Self.columns, spacing: 12) {
+                ForEach(shown) { manifest in
+                    ModuleCard(manifest: manifest) { configuring = manifest.id }
+                }
+            }
+        }
+    }
+
+    private var listedPlugins: [CatalogPlugin] {
+        var visible = catalog.plugins.filter { matches($0.manifest) }
+        if let index = visible.firstIndex(where: { $0.id == featuredID }) {
+            let featured = visible.remove(at: index)
+            visible.insert(featured, at: 0)
+        }
+        return visible
+    }
+
+    @ViewBuilder private var discover: some View {
+        let visible = listedPlugins
+        let upcoming = planned.filter { matches($0) }
+        if catalog.isLoading && catalog.plugins.isEmpty {
+            ProgressView("正在获取插件…")
+                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+        } else if let error = catalog.error {
+            retryRow("未能刷新插件目录", detail: error)
+        } else if let featuredID, !catalog.isLoading, !visible.contains(where: { $0.id == featuredID }) {
+            retryRow("目录里没有找到这个插件", detail: featuredID)
+        } else if visible.isEmpty && !catalog.isLoading && (upcoming.isEmpty || (query.isEmpty && category == "全部")) {
+            emptyState(query.isEmpty && category == "全部")
+        }
+        if !visible.isEmpty {
+            ArohaListBox {
+                ForEach(visible) { plugin in
+                    if plugin.id != visible.first?.id { ArohaHairline().padding(.leading, 66) }
+                    CatalogRow(plugin: plugin, featured: plugin.id == featuredID) {
+                        configuring = plugin.id
+                    }
+                }
+            }
+        }
+        if !upcoming.isEmpty {
+            DisclosureGroup(isExpanded: $showPlanned) {
+                VStack(spacing: 0) {
+                    ForEach(upcoming) { manifest in
+                        PlannedRow(manifest: manifest) { inspecting = manifest }
+                    }
+                }
+                .padding(.top, 6)
+            } label: {
+                Text("规划中 · \(upcoming.count)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .onChange(of: query, initial: true) {
+                if !query.isEmpty || category != "全部" { showPlanned = true }
+            }
+        }
+    }
+
+    private func retryRow(_ title: String, detail: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.secondaryText)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).foregroundStyle(Theme.onBackground)
+                Text(detail).font(.callout).foregroundStyle(Theme.secondaryText).textSelection(.enabled)
+            }
+            Spacer()
+            ArohaPill("重试", symbol: "arrow.clockwise", action: refresh)
+                .disabled(catalog.isLoading)
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func refresh() {
+        Task { @MainActor in
+            guard !catalog.isLoading else { return }
+            await catalog.refresh()
+        }
+    }
+
     private func header(installedCount: Int) -> some View {
         HStack(alignment: .center, spacing: 12) {
             ArohaSegments(items: ["已安装 · \(installedCount)", "发现"], selection: $tab)
                 .fixedSize()
             Spacer(minLength: 8)
+            if tab == 1 {
+                Button(action: refresh) {
+                    if catalog.isLoading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                }
+                .buttonStyle(.plain)
+                .frame(width: 24)
+                .disabled(catalog.isLoading)
+                .help("刷新插件目录 (⌘R)")
+            }
             ArohaSearchField("搜索模块…", text: $searchText, width: 196)
             Menu {
                 Button {
@@ -141,7 +267,7 @@ struct ModulesPage: View {
 
     private func emptyState(_ none: Bool) -> some View {
         VStack(spacing: 8) {
-            Text(none ? (tab == 0 ? "还没有安装任何模块" : "暂时没有新的模块") : "没有找到匹配「\(searchText)」的模块")
+            Text(none ? (tab == 0 ? "还没有安装任何模块" : "暂时没有可安装的插件") : "没有找到匹配「\(searchText)」的模块")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.tertiaryText)
             if !none { ArohaPill("清除搜索") { searchText = ""; category = "全部" } }
@@ -214,6 +340,7 @@ struct ModuleCard: View {
         let host = PluginHost.shared
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)
+        let busy = PluginCatalog.shared.installing.contains(manifest.id)
         let homepage = moduleHomepageURL(manifest.homepageURL)
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {
@@ -246,6 +373,8 @@ struct ModuleCard: View {
                     .tint(Theme.accent)
                     .controlSize(.mini)
                     .labelsHidden()
+                    .accessibilityLabel("启用\(manifest.name)")
+                    .disabled(busy)
             }
             Text(manifest.summary)
                 .font(.system(size: 12))
@@ -253,9 +382,12 @@ struct ModuleCard: View {
                 .foregroundStyle(Theme.tertiaryText)
                 .lineLimit(2, reservesSpace: true)
             HStack {
-                Text(isOn ? (active ? "已启用" : "正在启用…") : "未启用")
+                Text(busy ? "正在更新…" : (isOn ? (active ? "已启用" : "正在启用…") : "未启用"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(isOn ? Theme.secondaryText : Theme.tertiaryText)
+                if manifest.kind == .script {
+                    Text("v\(manifest.version)").font(.caption.monospacedDigit()).foregroundStyle(Theme.tertiaryText)
+                }
                 Spacer()
                 ArohaPill("配置", action: onConfigure)
             }
@@ -271,63 +403,26 @@ struct ModuleCard: View {
     }
 }
 
-struct PlannedCard: View {
+private struct PlannedRow: View {
     let manifest: PluginManifest
     let onOpen: () -> Void
-    @State private var hovering = false
 
     var body: some View {
-        let homepage = moduleHomepageURL(manifest.homepageURL)
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(alignment: .center, spacing: 10) {
-                Image(systemName: manifest.symbol)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
-                    .frame(width: 36, height: 36)
-                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text(manifest.name)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.onBackground)
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                if let homepage {
-                    Button {
-                        NSWorkspace.shared.open(homepage)
-                    } label: {
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(Theme.tertiaryText)
-                            .frame(width: 24, height: 24)
-                            .background(Theme.surfaceHigh.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("打开项目主页")
-                }
-            }
-            Text(manifest.summary)
-                .font(.system(size: 12))
-                .lineSpacing(2)
-                .foregroundStyle(Theme.tertiaryText)
-                .lineLimit(2, reservesSpace: true)
-            HStack {
-                Text("计划中")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        Button(action: onOpen) {
+            HStack(spacing: 10) {
+                Image(systemName: manifest.symbol).frame(width: 22)
+                Text(manifest.name).fontWeight(.medium)
+                Text(manifest.summary).foregroundStyle(Theme.tertiaryText).lineLimit(1)
                 Spacer()
+                Image(systemName: "chevron.right").font(.caption)
             }
+            .font(.callout)
+            .foregroundStyle(Theme.secondaryText)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
         }
-        .padding(14)
-        .background(hovering ? Theme.surfaceHover : Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hovering ? Theme.onBackground.opacity(0.16) : Theme.outline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onTapGesture(perform: onOpen)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
+        .buttonStyle(.plain)
+        .help(manifest.summary)
     }
 }
 

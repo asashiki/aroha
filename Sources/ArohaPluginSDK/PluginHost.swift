@@ -263,11 +263,39 @@ public final class PluginHost {
     public func instance<P: ArohaPlugin>(_ type: P.Type, id: String) -> P? { instances[id] as? P }
 
     /// Removes a script plugin from disk (built-ins can only be switched off).
-    public func uninstall(_ id: String) {
-        guard canUninstall(id) else { return }
+    @discardableResult public func uninstall(_ id: String) -> Bool {
+        guard canUninstall(id), let folder = entries.first(where: { $0.id == id })?.folder else { return false }
+        do { try FileManager.default.removeItem(at: folder) }
+        catch { return false }
         deactivate(id)
-        if let folder = entries.first(where: { $0.id == id })?.folder { try? FileManager.default.removeItem(at: folder) }
         entries.removeAll { $0.id == id && $0.manifest.kind == .script }
+        return true
+    }
+
+    /// Commit a validated catalog package without yielding between teardown, startup and registration.
+    /// The caller rolls back the directory before reactivating the previous factory on failure.
+    func installScript(_ manifest: PluginManifest, at folder: URL, enabled: Bool) throws {
+        let id = manifest.id
+        let old = entries.first { $0.id == id }
+        deactivate(id)
+        register(manifest: manifest, folder: folder, make: { ScriptPlugin(manifest: manifest, folder: folder) })
+        if enabled {
+            let plugin = ScriptPlugin(manifest: manifest, folder: folder)
+            let context = PluginContext(pluginId: id)
+            plugin.activate(context)
+            guard plugin.jsContext != nil, plugin.lastError == nil else {
+                context.tearDown()
+                plugin.deactivate()
+                entries.removeAll { $0.id == id }
+                if let old { entries.append(old) }
+                throw CatalogError.activation
+            }
+            instances[id] = plugin
+            contexts[id] = context
+            activeIds.insert(id)
+        }
+        UserDefaults.standard.set(enabled, forKey: enabledKey(id))
+        settingsVersion &+= 1
     }
 
     public func canUninstall(_ id: String) -> Bool {

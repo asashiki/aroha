@@ -8,10 +8,12 @@ struct ModuleConfigSheet: View {
     let pluginId: String
     let close: () -> Void
     @State private var confirmUninstall = false
+    @State private var uninstallFailed = false
 
     var body: some View {
         let _ = ThemeState.shared.accent
         let host = PluginHost.shared
+        let busy = PluginCatalog.shared.installing.contains(pluginId)
         if let m = host.manifest(pluginId) {
             let isOn = host.isEnabled(pluginId)
             VStack(spacing: 0) {
@@ -28,6 +30,9 @@ struct ModuleConfigSheet: View {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("启用\(m.name)").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.onBackground)
+                                if m.kind == .script {
+                                    Text("v\(m.version)").font(.caption.monospacedDigit()).foregroundStyle(Theme.tertiaryText)
+                                }
                                 Text(m.summary)
                                     .font(.system(size: 12))
                                     .foregroundStyle(Theme.tertiaryText)
@@ -38,6 +43,7 @@ struct ModuleConfigSheet: View {
                                 .toggleStyle(.switch)
                                 .tint(Theme.accent)
                                 .labelsHidden()
+                                .disabled(busy)
                         }
                         .padding(14)
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -57,8 +63,12 @@ struct ModuleConfigSheet: View {
 
                         if host.canUninstall(pluginId) {
                             HStack {
+                                if uninstallFailed {
+                                    Text("卸载失败，请检查文件权限").font(.callout).foregroundStyle(Theme.error)
+                                }
                                 Spacer()
                                 Button(role: .destructive) { confirmUninstall = true } label: { Label("卸载此插件", systemImage: "trash") }
+                                    .disabled(busy)
                             }
                         }
                     }
@@ -70,7 +80,10 @@ struct ModuleConfigSheet: View {
             .tint(Theme.accent)
             .confirmationDialog("卸载「\(m.name)」？", isPresented: $confirmUninstall) {
                 Button("卸载", role: .destructive) {
-                    host.uninstall(pluginId)
+                    guard host.uninstall(pluginId) else {
+                        uninstallFailed = true
+                        return
+                    }
                     host.toast = "已卸载「\(m.name)」"
                     close()
                 }

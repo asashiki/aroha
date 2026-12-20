@@ -5,6 +5,7 @@ import ArohaCore
 /// run in JavaScriptCore. Installed under `~/Library/Application Support/Aroha/Plugins/<id>.arohaplugin`.
 /// The JS runtime and API live in `ScriptRuntime.swift`.
 public enum ScriptPlugins {
+    static var catalogRoot: URL { ArohaPaths.plugins.appendingPathComponent("Catalog", isDirectory: true) }
     public static let apiVersion = 1
     public static let capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv"]
 
@@ -22,6 +23,15 @@ public enum ScriptPlugins {
         let fm = FileManager.default
         guard let folders = try? fm.contentsOfDirectory(at: ArohaPaths.plugins, includingPropertiesForKeys: nil) else { return }
         for folder in folders where folder.pathExtension == "arohaplugin" {
+            registerFolder(folder, host: host)
+        }
+        discoverCatalog(in: catalogRoot, host: host)
+    }
+
+    @MainActor static func discoverCatalog(in root: URL, host: PluginHost) {
+        guard let folders = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
+        for folder in folders where folder.pathExtension == "arohaplugin" {
+            guard let m = CatalogFiles.read(folder), host.manifest(m.id) == nil else { continue }
             registerFolder(folder, host: host)
         }
     }
@@ -56,7 +66,11 @@ public enum ScriptPlugins {
 
     /// Copies a `.arohaplugin` folder into the plugins folder and registers it (hot: no restart).
     @MainActor public static func install(from source: URL, host: PluginHost = .shared) throws -> PluginManifest {
-        _ = try readManifest(source, host: host)
+        let candidate = try readManifest(source, host: host)
+        guard source.pathExtension == "arohaplugin",
+              !host.entries.contains(where: { $0.id == candidate.id && $0.folder?.deletingLastPathComponent().standardizedFileURL == catalogRoot.standardizedFileURL }) else {
+            throw MediaServerError.unsupported("不能替换从模块目录安装的插件")
+        }
         let dest = ArohaPaths.plugins.appendingPathComponent(source.lastPathComponent)
         guard source.resolvingSymlinksInPath() != dest.resolvingSymlinksInPath() else {
             throw MediaServerError.unsupported("此插件已安装")

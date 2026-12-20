@@ -9,19 +9,23 @@ import ArohaPluginSDK
 
 /// CONTRACT: the main window's content and the app's menu commands.
 public struct RootView: View {
+    /// Stop-on-quit can otherwise look like a return to the library while reports drain.
+    public static func prepareForTermination() { YearReviewPresenter.isTerminating = true }
+
     public init() {
         ArtworkPipeline.setUp()
     }
 
     @AppStorage(SettingKey.posterDensity.rawValue) private var density = "regular"
     @AppStorage(SettingKey.showWatchedBadges.rawValue) private var watchedBadges = true
+    @State private var reviews = YearReviewPresenter()
 
     public var body: some View {
         let _ = ThemeState.shared.accent
         let app = AppState.shared
         let playingFullScreen = PlayerScreen.shouldPresentFullScreen
         ZStack {
-            if ServerManager.shared.accounts.isEmpty {
+            if ServerManager.shared.accounts.isEmpty && app.selection != .modules {
                 WelcomeView()
                     .disabled(playingFullScreen)
                     .allowsHitTesting(!playingFullScreen)
@@ -49,7 +53,16 @@ public struct RootView: View {
         .environment(\.dimens, Dimens(density: PosterDensity(rawValue: density) ?? .regular))
         .environment(\.showsWatchedBadges, watchedBadges)
         .frame(minWidth: 960, minHeight: 600)
-        .background(WindowConfigurator(playingVideo: playingFullScreen))
+        .background(WindowConfigurator(playingVideo: playingFullScreen, reviews: reviews))
+        .modifier(YearReviewHost(presenter: reviews))
+        .onOpenURL { url in
+            if url.isFileURL {
+                PlaybackLauncher.shared.playFile(url)
+            } else {
+                app.openCatalog(url)
+                if app.pendingCatalogPluginID != nil { reviews.sheet = nil }
+            }
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -444,8 +457,13 @@ final class WindowChromeMetrics {
 /// Transparent title bar with full-size content under it; window remembers its frame and keeps traffic lights visible.
 struct WindowConfigurator: NSViewRepresentable {
     let playingVideo: Bool
+    let reviews: YearReviewPresenter
 
-    func makeNSView(context: Context) -> WindowObserver { WindowObserver() }
+    func makeNSView(context: Context) -> WindowObserver {
+        let view = WindowObserver()
+        view.reviews = reviews
+        return view
+    }
 
     func updateNSView(_ view: WindowObserver, context: Context) {
         view.playingVideo = playingVideo
@@ -462,6 +480,7 @@ struct WindowConfigurator: NSViewRepresentable {
         }
 
         var playingVideo = false
+        weak var reviews: YearReviewPresenter?
         private var snapshot: Snapshot?
         private var transitioning = false
         private var updatePending = false
@@ -470,7 +489,9 @@ struct WindowConfigurator: NSViewRepresentable {
             super.viewDidMoveToWindow()
             let center = NotificationCenter.default
             center.removeObserver(self)
+            reviews?.window = window
             guard let window else { return }
+            Task { @MainActor [weak self] in self?.reviews?.considerInvitation() }
             ShellEventMonitor.mainWindow = window
             window.setFrameAutosaveName("ArohaMain")
             for name in [NSWindow.willEnterFullScreenNotification, NSWindow.willExitFullScreenNotification] {
@@ -613,8 +634,14 @@ enum ShellEventMonitor {
 }
 
 public struct ArohaCommands: Commands {
+    @FocusedValue(\.yearReviewPresenter) private var reviews
+
     public init() {}
     public var body: some Commands {
+        CommandGroup(before: .appSettings) {
+            Button("年度回顾…") { reviews?.openFromMenu() }
+                .disabled(reviews == nil || reviews?.sheet != nil || AppState.shared.addingServer)
+        }
         CommandGroup(after: .newItem) {
             Button("打开…") { openFile() }
                 .keyboardShortcut("o", modifiers: .command)
@@ -634,7 +661,10 @@ public struct ArohaCommands: Commands {
             Divider()
             Button("首页") { AppState.shared.selection = .home }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("模块") { AppState.shared.selection = .modules }
+            Button("模块") {
+                AppState.shared.path = []
+                AppState.shared.selection = .modules
+            }
                 .keyboardShortcut("2", modifiers: .command)
         }
     }
