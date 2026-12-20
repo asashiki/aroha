@@ -1,0 +1,24 @@
+{
+  "id": "aroha.aniskip",
+  "name": "AniSkip 片头片尾",
+  "summary": "只在已开启跳过、片源缺少标记时，向 AniSkip 查询本季的 MAL 编号和集号。不会上传片名和播放地址。",
+  "symbol": "forward.end.alt",
+  "tint": "#97979F",
+  "version": "1.0",
+  "apiVersion": 1,
+  "requires": ["settings", "fetch", "markers"],
+  "author": "Aroha",
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "工具",
+  "homepageURL": "https://www.aniskip.com/",
+  "config": [
+    {
+      "key": "mappings",
+      "title": "补充或纠正本季的 MyAnimeList 编号",
+      "type": "text",
+      "defaultValue": "",
+      "help": "没有 MAL 编号时可手动指定，如「进击的巨人#1=16498」。使用媒体库的完整系列名和季号，多季用分号分隔。"
+    }
+  ]
+}

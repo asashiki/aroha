@@ -30,6 +30,7 @@ public struct PlayerScreen: View {
     @MainActor public static var isPlaybackActive: Bool { PlayerModel.shared.isActive }
     @MainActor public static func stopPlayback() { PlayerModel.shared.stop() }
     @MainActor public static func flushPlaybackReports(timeout: Duration = .seconds(2)) async {
+        await PlayerModel.shared.flushViewingHistory()
         await PlaybackLauncher.shared.flushReports(timeout: timeout)
     }
 
@@ -79,15 +80,23 @@ public struct PlayerScreen: View {
             PlayerModel.shared.setControlsOverlayVisible(false)
             chrome.stop()
         }
-        .onChange(of: chrome.controlsVisible, initial: true) { _, visible in
+        .onChange(of: chrome.controlsObscureSubtitles, initial: true) { _, visible in
             PlayerModel.shared.setControlsOverlayVisible(visible, windowHeight: chrome.windowHeight)
         }
         .onChange(of: chrome.windowHeight) { _, height in
-            if chrome.controlsVisible {
+            if chrome.controlsObscureSubtitles {
                 PlayerModel.shared.setControlsOverlayVisible(true, windowHeight: height)
             }
         }
-        .onChange(of: model.phase) { chrome.activity() }
+        .onChange(of: model.phase) { old, new in
+            if new == .loading { chrome.dismissScreenshot() }
+            // A seek can briefly buffer. A transport event isn't a request for controls.
+            if new == .paused || (old == .paused && new == .playing) { chrome.activity() }
+            if case .failed = new { chrome.activity() }
+        }
+        .onChange(of: model.controlHolds) { old, new in
+            if !new.isSubset(of: old) { chrome.activity() }
+        }
         .animation(.easeInOut(duration: 0.25), value: chrome.controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: chrome.showStats)
         .animation(.easeOut(duration: 0.15), value: chrome.screenshotFlash)
@@ -109,23 +118,29 @@ public struct PlayerScreen: View {
 @MainActor @Observable
 final class PlayerChrome {
     var controlsVisible = true
+    /// Keep the slider's popover anchor mounted while previewing the true subtitle baseline.
+    var isPositionPreviewing = false
+    var controlsObscureSubtitles: Bool { controlsVisible && !isPositionPreviewing }
     var isFullscreen = false
     var showStats = false
     var screenshot: ScreenshotItem?
     var screenshotFlash = false
+    var isEditingScreenshot = false
+    @ObservationIgnored private var latestShot: UUID?
     var windowHeight: CGFloat = 0
 
     @ObservationIgnored private var hoveredRegions: Set<String> = []
     @ObservationIgnored private var openPopovers: Set<String> = []
     @ObservationIgnored weak var window: NSWindow?
-    @ObservationIgnored private var lastActivity = Date()
+    @ObservationIgnored private var lastActivity = ContinuousClock.now
     @ObservationIgnored private var lastMouseLocation: NSPoint = NSEvent.mouseLocation
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var keyMonitor: Any?
     @ObservationIgnored private var mouseMonitor: Any?
-    @ObservationIgnored private var enteredFullscreen = false
+    @ObservationIgnored private var dismissedIdlePanels = false
 
     static let hideDelay: TimeInterval = 2.5
+    static let dismissIdlePopovers = Notification.Name("aroha.player.dismissIdlePopovers")
     static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 
     var model: PlayerModel { .shared }
@@ -135,7 +150,6 @@ final class PlayerChrome {
     func setHovering(_ region: String, _ hovering: Bool) {
         if hovering {
             hoveredRegions.insert(region)
-            activity()
         } else {
             hoveredRegions.remove(region)
         }
@@ -155,7 +169,8 @@ final class PlayerChrome {
     }
 
     func activity() {
-        lastActivity = Date()
+        lastActivity = .now
+        dismissedIdlePanels = false
         if !controlsVisible {
             controlsVisible = true
             NSCursor.setHiddenUntilMouseMoves(false)
@@ -163,7 +178,7 @@ final class PlayerChrome {
     }
 
     func checkPointerMoved() {
-        guard let window, model.isActive, window.isVisible else { return }
+        guard let window, model.isActive, window.isVisible, window.isMainWindow || window.isKeyWindow else { return }
         let loc = NSEvent.mouseLocation
         guard window.frame.contains(loc) else { return }
         if hypot(Double(loc.x - lastMouseLocation.x), Double(loc.y - lastMouseLocation.y)) > 1.5 {
@@ -183,14 +198,26 @@ final class PlayerChrome {
             MainActor.assumeIsolated { self?.handleKey(event) ?? false } ? nil : event
         }
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
-        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
-            MainActor.assumeIsolated { self?.checkPointerMoved() }
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp, .scrollWheel]) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, let window = self.window else { return }
+                if (self.isPopoverOpen || self.model.controlsHeld) && (window.isMainWindow || window.isKeyWindow) {
+                    // A popover has its own window. Count scrolling and drag end even if
+                    // neither event moves the pointer inside the video window.
+                    self.activity()
+                } else if event.type == .mouseMoved || event.type == .leftMouseDragged {
+                    self.checkPointerMoved()
+                } else if event.type != .scrollWheel, self.controlsVisible, event.window === window {
+                    self.activity()
+                }
+            }
             return event
         }
         activity()
     }
 
     func stop() {
+        dismissScreenshot()
         timer?.invalidate()
         timer = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -200,39 +227,37 @@ final class PlayerChrome {
         hoveredRegions.removeAll()
         openPopovers.removeAll()
         NSCursor.setHiddenUntilMouseMoves(false)
-        if let window {
-            for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                if let button = window.standardWindowButton(kind) {
-                    button.isHidden = false
-                    button.alphaValue = 1
-                }
-            }
-            if enteredFullscreen, window.styleMask.contains(.fullScreen) {
-                window.toggleFullScreen(nil)
-            }
-        }
-        enteredFullscreen = false
     }
 
     private func tick() {
         checkPointerMoved()
-        let keep = model.isPaused || model.phase != .playing || isHoveringChrome || isPopoverOpen || model.controlsHeld
-            || window?.isKeyWindow == false
-        let visible = keep || Date().timeIntervalSince(lastActivity) < Self.hideDelay
-        guard visible != controlsVisible else { return }
-        controlsVisible = visible
-        if !visible {
-            lastMouseLocation = NSEvent.mouseLocation
-            if let window, window.isKeyWindow,
-               window.contentView.map({ $0.bounds.contains($0.convert(window.mouseLocationOutsideOfEventStream, from: nil)) }) == true {
-                NSCursor.setHiddenUntilMouseMoves(true)
-            }
+        guard controlsVisible else { return }
+        let hasPanel = isPopoverOpen || model.controlsHeld
+        // A stationary pointer over a button is idle. An unfinished drag or text edit is not.
+        if let window, window.isMainWindow || window.isKeyWindow,
+           NSEvent.pressedMouseButtons & 1 != 0 || (hasPanel && NSApp.keyWindow?.firstResponder is NSText) {
+            activity()
+            return
+        }
+        guard lastActivity.duration(to: .now) >= .seconds(Self.hideDelay) else { return }
+        if hasPanel && !dismissedIdlePanels {
+            dismissedIdlePanels = true
+            NotificationCenter.default.post(name: Self.dismissIdlePopovers, object: nil)
+            return // Allow the popover to close before removing its anchor.
+        }
+        if model.phase == .paused || isPositionPreviewing { return }
+        if case .failed = model.phase { return }
+        controlsVisible = false
+        hoveredRegions.removeAll()
+        lastMouseLocation = NSEvent.mouseLocation
+        if let window, window.isKeyWindow,
+           window.contentView.map({ $0.bounds.contains($0.convert(window.mouseLocationOutsideOfEventStream, from: nil)) }) == true {
+            NSCursor.setHiddenUntilMouseMoves(true)
         }
     }
 
     func toggleFullscreen() {
         guard let window else { return }
-        if !window.styleMask.contains(.fullScreen) { enteredFullscreen = true }
         window.toggleFullScreen(nil)
     }
 
@@ -240,148 +265,74 @@ final class PlayerChrome {
         model.stop()
     }
 
-    func takeScreenshot() {
-        guard model.isActive else { return }
-        let includeSubtitles = Settings.bool(.screenshotIncludeSubtitles, default: false)
-        let includeDanmaku = Settings.bool(.screenshotIncludeDanmaku, default: false)
-        let watermark = Settings.bool(.screenshotWatermark, default: true)
-        let title = screenshotTitle()
-        let timeLabel = PlayerFormat.time(model.position)
-        let dateLabel = Self.screenshotDateFormatter.string(from: Date())
-        let fileURL = model.nextScreenshotURL()
-        let danmakuImage = model.danmakuSnapshotProvider?()
-        let logoImage = ScreenshotWatermark.loadAppLogoCGImage()
+    func dismissScreenshot() {
+        latestShot = nil
+        screenshot = nil
+        isEditingScreenshot = false
+        screenshotFlash = false
+    }
 
+    func takeScreenshot() {
+        guard model.isActive, model.phase != .loading else { return }
+        dismissScreenshot()
+        let id = UUID()
+        latestShot = id
+        let options = ScreenshotOptions()
+        let fileURL = model.nextScreenshotURL()
+        let request = model.request
+        let stamp = ScreenshotStamp(title: request?.item?.seriesTitle ?? request?.title ?? "",
+                                    episode: request?.item?.episodeLabel, time: PlayerFormat.time(model.position))
+        let danmakuImage = model.danmakuSnapshotProvider?()
         screenshotFlash = true
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
-            self?.screenshotFlash = false
+            if self?.latestShot == id { self?.screenshotFlash = false }
         }
-
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            guard let raw = await self.model.captureRawFrame(includeSubtitles: includeSubtitles) else {
-                self.model.osdMessage = "截图失败"
+            guard let self, request == model.request else { return }
+            guard let frame = await model.captureScreenshotFrame(includeSubtitles: options.subtitles) else {
+                if latestShot == id { model.osdMessage = "截图失败" }
                 return
             }
-            let rawBox = ScreenshotImageBox(raw)
-            let danmakuBox = danmakuImage.map(ScreenshotImageBox.init)
-            let logoBox = logoImage.map(ScreenshotImageBox.init)
-            let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox? in
-                let rendered = ScreenshotWatermark.render(
-                    rawBox.image,
-                    danmaku: includeDanmaku ? danmakuBox?.image : nil,
-                    watermark: watermark,
-                    logo: logoBox?.image,
-                    title: title,
-                    timeLabel: timeLabel,
-                    dateLabel: dateLabel
-                )
-                guard ScreenshotWatermark.writePNG(rendered, to: fileURL) else { return nil }
-                return ScreenshotImageBox(rendered)
-            }.value
-
-            guard let renderedBox else {
-                self.model.osdMessage = "保存截图失败"
-                return
-            }
-            self.screenshot = ScreenshotItem(
-                id: UUID(),
-                fileURL: fileURL,
-                rawImage: raw,
-                danmakuImage: danmakuImage,
-                renderedImage: renderedBox.image,
-                title: title,
-                timeLabel: timeLabel,
-                dateLabel: dateLabel,
-                watermark: watermark,
-                includeDanmaku: includeDanmaku
-            )
-            Log.info("player", "screenshot \(fileURL.lastPathComponent)")
+            let shot = ScreenshotItem(id: id, fileURL: fileURL, frame: frame, danmaku: danmakuImage,
+                                      stamp: stamp, options: options, rendered: frame.video)
+            // Even in a burst, save every shot, but only surface the latest preview.
+            let saved = await shot.saved(replacing: false)
+            guard latestShot == id, request == model.request else { return }
+            guard let saved else { model.osdMessage = "截图保存失败"; return }
+            screenshot = saved
         }
     }
 
-    func toggleScreenshotWatermark() {
-        guard let current = screenshot else { return }
-        let nextWatermark = !current.watermark
-        Settings.set(.screenshotWatermark, nextWatermark)
-        rerenderScreenshot(current, watermark: nextWatermark, includeDanmaku: current.includeDanmaku)
-    }
-
-    func toggleScreenshotDanmaku() {
-        guard let current = screenshot else { return }
-        let nextDanmaku = !current.includeDanmaku
-        Settings.set(.screenshotIncludeDanmaku, nextDanmaku)
-        rerenderScreenshot(current, watermark: current.watermark, includeDanmaku: nextDanmaku)
-    }
-
-    private func rerenderScreenshot(_ current: ScreenshotItem, watermark: Bool, includeDanmaku: Bool) {
-        let rawBox = ScreenshotImageBox(current.rawImage)
-        let danmakuBox = current.danmakuImage.map(ScreenshotImageBox.init)
-        let logoBox = ScreenshotWatermark.loadAppLogoCGImage().map(ScreenshotImageBox.init)
-        let title = current.title
-        let timeLabel = current.timeLabel
-        let dateLabel = current.dateLabel
-        let fileURL = current.fileURL
-        let itemId = current.id
-
+    func editScreenshot(_ key: WritableKeyPath<ScreenshotOptions, Bool>) {
+        guard var item = screenshot, !isEditingScreenshot else { return }
+        isEditingScreenshot = true
+        item.options[keyPath: key].toggle()
         Task { @MainActor [weak self] in
-            let renderedBox = await Task.detached(priority: .userInitiated) { () -> ScreenshotImageBox in
-                let rendered = ScreenshotWatermark.render(
-                    rawBox.image,
-                    danmaku: includeDanmaku ? danmakuBox?.image : nil,
-                    watermark: watermark,
-                    logo: logoBox?.image,
-                    title: title,
-                    timeLabel: timeLabel,
-                    dateLabel: dateLabel
-                )
-                _ = ScreenshotWatermark.writePNG(rendered, to: fileURL)
-                return ScreenshotImageBox(rendered)
-            }.value
-            guard let self, self.screenshot?.id == itemId else { return }
-            self.screenshot = ScreenshotItem(
-                id: itemId,
-                fileURL: fileURL,
-                rawImage: current.rawImage,
-                danmakuImage: current.danmakuImage,
-                renderedImage: renderedBox.image,
-                title: title,
-                timeLabel: timeLabel,
-                dateLabel: dateLabel,
-                watermark: watermark,
-                includeDanmaku: includeDanmaku
-            )
+            let saved = await item.saved(replacing: true)
+            guard let self, self.latestShot == item.id else { return }
+            self.isEditingScreenshot = false
+            guard let saved else { self.model.osdMessage = "无法更新截图，已保留原图"; return }
+            self.screenshot = saved
+            saved.options.persist(key)
         }
-    }
-
-    private static let screenshotDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private func screenshotTitle() -> String {
-        guard let req = model.request else { return "Aroha" }
-        if let label = req.item?.episodeLabel, !label.isEmpty {
-            return "\(req.title) \(label)"
-        }
-        return req.title.isEmpty ? "Aroha" : req.title
     }
 
     // MARK: Keys
 
     /// Returns true when the key was handled.
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard let window, event.window === window, model.isActive else { return false }
-        // Typing in a text field (a plugin popover, search) keeps its keys.
-        if window.firstResponder is NSText { return false }
+        guard let window, event.window === window, model.isActive, window.attachedSheet == nil,
+              !(window.firstResponder is NSText),
+              (window.firstResponder as? NSTextInputClient)?.hasMarkedText() != true else { return false }
         let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
         let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        if mods == [.command, .shift], chars == "s" { takeScreenshot(); return true }
+        if ScreenshotShortcut.matches(chars, modifiers: mods) {
+            if !event.isARepeat { takeScreenshot() }
+            return true
+        }
         if mods.contains(.command) || mods.contains(.control) || mods.contains(.option) { return false }
         let shift = mods.contains(.shift)
-        activity()
         switch event.keyCode {
         case 49: model.togglePause(); return true
         case 123: seek(-(shift ? model.seekLongSeconds : model.seekShortSeconds)); return true
@@ -394,14 +345,14 @@ final class PlayerChrome {
         default: break
         }
         switch chars {
-        case "f": toggleFullscreen()
+        case "f": toggleFullscreen(); activity()
         case "m":
             let nextMuted = !model.isMuted
             model.toggleMute()
             model.osdMessage = nextMuted ? "静音" : "取消静音"
         case "[": stepSpeed(-1)
         case "]": stepSpeed(+1)
-        case "s": model.cycleSubtitle()
+        case "s" where shift: if !event.isARepeat { model.cycleSubtitle() }
         case "a": model.cycleAudio()
         case "i": showStats.toggle()
         default: return false
@@ -427,6 +378,43 @@ final class PlayerChrome {
         let next = Self.speeds[min(max(current + direction, 0), Self.speeds.count - 1)]
         model.setSpeed(next)
         model.osdMessage = "速度 \(PlayerFormat.speed(next))"
+    }
+}
+
+/// A persistent single-letter shortcut plus the original ⇧⌘S chord.
+@MainActor
+enum ScreenshotShortcut {
+    static let defaultKey = "S"
+    // Audio, compare, full screen, playback info and mute are always reserved.
+    static let keys = "BDEGHJKLNOPQRSTUVWXYZ".map(String.init)
+
+    static func pluginKeys() -> Set<String> {
+        var reserved = Set<String>()
+        func collect(_ items: [PluginMenuItem]) {
+            for item in items {
+                if item.modifiers.isEmpty, let key = item.shortcut {
+                    reserved.insert(String(key.character).uppercased())
+                }
+                if case .submenu(let nested) = item.kind { collect(nested) }
+            }
+        }
+        collect(PluginHost.shared.menuItems(.moreMenu, player: .shared))
+        collect(PluginHost.shared.menuItems(.contextMenu, player: .shared))
+        return reserved
+    }
+
+    static func effective(_ stored: String) -> String? {
+        guard !stored.isEmpty else { return nil }
+        let key = keys.contains(stored) ? stored : defaultKey
+        return pluginKeys().contains(key) ? nil : key
+    }
+
+    static func matches(_ chars: String, modifiers: NSEvent.ModifierFlags) -> Bool {
+        if modifiers == [.command, .shift] { return chars == "s" }
+        guard modifiers.isEmpty, !chars.isEmpty else { return false }
+        let stored = Settings.string(.screenshotShortcut, default: defaultKey)
+        let key = keys.contains(stored) || stored.isEmpty ? stored : defaultKey
+        return chars.uppercased() == key && effective(key) != nil
     }
 }
 
@@ -557,7 +545,6 @@ private struct PlayerWindowBridge: NSViewRepresentable {
         private var titleBarButtons: [NSButton] = []
         private weak var interceptedCloseButton: NSButton?
         private var savedCloseAction: SavedCloseAction?
-        private var savedToolbarVisible: Bool?
         private var savedAcceptsMouseMovedEvents: Bool?
         private var titleVisibilityObs: NSKeyValueObservation?
         private var titlebarTransparentObs: NSKeyValueObservation?
@@ -607,7 +594,6 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             chrome?.window = window
             chrome?.isFullscreen = window.styleMask.contains(.fullScreen)
             chrome?.windowHeight = window.contentView?.bounds.height ?? window.frame.height
-            savedToolbarVisible = window.toolbar?.isVisible
             savedAcceptsMouseMovedEvents = window.acceptsMouseMovedEvents
             window.acceptsMouseMovedEvents = true
             enforceCinemaWindowStyle()
@@ -680,9 +666,7 @@ private struct PlayerWindowBridge: NSViewRepresentable {
             if window.titleVisibility != .hidden {
                 window.titleVisibility = .hidden
             }
-            if window.toolbar?.isVisible == true {
-                window.toolbar?.isVisible = false
-            }
+            // WindowConfigurator owns toolbar visibility and the pre-playback window frame.
         }
 
         func restore() {
@@ -702,36 +686,20 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                 if let savedAcceptsMouseMovedEvents {
                     window.acceptsMouseMovedEvents = savedAcceptsMouseMovedEvents
                 }
-                if let savedToolbarVisible {
-                    window.toolbar?.isVisible = savedToolbarVisible
-                }
-                window.titlebarAppearsTransparent = true
-                window.titleVisibility = .hidden
-                window.styleMask.insert(.fullSizeContentView)
-                for kind in Self.buttonKinds {
-                    if let button = window.standardWindowButton(kind) {
-                        button.isHidden = false
-                        button.alphaValue = 1
-                    }
-                }
             }
             savedAcceptsMouseMovedEvents = nil
-            savedToolbarVisible = nil
             titleBarButtons = []
             attachedWindow = nil
         }
 
         private func updateTitleBarButtons() {
             guard let window = attachedWindow else { return }
+            // AppKit presents the native fullscreen title bar when the pointer reaches the top.
+            let hidden = !controlsVisible && !window.styleMask.contains(.fullScreen)
+            titleBarButtons = Self.buttonKinds.compactMap { window.standardWindowButton($0) }
             for button in titleBarButtons {
-                if !button.isHidden { button.isHidden = true }
-                if button.alphaValue != 0 { button.alphaValue = 0 }
-            }
-            for kind in Self.buttonKinds {
-                if let button = window.standardWindowButton(kind) {
-                    if !button.isHidden { button.isHidden = true }
-                    if button.alphaValue != 0 { button.alphaValue = 0 }
-                }
+                if button.isHidden != hidden { button.isHidden = hidden }
+                if button.alphaValue != 1 { button.alphaValue = 1 }
             }
             if let close = window.standardWindowButton(.closeButton) {
                 interceptCloseButton(close)
@@ -834,11 +802,9 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                     seekAccumulator -= Double(steps) * threshold
                     if steps != 0 {
                         chrome.seek(Double(steps) * 5)
-                        chrome.activity()
                     }
                 } else {
                     chrome.seek(direction > 0 ? 5 : -5)
-                    chrome.activity()
                 }
                 return true
             }
@@ -851,11 +817,9 @@ private struct PlayerWindowBridge: NSViewRepresentable {
                     let step = volumeAccumulator.rounded(.towardZero)
                     volumeAccumulator -= step
                     chrome.changeVolume(step)
-                    chrome.activity()
                 }
             } else {
                 chrome.changeVolume(up > 0 ? 5 : -5)
-                chrome.activity()
             }
             return true
         }

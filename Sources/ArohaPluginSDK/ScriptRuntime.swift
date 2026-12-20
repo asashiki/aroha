@@ -22,6 +22,7 @@ import ArohaPlayer
 //   aroha.overlay.text(id, text | null)             a small text HUD over the video (null removes the line)
 //   aroha.tracks.provide(fn)                        fn(info) → [{kind: "subtitle" | "audio", url, title, language,
 //                                                   select}] or a Promise of it, asked on every load
+//   aroha.markers.provide(fn)                       fn({item, duration, missing}) → [{kind, start, end}] in seconds
 //   setTimeout(fn, ms) / clearTimeout(id)
 
 /// Lines a script plugin shows over the video (`aroha.overlay.text`).
@@ -277,6 +278,16 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("provideTracks", provideTracks)
 
+        let provideMarkers: @convention(block) (JSValue) -> Void = { [weak self] fn in
+            MainActor.assumeIsolated {
+                self?.context?.provideMarkers { [weak self] request, duration, missing in
+                    guard let self else { return [] }
+                    return await self.markers(from: fn, request, duration: duration, missing: missing)
+                }
+            }
+        }
+        def("provideMarkers", provideMarkers)
+
         let setTimeout: @convention(block) (JSValue, JSValue) -> Int = { [weak self] fn, ms in
             MainActor.assumeIsolated { self?.setTimer(fn, ms: ms.isUndefined ? 0 : ms.toDouble()) ?? 0 }
         }
@@ -289,9 +300,11 @@ final class ScriptPlugin: ArohaPlugin {
 
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
         let prelude = """
-        (function (native, manifest) {
+        (function (native, manifest, version, capabilities) {
           const aroha = {
             manifest: manifest,
+            apiVersion: version,
+            capabilities: Object.freeze(capabilities),
             settings: { get: (k) => native.settingsGet(String(k)), set: (k, v) => native.settingsSet(String(k), v) },
             toast: (m) => native.toast(String(m)),
             log: (...a) => native.log(a.map((x) => {
@@ -318,6 +331,7 @@ final class ScriptPlugin: ArohaPlugin {
             menu: { add: (item, fn) => native.menuAdd(item || {}, fn) },
             overlay: { text: (id, text) => native.overlayText(String(id), text == null ? null : String(text)) },
             tracks: { provide: (fn) => native.provideTracks(fn) },
+            markers: { provide: (fn) => { if (typeof fn === "function") native.provideMarkers(fn); } },
           };
           Object.freeze(aroha.player);
           globalThis.aroha = aroha;
@@ -326,7 +340,7 @@ final class ScriptPlugin: ArohaPlugin {
           globalThis.clearTimeout = (id) => native.clearTimeout(id);
         })
         """
-        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject])
+        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities])
     }
 
     private func settingValue(_ key: String, in js: JSContext) -> JSValue {
@@ -553,7 +567,36 @@ final class ScriptPlugin: ArohaPlugin {
 
     /// Asks one provider; accepts an array or a Promise of one. Gives up after 15 s.
     func tracks(from fn: JSValue, _ request: PlaybackRequest) async -> [ExternalTrack] {
-        guard jsContext != nil, let result = call(fn, [Self.itemObject(request)]), !result.isUndefined, !result.isNull else { return [] }
+        Self.tracks(await invokeProvider(fn, info: Self.itemObject(request), timeout: 15))
+    }
+
+    /// Resolve season-specific provider IDs without giving scripts a server URL, headers or a local path.
+    func markers(from fn: JSValue, _ request: PlaybackRequest, duration: Double, missing: Set<Marker.Kind>) async -> [Marker] {
+        guard let item = request.item, item.kind == .episode, duration.isFinite, duration > 0,
+              !missing.isEmpty, !Task.isCancelled else { return [] }
+        var metadata: [String: Any] = ["kind": item.kind.rawValue, "providerIds": item.providerIds]
+        metadata["episode"] = item.index
+        metadata["season"] = item.parentIndex
+        metadata["seriesTitle"] = item.seriesTitle
+        if let id = item.seasonId, let client = context?.servers.client(item.ref.serverId),
+           let season = try? await client.item(id), season.kind == .season,
+           season.index == item.parentIndex {
+            metadata["seasonProviderIds"] = season.providerIds
+        }
+        let info: [String: Any] = ["item": metadata, "duration": duration, "missing": missing.map(\.rawValue).sorted()]
+        let values = await invokeProvider(fn, info: info, timeout: 6)
+        return values.prefix(16).compactMap { raw -> Marker? in
+            guard let entry = raw as? [String: Any], let name = entry["kind"] as? String,
+                  let kind = Marker.Kind(rawValue: name), missing.contains(kind),
+                  let start = entry["start"] as? NSNumber, let end = entry["end"] as? NSNumber,
+                  CFGetTypeID(start) != CFBooleanGetTypeID(), CFGetTypeID(end) != CFBooleanGetTypeID(),
+                  start.doubleValue >= 0, start.doubleValue < end.doubleValue, end.doubleValue <= duration else { return nil }
+            return Marker(kind: kind, start: start.doubleValue, end: end.doubleValue)
+        }
+    }
+
+    private func invokeProvider(_ fn: JSValue, info: [String: Any], timeout: Int) async -> [Any] {
+        guard !Task.isCancelled, jsContext != nil, let result = call(fn, [info]), !result.isUndefined, !result.isNull else { return [] }
         let value: JSValue
         if result.hasProperty("then") {
             value = await withCheckedContinuation { (cont: CheckedContinuation<JSValue, Never>) in
@@ -561,20 +604,21 @@ final class ScriptPlugin: ArohaPlugin {
                 let ok: @convention(block) (JSValue) -> Void = { v in box.resume(v) }
                 let fail: @convention(block) (JSValue) -> Void = { e in
                     MainActor.assumeIsolated { [weak self] in
-                        if let self { Log.warn(self.tag, "track provider failed: \(e.toString() ?? "")") }
+                        if let self { Log.warn(self.tag, "script provider failed") }
                     }
                     box.resume(JSValue(undefinedIn: e.context))
                 }
                 result.invokeMethod("then", withArguments: [ok, fail])
                 Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(15))
+                    try? await Task.sleep(for: .seconds(timeout))
                     box.resume(JSValue(undefinedIn: result.context))
                 }
             }
         } else {
             value = result
         }
-        return Self.tracks(value.toArray() ?? [])
+        guard jsContext != nil, !Task.isCancelled, value.isArray else { return [] }
+        return value.toArray() ?? []
     }
 
     static func tracks(_ list: [Any]) -> [ExternalTrack] {

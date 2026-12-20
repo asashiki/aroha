@@ -4,6 +4,12 @@ import ImageIO
 import QuartzCore
 import UniformTypeIdentifiers
 
+/// Both variants come from one presentation. Never seek or re-read the player for a preview edit.
+public struct ScreenshotFrame: Sendable {
+    public let video: CGImage
+    public let subtitled: CGImage?
+}
+
 /// A screenshot taken from the display layer, for a hardware-decoded video: mpv's own screenshot can't read a
 /// VideoToolbox frame held by vo_avfoundation ("Input image format videotoolbox not supported by libswscale"). Takes
 /// the displayed frame at the video's display aspect and, with `includeSubtitles`, draws vo_avfoundation's subtitle
@@ -11,31 +17,45 @@ import UniformTypeIdentifiers
 @MainActor
 enum FrameCapture {
     static func image(displayLayer layer: CALayer, includeSubtitles: Bool) -> CGImage? {
+        guard let frame = capture(displayLayer: layer, collectSubtitles: includeSubtitles) else { return nil }
+        return frame.subtitled ?? frame.video
+    }
+
+    static func capture(displayLayer layer: CALayer, collectSubtitles: Bool = true) -> ScreenshotFrame? {
         guard #available(macOS 14.4, *),
               let displayLayer = layer as? AVSampleBufferDisplayLayer,
-              let buffer = displayLayer.sampleBufferRenderer.displayedPixelBuffer(), let frame = image(buffer)
+              let buffer = displayLayer.sampleBufferRenderer.displayedPixelBuffer()
         else { return nil }
+        // Retain all displayed buffers before any expensive Core Image conversion.
+        var subtitles: [(CVPixelBuffer, CGRect)] = []
+        if collectSubtitles, let space = displayLayer.superlayer {
+            for case let overlay as AVSampleBufferDisplayLayer in (space.sublayers ?? []) + (displayLayer.sublayers ?? []) {
+                guard overlay !== displayLayer, !overlay.isHidden,
+                      let bitmap = overlay.sampleBufferRenderer.displayedPixelBuffer() else { continue }
+                subtitles.append((bitmap, overlay.convert(overlay.bounds, to: space)))
+            }
+        }
+        guard let frame = image(buffer) else { return nil }
         let size = displaySize(buffer)
         guard let drawing = CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ) else { return nil }
         drawing.draw(frame, in: CGRect(origin: .zero, size: size))
-        if includeSubtitles, let space = displayLayer.superlayer {
-            let picture = AVMakeRect(aspectRatio: size, insideRect: displayLayer.frame)
-            let scale = CGSize(width: size.width / picture.width, height: size.height / picture.height)
-            let subtitleLayers = ((space.sublayers ?? []) + (displayLayer.sublayers ?? []))
-                .compactMap { $0 as? AVSampleBufferDisplayLayer }
-                .filter { $0 !== displayLayer && !$0.isHidden }
-            for subtitles in subtitleLayers {
-                guard let overlay = subtitles.sampleBufferRenderer.displayedPixelBuffer().flatMap({ image($0) }) else { continue }
-                let rect = subtitles.convert(subtitles.bounds, to: space)
-                let x = (rect.minX - picture.minX) * scale.width
-                let y = (rect.minY - picture.minY) * scale.height
-                drawing.draw(overlay, in: CGRect(x: x, y: y, width: rect.width * scale.width, height: rect.height * scale.height))
-            }
+        guard let video = drawing.makeImage() else { return nil }
+        let picture = AVMakeRect(aspectRatio: size, insideRect: displayLayer.frame)
+        guard !subtitles.isEmpty, !picture.isEmpty else { return ScreenshotFrame(video: video, subtitled: nil) }
+        let scale = CGSize(width: size.width / picture.width, height: size.height / picture.height)
+        for (bitmap, rect) in subtitles {
+            guard let overlay = image(bitmap) else { continue }
+            // The exported frame has no window letterboxing. Fit captions in its bounds,
+            // including captions the user deliberately put in a black bar.
+            let destination = CGRect(x: (rect.minX - picture.minX) * scale.width,
+                                     y: (rect.minY - picture.minY) * scale.height,
+                                     width: rect.width * scale.width, height: rect.height * scale.height)
+            drawing.draw(overlay, in: destination.intersection(CGRect(origin: .zero, size: size)))
         }
-        return drawing.makeImage()
+        return ScreenshotFrame(video: video, subtitled: drawing.makeImage())
     }
 
     private static func image(_ buffer: CVPixelBuffer) -> CGImage? {

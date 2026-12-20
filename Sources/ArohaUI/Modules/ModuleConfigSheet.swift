@@ -55,7 +55,7 @@ struct ModuleConfigSheet: View {
                                 .padding(.horizontal, 4)
                         }
 
-                        if m.kind == .script {
+                        if host.canUninstall(pluginId) {
                             HStack {
                                 Spacer()
                                 Button(role: .destructive) { confirmUninstall = true } label: { Label("卸载此插件", systemImage: "trash") }

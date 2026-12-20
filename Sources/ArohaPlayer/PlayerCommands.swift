@@ -18,7 +18,7 @@ public extension PlayerModel {
     /// nil = off (subtitles) / auto.
     func selectTrack(_ kind: Track.Kind, id: Int?) { _selectTrack(kind, id: id) }
     func addExternal(_ track: ExternalTrack) { _addExternal(track) }
-    func skipActiveMarker() { if let m = activeMarker { seek(to: m.end) } }
+    func skipActiveMarker() { if activeMarker != nil { performEpisodeAction() } }
 
     // Low-level mpv access for plugins (quality shaders, filters, danmaku timing …). All async, never block.
     /// Set an mpv option/property by name (string form, like mpv.conf). Safe before and during playback.

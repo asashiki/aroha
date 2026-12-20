@@ -15,6 +15,9 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     /// Hex colour "#RRGGBB" for the module card.
     public var tint: String
     public var version: String
+    /// Portable JS API version, separate from the plugin's own version. Missing means legacy v1.
+    public var apiVersion: Int?
+    public var requires: [String]?
     public var author: String?
     public var kind: Kind
     /// On for a fresh install?

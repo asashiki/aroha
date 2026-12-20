@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aroha — 为 macOS 而生的原生动画与影音播放器</title>
-  <meta name="description" content="Aroha 是面向 macOS（Apple Silicon）的原生动画与影音播放器。纯 Swift 6、libmpv、Emby / Jellyfin / Plex 与零开销热插拔模块系统。">
+  <meta name="description" content="Aroha 是面向 macOS（Apple Silicon）的原生动画与影音播放器。支持 Emby、Jellyfin、Plex、双字幕、Bangumi 追番和脚本扩展。">
   <meta name="theme-color" content="#0F0F12" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F6F6F7" media="(prefers-color-scheme: light)">
   <meta property="og:title" content="Aroha — 为 macOS 而生的原生动画与影音播放器">
-  <meta property="og:description" content="纯 Swift 6 · libmpv · Emby / Jellyfin / Plex · 零开销热插拔模块">
+  <meta property="og:description" content="Swift 6 · libmpv · Emby / Jellyfin / Plex · 可选模块与脚本扩展">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://aroha.win/">
   <link rel="canonical" href="https://aroha.win/">
@@ -476,7 +476,7 @@
       color: var(--text);
     }
 
-    /* ── Core Modules (5-card 6-col Bento Grid: 2 top + 3 bottom) ── */
+    /* ── Core Modules ── */
     .modules-grid {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -490,10 +490,6 @@
       justify-content: space-between;
       gap: 16px;
       padding: 22px;
-    }
-
-    .module-card--wide {
-      grid-column: span 3;
     }
 
     .module-top {
@@ -861,8 +857,7 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .module-card,
-      .module-card--wide {
+      .module-card {
         grid-column: span 1;
       }
 
@@ -947,9 +942,9 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" aria-hidden="true" viewBox="0 0 256 256"><title>Aroha · Tube</title><defs><clipPath id="tile"><path d="M128 0C63 0 38 0 19 19S0 63 0 128S0 218 19 237S63 256 128 256S218 256 237 237S256 193 256 128S256 38 237 19S193 0 128 0Z" fill="#151524" opacity="1"/></clipPath><linearGradient id="bg" x2="0" y2="1"><stop offset="0" stop-color="#252742" stop-opacity="1"/><stop offset="1" stop-color="#0d0e19" stop-opacity="1"/></linearGradient><linearGradient id="white" x2="0" y2="1"><stop offset="0" stop-color="#f8f6f5" stop-opacity="1"/><stop offset="0.46" stop-color="#fffef8" stop-opacity="1"/><stop offset="0.72" stop-color="#fffbeb" stop-opacity="1"/><stop offset="0.94" stop-color="#ffe29d" stop-opacity="1"/><stop offset="1" stop-color="#ffcf61" stop-opacity="1"/></linearGradient><linearGradient id="film" x2="0" y2="1"><stop offset="0" stop-color="#c4c2df" stop-opacity="1"/><stop offset="0.35" stop-color="#f5edea" stop-opacity="1"/><stop offset="0.63" stop-color="#fffbed" stop-opacity="1"/><stop offset="0.83" stop-color="#fff2c6" stop-opacity="1"/><stop offset="1" stop-color="#ffd166" stop-opacity="1"/></linearGradient><linearGradient id="honey" x2="0" y2="1"><stop offset="0" stop-color="#fff9db" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe77a" stop-opacity="1"/><stop offset="1" stop-color="#ffb626" stop-opacity="1"/></linearGradient><linearGradient id="palm" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb" stop-opacity="1"/><stop offset="0.3" stop-color="#fff8df" stop-opacity="1"/><stop offset="0.85" stop-color="#ffdc83" stop-opacity="1"/><stop offset="1" stop-color="#ffc24d" stop-opacity="1"/></linearGradient><linearGradient id="light" x2="1" y2="0"><stop offset="0" stop-color="#ffae27" stop-opacity="1"/><stop offset="0.14" stop-color="#ffdc55" stop-opacity="1"/><stop offset="0.5" stop-color="#fff2ab" stop-opacity="1"/><stop offset="0.86" stop-color="#ffdc55" stop-opacity="1"/><stop offset="1" stop-color="#ffae27" stop-opacity="1"/></linearGradient><linearGradient id="border" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.43"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.05"/><stop offset="1" stop-color="#302335" stop-opacity="0.16"/></linearGradient><radialGradient id="halo" ><stop offset="0" stop-color="#ffde52" stop-opacity="0.74"/><stop offset="0.34" stop-color="#ffb231" stop-opacity="0.34"/><stop offset="0.67" stop-color="#ff912e" stop-opacity="0.11"/><stop offset="1" stop-color="#ff8d1e" stop-opacity="0"/></radialGradient><radialGradient id="sheen" ><stop offset="0" stop-color="#fff1ac" stop-opacity="0.8"/><stop offset="0.55" stop-color="#ffd667" stop-opacity="0.21"/><stop offset="1" stop-color="#ffc436" stop-opacity="0"/></radialGradient><radialGradient id="flush" ><stop offset="0" stop-color="#ff7459" stop-opacity="0.86"/><stop offset="0.57" stop-color="#ff8777" stop-opacity="0.45"/><stop offset="1" stop-color="#ff9d77" stop-opacity="0"/></radialGradient><radialGradient id="shadow" ><stop offset="0" stop-color="#121020" stop-opacity="0.8"/><stop offset="0.68" stop-color="#121020" stop-opacity="0.4"/><stop offset="1" stop-color="#121020" stop-opacity="0"/></radialGradient></defs><g clip-path="url(#tile)"><rect x="0" y="0" width="256" height="256" rx="0" fill="url(#bg)" opacity="1"/><defs><linearGradient id="glass" x2="0" y2="1"><stop offset="0" stop-color="#fff9cd" stop-opacity="1"/><stop offset="0.19" stop-color="#ffe271" stop-opacity="1"/><stop offset="1" stop-color="#ffb22a" stop-opacity="1"/></linearGradient><linearGradient id="sunset" x2="0" y2="1"><stop offset="0" stop-color="#ffb331" stop-opacity="1"/><stop offset="0.35" stop-color="#ffce49" stop-opacity="1"/><stop offset="1" stop-color="#fff1a1" stop-opacity="1"/></linearGradient><linearGradient id="edge" x2="0" y2="1"><stop offset="0" stop-color="#846c60" stop-opacity="1"/><stop offset="1" stop-color="#2d2632" stop-opacity="1"/></linearGradient><linearGradient id="case" x2="0" y2="1"><stop offset="0" stop-color="#4b3d36" stop-opacity="1"/><stop offset="1" stop-color="#221d2c" stop-opacity="1"/></linearGradient></defs><defs><linearGradient id="shower" x2="0" y2="1"><stop offset="0" stop-color="#ffda71" stop-opacity="0"/><stop offset="0.58" stop-color="#ffcd4c" stop-opacity="0.35"/><stop offset="1" stop-color="#ffec9d" stop-opacity="0.95"/></linearGradient><linearGradient id="lit" x2="0" y2="1"><stop offset="0" stop-color="#fff9d5" stop-opacity="1"/><stop offset="0.27" stop-color="#ffe271" stop-opacity="1"/><stop offset="1" stop-color="#ffb92c" stop-opacity="1"/></linearGradient><linearGradient id="barLight" x2="1" y2="0"><stop offset="0" stop-color="#ffa929" stop-opacity="0"/><stop offset="0.17" stop-color="#ffbf3e" stop-opacity="0.82"/><stop offset="0.48" stop-color="#fffcdd" stop-opacity="1"/><stop offset="0.8" stop-color="#ffce5f" stop-opacity="0.9"/><stop offset="1" stop-color="#ffae27" stop-opacity="0"/></linearGradient><radialGradient id="vol" ><stop offset="0" stop-color="#fffbe8" stop-opacity="1"/><stop offset="0.28" stop-color="#ffdf76" stop-opacity="0.75"/><stop offset="0.7" stop-color="#ffbb36" stop-opacity="0.26"/><stop offset="1" stop-color="#ffaf24" stop-opacity="0"/></radialGradient><radialGradient id="mist" ><stop offset="0" stop-color="#fffbd4" stop-opacity="1"/><stop offset="0.26" stop-color="#fff194" stop-opacity="0.78"/><stop offset="0.55" stop-color="#ffd551" stop-opacity="0.36"/><stop offset="1" stop-color="#ff8a11" stop-opacity="0"/></radialGradient><linearGradient id="streak" x2="0" y2="1"><stop offset="0" stop-color="#fff4cb" stop-opacity="0"/><stop offset="0.65" stop-color="#fff8d2" stop-opacity="0.64"/><stop offset="1" stop-color="#fff8cd" stop-opacity="0.04"/></linearGradient></defs><defs><linearGradient id="flat" x2="0" y2="1"><stop offset="0" stop-color="#645045" stop-opacity="1"/><stop offset="0.05" stop-color="#443837" stop-opacity="1"/><stop offset="0.45" stop-color="#302931" stop-opacity="1"/><stop offset="1" stop-color="#1d1b26" stop-opacity="1"/></linearGradient><linearGradient id="ivory" x2="0" y2="1"><stop offset="0" stop-color="#fff9d8" stop-opacity="1"/><stop offset="0.09" stop-color="#f6e0b2" stop-opacity="1"/><stop offset="0.68" stop-color="#d6b993" stop-opacity="1"/><stop offset="1" stop-color="#b79270" stop-opacity="1"/></linearGradient><linearGradient id="shadowed" x2="0" y2="1"><stop offset="0" stop-color="#493e38" stop-opacity="1"/><stop offset="0.13" stop-color="#322b2f" stop-opacity="1"/><stop offset="0.6" stop-color="#1c1b27" stop-opacity="1"/><stop offset="1" stop-color="#141421" stop-opacity="1"/></linearGradient><linearGradient id="stalk" x2="0" y2="1"><stop offset="0" stop-color="#f7dc95" stop-opacity="1"/><stop offset="0.14" stop-color="#a8886a" stop-opacity="1"/><stop offset="0.82" stop-color="#645353" stop-opacity="1"/><stop offset="1" stop-color="#443a41" stop-opacity="1"/></linearGradient><linearGradient id="yellow" x2="1" y2="0"><stop offset="0" stop-color="#ffb735" stop-opacity="1"/><stop offset="0.2" stop-color="#ffe576" stop-opacity="1"/><stop offset="0.53" stop-color="#fffde2" stop-opacity="1"/><stop offset="0.8" stop-color="#ffe473" stop-opacity="1"/><stop offset="1" stop-color="#ffb336" stop-opacity="1"/></linearGradient><linearGradient id="spill" x2="0" y2="1"><stop offset="0" stop-color="#ffd579" stop-opacity="0"/><stop offset="0.62" stop-color="#ffe471" stop-opacity="0.17"/><stop offset="1" stop-color="#ffe47e" stop-opacity="0.85"/></linearGradient><radialGradient id="ambient" ><stop offset="0" stop-color="#ffffee" stop-opacity="0.92"/><stop offset="0.28" stop-color="#fff288" stop-opacity="0.74"/><stop offset="0.55" stop-color="#ffc334" stop-opacity="0.48"/><stop offset="1" stop-color="#ff9622" stop-opacity="0"/></radialGradient></defs><ellipse cx="128" cy="159" rx="133" ry="82" fill="url(#halo)" opacity="0.72"/><ellipse cx="128" cy="170" rx="106" ry="49" fill="url(#ambient)" opacity="0.72"/><g transform="translate(6.4 -6.349999999999994) scale(.95)"><path d="M14 154C25 126 20 110 45 84Q68 56 104 54C72 25 108 13 133 52C166 9 192 42 157 57C194 61 225 94 231 132C234 148 254 175 226 175H32Q8 175 14 154Z" fill="url(#film)" opacity="1"/><g transform="translate(60 142) rotate(-7) scale(1)"><ellipse cx="0" cy="0" rx="16" ry="9" fill="url(#flush)" opacity="0.56"/><ellipse cx="0" cy="0" rx="10.8" ry="5.4" fill="#ff998a" opacity="0.87"/></g><g transform="translate(196 142) rotate(7) scale(1)"><ellipse cx="0" cy="0" rx="16" ry="9" fill="url(#flush)" opacity="0.56"/><ellipse cx="0" cy="0" rx="10.8" ry="5.4" fill="#ff998a" opacity="0.87"/></g><g transform="translate(87 125) rotate(0) scale(1)"><ellipse cx="0" cy="0" rx="8" ry="13" fill="#1a1722" opacity="1"/><rect x="-3.76" y="2.08" width="7.52" height="4.03" rx="1.4" fill="#ffeaa6" opacity="1"/></g><g transform="translate(169 125) rotate(0) scale(1)"><ellipse cx="0" cy="0" rx="8" ry="13" fill="#1a1722" opacity="1"/><rect x="-3.76" y="2.08" width="7.52" height="4.03" rx="1.4" fill="#ffeaa6" opacity="1"/></g><ellipse cx="128" cy="141" rx="6" ry="5" fill="#151524" opacity="1"/></g><rect x="0" y="158" width="256" height="100" rx="0" fill="#171520" opacity="1"/><ellipse cx="128" cy="170" rx="160" ry="86" fill="url(#halo)" opacity="0.88"/><ellipse cx="128" cy="170" rx="114" ry="39" fill="url(#ambient)" opacity="0.98"/><path d="M8 159H248" fill="none" stroke="#ffe49f" stroke-width="3" opacity="0.82" stroke-linecap="round"/><ellipse cx="128" cy="162" rx="96" ry="34" fill="url(#sheen)" opacity="0.58"/><path d="M58 170L88 113H168L198 170Z" fill="url(#spill)" opacity="0.77"/><g transform="translate(47 160) rotate(-12) scale(1.06)"><path d="M-19 -3C-20 -12 17 -20 19 -4L19 7C20 34 -19 34 -19 8Z" fill="#201921" opacity="1"/><path d="M-13 -4C-13 -19 12 -22 13 -4L13 5C14 24 -13 25 -13 7Z" fill="url(#palm)" opacity="1"/></g><g transform="translate(209 160) rotate(12) scale(1.06)"><path d="M-19 -3C-20 -12 17 -20 19 -4L19 7C20 34 -19 34 -19 8Z" fill="#201921" opacity="1"/><path d="M-13 -4C-13 -19 12 -22 13 -4L13 5C14 24 -13 25 -13 7Z" fill="url(#palm)" opacity="1"/></g><defs><linearGradient id="plum" x2="0" y2="1"><stop offset="0" stop-color="#514037" stop-opacity="1"/><stop offset="0.24" stop-color="#2c2330" stop-opacity="1"/><stop offset="1" stop-color="#191823" stop-opacity="1"/></linearGradient><linearGradient id="tea" x2="0" y2="1"><stop offset="0" stop-color="#a95c32" stop-opacity="1"/><stop offset="0.24" stop-color="#82412c" stop-opacity="1"/><stop offset="1" stop-color="#4c2a2b" stop-opacity="1"/></linearGradient><linearGradient id="cream" x2="0" y2="1"><stop offset="0" stop-color="#ffedb8" stop-opacity="1"/><stop offset="0.65" stop-color="#ffd789" stop-opacity="1"/><stop offset="1" stop-color="#eda051" stop-opacity="1"/></linearGradient><linearGradient id="chestnut" x2="0" y2="1"><stop offset="0" stop-color="#c97b44" stop-opacity="1"/><stop offset="1" stop-color="#8d4528" stop-opacity="1"/></linearGradient><linearGradient id="blue" x2="0" y2="1"><stop offset="0" stop-color="#463d3d" stop-opacity="1"/><stop offset="0.13" stop-color="#302e3d" stop-opacity="1"/><stop offset="1" stop-color="#1e2030" stop-opacity="1"/></linearGradient></defs><path d="M92 225l-6 12" fill="none" stroke="#c37d4c" stroke-width="9" opacity="1" stroke-linecap="round"/><path d="M164 225l6 12" fill="none" stroke="#c37d4c" stroke-width="9" opacity="1" stroke-linecap="round"/><rect x="64" y="174" width="128" height="58" rx="14" fill="#bc7540" opacity="1"/><rect x="67" y="175" width="122" height="54" rx="12" fill="url(#tea)" opacity="1"/><path d="M65 195V187Q65 174 78 174H178Q191 174 191 187V195" fill="none" stroke="url(#yellow)" stroke-width="3.4" opacity="1" stroke-linecap="round"/><path d="M128 174L107 152" fill="none" stroke="#211c27" stroke-width="4.6" opacity="1" stroke-linecap="round"/><ellipse cx="107" cy="152" rx="3.726" ry="3.726" fill="#211c27" opacity="1"/><path d="M128 174L149 152" fill="none" stroke="#211c27" stroke-width="4.6" opacity="1" stroke-linecap="round"/><ellipse cx="149" cy="152" rx="3.726" ry="3.726" fill="#211c27" opacity="1"/><ellipse cx="128" cy="175" rx="11" ry="6" fill="#211c27" opacity="1"/><path d="M88 191Q90 186 98 186H158Q166 186 168 191L174 217Q175 224 166 224H90Q81 224 82 217Z" fill="#42272a" opacity="1"/><rect x="105" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><rect x="113" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><rect x="121" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><rect x="129" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><rect x="137" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><rect x="145" y="199" width="4.5" height="13" rx="2.25" fill="#a66041" opacity="1"/><path d="M128 0C63 0 38 0 19 19S0 63 0 128S0 218 19 237S63 256 128 256S218 256 237 237S256 193 256 128S256 38 237 19S193 0 128 0Z" fill="none" stroke="url(#border)" stroke-width="3.2"/></g></svg>
         </div>
         <h1 class="hero-title"><span class="hero-phrase">为 macOS 而生的</span><span class="hero-phrase">原生动画与影音播放器</span></h1>
-        <p class="hero-subtitle">纯 Swift 6 · libmpv · Emby / Jellyfin / Plex · 零开销热插拔模块</p>
+        <p class="hero-subtitle">Swift 6 · libmpv · Emby / Jellyfin / Plex · 可选模块与脚本扩展</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg">
+          <a class="btn btn-primary" data-mac-download href="https://github.com/asashiki/aroha/releases/latest">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"></path>
               <path d="m7 10 5 5 5-5"></path>
@@ -968,7 +963,7 @@
           </a>
         </div>
         <div class="pill-strip" aria-label="技术规格">
-          <span class="spec-pill"><span class="dot"></span>v2.0.0 · Apple Silicon</span>
+          <span class="spec-pill"><span class="dot"></span><span data-mac-version>macOS</span> · Apple Silicon</span>
           <span class="spec-pill"><span class="dot"></span>macOS 14+</span>
           <span class="spec-pill"><span class="dot"></span>GPL-3.0 开源</span>
         </div>
@@ -994,7 +989,7 @@
               </svg>
             </div>
             <h3 class="card-title">原生与轻量</h3>
-            <p class="card-body">纯 Swift 6 与 SwiftUI / AppKit 构建，无跨端框架或浏览器壳。通过私有串行队列异步驱动 libmpv 硬件解码（H.264 / HEVC / AV1 / HDR），原生支持 120fps Retina 渲染、ASS 特效字幕与原画对比。</p>
+            <p class="card-body">使用 SwiftUI、AppKit 和 libmpv，支持 H.264、HEVC、AV1、HDR 与 ASS 特效字幕。上下两条字幕可按作品记忆，下一集有对应语言就自动恢复。</p>
           </article>
 
           <article class="card">
@@ -1006,7 +1001,7 @@
               </svg>
             </div>
             <h3 class="card-title">多服务器影音库</h3>
-            <p class="card-body">统一抽象 Emby、Jellyfin 与 Plex 客户端，支持多账号无缝切换、700 集以上长篇番剧流畅选集、本地 SQLite 元数据缓存、继续观看进度同步与本地视频直接播放。</p>
+            <p class="card-body">连接 Emby、Jellyfin 或 Plex，在不同账号间切换，按季选集并同步续播进度。也可以直接播放本地视频。</p>
           </article>
 
           <article class="card">
@@ -1016,8 +1011,8 @@
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
             </div>
-            <h3 class="card-title">热插拔模块总线</h3>
-            <p class="card-body">所有扩展功能皆为独立模块——关闭即销毁实例并彻底撤销所有 UI 入口与播放钩子，零常驻开销。开放 ArohaPluginSDK 与基于 JavaScriptCore 的 <code>.arohaplugin</code> 脚本扩展，拖入即可安装。</p>
+            <h3 class="card-title">模块与脚本</h3>
+            <p class="card-body">把 <code>.arohaplugin</code> 文件夹拖入「模块」页即可安装脚本。通过 <a class="inline-link" href="https://github.com/asashiki/aroha/blob/main/docs/SCRIPT_API.md">脚本接口 v1 ↗</a> 可接入菜单、播放事件、字幕和片段查询。</p>
           </article>
         </div>
       </div>
@@ -1030,11 +1025,11 @@
           <div>
             <div class="section-eyebrow">Built-in Modules</div>
             <h2 class="section-title">核心内置模块</h2>
-            <p class="section-desc">在应用侧边栏「模块 → 已安装」中随时启停与独立配置，不需要的能力不占一帧开销。</p>
+            <p class="section-desc">在应用侧边栏「模块 → 已安装」中随时启停和配置。</p>
           </div>
         </div>
         <div class="modules-grid">
-          <article class="card module-card module-card--wide">
+          <article class="card module-card">
             <div>
               <div class="module-top">
                 <span class="tag">画面</span>
@@ -1049,7 +1044,7 @@
             </div>
           </article>
 
-          <article class="card module-card module-card--wide">
+          <article class="card module-card">
             <div>
               <div class="module-top">
                 <span class="tag">弹幕</span>
@@ -1071,7 +1066,7 @@
                 <span class="status-label status-label--on"><span class="status-dot"></span>默认启用</span>
               </div>
               <h3 class="card-title">Bangumi 追番</h3>
-              <p class="card-body">侧栏追番列表与首页货架、详情页评分与集数进度展示，播放完成后自动同步点格子标记。</p>
+              <p class="card-body">切换季度时，评分和观看进度跟着变。连接 Bangumi 后，可在看完一集时自动标记「看过」。</p>
             </div>
             <div class="module-footer">
               <span>Bangumi API</span>
@@ -1082,11 +1077,26 @@
           <article class="card module-card">
             <div>
               <div class="module-top">
+                <span class="tag">工具</span>
+                <span class="status-label status-label--on"><span class="status-dot"></span>默认启用</span>
+              </div>
+              <h3 class="card-title">AniSkip 片头片尾</h3>
+              <p class="card-body">自动跳过默认关闭，可在播放器「更多」中单独开启。优先使用片源或媒体库标记，缺少时才用本季的 MAL 编号和集号查询。倒计时可取消。</p>
+            </div>
+            <div class="module-footer">
+              <span>AniSkip · 脚本扩展</span>
+              <span>按季匹配</span>
+            </div>
+          </article>
+
+          <article class="card module-card">
+            <div>
+              <div class="module-top">
                 <span class="tag">画面</span>
                 <span class="status-label"><span class="status-dot"></span>按需开启</span>
               </div>
               <h3 class="card-title">离线预补帧</h3>
-              <p class="card-body">提前对选定动画单集执行系统级离线补帧缓存，播放时自动无缝切换，显著降低实时功耗与发热。</p>
+              <p class="card-body">提前为选定的动画剧集生成补帧缓存，观看时优先播放已处理的版本，减少实时运算。</p>
             </div>
             <div class="module-footer">
               <span>系统级离线缓存</span>
@@ -1261,29 +1271,30 @@
         <div class="install-grid">
           <div class="install-card">
             <div class="build-bar">
-              <span class="build-meta">DMG · v2.0.0 · Apple Silicon</span>
+              <span class="build-meta">DMG · <span data-mac-version>macOS</span> · Apple Silicon</span>
               <span class="tag">直接安装 · 推荐</span>
             </div>
             <div class="install-body">
               <h3 class="install-title">下载 macOS 安装包</h3>
-              <p class="install-desc">打开下载的镜像并将 <strong>Aroha.app</strong> 拖入 Applications 即可使用，内置超分、弹幕与 Bangumi 模块。</p>
+              <p class="install-desc">打开 DMG，把 <strong>Aroha.app</strong> 拖入「应用程序」。从 v2.0.0 升级到 v2.0.3 时请先退出并手动替换一次。之后可在「设置 → 关于」选择自动检查、下载及退出时安装。</p>
               <div class="install-actions">
-                <a class="btn btn-primary" href="https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg">
+                <a class="btn btn-primary" data-mac-download href="https://github.com/asashiki/aroha/releases/latest">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 3v12"></path>
                     <path d="m7 10 5 5 5-5"></path>
                     <path d="M5 20h14"></path>
                   </svg>
-                  <span>Aroha-2.0.0-macOS-arm64.dmg</span>
+                  <span id="mac-dmg-name">下载最新 macOS 版</span>
                 </a>
-                <a class="inline-link" href="https://github.com/asashiki/aroha/releases/latest" target="_blank" rel="noopener noreferrer">查看 GitHub Releases ↗</a>
+                <a class="inline-link" id="mac-checksums" href="https://github.com/asashiki/aroha/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值 ↗</a>
+                <a class="inline-link" href="https://github.com/asashiki/aroha/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
               </div>
             </div>
             <div class="gatekeeper-box">
-              <span class="gatekeeper-label">如遇「已损坏 / 无法验证开发者」（开源未公证构建），打开终端执行：</span>
+              <span class="gatekeeper-label">直装包未经 Apple 公证。可在终端输入以下命令，空格后拖入 DMG 并按回车，与同版本 SHA-256 校验值比对。如无法验证开发者，请参阅 <a class="inline-link" href="https://support.apple.com/zh-cn/102445">Apple 的说明 ↗</a>。</span>
               <div class="gatekeeper-cmd-row">
-                <code class="gatekeeper-cmd">xattr -dr com.apple.quarantine /Applications/Aroha.app</code>
-                <button class="copy-btn" id="copyQuarantineBtn" type="button">复制</button>
+                <code class="gatekeeper-cmd">shasum -a 256</code>
+                <button class="copy-btn" id="copyChecksumBtn" type="button">复制</button>
               </div>
             </div>
           </div>
@@ -1297,11 +1308,12 @@
 <span class="prompt">$</span>cd aroha
 <span class="prompt">$</span>./Tools/build.sh Release</pre>
             <div class="build-note">
-              <span>需准备 <code>../aroha-mpv-build</code>（含 <code>vtinterp</code> 补帧的 <code>MPVKit</code>），或运行 <code>swift test</code> 验证核心模块。</span>
+              <span>构建与 <code>swift test</code> 均需提前准备 <code>../aroha-mpv-build</code>（含 <code>vtinterp</code> 补帧的 <code>MPVKit</code>）。</span>
               <a class="inline-link" href="https://github.com/asashiki/aroha#本地构建" target="_blank" rel="noopener noreferrer">完整构建说明 ↗</a>
             </div>
           </div>
         </div>
+        <p class="gatekeeper-label">观看记录保存在本机，包括片名、观看时间和进度，清理缓存时会保留。Aroha 不上传这份统计。媒体库续播同步和所启用的在线模块会访问对应服务。<a class="inline-link" href="https://github.com/asashiki/aroha#截图和本地观看记录">查看详情 ↗</a></p>
       </div>
     </section>
   </main>
@@ -1374,8 +1386,25 @@
       }
 
       bindCopy('copyBtn', 'git clone https://github.com/asashiki/aroha.git\ncd aroha\n./Tools/build.sh Release', '复制命令');
-      bindCopy('copyQuarantineBtn', 'xattr -dr com.apple.quarantine /Applications/Aroha.app', '复制');
+      bindCopy('copyChecksumBtn', 'shasum -a 256 ', '复制');
     })();
+  </script>
+  <script>
+    fetch('https://api.github.com/repos/asashiki/aroha/releases/latest')
+      .then(response => response.ok ? response.json() : null)
+      .then(release => {
+        if (!/^v\d+\.\d+\.\d+$/.test(release?.tag_name) || release.draft || release.prerelease) return;
+        const prefix = 'https://github.com/asashiki/aroha/releases/download/' + release.tag_name + '/';
+        const findAsset = name => release.assets.find(item => item.state === 'uploaded' &&
+          item.name === name && item.size > 0 && item.browser_download_url === prefix + name);
+        const asset = findAsset('Aroha-' + release.tag_name.slice(1) + '-macOS-arm64.dmg');
+        const checksums = findAsset('SHA256SUMS.txt');
+        if (!asset || !checksums) return;
+        document.querySelectorAll('[data-mac-download]').forEach(link => link.href = asset.browser_download_url);
+        document.querySelectorAll('[data-mac-version]').forEach(label => label.textContent = release.tag_name);
+        document.getElementById('mac-dmg-name').textContent = asset.name;
+        document.getElementById('mac-checksums').href = checksums.browser_download_url;
+      }).catch(() => {}); // Keep the latest release page as the offline / rate-limit fallback.
   </script>
 </body>
 </html>

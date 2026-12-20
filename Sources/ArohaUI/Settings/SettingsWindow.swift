@@ -775,12 +775,12 @@ struct PlaybackSettings: View {
     @AppStorage(SettingKey.seekLong.rawValue) private var seekLong = 60.0
     @AppStorage(SettingKey.audioDelay.rawValue) private var audioDelay = 0.0
     @AppStorage(SettingKey.defaultAudioLanguage.rawValue) private var audioLang = ""
-    @AppStorage(SettingKey.defaultSubtitleLanguage.rawValue) private var subLang = ""
+    @AppStorage(SettingKey.defaultSubtitleLanguage.rawValue) private var subLang = SubtitleStyle.defaultLanguages
     @AppStorage(SettingKey.mpvConf.rawValue) private var mpvConf = ""
     @State private var editingConf = false
 
     static let languages: [(String, String)] = [
-        ("", "跟随片源默认"), ("chi,zho,zh,chs,sc", "中文"), ("jpn,ja", "日语"), ("eng,en", "英语"),
+        ("", "跟随片源默认"), (SubtitleStyle.defaultLanguages, "中文"), ("jpn,ja", "日语"), ("eng,en", "英语"),
         ("kor,ko", "韩语"), ("cht,tc,zh-hant", "繁体中文"),
     ]
 
@@ -851,7 +851,7 @@ struct PlaybackSettings: View {
                     .fixedSize()
                 }
                 ArohaHairline()
-                SettingsRow("默认字幕语言") {
+                SettingsRow("默认字幕语言", subtitle: "手动选择的上下字幕会按作品记住。") {
                     Picker("", selection: $subLang) {
                         ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
                     }
@@ -1006,6 +1006,7 @@ struct SubtitleSettings: View {
 // MARK: - 5. Screenshots
 
 struct ScreenshotSettings: View {
+    @AppStorage(SettingKey.screenshotShortcut.rawValue) private var shortcut = ScreenshotShortcut.defaultKey
     @AppStorage(SettingKey.screenshotIncludeSubtitles.rawValue) private var subs = false
     @AppStorage(SettingKey.screenshotIncludeDanmaku.rawValue) private var includeDanmaku = false
     @AppStorage(SettingKey.screenshotWatermark.rawValue) private var watermark = false
@@ -1016,6 +1017,25 @@ struct ScreenshotSettings: View {
             Text("截图").font(.title2.weight(.bold)).foregroundStyle(Theme.onBackground)
 
             SettingsSection {
+                let reserved = ScreenshotShortcut.pluginKeys()
+                SettingsRow(String(localized: "截图快捷键"),
+                            subtitle: reserved.contains(shortcut) ? String(localized: "此键已被模块占用，可用 ⇧⌘S 截图")
+                                : String(localized: "⇧⌘S 始终可截图，⇧S 切换字幕")) {
+                    HStack(spacing: 8) {
+                        Picker("截图快捷键", selection: $shortcut) {
+                            ForEach(ScreenshotShortcut.keys, id: \.self) { key in
+                                Text(verbatim: key).tag(key).disabled(reserved.contains(key))
+                            }
+                            Divider()
+                            Text("关闭单键").tag("")
+                        }
+                        .labelsHidden().frame(width: 94)
+                        if shortcut != ScreenshotShortcut.defaultKey {
+                            Button("恢复默认") { shortcut = ScreenshotShortcut.defaultKey }.controlSize(.small)
+                        }
+                    }
+                }
+                ArohaHairline()
                 SettingsRow("截图包含字幕") {
                     Toggle("", isOn: $subs).toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
@@ -1211,13 +1231,26 @@ struct StorageSettings: View {
 
 // MARK: - 7. About
 
+@MainActor public protocol UpdateSettings: AnyObject, Sendable {
+    var available: Bool { get }
+    var automaticChecks: Bool { get set }
+    var automaticDownloads: Bool { get set }
+    func check()
+}
+
+public extension EnvironmentValues {
+    @Entry var arohaUpdates: (any UpdateSettings)? = nil
+}
+
 struct AboutSettings: View {
+    @Environment(\.arohaUpdates) private var updates
     private struct Component: Identifiable { var id: String { name }; let name: String; let licence: String; let note: String }
     private let components: [Component] = [
         .init(name: "libmpv", licence: "LGPL-2.1+", note: "播放内核"),
         .init(name: "FFmpeg", licence: "LGPL-2.1+", note: "解码与封装"),
         .init(name: "libass", licence: "ISC", note: "ASS/SSA 字幕渲染"),
         .init(name: "Nuke", licence: "MIT", note: "图片加载与缓存"),
+        .init(name: "Sparkle", licence: "MIT", note: "应用更新"),
         .init(name: "Anime4K", licence: "MIT", note: "动画画质增强着色器"),
         .init(name: "ArtCNN", licence: "MIT", note: "画质增强着色器"),
         .init(name: "NVIDIA Image Scaling (NVScaler)", licence: "MIT", note: "缩放着色器"),
@@ -1243,6 +1276,26 @@ struct AboutSettings: View {
                     Spacer()
                 }
                 .padding(14)
+            }
+
+            if let updates {
+                SettingsSection("应用更新") {
+                    SettingsRow("自动检查更新", subtitle: "观看时暂缓提醒，退出播放后再显示。") {
+                        Toggle("", isOn: Binding(get: { updates.automaticChecks }, set: { updates.automaticChecks = $0 }))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    }
+                    ArohaHairline()
+                    SettingsRow("自动下载并在退出时安装") {
+                        Toggle("", isOn: Binding(get: { updates.automaticChecks && updates.automaticDownloads },
+                                                 set: { updates.automaticDownloads = $0 }))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                            .disabled(!updates.automaticChecks)
+                    }
+                    ArohaHairline()
+                    SettingsRow("手动检查") {
+                        Button("检查更新…") { updates.check() }.disabled(!updates.available)
+                    }
+                }
             }
 
             SettingsSection("开源组件") {

@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import ArohaCore
+import ArohaPluginSDK
 
 @MainActor @Observable
 final class DetailModel {
@@ -14,7 +15,11 @@ final class DetailModel {
     private(set) var episodes: [MediaItem] = []
     private(set) var loadingEpisodes = false
     private(set) var episodesError: String?
-    private(set) var nextUp: MediaItem?
+    private var suggested: MediaItem?
+    var selectedSeason: MediaItem? { seasons.first { $0.ref.itemId == seasonId } }
+    var nextUp: MediaItem? {
+        EpisodeContinuation.next(in: episodes.map(\.current), suggested: suggested)
+    }
 
     // Containers (collections, folders, playlists)
     private(set) var children: [MediaItem] = []
@@ -22,6 +27,8 @@ final class DetailModel {
     private(set) var similar: [MediaItem] = []
 
     @ObservationIgnored private var episodesTask: Task<Void, Never>?
+    @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var episodeGeneration = 0
 
     init(item: MediaItem) {
         self.item = item
@@ -44,20 +51,25 @@ final class DetailModel {
 
     func load() async {
         guard let client else { error = "服务器未登录"; loadingItem = false; return }
+        loadGeneration &+= 1
+        let generation = loadGeneration
         let ref = item.ref
         if loadingItem, let cached = await MediaCache.shared.valueAsync(MediaItem.self, key: Self.key(ref)) {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             item = cached
             loadingItem = false
         }
         async let similarTask: [MediaItem] = (try? await client.similar(to: ref.itemId)) ?? []
         do {
             let fresh = try await client.item(ref.itemId)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             item = fresh
             error = nil
             MediaCache.shared.store(fresh, key: Self.key(ref))
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             self.error = error.localizedDescription
         }
         loadingItem = false
@@ -74,6 +86,9 @@ final class DetailModel {
     func selectSeason(_ id: String) {
         guard seasonId != id else { return }
         seasonId = id
+        episodes = []
+        episodesError = nil
+        loadingEpisodes = true
         episodesTask?.cancel()
         episodesTask = Task { [weak self] in
             await self?.loadEpisodes()
@@ -82,16 +97,21 @@ final class DetailModel {
 
     func loadSeasons() async {
         guard let client, let seriesId else { return }
-        episodesTask?.cancel()
+        let generation = loadGeneration
         let key = "\(item.ref.serverId)/seasons/\(seriesId)"
-        if seasons.isEmpty, let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) { seasons = cached }
+        if seasons.isEmpty, let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            seasons = cached
+        }
         do {
             let list = try await client.seasons(seriesId: seriesId)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             seasons = list
             MediaCache.shared.store(list, key: key)
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             episodesError = error.localizedDescription
         }
         if seasonId == nil {
@@ -102,9 +122,12 @@ final class DetailModel {
             }
         }
         if item.kind == .series {
-            if let next = try? await client.nextUp(seriesId: seriesId).first { nextUp = next }
+            let next = try? await client.nextUp(seriesId: seriesId).first
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            suggested = next
             if seasonId == nil {
-                seasonId = seasons.first(where: { $0.ref.itemId == nextUp?.seasonId })?.ref.itemId
+                seasonId = seasons.first(where: { $0.ref.itemId == next?.seasonId })?.ref.itemId
+                    ?? seasons.first(where: { $0.index != nil && $0.index == next?.parentIndex })?.ref.itemId
                     ?? seasons.first(where: { ($0.index ?? 0) > 0 })?.ref.itemId
                     ?? seasons.first?.ref.itemId
             }
@@ -114,29 +137,28 @@ final class DetailModel {
 
     func loadEpisodes() async {
         guard let client, let seriesId else { return }
+        episodeGeneration &+= 1
+        let generation = episodeGeneration
         let sid = seasonId
-        let key = "\(item.ref.serverId)/episodes/\(seriesId)/\(sid ?? "all")"
-        if let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) {
-            guard sid == seasonId else { return }
-            episodes = cached
-        } else {
-            guard sid == seasonId else { return }
-            episodes = []
+        func stillCurrent() -> Bool {
+            generation == episodeGeneration && sid == seasonId && !Task.isCancelled
         }
         loadingEpisodes = true
-        defer { if sid == seasonId { loadingEpisodes = false } }
+        defer { if generation == episodeGeneration && sid == seasonId { loadingEpisodes = false } }
+        let key = "\(item.ref.serverId)/episodes/\(seriesId)/\(sid ?? "all")"
+        if episodes.isEmpty, let cached = await MediaCache.shared.valueAsync([MediaItem].self, key: key) {
+            guard stillCurrent() else { return }
+            episodes = cached
+        }
         do {
             let list = try await client.episodes(seriesId: seriesId, seasonId: sid)
-            guard sid == seasonId else { return }
+            guard stillCurrent() else { return }
             episodes = list
             episodesError = nil
             MediaCache.shared.store(list, key: key)
-            if item.kind == .series, nextUp == nil, seasons.first?.ref.itemId == sid || seasons.isEmpty {
-                nextUp = list.first { !$0.user.played } ?? list.first
-            }
         } catch is CancellationError {
         } catch {
-            if sid == seasonId { episodesError = error.localizedDescription }
+            if stillCurrent() { episodesError = error.localizedDescription }
         }
     }
 
@@ -148,8 +170,7 @@ final class DetailModel {
     /// What Play starts: the item itself, a series/season's next/first episode, or a collection/playlist's first unplayed item.
     var playTarget: MediaItem? {
         if item.kind.isPlayable { return item }
-        if item.kind == .series { return nextUp ?? episodes.first }
-        if item.kind == .season { return episodes.first { !$0.current.user.played } ?? episodes.first }
+        if item.kind == .series || item.kind == .season { return nextUp ?? episodes.first }
         if item.kind == .collection || item.kind == .playlist || item.kind == .folder {
             return playableChildren.first { !$0.current.user.played } ?? playableChildren.first
         }

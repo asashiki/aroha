@@ -52,6 +52,8 @@ struct BangumiAPI: Sendable {
     func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, timeout: TimeInterval = 15) async throws -> (Data, Int) {
         var r = URLRequest(url: URL(string: Self.base + path)!)
         r.httpMethod = method
+        // Progress reads following a successful mark must not reuse a cached GET.
+        if path.contains("/collections") { r.cachePolicy = .reloadIgnoringLocalCacheData }
         r.timeoutInterval = timeout
         r.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
         r.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -120,7 +122,16 @@ struct BangumiAPI: Sendable {
                 if let y = year, let date = x["date"] as? String, date.hasPrefix(String(y)) { sc += 2 }
                 return sc
             }
-            guard let best = list.max(by: { score($0) < score($1) }), score(best) >= 5, let id = best["id"] as? Int else { continue }
+            let candidates = list.filter { row in
+                let titles = [row["name_cn"] as? String, row["name"] as? String].compactMap { $0 }
+                return titles.contains { title in
+                    if title.caseInsensitiveCompare(k) == .orderedSame { return true }
+                    let (base, number) = Self.splitSeason(title)
+                    return number == season && (base == series || base == original)
+                }
+            }.sorted { score($0) > score($1) }
+            guard let best = candidates.first, score(best) >= 5, let id = best["id"] as? Int else { continue }
+            guard candidates.dropFirst().first.map({ score($0) < score(best) }) ?? true else { return nil }
             return id
         }
         return nil
@@ -167,7 +178,17 @@ struct BangumiAPI: Sendable {
         return e?["id"] as? Int
     }
 
-    enum MarkOutcome: Sendable { case done, failed(Int), offline }
+    /// Only an authenticated collection can confirm a write. The public episode list has
+    /// no per-user state, so it can't be a fallback here.
+    func watched(subject sid: Int, episodeId eid: Int) async -> Bool? {
+        guard let j = await json("/v0/users/-/collections/\(sid)/episodes?episode_type=0&limit=200"),
+              let list = j["data"] as? [[String: Any]],
+              let row = list.first(where: { ($0["episode"] as? [String: Any])?["id"] as? Int == eid }),
+              let type = row["type"] as? Int else { return nil }
+        return type == 2
+    }
+
+    enum MarkOutcome: Sendable { case done, failed(Int), offline, unconfirmed }
 
     /// Collects the subject as 在看 when it isn't collected yet (never downgrades 看过), then marks the episode 看过.
     func markEpisode(subject sid: Int, episodeId eid: Int, user: String?) async -> MarkOutcome {
@@ -176,7 +197,8 @@ struct BangumiAPI: Sendable {
         }
         do {
             let (_, code) = try await request("/v0/users/-/collections/-/episodes/\(eid)", method: "PUT", body: ["type": 2])
-            return (200..<300).contains(code) ? .done : .failed(code)
+            guard (200..<300).contains(code) else { return .failed(code) }
+            return await watched(subject: sid, episodeId: eid) == true ? .done : .unconfirmed
         } catch {
             return .offline
         }

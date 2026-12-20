@@ -66,7 +66,7 @@ struct PlayerScrubber: View {
                 switch phase {
                 case .active(let p):
                     hoverX = min(max(p.x, 0), width)
-                    chrome.activity()
+                    chrome.checkPointerMoved()
                 case .ended:
                     hoverX = nil
                 }

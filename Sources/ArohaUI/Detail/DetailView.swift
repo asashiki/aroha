@@ -2,6 +2,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
+import ArohaPlayer
 
 /// Full-width scrollable cinematic Detail Page:
 /// - Full-bleed Hero (~440pt) with backdrop, smooth bottom + left gradient into `Theme.background`,
@@ -71,6 +72,14 @@ struct DetailView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
         .navigationTitle(model.item.title)
         .task(id: app.refreshTick) { await model.load() }
+        .onChange(of: PlayerModel.shared.request?.item?.ref) {
+            // Auto-play may have crossed a season boundary while this page was covered.
+            guard model.item.kind == .series, let episode = PlayerModel.shared.request?.item,
+                  episode.kind == .episode, episode.ref.serverId == model.item.ref.serverId,
+                  episode.seriesId == model.seriesId, let id = episode.seasonId,
+                  model.seasons.contains(where: { $0.ref.itemId == id }) else { return }
+            model.selectSeason(id)
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.playbackDidStop"))) { _ in
             Task { await model.load() }
         }
@@ -170,8 +179,9 @@ struct DetailView: View {
         let res = resolutionLabel(item)
         let codec = item.videoCodec?.uppercased()
         let audio = item.audioCodec?.uppercased()
-        let hasRatingsOrBadges = item.communityRating != nil
-            || item.criticRating != nil
+        let ratingItem = item.kind == .series && model.seasons.count > 1 ? model.selectedSeason : item
+        let hasRatingsOrBadges = ratingItem?.communityRating != nil
+            || ratingItem?.criticRating != nil
             || res != nil
             || item.isHDR
             || codec != nil
@@ -180,7 +190,7 @@ struct DetailView: View {
 
         if hasRatingsOrBadges {
             FlowLayout(spacing: 8, lineSpacing: 6) {
-                if let r = item.communityRating, r > 0 {
+                if let r = ratingItem?.communityRating, r > 0 {
                     HStack(spacing: 4) {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11))
@@ -194,7 +204,7 @@ struct DetailView: View {
                     .background(Theme.onBackground.opacity(0.08), in: Capsule())
                 }
 
-                if let c = item.criticRating, c > 0 {
+                if let c = ratingItem?.criticRating, c > 0 {
                     HStack(spacing: 4) {
                         Image(systemName: "rosette")
                             .font(.system(size: 11))
@@ -224,6 +234,8 @@ struct DetailView: View {
                 ForEach(Array(pluginBadges.enumerated()), id: \.offset) { $0.element }
             }
             .frame(maxWidth: 780, alignment: .leading)
+            .environment(\.detailSeason, model.selectedSeason)
+            .id(model.seasonId)
         }
     }
 
@@ -233,7 +245,7 @@ struct DetailView: View {
 
         return HStack(spacing: 10) {
             if let target {
-                let resume = target.progress != nil && !target.user.played
+                let resume = EpisodeContinuation.canResume(target)
                 let label: String = {
                     if target.ref != item.ref, let l = target.episodeLabel {
                         return resume ? "继续 \(l)" : "播放 \(l)"
@@ -259,8 +271,7 @@ struct DetailView: View {
                         Task { await Actions.play(target, resume: false) }
                     }
                 }
-            } else if model.loadingItem || model.loadingEpisodes || model.loadingChildren
-                        || (model.hasEpisodes && model.episodes.isEmpty && model.episodesError == nil) {
+            } else if model.loadingItem || model.loadingEpisodes || model.loadingChildren {
                 DetailPlayButton(title: "播放", busy: true) {}
                     .disabled(true)
             }

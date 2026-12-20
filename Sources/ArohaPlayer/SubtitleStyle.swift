@@ -4,6 +4,9 @@ import ArohaCore
 /// The look of text subtitles, persisted in `SettingKey.subtitle*` and applied as mpv `sub-*` properties. ASS subtitles
 /// keep their own styling (mpv's `sub-ass-override` default) except for scale and position.
 public struct SubtitleStyle: Sendable, Equatable {
+    public static let defaultLanguages = "chi,zho,zh,chs,sc"
+    /// mpv measures text margins relative to a 720-unit canvas. Leave room for outlines at 100%.
+    public static let marginY = 10
     /// `sub-scale` (1 = mpv's default size).
     public var scale: Double = 1
     /// `sub-pos`: 0 = top, 100 = bottom (default), up to 150.
@@ -39,6 +42,8 @@ public struct SubtitleStyle: Sendable, Equatable {
         [
             ("sub-scale", String(format: "%.2f", scale)),
             ("sub-pos", String(Int(position.rounded()))),
+            ("sub-use-margins", "yes"),
+            ("sub-margin-y", String(Self.marginY)),
             ("sub-font", font.isEmpty ? (SubtitleFonts.directory != nil ? SubtitleFonts.bundledFamily : "") : font),
             ("sub-color", color),
             ("sub-outline-size", String(format: "%.1f", borderSize)),

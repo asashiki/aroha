@@ -14,10 +14,16 @@ struct ArohaApp: App {
             RootView()
         }
         .windowToolbarStyle(.unified)
-        .commands { ArohaCommands() }
+        .commands {
+            ArohaCommands()
+            CommandGroup(after: .appInfo) {
+                Button("检查更新…") { AppUpdates.shared.check() }
+                    .disabled(!AppUpdates.shared.available)
+            }
+        }
 
         Settings {
-            SettingsRootView()
+            SettingsRootView().environment(\.arohaUpdates, AppUpdates.shared)
         }
     }
 }
@@ -31,12 +37,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ServerKinds.registerAll()
         ServerManager.shared.load()
         BuiltinPlugins.registerAll()
+        ScriptPlugins.discoverBundled()
         ScriptPlugins.discover()
         applyAppearanceIfNeeded()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyAppearanceIfNeeded()
+        AppUpdates.shared.start()
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: UserDefaults.standard,
@@ -48,8 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard PlayerScreen.isPlaybackActive else { return .terminateNow }
-        PlayerScreen.stopPlayback()
+        if PlayerScreen.isPlaybackActive { PlayerScreen.stopPlayback() }
         Task { @MainActor in
             await PlayerScreen.flushPlaybackReports(timeout: .seconds(2))
             NSApp.reply(toApplicationShouldTerminate: true)

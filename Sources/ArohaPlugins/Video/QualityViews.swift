@@ -41,6 +41,10 @@ struct QualityButton: View {
         .popover(isPresented: $open, arrowEdge: .top) {
             QualityPopover(state: state)
                 .frostedPanel(cornerRadius: 16)
+                .onChange(of: state.debugHud) { open = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.player.dismissIdlePopovers"))) { _ in
+            open = false
         }
         .onChange(of: open) { _, isOpen in player.holdControls("aroha.quality.panel", isOpen) }
         .onDisappear { player.holdControls("aroha.quality.panel", false) }
@@ -84,7 +88,10 @@ struct QualityPopover: View {
         return state.recipe?.label ?? "自动"
     }
 
-    private var interpStatusText: String { state.interpFpsReadout }
+    private var interpStatusText: String {
+        if state.interpUnavailable { return "补帧不可用 · 原帧" }
+        return (state.protecting ? "同步保护 · " : state.speedBypassNote.isEmpty ? "" : "自适应 · ") + state.interpFpsReadout
+    }
 
     private func shortFilterName(_ f: QualityFilter) -> String {
         switch f.id {
@@ -209,7 +216,7 @@ struct QualityPopover: View {
                 HStack(spacing: 3) {
                     interpSegment(0, title: "关闭", help: "原生帧率直通", disabled: state.isPreInterpolated)
                     interpSegment(1, title: "2× 流畅", help: "VTLowLatency 2× 补帧（24→48fps · 低功耗）", disabled: interpDisabled)
-                    interpSegment(2, title: "跟随屏幕", help: "VTFrameRateConversion 匹配屏幕刷新率", disabled: interpDisabled)
+                    interpSegment(2, title: "跟随屏幕", help: "依当前倍速、刷新率与播放负载调整补帧", disabled: interpDisabled)
                 }
                 .padding(3)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -402,10 +409,10 @@ struct QualityHud: View {
         if state.interpMode == 0 { return "关闭 · \(srcInt)fps" }
         if let out = state.resolvedInterpOutputFps {
             let outInt = Int(out.rounded())
-            let prefix = state.interpMode == 1 ? "2×" : "跟随"
+            let prefix = state.protecting ? "同步保护" : state.interpMode == 1 ? "2×" : "跟随"
             if outInt > srcInt { return "\(prefix) · \(srcInt) → \(outInt)fps" }
         }
-        return "\(srcInt)fps"
+        return state.protecting ? "同步保护 · 原帧 \(srcInt)fps" : "原帧 \(srcInt)fps"
     }
 
     private var sourceSummary: String {
@@ -429,8 +436,7 @@ struct QualityHud: View {
         if stats.actualFps > 1 {
             return String(format: "%.1f fps / %d Hz", stats.actualFps, disp)
         }
-        let expected = state.resolvedInterpOutputFps ?? state.resolvedSourceFps
-        return String(format: "%.0f fps / %d Hz", expected, disp)
+        return "— / \(disp) Hz"
     }
 
     private var droppedSummary: String {
@@ -473,7 +479,7 @@ struct QualityHud: View {
                 // Group 1: Clarity recipe, filter, and interpolation
                 VStack(spacing: 5) {
                     metric("清晰度", claritySummary)
-                    if let f = state.activeFilter {
+                    if let f = state.activeFilter, state.shaderPasses > 0 {
                         metric("滤镜", f.label)
                     }
                     metric("流畅度", interpSummary)
@@ -483,7 +489,7 @@ struct QualityHud: View {
 
                 // Group 2: GPU estimated load bar
                 VStack(alignment: .leading, spacing: 6) {
-                    metric("GPU 负载", "\(loadPercent)%")
+                    metric("预估负载", "\(loadPercent)%")
                     GeometryReader { geo in
                         let fraction = min(max(state.predictedLoad, 0), 1)
                         ZStack(alignment: .leading) {
@@ -504,7 +510,8 @@ struct QualityHud: View {
                 // Group 3: Source, live output FPS, dropped frames, thermal
                 VStack(spacing: 5) {
                     metric("片源", sourceSummary)
-                    metric("输出帧率", outputFpsSummary)
+                    metric("滤镜估算", outputFpsSummary)
+                    metric("音画偏差", String(format: "%+.0f ms", player.stats.avsync * 1000))
                     metric("丢帧", droppedSummary)
                     metric("热状态", thermalSummary)
                 }
@@ -601,8 +608,8 @@ struct QualityConfigView: View {
                                 settings.set("interpDisplay", mode == 2)
                                 setGlobal("interp", mode != 0)
                             })) {
-                            Text("关闭 24fps").tag(0)
-                            Text("双倍 48fps").tag(1)
+                            Text("关闭（原帧）").tag(0)
+                            Text("双倍流畅").tag(1)
                             Text("跟随屏幕").tag(2)
                         }
                         .pickerStyle(.segmented)

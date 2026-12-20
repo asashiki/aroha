@@ -12,7 +12,8 @@ struct PlayerChromeLayer: View {
 
     var body: some View {
         ZStack {
-            if chrome.controlsVisible {
+            if chrome.isPositionPreviewing { SubtitlePositionSample(model: model) }
+            if chrome.controlsObscureSubtitles {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [.black.opacity(0.60), .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: 110)
@@ -24,56 +25,75 @@ struct PlayerChromeLayer: View {
                 .transition(.opacity)
             }
             VStack(spacing: 0) {
-                if chrome.controlsVisible {
+                if chrome.controlsObscureSubtitles {
                     PlayerTopBar(model: model, chrome: chrome)
                         .transition(.opacity)
                 }
                 Spacer(minLength: 0)
-                PlayerPills(model: model, chrome: chrome)
+                PlayerPills(model: model)
                     .padding(.horizontal, 28)
                     .padding(.bottom, 12)
                 if chrome.controlsVisible, model.phase != .loading || model.duration > 0 {
                     PlayerControlBar(model: model, chrome: chrome)
                         .padding(.horizontal, 20)
                         .padding(.bottom, 20)
+                        .opacity(chrome.isPositionPreviewing ? 0 : 1)
+                        .allowsHitTesting(!chrome.isPositionPreviewing)
                         .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
         }
+        .overlayPreferenceValue(PlayerTooltipKey.self) { tooltip in
+            if let tooltip, chrome.controlsObscureSubtitles {
+                GeometryReader { geometry in
+                    let button = geometry[tooltip.bounds]
+                    PlayerTooltipLabel(tooltip: tooltip)
+                        .position(
+                            x: min(max(button.midX, 90), geometry.size.width - 90),
+                            y: geometry.size.height - 130
+                        )
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: chrome.isPositionPreviewing)
     }
 }
 
 // MARK: - Top bar
 
-/// Clean, lightweight native-feeling top bar cleanly separated from macOS traffic lights.
-struct PlayerTopBar: View {
-    let model: PlayerModel
-    let chrome: PlayerChrome
+struct ShellBackButton: View {
+    var showsEscape = true
+    let action: () -> Void
     @State private var backHover = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button { chrome.close() } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.backward")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("返回")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: backHover ? 1.0 : 0.88))
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(.white.opacity(backHover ? 0.14 : 0.0))
-                )
-                .shadow(color: .black.opacity(0.45), radius: 3)
-                .contentShape(Rectangle())
+            Button(action: action) {
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: backHover ? 1 : 0.90))
+                    .frame(width: 34, height: 34)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .background(.white.opacity(backHover ? 0.16 : 0.05), in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.75))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .onHover { backHover = $0 }
-            .help("返回 (Esc)")
+            .environment(\.colorScheme, .dark)
+            .help(showsEscape ? "返回 (Esc)" : "返回")
             .accessibilityLabel("返回")
+    }
+}
+
+struct PlayerTopBar: View {
+    let model: PlayerModel
+    let chrome: PlayerChrome
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ShellBackButton(showsEscape: !chrome.isFullscreen) { chrome.close() }
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.request?.title ?? "")
@@ -90,11 +110,12 @@ struct PlayerTopBar: View {
             .shadow(color: .black.opacity(0.45), radius: 4)
             Spacer(minLength: 0)
         }
-        .padding(.leading, 16)
+        .padding(.leading, chrome.isFullscreen ? 16 : 86)
         .padding(.trailing, 16)
-        .padding(.top, 14)
+        .padding(.top, chrome.isFullscreen ? 14 : 4)
         .padding(.bottom, 6)
         .onHover { chrome.setHovering("topBar", $0) }
+        .onDisappear { chrome.setHovering("topBar", false) }
     }
 }
 
@@ -107,6 +128,7 @@ struct PlayerTopBar: View {
 struct PlayerControlBar: View {
     let model: PlayerModel
     let chrome: PlayerChrome
+    @AppStorage(SettingKey.screenshotShortcut.rawValue) private var screenshotKey = ScreenshotShortcut.defaultKey
 
     var body: some View {
         let _ = ThemeState.shared.accent
@@ -180,7 +202,8 @@ struct PlayerControlBar: View {
                         PlayerSubtitleButton(model: model, chrome: chrome)
                         PlayerAudioButton(model: model, chrome: chrome)
                         PlayerSpeedButton(model: model, chrome: chrome)
-                        PlayerIconButton(symbol: "camera", tooltip: "截图", shortcut: "⌘⇧S", size: 14) {
+                        PlayerIconButton(symbol: "camera", tooltip: String(localized: "截图"),
+                                         shortcut: ScreenshotShortcut.effective(screenshotKey) ?? "⇧⌘S", size: 14) {
                             chrome.takeScreenshot()
                         }
                         PlayerMoreButton(model: model, chrome: chrome)
@@ -201,6 +224,7 @@ struct PlayerControlBar: View {
         .frostedPanel(cornerRadius: 20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onHover { chrome.setHovering("controlBar", $0) }
+        .onDisappear { chrome.setHovering("controlBar", false) }
     }
 
     /// SF Symbols has gobackward.5/10/15/30/45/60/75/90.
@@ -213,67 +237,65 @@ struct PlayerControlBar: View {
 
 // MARK: - Instant floating hover tooltip
 
-/// Lightweight obsidian hover label appearing ~0.25 s after hover cleanly above the control bar capsule
-/// so shortcuts (e.g. `截图 ⌘⇧S`) appear reliably without macOS `.help()`'s long delay.
-struct PlayerHoverTooltip: ViewModifier {
+/// Resolve the anchor above the whole toolbar, outside button bounds/material and sibling rows.
+private struct PlayerTooltip {
     let title: String
-    var shortcut: String? = nil
+    let shortcut: String?
+    let bounds: Anchor<CGRect>
+}
+
+private struct PlayerTooltipKey: PreferenceKey {
+    static var defaultValue: PlayerTooltip? { nil }
+    static func reduce(value: inout PlayerTooltip?, nextValue: () -> PlayerTooltip?) {
+        if let tooltip = nextValue() { value = tooltip }
+    }
+}
+
+private struct PlayerTooltipLabel: View {
+    let tooltip: PlayerTooltip
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(tooltip.title)
+            if let shortcut = tooltip.shortcut {
+                Text(shortcut).monospacedDigit().foregroundStyle(.white.opacity(0.72))
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white)
+        .fixedSize()
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.black.opacity(0.75), in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+}
+
+private struct PlayerHoverTooltip: ViewModifier {
+    let title: String
+    let shortcut: String?
     let hovering: Bool
-    var yOffset: CGFloat = -54
     @State private var shown = false
 
     func body(content: Content) -> some View {
-        let fullHelp = shortcut.map { "\(title) (\($0))" } ?? title
         content
-            .help(fullHelp)
             .accessibilityLabel(title)
-            .overlay(alignment: .top) {
-                if shown {
-                    HStack(spacing: 5) {
-                        Text(title)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color(rgb: 0xF5F5F7))
-                        if let shortcut, !shortcut.isEmpty {
-                            Text(shortcut)
-                                .font(.system(size: 10, weight: .semibold).monospaced())
-                                .foregroundStyle(Color(rgb: 0xF5F5F7, opacity: 0.72))
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 1)
-                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        }
-                    }
-                    .fixedSize()
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background {
-                        Capsule()
-                            .fill(.ultraThinMaterial)
-                            .overlay(Capsule().fill(Color(rgb: 0x101016, opacity: 0.88)))
-                    }
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
-                    .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
-                    .offset(y: yOffset)
-                    .allowsHitTesting(false)
-                    .transition(.opacity.combined(with: .offset(y: 3)))
-                    .zIndex(60)
-                }
+            .accessibilityHint(shortcut ?? "")
+            .anchorPreference(key: PlayerTooltipKey.self, value: .bounds) { anchor in
+                shown && hovering ? PlayerTooltip(title: title, shortcut: shortcut, bounds: anchor) : nil
             }
-            .animation(.easeOut(duration: 0.14), value: shown)
             .task(id: hovering) {
-                guard hovering else {
-                    shown = false
-                    return
-                }
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled, hovering else { return }
+                shown = false
+                guard hovering else { return }
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 shown = true
             }
     }
 }
 
 extension View {
-    func playerHoverTooltip(_ title: String, shortcut: String? = nil, hovering: Bool, yOffset: CGFloat = -54) -> some View {
-        modifier(PlayerHoverTooltip(title: title, shortcut: shortcut, hovering: hovering, yOffset: yOffset))
+    func playerHoverTooltip(_ title: String, shortcut: String? = nil, hovering: Bool) -> some View {
+        modifier(PlayerHoverTooltip(title: title, shortcut: shortcut, hovering: hovering))
     }
 }
 
@@ -330,7 +352,7 @@ struct PlayerPlayButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .playerHoverTooltip(model.isPaused ? "播放" : "暂停", shortcut: "Space", hovering: hovering, yOffset: -50)
+        .playerHoverTooltip(model.isPaused ? "播放" : "暂停", shortcut: "Space", hovering: hovering)
     }
 }
 
@@ -399,76 +421,89 @@ struct PlayerTimelineRow: View {
     }
 }
 
-// MARK: - Pills
+// MARK: - One playback action at a time
 
-/// Skip intro / credits while inside a marker; next episode near the end.
 struct PlayerPills: View {
     let model: PlayerModel
-    let chrome: PlayerChrome
-
-    var body: some View {
-        let launcher = PlaybackLauncher.shared
-        HStack(spacing: 10) {
-            Spacer()
-            if let marker = model.activeMarker {
-                PlayerPill(symbol: "forward.fill", title: Self.skipTitle(marker.kind)) {
-                    model.skipActiveMarker()
-                    chrome.activity()
-                }
-            }
-            if launcher.hasNext, showsNext, let next = launcher.nextItem {
-                PlayerPill(symbol: "forward.end.fill", title: "下一集" + (next.episodeLabel.map { " · \($0)" } ?? "")) {
-                    chrome.activity()
-                    Task { try? await launcher.next() }
-                }
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: model.activeMarker)
-        .onHover { chrome.setHovering("pills", $0) }
-    }
-
-    private var showsNext: Bool {
-        model.phase == .ended || model.activeMarker?.kind == .credits
-            || (model.duration > 60 && model.duration - model.position < 40)
-    }
-
-    static func skipTitle(_ kind: Marker.Kind) -> String {
-        switch kind {
-        case .intro: "跳过片头"
-        case .credits: "跳过片尾"
-        case .recap: "跳过回顾"
-        case .preview: "跳过预告"
-        }
-    }
-}
-
-struct PlayerPill: View {
-    let symbol: String
-    let title: String
-    let action: () -> Void
+    @AppStorage(SettingKey.autoSkipIntro.rawValue) private var skipIntro = false
+    @AppStorage(SettingKey.autoSkipCredits.rawValue) private var skipCredits = false
+    @AppStorage(SettingKey.autoPlayNext.rawValue) private var autoNext = true
     @State private var hovering = false
+    @State private var cancelHover = false
 
     var body: some View {
-        let _ = ThemeState.shared.accent
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                Text(title).font(.system(size: 13, weight: .semibold))
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            if let action = model.episodeAction {
+                Button {
+                    guard model.episodeAction == action else { return }
+                    model.cancelEpisodeAction()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .medium))
+                        .frame(width: 32, height: 32)
+                        .background(cancelHover ? .white.opacity(0.10) : .black.opacity(0.20), in: Circle())
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(rim, lineWidth: 0.65))
+                        .contentShape(Circle())
+                }
+                .onHover { cancelHover = $0 }
+                .animation(.easeOut(duration: 0.15), value: cancelHover)
+                .accessibilityLabel("取消本次" + label(action))
+                .help("取消本次" + label(action))
+                Button {
+                    guard model.episodeAction == action else { return }
+                    model.performEpisodeAction()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: symbol(action)).font(.system(size: 11, weight: .medium))
+                        Text(label(action)).font(.system(size: 13, weight: .semibold))
+                    }
+                    .shadow(color: .black.opacity(0.24), radius: 1, y: 0.5)
+                    .padding(.horizontal, 17)
+                    .frame(height: 36)
+                    .background {
+                        // Only the glass fills. Text and symbol never move during the countdown.
+                        Rectangle()
+                            .fill(.linearGradient(colors: [.white.opacity(0.30), .white.opacity(0.21)],
+                                                  startPoint: .top, endPoint: .bottom))
+                            .scaleEffect(x: model.episodeActionProgress, anchor: .leading)
+                            .animation(.linear(duration: 0.055), value: model.episodeActionProgress)
+                            .background(.black.opacity(hovering ? 0.08 : 0.24))
+                            .clipShape(Capsule())
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(Capsule().strokeBorder(rim, lineWidth: 0.65))
+                            .allowsHitTesting(false)
+                    }
+                    .contentShape(Capsule())
+                }
+                .animation(.easeOut(duration: 0.15), value: hovering)
+                .onHover { hovering = $0 }
             }
-            .foregroundStyle(Color(rgb: 0xF5F5F7))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
-            .background {
-                Capsule()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(Color(rgb: 0x101016, opacity: 0.72)))
-            }
-            .overlay(Capsule().strokeBorder(hovering ? Theme.accentBorder : .white.opacity(0.14), lineWidth: 1))
-            .environment(\.colorScheme, .dark)
-            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .shadow(color: .black.opacity(0.24), radius: 7, y: 2)
+        .animation(.easeOut(duration: 0.18), value: model.episodeAction)
+        .onChange(of: [skipIntro, skipCredits, autoNext]) { model.refreshEpisodeActions() }
+    }
+
+    private var rim: LinearGradient {
+        LinearGradient(colors: [.white.opacity(0.29), .white.opacity(0.09)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func symbol(_ action: EpisodeAction) -> String {
+        switch action {
+        case .skip: "forward.fill"
+        case .next: "forward.end.fill"
+        }
+    }
+
+    private func label(_ action: EpisodeAction) -> String {
+        switch action {
+        case .skip(let marker): marker.kind == .credits ? "跳过片尾" : "跳过片头"
+        case .next(let episode): "下一集" + (episode.map { " · " + $0 } ?? "")
+        }
     }
 }

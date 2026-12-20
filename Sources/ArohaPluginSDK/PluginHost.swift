@@ -16,6 +16,7 @@ public final class PluginContext {
 
     var playerObservers: [UUID] = []
     var trackProviders: [UUID] = []
+    var markerProviders: [UUID] = []
     var propertyObservers: [UUID] = []
     var requestRewriters: [UUID] = []
     var controlHolds: Set<String> = []
@@ -44,6 +45,10 @@ public final class PluginContext {
     public func provideTracks(_ provider: @escaping PlayerModel.TrackProvider) {
         guard !isInvalidated else { return }
         trackProviders.append(player.addTrackProvider(provider))
+    }
+    public func provideMarkers(_ provider: @escaping PlayerModel.MarkerProvider) {
+        guard !isInvalidated else { return }
+        markerProviders.append(player.addMarkerProvider(provider))
     }
     public func observeProperty(_ name: String, _ handler: @escaping @MainActor (String?) -> Void) {
         guard !isInvalidated else { return }
@@ -92,6 +97,8 @@ public final class PluginContext {
         isInvalidated = true
         playerObservers.forEach(player.removeObserver)
         trackProviders.forEach(player.removeTrackProvider)
+        markerProviders.forEach(player.removeMarkerProvider)
+        markerProviders = []
         propertyObservers.forEach(player.unobserve)
         requestRewriters.forEach(player.removeRequestRewriter)
         for holdId in controlHolds { player.holdControls(holdId, false) }
@@ -257,9 +264,14 @@ public final class PluginHost {
 
     /// Removes a script plugin from disk (built-ins can only be switched off).
     public func uninstall(_ id: String) {
+        guard canUninstall(id) else { return }
         deactivate(id)
         if let folder = entries.first(where: { $0.id == id })?.folder { try? FileManager.default.removeItem(at: folder) }
         entries.removeAll { $0.id == id && $0.manifest.kind == .script }
+    }
+
+    public func canUninstall(_ id: String) -> Bool {
+        entries.contains { $0.id == id && $0.manifest.kind == .script && $0.folder != nil }
     }
 
     // MARK: Contributions

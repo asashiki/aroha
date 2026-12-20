@@ -160,6 +160,22 @@ private struct PopoverAirPlayRow: View {
     }
 }
 
+extension View {
+    /// Popovers keep their anchors for editing. The player closes all of them on the
+    /// same idle deadline as its controls, without dismissing separate settings windows.
+    func playerPopover<Panel: View>(
+        _ id: String, chrome: PlayerChrome, isPresented: Binding<Bool>,
+        @ViewBuilder content: @escaping () -> Panel
+    ) -> some View {
+        popover(isPresented: isPresented, arrowEdge: .top, content: content)
+            .onChange(of: isPresented.wrappedValue) { _, open in chrome.setPopover(id, open) }
+            .onReceive(NotificationCenter.default.publisher(for: PlayerChrome.dismissIdlePopovers)) { _ in
+                if isPresented.wrappedValue { isPresented.wrappedValue = false }
+            }
+            .onDisappear { chrome.setPopover(id, false) }
+    }
+}
+
 // MARK: - Audio popover
 
 struct PlayerAudioButton: View {
@@ -171,12 +187,10 @@ struct PlayerAudioButton: View {
         PlayerIconButton(symbol: "waveform", tooltip: "音轨", shortcut: "A", size: 14, active: open, suppressTooltip: open) {
             open.toggle()
         }
-        .popover(isPresented: $open, arrowEdge: .top) {
+        .playerPopover("audio", chrome: chrome, isPresented: $open) {
             PlayerAudioPopover(model: model, dismiss: { open = false })
                 .frostedPanel(cornerRadius: 16)
         }
-        .onChange(of: open) { _, isOpen in chrome.setPopover("audio", isOpen) }
-        .onDisappear { chrome.setPopover("audio", false) }
     }
 }
 
@@ -224,6 +238,7 @@ private struct PlayerAudioPopover: View {
                                 withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
                                     model.selectTrack(.audio, id: track.id)
                                 }
+                                dismiss()
                             }
                         }
                     }
@@ -255,24 +270,24 @@ struct PlayerSubtitleButton: View {
         PlayerIconButton(
             symbol: hasActiveSubtitle ? "captions.bubble.fill" : "captions.bubble",
             tooltip: "字幕",
-            shortcut: "S",
+            shortcut: "⇧S",
             size: 14,
-            active: open || hasActiveSubtitle,
+            active: open,
             suppressTooltip: open
         ) {
             open.toggle()
         }
-        .popover(isPresented: $open, arrowEdge: .top) {
-            PlayerSubtitlePopover(model: model, closePopover: { open = false })
+        .playerPopover("subtitle", chrome: chrome, isPresented: $open) {
+            PlayerSubtitlePopover(model: model, chrome: chrome, closePopover: { open = false })
                 .frostedPanel(cornerRadius: 16)
+                .onDisappear { chrome.isPositionPreviewing = false }
         }
-        .onChange(of: open) { _, isOpen in chrome.setPopover("subtitle", isOpen) }
-        .onDisappear { chrome.setPopover("subtitle", false) }
     }
 }
 
 private struct PlayerSubtitlePopover: View {
     let model: PlayerModel
+    let chrome: PlayerChrome
     let closePopover: () -> Void
     @State private var tab = 0 // 0 = 轨道, 1 = 样式
     @Namespace private var tabNS
@@ -300,15 +315,22 @@ private struct PlayerSubtitlePopover: View {
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Theme.accent)
+                } else {
+                    Button("跟随默认") { model.resetSubtitleSelection() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .help("清除本片的双字幕选择，恢复默认字幕语言")
                 }
             }
+            .opacity(chrome.isPositionPreviewing ? 0 : 1)
 
             PopoverDivider()
 
             if tab == 0 {
                 tracksTab
             } else {
-                PlayerSubtitleStyleContent(model: model)
+                PlayerSubtitleStyleContent(model: model, chrome: chrome)
             }
         }
         .padding(14)
@@ -341,7 +363,7 @@ private struct PlayerSubtitlePopover: View {
         return VStack(alignment: .leading, spacing: 6) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    PopoverSectionHeader(title: "主字幕")
+                    PopoverSectionHeader(title: "主字幕 · 下方")
                     VStack(alignment: .leading, spacing: 2) {
                         PopoverOptionRow(
                             title: "关闭",
@@ -371,7 +393,7 @@ private struct PlayerSubtitlePopover: View {
 
                     if !subs.isEmpty {
                         PopoverDivider().padding(.vertical, 4)
-                        PopoverSectionHeader(title: "第二字幕")
+                        PopoverSectionHeader(title: "第二字幕 · 上方")
                         VStack(alignment: .leading, spacing: 2) {
                             PopoverOptionRow(
                                 title: "关闭",
@@ -468,24 +490,23 @@ struct PlayerSpeedButton: View {
                 .frame(width: 46, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill((open || isCustom) ? Theme.accentSoft : .white.opacity(hovering ? 0.12 : 0))
+                        .fill(open ? Theme.accentSoft : .white.opacity(hovering ? 0.12 : 0))
                 )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .playerHoverTooltip("倍速", shortcut: "[ / ]", hovering: hovering && !open)
-        .popover(isPresented: $open, arrowEdge: .top) {
-            PlayerSpeedPopover(model: model)
+        .playerPopover("speed", chrome: chrome, isPresented: $open) {
+            PlayerSpeedPopover(model: model, dismiss: { open = false })
                 .frostedPanel(cornerRadius: 16)
         }
-        .onChange(of: open) { _, isOpen in chrome.setPopover("speed", isOpen) }
-        .onDisappear { chrome.setPopover("speed", false) }
     }
 }
 
 private struct PlayerSpeedPopover: View {
     let model: PlayerModel
+    let dismiss: () -> Void
     @Namespace private var speedNS
 
     var body: some View {
@@ -502,6 +523,7 @@ private struct PlayerSpeedPopover: View {
                 if abs(model.speed - 1) > 0.01 {
                     Button("重置") {
                         withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { model.setSpeed(1) }
+                        dismiss()
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .medium))
@@ -515,6 +537,7 @@ private struct PlayerSpeedPopover: View {
                     let selected = abs(model.speed - speed) < 0.01
                     Button {
                         withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { model.setSpeed(speed) }
+                        dismiss()
                     } label: {
                         Text(PlayerFormat.speed(speed))
                             .font(.system(size: 11.5, weight: selected ? .semibold : .medium).monospacedDigit())
@@ -566,12 +589,10 @@ struct PlayerMoreButton: View {
         PlayerIconButton(symbol: "ellipsis.circle", tooltip: "更多", size: 14, active: open, suppressTooltip: open) {
             open.toggle()
         }
-        .popover(isPresented: $open, arrowEdge: .top) {
+        .playerPopover("more", chrome: chrome, isPresented: $open) {
             PlayerMorePopover(model: model, chrome: chrome, dismiss: { open = false })
                 .frostedPanel(cornerRadius: 16)
         }
-        .onChange(of: open) { _, isOpen in chrome.setPopover("more", isOpen) }
-        .onDisappear { chrome.setPopover("more", false) }
     }
 }
 
@@ -586,6 +607,9 @@ private struct PlayerMorePopover: View {
     let dismiss: () -> Void
 
     @State private var showChapters = false
+    @AppStorage(SettingKey.autoSkipIntro.rawValue) private var skipIntro = false
+    @AppStorage(SettingKey.autoSkipCredits.rawValue) private var skipCredits = false
+    @AppStorage(SettingKey.autoPlayNext.rawValue) private var autoNext = true
     @State private var submenuStack: [MoreSubmenuPage] = []
     @State private var refreshTick = 0
     @Namespace private var zoomNS
@@ -654,6 +678,10 @@ private struct PlayerMorePopover: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    playbackToggle("自动跳过片头", "forward.fill", $skipIntro)
+                    playbackToggle("自动跳过片尾", "forward.end.fill", $skipCredits)
+                    playbackToggle("自动播放下一集", "play.square.stack", $autoNext)
+                    PopoverDivider().padding(.vertical, 4)
                     if !model.chapters.isEmpty {
                         PopoverOptionRow(
                             title: "章节",
@@ -695,7 +723,10 @@ private struct PlayerMorePopover: View {
                             .padding(.vertical, 1)
                             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         Spacer()
-                        Toggle("", isOn: Binding(get: { chrome.showStats }, set: { chrome.showStats = $0 }))
+                        Toggle("", isOn: Binding(get: { chrome.showStats }, set: {
+                            chrome.showStats = $0
+                            dismiss()
+                        }))
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.mini)
@@ -719,6 +750,23 @@ private struct PlayerMorePopover: View {
             }
             .frame(maxHeight: 340)
         }
+    }
+
+    private func playbackToggle(_ title: String, _ symbol: String, _ binding: Binding<Bool>) -> some View {
+        Toggle(isOn: binding) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 16)
+                Text(title)
+                Spacer()
+            }
+            .font(.system(size: 12.5))
+            .foregroundStyle(.white.opacity(0.9))
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .tint(Theme.accent)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
     }
 
     private var chaptersPage: some View {
@@ -878,11 +926,17 @@ private struct PlayerMorePopover: View {
 struct PlayerContextMenu: View {
     let model: PlayerModel
     let chrome: PlayerChrome
+    @AppStorage(SettingKey.screenshotShortcut.rawValue) private var screenshotKey = ScreenshotShortcut.defaultKey
 
     var body: some View {
         Button(model.isPaused ? "播放" : "暂停") { model.togglePause() }
-        Button("截图") { chrome.takeScreenshot() }
-            .keyboardShortcut("s", modifiers: [.command, .shift])
+        if let key = ScreenshotShortcut.effective(screenshotKey) {
+            Button("截图") { chrome.takeScreenshot() }
+                .keyboardShortcut(KeyEquivalent(Character(key.lowercased())), modifiers: [])
+        } else {
+            Button("截图") { chrome.takeScreenshot() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+        }
         Divider()
         Menu("音轨") {
             let audio = model.tracks.filter { $0.kind == .audio }
@@ -940,8 +994,47 @@ struct PlayerContextMenu: View {
 
 // MARK: - Subtitle style (tickless ArohaSlider, glass pills, zero AI footnotes)
 
+/// Use the actual subtitle when a cue is active. With no dialogue, anchor an example
+/// to the same 720-unit canvas as plain-text subtitles, independently of the film aspect ratio.
+struct SubtitlePositionSample: View {
+    let model: PlayerModel
+    @State private var showSample = false
+    var body: some View {
+        GeometryReader { bounds in
+            if showSample {
+                let style = model.subtitleStyle
+                let unit = bounds.size.height / 720
+                let fontSize = 38 * unit * style.scale
+                let margin = CGFloat(SubtitleStyle.marginY) * unit
+                Text("字幕预览 Subtitle preview")
+                    .font(style.font.isEmpty ? .system(size: fontSize) : .custom(style.font, size: fontSize))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(Color(hexString: style.color))
+                    .shadow(color: .black, radius: max(1, style.borderSize * unit))
+                    .frame(width: bounds.size.width * 0.92)
+                    .position(x: bounds.size.width / 2,
+                              y: (bounds.size.height - margin) * style.position / 100 - fontSize * 0.47)
+            }
+        }
+        .allowsHitTesting(false)
+        .task {
+            // sub-text can be empty for bitmap subtitles. sub-start is present for active image cues.
+            while !Task.isCancelled {
+                let start = await model.property("sub-start")
+                let text = await model.property("sub-text")
+                guard !Task.isCancelled else { return }
+                showSample = (start.flatMap(Double.init)?.isFinite != true) && (text ?? "").isEmpty
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+        }
+    }
+}
+
 struct PlayerSubtitleStyleContent: View {
     let model: PlayerModel
+    let chrome: PlayerChrome
+    @GestureState private var positioning = false
     @Namespace private var colorNS
     @Namespace private var fontNS
 
@@ -959,12 +1052,23 @@ struct PlayerSubtitleStyleContent: View {
             sliderRow("大小", value: String(format: "%.0f%%", style.scale * 100)) {
                 ArohaSlider(value: binding(\.scale), in: 0.5...2.0, step: 0.05)
             }
+            .opacity(chrome.isPositionPreviewing ? 0 : 1)
             sliderRow("位置", value: "\(Int(style.position))") {
                 ArohaSlider(value: binding(\.position), in: 50...100, step: 1)
+                    .simultaneousGesture(DragGesture(minimumDistance: 0)
+                        .updating($positioning) { _, state, _ in state = true })
+                    .task(id: positioning) {
+                        if positioning { chrome.isPositionPreviewing = true }
+                        else if chrome.isPositionPreviewing {
+                            try? await Task.sleep(for: .milliseconds(650))
+                            if !Task.isCancelled { chrome.isPositionPreviewing = false }
+                        }
+                    }
             }
             sliderRow("描边", value: String(format: "%.1f", style.borderSize)) {
                 ArohaSlider(value: binding(\.borderSize), in: 0...6, step: 0.5)
             }
+            .opacity(chrome.isPositionPreviewing ? 0 : 1)
             VStack(alignment: .leading, spacing: 6) {
                 label("颜色")
                 HStack(spacing: 10) {
@@ -996,6 +1100,7 @@ struct PlayerSubtitleStyleContent: View {
                 }
                 .animation(.spring(response: 0.24, dampingFraction: 0.85), value: style.color)
             }
+            .opacity(chrome.isPositionPreviewing ? 0 : 1)
             VStack(alignment: .leading, spacing: 6) {
                 label("字体")
                 HStack(spacing: 3) {
@@ -1032,7 +1137,9 @@ struct PlayerSubtitleStyleContent: View {
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
                 .animation(.spring(response: 0.24, dampingFraction: 0.85), value: style.font)
             }
+            .opacity(chrome.isPositionPreviewing ? 0 : 1)
         }
+        .onDisappear { chrome.isPositionPreviewing = false }
     }
 
     private func binding(_ key: WritableKeyPath<SubtitleStyle, Double>) -> Binding<Double> {

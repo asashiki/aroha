@@ -231,29 +231,31 @@ public enum EmbyMapper {
     /// "片头", "Ending", "ED", "片尾").
     public static func markers(chapters arr: [JSONValue], runtime: Double?) -> [Marker] {
         var result: [Marker] = []
-        var introStart: Double?, introEnd: Double?, creditsStart: Double?
+        var introStart: Double?, introEnd: Double?, creditsStart: Double?, creditsEnd: Double?
         for c in arr {
             guard let t = seconds(ticks: c["StartPositionTicks"]) else { continue }
             switch c["MarkerType"].string {
             case "IntroStart": introStart = t
             case "IntroEnd": introEnd = t
             case "CreditsStart": creditsStart = t
+            case "CreditsEnd": creditsEnd = t
             default: break
             }
         }
         if let s = introStart, let e = introEnd, e > s { result.append(Marker(kind: .intro, start: s, end: e)) }
-        if let s = creditsStart { result.append(Marker(kind: .credits, start: s, end: runtime ?? s)) }
-        if !result.isEmpty { return result }
-
         let chs = chapters(arr).sorted { $0.start < $1.start }
+        // A lone CreditsStart says nothing about a post-credits scene. Never invent an end at EOF.
+        if let s = creditsStart, let e = creditsEnd, e > s { result.append(Marker(kind: .credits, start: s, end: e)) }
+        let explicit = Set(result.map(\.kind))
         for (i, c) in chs.enumerated() {
             let name = (c.title ?? "").lowercased().trimmingCharacters(in: .whitespaces)
-            let end = i + 1 < chs.count ? chs[i + 1].start : (runtime ?? c.start)
+            let hasBoundary = i + 1 < chs.count
+            let end = hasBoundary ? chs[i + 1].start : (runtime ?? c.start)
             guard end > c.start else { continue }
             if ["op", "opening", "intro", "片头", "オープニング"].contains(name) || name.hasPrefix("opening") {
-                result.append(Marker(kind: .intro, start: c.start, end: end))
+                if hasBoundary, !explicit.contains(.intro) { result.append(Marker(kind: .intro, start: c.start, end: end)) }
             } else if ["ed", "ending", "credits", "outro", "片尾", "エンディング"].contains(name) || name.hasPrefix("ending") {
-                result.append(Marker(kind: .credits, start: c.start, end: end))
+                if hasBoundary, !explicit.contains(.credits) { result.append(Marker(kind: .credits, start: c.start, end: end)) }
             } else if ["recap", "previously", "前情提要"].contains(name) {
                 result.append(Marker(kind: .recap, start: c.start, end: end))
             } else if ["preview", "next", "预告"].contains(name) {

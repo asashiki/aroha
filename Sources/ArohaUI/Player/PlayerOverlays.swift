@@ -8,7 +8,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPlayer
 
-/// Loading / buffering spinner, error with retry, ended with replay / next.
+/// Episode actions live in the lower corner, separate from transient playback errors.
 struct PlayerStateLayer: View {
     let model: PlayerModel
 
@@ -45,34 +45,9 @@ struct PlayerStateLayer: View {
             .foregroundStyle(.white)
             .padding(24)
             .frostedPanel()
-        case .ended:
-            PlayerEndedCard(model: model)
         default:
             EmptyView()
         }
-    }
-}
-
-private struct PlayerEndedCard: View {
-    let model: PlayerModel
-    var body: some View {
-        let launcher = PlaybackLauncher.shared
-        HStack(spacing: 12) {
-            Button {
-                model.seek(to: 0)
-                model.play()
-            } label: { Label("重新播放", systemImage: "arrow.counterclockwise") }
-            if launcher.hasNext {
-                Button {
-                    Task { try? await launcher.next() }
-                } label: { Label("下一集", systemImage: "forward.end.fill") }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .controlSize(.large)
-        .padding(16)
-        .frostedPanel()
-        .opacity(launcher.isResolving ? 0.5 : 1)
     }
 }
 
@@ -228,368 +203,333 @@ struct PlayerStatsHUD: View {
     private func shortCodec(_ codec: String) -> String { codec.components(separatedBy: " / ").first ?? codec }
 }
 
-// MARK: - Screenshot model & preview toast
+// MARK: - Screenshot model & preview
 
-struct ScreenshotItem: Identifiable, Equatable {
-    let id: UUID
-    let fileURL: URL
-    let rawImage: CGImage
-    let danmakuImage: CGImage?
-    var renderedImage: CGImage
-    let title: String
-    let timeLabel: String
-    let dateLabel: String
-    var watermark: Bool
-    var includeDanmaku: Bool
+struct ScreenshotOptions: Sendable {
+    var subtitles = Settings.bool(.screenshotIncludeSubtitles, default: false)
+    var danmaku = Settings.bool(.screenshotIncludeDanmaku, default: false)
+    var watermark = Settings.bool(.screenshotWatermark, default: false)
 
-    static func == (lhs: ScreenshotItem, rhs: ScreenshotItem) -> Bool {
-        lhs.id == rhs.id && lhs.watermark == rhs.watermark && lhs.includeDanmaku == rhs.includeDanmaku
+    func persist(_ key: WritableKeyPath<Self, Bool>) {
+        switch key {
+        case \.subtitles: Settings.set(.screenshotIncludeSubtitles, subtitles)
+        case \.danmaku: Settings.set(.screenshotIncludeDanmaku, danmaku)
+        case \.watermark: Settings.set(.screenshotWatermark, watermark)
+        default: break
+        }
     }
 }
 
-struct ScreenshotImageBox: @unchecked Sendable {
-    let image: CGImage
-    init(_ image: CGImage) { self.image = image }
+/// Only retain display metadata from shutter time. Never derive a caption from a stream URL or parent folder.
+struct ScreenshotStamp: Sendable {
+    let title: String
+    let episode: String?
+    let time: String
+
+    init(title: String, episode: String?, time: String) {
+        var text = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if text.hasPrefix("/") || text.hasPrefix("~/") || text.contains("://") ||
+            text.contains("\\") || text.contains("?token=") {
+            text = ""
+        }
+        // A dropped file has no media-server episode metadata. Keep an explicit SxxExx
+        // suffix separate so it survives truncation of a long filename.
+        var label = episode
+        if label == nil, let match = text.range(of: #"(?i)\bS\d{1,3}[: _.-]?E\d{1,4}\b"#, options: .regularExpression) {
+            label = String(text[match]).uppercased()
+            let prefix = text[..<match.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: " -._[]()"))
+            text = prefix.isEmpty ? String(text[match.upperBound...]).trimmingCharacters(in: .whitespaces) : prefix
+        }
+        self.title = String(text.prefix(512))
+        self.episode = label
+        self.time = time
+    }
 }
 
-/// Top-right obsidian frosted preview card with Copy, Share, Finder, and live Watermark toggle.
+struct ScreenshotItem: Identifiable, Sendable {
+    let id: UUID
+    var fileURL: URL
+    let frame: ScreenshotFrame
+    let danmaku: CGImage?
+    let stamp: ScreenshotStamp
+    var options: ScreenshotOptions
+    var rendered: CGImage
+
+    /// Only publish the new preview after its matching PNG is safely on disk.
+    func saved(replacing: Bool) async -> Self? {
+        await Task.detached(priority: .userInitiated) {
+            let raw = options.subtitles ? (frame.subtitled ?? frame.video) : frame.video
+            guard let image = ScreenshotCompositor.render(raw, danmaku: options.danmaku ? danmaku : nil,
+                                                          stamp: options.watermark ? stamp : nil),
+                  let data = ScreenshotCompositor.png(image) else { return nil as Self? }
+            var updated = self
+            updated.rendered = image
+            do {
+                if replacing {
+                    try data.write(to: fileURL, options: .atomic)
+                } else {
+                    // Two shots taken within the same second may start before either has been saved.
+                    do { try data.write(to: fileURL, options: .withoutOverwriting) }
+                    catch CocoaError.fileWriteFileExists {
+                        updated.fileURL = fileURL.deletingPathExtension().appendingPathExtension(
+                            "\(id.uuidString.prefix(8)).png")
+                        try data.write(to: updated.fileURL, options: .withoutOverwriting)
+                    }
+                }
+                return updated
+            } catch {
+                return nil
+            }
+        }.value
+    }
+}
+
 struct PlayerScreenshotToast: View {
     let chrome: PlayerChrome
 
     var body: some View {
         VStack {
-            HStack(alignment: .top) {
+            HStack {
                 Spacer()
                 if let item = chrome.screenshot {
-                    ScreenshotPreviewCard(item: item, chrome: chrome)
+                    ScreenshotPreview(item: item, chrome: chrome)
+                        .id(item.id)
                         .padding(.top, 56)
                         .padding(.trailing, 20)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .trailing).combined(with: .opacity),
-                            removal: .opacity
-                        ))
+                        .transition(.opacity.combined(with: .offset(y: -6)))
                 }
             }
             Spacer()
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: chrome.screenshot?.id)
+        .animation(.easeOut(duration: 0.18), value: chrome.screenshot?.id)
     }
 }
 
-private struct ScreenshotPreviewCard: View {
+private struct ScreenshotPreview: View {
     let item: ScreenshotItem
     let chrome: PlayerChrome
-    @State private var hovering = false
+    @State private var sharing = ScreenshotShare()
+    @State private var lastInteraction = ContinuousClock.now
     @State private var copied = false
-    @State private var shareAnchor: NSView?
+    private var busy: Bool { sharing.isPresented || chrome.isEditingScreenshot }
 
-    private var previewSize: CGSize {
-        let aspect = item.renderedImage.height > 0
-            ? CGFloat(item.renderedImage.width) / CGFloat(item.renderedImage.height)
-            : 16.0 / 9.0
-        let width: CGFloat = 248
-        let height = min(176, max(108, width / max(0.5, aspect)))
-        return CGSize(width: width, height: height)
+    private var image: NSImage {
+        NSImage(cgImage: item.rendered, size: NSSize(width: item.rendered.width, height: item.rendered.height))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .topTrailing) {
-                Image(nsImage: NSImage(
-                    cgImage: item.renderedImage,
-                    size: NSSize(width: item.renderedImage.width, height: item.renderedImage.height)
-                ))
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: previewSize.width, height: previewSize.height)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(.white.opacity(0.14), lineWidth: 0.75)
-                )
-
-                Button {
-                    chrome.screenshot = nil
-                    chrome.setHovering("screenshotToast", false)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .frame(width: 22, height: 22)
-                        .background(.black.opacity(0.65), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(6)
-                .help("关闭")
-            }
-
-            HStack(spacing: 6) {
-                Text("\(item.timeLabel) · 已存至 \(savedFolderLabel)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.70))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(item.fileURL.deletingLastPathComponent().path)
-                Spacer(minLength: 4)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                actionRow(showTitles: true, showWatermarkTitle: true)
-                actionRow(showTitles: false, showWatermarkTitle: true)
-                actionRow(showTitles: false, showWatermarkTitle: false)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(10)
-        .frame(width: previewSize.width + 20)
-        .frostedPanel()
-        .shadow(color: .black.opacity(0.40), radius: 20, y: 8)
-        .onHover { isHovering in
-            hovering = isHovering
-            chrome.setHovering("screenshotToast", isHovering)
-        }
-        .onDisappear { chrome.setHovering("screenshotToast", false) }
-        .task(id: "\(item.id.uuidString)|\(item.watermark)|\(item.includeDanmaku)|\(hovering)") {
-            guard !hovering else { return }
-            try? await Task.sleep(for: .seconds(5.5))
-            guard !Task.isCancelled, !hovering, chrome.screenshot?.id == item.id else { return }
-            chrome.screenshot = nil
-        }
-    }
-
-    private var savedFolderLabel: String {
-        let folder = item.fileURL.deletingLastPathComponent().standardizedFileURL
-        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).standardizedFileURL
-        var parts: [String] = []
-        var cursor = folder
-        while cursor.path != home.path, cursor.path != "/", parts.count < 3 {
-            parts.insert(FileManager.default.displayName(atPath: cursor.path), at: 0)
-            cursor = cursor.deletingLastPathComponent()
-        }
-        return parts.isEmpty ? folder.lastPathComponent : parts.joined(separator: "/")
-    }
-
-    private func actionRow(showTitles: Bool, showWatermarkTitle: Bool) -> some View {
-        HStack(spacing: 5) {
-            actionChip(copied ? "已复制" : "复制", icon: copied ? "checkmark" : "doc.on.doc", showTitle: showTitles, active: copied) {
-                let nsImage = NSImage(
-                    cgImage: item.renderedImage,
-                    size: NSSize(width: item.renderedImage.width, height: item.renderedImage.height)
-                )
-                let pb = NSPasteboard.general
-                pb.clearContents()
-                pb.writeObjects([nsImage])
-                copied = true
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(1.5))
-                    copied = false
-                }
-            }
-            actionChip("分享", icon: "square.and.arrow.up", showTitle: showTitles) {
-                guard let anchor = shareAnchor, anchor.window != nil else { return }
-                let picker = NSSharingServicePicker(items: [item.fileURL])
-                picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
-            }
-            .background(ShareAnchorView { view in
-                if view.window != nil { shareAnchor = view }
-            })
-            actionChip("访达", icon: "folder", showTitle: showTitles) {
-                NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
-            }
-            Spacer(minLength: 2)
-            if item.danmakuImage != nil {
-                actionChip(
-                    item.includeDanmaku ? "含弹幕" : "弹幕",
-                    icon: "text.bubble",
-                    showTitle: false,
-                    active: item.includeDanmaku
-                ) {
-                    chrome.toggleScreenshotDanmaku()
-                }
-            }
-            actionChip(
-                item.watermark ? "去水印" : "加水印",
-                icon: item.watermark ? "seal.fill" : "seal",
-                showTitle: showWatermarkTitle,
-                active: item.watermark
-            ) {
-                chrome.toggleScreenshotWatermark()
-            }
-        }
-    }
-
-    private func actionChip(
-        _ title: String,
-        icon: String,
-        showTitle: Bool,
-        active: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Group {
-                if showTitle {
-                    HStack(spacing: 3) {
-                        Image(systemName: icon)
-                        Text(title)
+        VStack(spacing: 5) {
+            let ratio = CGFloat(item.rendered.width) / CGFloat(max(1, item.rendered.height))
+            Image(nsImage: image)
+                .resizable().scaledToFit()
+                .frame(width: min(264, 208 * ratio), height: min(208, 264 / ratio))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(alignment: .topTrailing) {
+                    Button {
+                        guard chrome.screenshot?.id == item.id else { return }
+                        sharing.close()
+                        chrome.dismissScreenshot()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                            .background(.black.opacity(0.65), in: Circle())
                     }
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 7)
-                } else {
-                    Image(systemName: icon)
-                        .frame(width: 18)
-                        .padding(.horizontal, 5)
+                    .buttonStyle(.plain).padding(6).help("关闭截图")
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Text(item.stamp.time).monospacedDigit().font(.system(size: 11, weight: .medium))
+                        .shadow(color: .black, radius: 3).padding(7).allowsHitTesting(false)
+                }
+
+            HStack(spacing: 2) {
+                option("字幕", \.subtitles, enabled: item.frame.subtitled != nil)
+                option("弹幕", \.danmaku, enabled: item.danmaku != nil)
+                option("水印", \.watermark)
+                Spacer(minLength: 4)
+                action(copied ? "已复制" : "复制", icon: copied ? "checkmark" : "doc.on.doc") {
+                    let board = NSPasteboard.general
+                    board.clearContents()
+                    copied = board.writeObjects([image])
+                }
+                action("在访达中显示", icon: "folder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                }
+                action("分享", icon: "square.and.arrow.up") {
+                    sharing.present(item.fileURL)
+                }
+                .background(ShareAnchorView(session: sharing))
+            }
+            .disabled(busy)
+            .font(.system(size: 12, weight: .medium))
+            .frame(width: 264)
+        }
+        .padding(8)
+        .foregroundStyle(.white)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.24), radius: 14, y: 5)
+        .onContinuousHover { _ in lastInteraction = .now }
+        .onDisappear { sharing.close() }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { copied = false }
+        }
+        .task(id: busy) {
+            // Mouse exit events can be lost while the picker owns the pointer. Track actual
+            // interaction instead of letting a stale hover flag pin the preview forever.
+            guard !busy else { return }
+            lastInteraction = .now
+            while !Task.isCancelled {
+                let deadline = lastInteraction.advanced(by: .milliseconds(5500))
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                guard !busy, chrome.screenshot?.id == item.id else { return }
+                if lastInteraction.advanced(by: .milliseconds(5500)) <= .now {
+                    chrome.dismissScreenshot()
+                    return
                 }
             }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(active ? Theme.accent : Color(rgb: 0xF5F5F7, opacity: 0.92))
-            .frame(height: 24)
-            .background(active ? Theme.accentSoft : .white.opacity(0.10), in: Capsule())
-            .overlay(Capsule().strokeBorder(active ? Theme.accentBorder : .clear, lineWidth: 0.75))
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .help(title)
-        .accessibilityLabel(title)
+    }
+
+    private func option(_ title: String, _ key: WritableKeyPath<ScreenshotOptions, Bool>, enabled: Bool = true) -> some View {
+        let selected = enabled && item.options[keyPath: key]
+        return Button {
+            copied = false
+            lastInteraction = .now
+            chrome.editScreenshot(key)
+        } label: {
+            Text(title).padding(.horizontal, 7).frame(height: 25)
+                .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
+                .background(selected ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.45)
+        .help(enabled ? (selected ? "移除" : "添加") + title : "当前帧没有可切换的" + title)
+        .accessibilityValue(selected ? "已开" : "已关")
+    }
+
+    private func action(_ title: String, icon: String, perform: @escaping () -> Void) -> some View {
+        Button {
+            lastInteraction = .now
+            perform()
+        } label: {
+            Image(systemName: icon).frame(width: 29, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(title).accessibilityLabel(title)
+    }
+}
+
+@MainActor @Observable
+private final class ScreenshotShare: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+    @ObservationIgnored weak var anchor: NSView?
+    private var picker: NSSharingServicePicker?
+    var isPresented: Bool { picker != nil }
+
+    func present(_ url: URL) {
+        guard let anchor, anchor.window != nil, picker == nil else { return }
+        let servicePicker = NSSharingServicePicker(items: [url])
+        picker = servicePicker
+        servicePicker.delegate = self
+        servicePicker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+    }
+
+    func sharingServicePicker(_ sender: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        // AppKit passes nil for a cancelled picker.
+        if picker === sender { picker = nil }
+    }
+
+    func close() {
+        picker?.delegate = nil
+        picker?.close()
+        picker = nil
     }
 }
 
 private struct ShareAnchorView: NSViewRepresentable {
-    let onView: @MainActor (NSView) -> Void
+    let session: ScreenshotShare
 
-    final class AnchorView: NSView {
-        var onWindow: ((NSView) -> Void)?
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window != nil { onWindow?(self) }
-        }
-    }
-
-    func makeNSView(context: Context) -> AnchorView {
-        let view = AnchorView(frame: .zero)
-        view.onWindow = { v in Task { @MainActor in onView(v) } }
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        session.anchor = view
         return view
     }
 
-    func updateNSView(_ nsView: AnchorView, context: Context) {
-        nsView.onWindow = { v in Task { @MainActor in onView(v) } }
-        if nsView.window != nil { Task { @MainActor in onView(nsView) } }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        session.anchor = nsView
     }
 }
 
-// MARK: - CoreGraphics watermark & optional danmaku compositor
-
-enum ScreenshotWatermark {
-    @MainActor
-    static func loadAppLogoCGImage() -> CGImage? {
-        let image: NSImage? = {
-            if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-               let fromBundle = NSImage(contentsOf: url) {
-                return fromBundle
-            }
-            return NSApp?.applicationIconImage
-        }()
-        guard let image else { return nil }
-        var rect = CGRect(origin: .zero, size: CGSize(width: 128, height: 128))
-        return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-    }
-
-    nonisolated static func writePNG(_ image: CGImage, to url: URL) -> Bool {
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-            return false
-        }
+enum ScreenshotCompositor {
+    static func png(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(dest, image, nil)
-        return CGImageDestinationFinalize(dest)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 
-    nonisolated static func render(
-        _ raw: CGImage,
-        danmaku: CGImage?,
-        watermark: Bool,
-        logo: CGImage?,
-        title: String,
-        timeLabel: String,
-        dateLabel: String
-    ) -> CGImage {
-        guard watermark || danmaku != nil else { return raw }
-        let w = raw.width
-        let h = raw.height
-        guard w > 0, h > 0, let cs = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(
-                  data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                  space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return raw }
+    static func render(_ raw: CGImage, danmaku: CGImage?, stamp: ScreenshotStamp?) -> CGImage? {
+        guard stamp != nil || danmaku != nil else { return raw }
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: raw.width, height: raw.height, bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
 
-        let canvas = CGRect(x: 0, y: 0, width: w, height: h)
+        let canvas = CGRect(x: 0, y: 0, width: raw.width, height: raw.height)
         ctx.draw(raw, in: canvas)
-        if let danmaku {
-            ctx.draw(danmaku, in: canvas)
+        if let danmaku { ctx.draw(danmaku, in: canvas) }
+        if let stamp { draw(stamp, on: raw, in: ctx, canvas: canvas) }
+        return ctx.makeImage()
+    }
+
+    private static func draw(_ stamp: ScreenshotStamp, on raw: CGImage, in ctx: CGContext, canvas: CGRect) {
+        let size = min(canvas.width / 28, max(8, min(canvas.width / 91, canvas.height / 51)))
+        let inset = 1.4 * size
+        let gap = 0.72 * size
+        func line(_ text: String, size: CGFloat, font: String) -> CTLine {
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: CTFontCreateWithName(font as CFString, size, nil),
+                NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+            ]
+            return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
         }
-        guard watermark else { return ctx.makeImage() ?? raw }
+        func width(_ line: CTLine) -> CGFloat { CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) }
 
-        let scale = max(0.75, min(1.6, CGFloat(h) / 1080.0))
-        let fontSize = 14.5 * scale
-        let logoSize: CGFloat = logo != nil ? 22.0 * scale : 0
-        let logoGap: CGFloat = logo != nil ? 9.0 * scale : 0
-        let padX = 14.0 * scale
-        let padY = 8.0 * scale
-        let margin = 24.0 * scale
-        let text = "Aroha · \(title) · \(timeLabel) · \(dateLabel)"
-        let font = CTFontCreateWithName("SF Pro Text" as CFString, fontSize, nil)
-        let textColor = CGColor(srgbRed: 0.96, green: 0.95, blue: 0.93, alpha: 0.95)
-        let attrs = [
-            kCTFontAttributeName as String: font,
-            kCTForegroundColorAttributeName as String: textColor,
-        ] as CFDictionary
-        guard let attrString = CFAttributedStringCreate(kCFAllocatorDefault, text as CFString, attrs) else {
-            return ctx.makeImage() ?? raw
+        // Keep the title in its own bidirectional text run. Only this run can be truncated.
+        let brand = line("Aroha", size: size * 1.1, font: "HelveticaNeue-Bold")
+        let detail = line([stamp.episode, stamp.time].compactMap { $0 }.joined(separator: "  ·  "),
+                          size: size * 0.93, font: "HelveticaNeue-Medium")
+        let maxWidth = min(canvas.width - 2 * inset, max(canvas.width * 0.52, 27 * size))
+        var runs = [brand]
+        let titleWidth = maxWidth - width(brand) - width(detail) - 2 * gap
+        if !stamp.title.isEmpty, titleWidth > size {
+            let title = line(stamp.title, size: size, font: "HelveticaNeue-Medium")
+            let ellipsis = line("…", size: size, font: "HelveticaNeue-Medium")
+            if let fitted = CTLineCreateTruncatedLine(title, titleWidth, .end, ellipsis) { runs.append(fitted) }
         }
-        let line = CTLineCreateWithAttributedString(attrString)
-        var ascent: CGFloat = 0
-        var descent: CGFloat = 0
-        let textWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
-
-        let pillW = padX * 2 + logoSize + logoGap + textWidth
-        let pillH = max(logoSize, ascent + descent) + padY * 2
-        let pillRect = CGRect(x: CGFloat(w) - margin - pillW, y: margin, width: pillW, height: pillH)
-        let pillPath = CGPath(roundedRect: pillRect, cornerWidth: pillH / 2, cornerHeight: pillH / 2, transform: nil)
-
-        ctx.saveGState()
-        ctx.addPath(pillPath)
-        ctx.setFillColor(red: 0.06, green: 0.06, blue: 0.11, alpha: 0.66)
-        ctx.fillPath()
-        ctx.addPath(pillPath)
-        ctx.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 0.16)
-        ctx.setLineWidth(max(1.0, scale))
-        ctx.strokePath()
-        ctx.restoreGState()
-
-        if let logo {
-            let logoRect = CGRect(
-                x: pillRect.minX + padX,
-                y: pillRect.minY + (pillH - logoSize) * 0.5,
-                width: logoSize,
-                height: logoSize
-            )
-            let radius = logoSize * 0.24
-            let clipPath = CGPath(roundedRect: logoRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-            ctx.saveGState()
-            ctx.addPath(clipPath)
-            ctx.clip()
-            ctx.interpolationQuality = .high
-            ctx.draw(logo, in: logoRect)
-            ctx.restoreGState()
+        runs.append(detail)
+        let total = runs.map(width).reduce(0, +) + gap * CGFloat(runs.count - 1)
+        let left = canvas.width - inset - total
+        let sample = CGRect(x: left, y: canvas.height - inset - size, width: total, height: size)
+        let light = isLight(raw, in: sample)
+        ctx.setFillColor(gray: light ? 0.055 : 1, alpha: 0.89)
+        ctx.setShadow(offset: CGSize(width: 0, height: -size * 0.045), blur: size * 0.16,
+                      color: CGColor(gray: light ? 1 : 0, alpha: 0.85))
+        var x = left
+        for run in runs {
+            ctx.textPosition = CGPoint(x: x, y: inset)
+            CTLineDraw(run, ctx)
+            x += width(run) + gap
         }
+    }
 
-        ctx.saveGState()
-        ctx.textMatrix = .identity
-        let baselineY = pillRect.midY - (ascent - descent) * 0.5
-        ctx.textPosition = CGPoint(x: pillRect.minX + padX + logoSize + logoGap, y: baselineY)
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
-
-        return ctx.makeImage() ?? raw
+    private static func isLight(_ image: CGImage, in area: CGRect) -> Bool {
+        guard let strip = image.cropping(to: area.integral),
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return false }
+        context.interpolationQuality = .high
+        context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (context.data?.load(as: UInt8.self) ?? 0) > 146
     }
 }

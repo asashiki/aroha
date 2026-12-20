@@ -56,7 +56,8 @@ struct EpisodesSection: View {
         let chunks = buildChunks(model.episodes)
         let displayedChunks = reversedOrder ? Array(chunks.reversed()) : chunks
         let displayedEpisodes = visibleEpisodes(from: model.episodes, chunks: chunks)
-        let syncKey = "\(model.seasonId ?? "")#\(model.episodes.count)#\(model.nextUp?.id ?? "")"
+        let nextUp = model.nextUp
+        let syncKey = "\(model.seasonId ?? "")#\(model.episodes.count)#\(nextUp?.id ?? "")"
 
         VStack(alignment: .leading, spacing: 14) {
             seasonAndControlsBar
@@ -83,14 +84,14 @@ struct EpisodesSection: View {
                 LazyVGrid(columns: compactColumns, alignment: .leading, spacing: 8) {
                     ForEach(displayedEpisodes, id: \.episode.id) { entry in
                         let ep = entry.episode.current
-                        let isCurrent = ep.ref == model.item.ref || ep.ref == model.nextUp?.ref
+                        let isCurrent = ep.ref == model.item.ref || ep.ref == nextUp?.ref
                         EpisodeNumberTile(
                             episode: ep,
                             fallbackNumber: entry.position + 1,
                             isCurrent: isCurrent,
                             hovered: hoveredEpisode == ep.id
                         ) {
-                            Task { await Actions.play(entry.episode) }
+                            Task { await Actions.play(ep) }
                         }
                         .onHover { inside in
                             if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
@@ -104,10 +105,10 @@ struct EpisodesSection: View {
                         EpisodeCard(
                             episode: ep,
                             width: cellWidth,
-                            highlighted: ep.ref == model.item.ref || ep.ref == model.nextUp?.ref,
+                            highlighted: ep.ref == model.item.ref || ep.ref == nextUp?.ref,
                             hovered: hoveredEpisode == ep.id
                         ) {
-                            Task { await Actions.play(entry.episode) }
+                            Task { await Actions.play(ep) }
                         }
                         .onHover { inside in
                             if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
@@ -340,7 +341,7 @@ struct EpisodesSection: View {
     }
 
     private func syncChunkAndDefaultMode(force: Bool) {
-        let seasonKey = "\(model.seasonId ?? "")#\(model.episodes.count)"
+        let seasonKey = "\(model.seasonId ?? "")#\(model.episodes.count)#\(model.nextUp?.id ?? "")"
         if !force && seasonKey == lastSyncedSeasonKey { return }
         if !model.episodes.isEmpty {
             lastSyncedSeasonKey = seasonKey

@@ -25,6 +25,8 @@ final class QualityPlugin: BuiltinPlugin {
     private var appliedShaders: [String]?
     private var appliedVf = ""
     private var speed = 1.0
+    private var protection = QualityProtection()
+    private var monitor: Task<Void, Never>?
     /// Bumped per file so a late async source read for the previous file is dropped.
     private var generation = 0
 
@@ -33,12 +35,9 @@ final class QualityPlugin: BuiltinPlugin {
     func activate(_ context: PluginContext) async {
         self.context = context
         state.onChoicesChanged = { [weak self] in
-            guard let self else { return }
-            if self.state.source == nil {
-                self.refreshSource()
-            } else {
-                self.apply(force: true)
-            }
+            guard let self, self.state.source != nil else { return }
+            self.protection = QualityProtection()
+            self.apply(force: false)
         }
         speed = context.player.speed
         context.onPlayback { [weak self] event in self?.handle(event) }
@@ -66,6 +65,8 @@ final class QualityPlugin: BuiltinPlugin {
     }
 
     func deactivate() {
+        monitor?.cancel()
+        monitor = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         // Leave the player untouched: no shaders, no interpolation filter.
@@ -97,6 +98,8 @@ final class QualityPlugin: BuiltinPlugin {
         switch event {
         case .willLoad(let request):
             generation &+= 1
+            monitor?.cancel()
+            protection = QualityProtection()
             state.resetForNewFile()
             state.bindShow(key: request.item.flatMap(Self.showKey))
             if !appliedVf.isEmpty {
@@ -116,7 +119,16 @@ final class QualityPlugin: BuiltinPlugin {
             refreshSource(info: info)
         case .speedChanged(let value):
             speed = value
-            if state.source != nil { apply(force: false) }
+            protection = QualityProtection()
+            // setSpeed already flushes the audio queue on the AVFoundation output.
+            if state.source != nil { apply(force: false, resync: false) }
+        case .paused, .seeked:
+            protection.settle()
+            if monitor == nil, context?.player.phase == .playing { refreshSource() }
+        case .ended:
+            generation &+= 1
+            monitor?.cancel()
+            monitor = nil
         default:
             break
         }
@@ -140,6 +152,7 @@ final class QualityPlugin: BuiltinPlugin {
             var fps = info.fps
             if fps <= 0 { fps = Double(await player.property("container-fps") ?? "") ?? 0 }
             if fps <= 0 { fps = Double(await player.property("estimated-vf-fps") ?? "") ?? 23.976 }
+            if !fps.isFinite || fps <= 0 { fps = 23.976 }
             var codec = info.codec ?? ""
             if codec.isEmpty { codec = await player.property("video-codec-name") ?? "" }
             if codec.isEmpty { codec = await player.property("video-format") ?? "" }
@@ -153,13 +166,54 @@ final class QualityPlugin: BuiltinPlugin {
                 kbps = b / 1000
             }
             var display = Double(await player.property("display-fps") ?? "") ?? 0
-            if display <= 1 { display = Double(NSScreen.main?.maximumFramesPerSecond ?? 60) }
+            if !display.isFinite || display <= 1 { display = Double(NSScreen.main?.maximumFramesPerSecond ?? 60) }
             let path = await player.property("path") ?? ""
             guard gen == self.generation, self.context != nil else { return }
             self.state.source = QualitySource(width: w, height: h, fps: fps, codec: codec, bitrateKbps: kbps, hdr: hdr)
             self.state.displayFps = display
             self.state.isPreInterpolated = PreInterpPaths.isCacheFile(path)
             self.apply(force: true)
+            self.monitor?.cancel()
+            self.monitor = context.task { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    guard let self, self.generation == gen else { return }
+                    await self.samplePlayback(player)
+                }
+            }
+        }
+    }
+
+    private func samplePlayback(_ player: PlayerModel) async {
+        guard let source = state.source, player.phase == .playing, !state.compare else {
+            protection.settle()
+            return
+        }
+        let hz = player.stats.displayFPS
+        if hz.isFinite, hz > 1, abs(hz - state.displayFps) > 0.5 {
+            state.displayFps = hz
+            protection = QualityProtection()
+            apply(force: false)
+            return
+        }
+        let vf = appliedVf
+        let late = Int(await player.property("vo-delayed-frame-count") ?? "") ?? 0
+        var bypass = false
+        if !vf.isEmpty {
+            let mode = await player.property("vf-metadata/interp/aroha-mode")
+            bypass = mode == "off"
+            if mode == "idle" {
+                bypass = await player.property("vf-metadata/interp/aroha-reason") == "not-hwdec"
+            }
+        }
+        guard !Task.isCancelled, player.phase == .playing, !state.compare, vf == appliedVf else { return }
+        if state.interpUnavailable != bypass { state.interpUnavailable = bypass }
+        let stats = player.stats
+        if protection.sample(drops: stats.droppedFrames + stats.decoderDroppedFrames, late: late,
+                             drift: stats.avsync, sourceFPS: source.fps, target: state.interpUnavailable ? nil : state.interpTarget,
+                             hasShaders: state.shaderPasses > 0) {
+            Log.info("quality", "playback protection: \(protection.limit)")
+            apply(force: false)
         }
     }
 
@@ -171,22 +225,28 @@ final class QualityPlugin: BuiltinPlugin {
     }
 
     /// Faithfully applies the chosen (or lookup-table) recipe + look as `glsl-shaders` and interpolation as `vf`.
-    func apply(force: Bool) {
+    func apply(force: Bool, resync: Bool = true) {
         guard let player = context?.player, let source = state.source else { return }
         let plan = QualityPlan.make(source: source, choices: choices, displayFps: state.displayFps, speed: speed,
-                                    preInterpolated: state.isPreInterpolated)
+                                    preInterpolated: state.isPreInterpolated, limit: protection.limit)
         let paths = QualityShaders.paths(plan.shaders)
         applyShaders(paths, force: force)
 
-        let vf = plan.target.map { String(format: "@interp:vtinterp=fps=%.3f", $0) } ?? ""
+        let vf = plan.target.map { fps in
+            let grid = String(format: "@interp:vtinterp=fps=%.9f", fps)
+            // The cadence lock tolerates rounded PTS on 23.976 fps MKVs. Never force it on FRC.
+            return abs(fps - source.fps * 2) < 0.0001 ? grid + ":cadence=2" : grid
+        } ?? ""
         if vf != appliedVf {
+            state.interpUnavailable = false
             if !appliedVf.isEmpty { player.command(["vf", "remove", "@interp"]) }
             if !vf.isEmpty { player.command(["vf", "add", vf]) }
             appliedVf = vf
             // Re-lock audio & video PTS right after toggling vf mid-playback.
-            if player.position > 0.5 { player.command(["seek", "0", "relative+exact"]) }
+            if resync, !player.isBuffering, player.position > 0.5 { player.command(["seek", "0", "relative+exact"]) }
         }
 
+        state.protecting = protection.limit != .requested
         state.recipe = plan.recipe
         state.recipeReason = plan.reason
         state.interpTarget = plan.target
@@ -280,13 +340,13 @@ final class QualityState {
     private(set) var hasShowOverride = false
 
     var tier: String = QualityState.globalTier {
-        didSet { if !suppressSave { persistChoice() }; onChoicesChanged?() }
+        didSet { if !suppressSave { persistChoice(); onChoicesChanged?() } }
     }
     var interpolation: Bool = QualityState.globalInterp {
-        didSet { if !suppressSave { persistChoice() }; onChoicesChanged?() }
+        didSet { if !suppressSave { persistChoice(); onChoicesChanged?() } }
     }
     var interpToDisplay: Bool = QualityState.globalToDisplay {
-        didSet { if !suppressSave { persistChoice() }; onChoicesChanged?() }
+        didSet { if !suppressSave { persistChoice(); onChoicesChanged?() } }
     }
     /// The look on top of the clarity recipe, global rather than per show.
     var filter: String = QualityState.settings.string("filter") ?? "none" {
@@ -294,7 +354,7 @@ final class QualityState {
     }
     /// A/B: the untouched picture (no shaders, no interpolation) while on.
     var compare = false {
-        didSet { onChoicesChanged?() }
+        didSet { if compare != oldValue { onChoicesChanged?() } }
     }
     var debugHud: Bool = QualityState.settings.bool("hud") {
         didSet { Self.settings.set("hud", debugHud) }
@@ -304,6 +364,7 @@ final class QualityState {
     var recipe: QualityRecipe?
     var recipeReason = ""
     var interpTarget: Double?
+    var interpUnavailable = false
     var interpNote = ""
     var speedBypassNote = ""
     var isPreInterpolated = false
@@ -311,6 +372,7 @@ final class QualityState {
     var displayFps: Double = 0
     var predictedLoad: Double = 0
     var shaderPasses = 0
+    var protecting = false
 
     static var globalTier: String { settings.string("tier") ?? "auto" }
     static var globalInterp: Bool { settings.bool("interp", default: true) }
@@ -337,7 +399,9 @@ final class QualityState {
         recipe = nil
         recipeReason = ""
         interpTarget = nil
+        interpUnavailable = false
         interpNote = "读取片源中"
+        protecting = false
         speedBypassNote = ""
         isPreInterpolated = false
     }
@@ -373,6 +437,7 @@ final class QualityState {
         suppressSave = true
         loadGlobals()
         suppressSave = false
+        onChoicesChanged?()
     }
 
     /// Global defaults changed elsewhere (Modules centre): follow them unless a show memory is bound.
@@ -381,6 +446,7 @@ final class QualityState {
         suppressSave = true
         loadGlobals()
         suppressSave = false
+        onChoicesChanged?()
     }
 
     private func loadGlobals() {
@@ -435,19 +501,8 @@ final class QualityState {
         return Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
     }
 
-    /// Expected interpolated output frame rate for the current mode (nil when off, bypassed, or unsupported).
-    var resolvedInterpOutputFps: Double? {
-        if isPreInterpolated || compare || interpMode == 0 { return nil }
-        if let s = source, s.isAbove1080p || s.hdr { return nil }
-        if let target = interpTarget { return target }
-        let src = resolvedSourceFps
-        let disp = resolvedDisplayFps
-        if src * 1.05 >= disp { return nil }
-        if interpMode == 1 {
-            return src > 31 ? nil : src * 2
-        }
-        return disp
-    }
+    /// A nil target also means runtime bypass; don't reconstruct one from the preference.
+    var resolvedInterpOutputFps: Double? { interpUnavailable ? nil : interpTarget }
 
     /// Clean FPS transition readout shared by the quality popover and debug HUD (e.g. `24 → 48fps`, `24 → 120fps`).
     var interpFpsReadout: String {
@@ -488,7 +543,7 @@ final class QualityState {
     /// Concise live explanation for the quality popover.
     var liveExplanation: String {
         var text = clarityExplanation
-        if let f = activeFilter { text += "滤镜「\(f.label)」。" }
+        if let f = activeFilter, shaderPasses > 0 { text += "滤镜「\(f.label)」。" }
         if !speedBypassNote.isEmpty && !compare { text += "\n" + speedBypassNote }
         return text
     }
@@ -505,8 +560,9 @@ final class QualityState {
         }
         let activeName = recipe?.label ?? "原画"
         let prefix = tier == "auto" ? "推荐「\(activeName)」" : "手动「\(activeName)」"
+        if interpUnavailable { return "\(prefix) · 当前解码方式不支持补帧。" }
         if let target = interpTarget {
-            let mode = QualityBudget.isLowLatency(source: s, outFps: target) ? "2× 流畅" : "跟随屏幕"
+            let mode = abs(target - 2 * s.fps) < 0.0001 ? "2× 流畅" : "跟随屏幕"
             return "\(prefix) · \(mode)补帧至 \(Int(target.rounded()))fps。"
         }
         return "\(prefix) · \(interpNote.isEmpty ? "原帧输出" : interpNote)。"

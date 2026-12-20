@@ -26,6 +26,7 @@ final class HomeModel {
     @ObservationIgnored private var lastHandledRefreshTick = 0
     @ObservationIgnored private var activeFetchTask: Task<Void, Never>?
     @ObservationIgnored private var stopObserver: NSObjectProtocol?
+    @ObservationIgnored private var fetchGeneration = 0
 
     private static let staleInterval: TimeInterval = 30
 
@@ -56,6 +57,10 @@ final class HomeModel {
     }
 
     func load(force: Bool, silent: Bool = false) async {
+        // A view's initial load can still be in flight when playback reports a stop.
+        // Its older snapshots must not overwrite the forced refresh or the disk cache.
+        if force { fetchGeneration &+= 1 }
+        let generation = fetchGeneration
         let accounts = ServerManager.shared.accounts
         let validIds = Set(accounts.map(\.id))
 
@@ -76,7 +81,7 @@ final class HomeModel {
                     }
                 }
                 for await (id, cached) in group {
-                    guard servers[id] == nil else { continue }
+                    guard generation == fetchGeneration, servers[id] == nil else { continue }
                     var home = ServerHome()
                     if let cached {
                         home.sections = cached
@@ -87,7 +92,7 @@ final class HomeModel {
             }
         }
 
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, generation == fetchGeneration else { return }
 
         // If we already have fresh data and this isn't a forced refresh, return immediately with zero flicker.
         let hasUnloadedServer = accounts.contains { servers[$0.id]?.loaded != true }
@@ -103,15 +108,16 @@ final class HomeModel {
             for a in accounts {
                 let id = a.id
                 let isSilent = silent || servers[id]?.loaded == true
-                group.addTask { await self.fetch(id, silent: isSilent) }
+                group.addTask { await self.fetch(id, silent: isSilent, generation: generation) }
             }
         }
-        if !Task.isCancelled {
+        if !Task.isCancelled, generation == fetchGeneration {
             lastFetchedAt = Date()
         }
     }
 
-    private func fetch(_ id: String, silent: Bool) async {
+    private func fetch(_ id: String, silent: Bool, generation: Int) async {
+        guard generation == fetchGeneration else { return }
         guard let client = ServerManager.shared.client(id) else {
             servers[id, default: .init()].error = "未登录"
             servers[id, default: .init()].loaded = true
@@ -122,17 +128,18 @@ final class HomeModel {
         }
         do {
             let sections = try await client.homeSections()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == fetchGeneration else { return }
             servers[id, default: .init()].sections = sections
             servers[id, default: .init()].error = nil
             MediaCache.shared.store(sections, key: "\(id)/home")
             ServerManager.shared.unreachable.remove(id)
         } catch is CancellationError {
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == fetchGeneration else { return }
             servers[id, default: .init()].error = error.localizedDescription
             ServerManager.shared.unreachable.insert(id)
         }
+        guard generation == fetchGeneration else { return }
         servers[id, default: .init()].loading = false
         servers[id, default: .init()].loaded = true
     }

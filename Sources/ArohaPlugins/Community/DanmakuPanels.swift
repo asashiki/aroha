@@ -40,6 +40,9 @@ struct DanmakuButton: View {
             DanmakuPanel()
                 .frostedPanel(cornerRadius: 16)
         }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.player.dismissIdlePopovers"))) { _ in
+            dm.panelOpen = false
+        }
         .onChange(of: dm.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.danmaku.panel", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.danmaku.panel", false) }
     }
@@ -316,6 +319,9 @@ struct DanmakuHUD: View {
                     }
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.player.dismissIdlePopovers"))) { _ in
+            dm.inlinePanel = false
         }
         .onChange(of: dm.inlinePanel) { _, open in PlayerModel.shared.holdControls("aroha.danmaku.inline", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.danmaku.inline", false) }

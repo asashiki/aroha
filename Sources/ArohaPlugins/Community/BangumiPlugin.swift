@@ -10,8 +10,8 @@ final class BangumiPlugin: BuiltinPlugin {
         id: BangumiStore.pluginId, name: "Bangumi 追番", summary: "看完自动在 Bangumi 标记，详情页显示评分和进度，追番列表直达媒体库",
         symbol: "star.square.on.square", tint: "#F5859E", enabledByDefault: true, category: "追番")
 
-    /// Episodes already sent this session (one mark per file, from `.nearlyFinished` or `.ended`).
-    private var marked = Set<String>()
+    /// One mark per playback. A later replay may follow a manual unmark or an account change.
+    private var marked: String?
 
     init() {}
 
@@ -35,6 +35,8 @@ final class BangumiPlugin: BuiltinPlugin {
 
         context.onPlayback { [weak self] event in
             switch event {
+            case .started:
+                self?.marked = nil
             case .nearlyFinished(let request):
                 self?.mark(request, context: context)
             case .ended(let request, _, let completed) where completed:
@@ -61,11 +63,14 @@ final class BangumiPlugin: BuiltinPlugin {
         let bgm = BangumiStore.shared
         guard context.settings.bool("autoMark", default: true), bgm.token != nil,
               let item = request.item, item.kind == .episode, let episode = item.index else { return }
-        guard marked.insert(item.id).inserted else { return }
+        guard marked != item.id else { return }
+        marked = item.id
         context.task {
-            guard let ref = await BangumiRefs.ref(for: item) else { return }
-            let line = await bgm.markWatched(ref, episode: episode)
-            if !line.isEmpty, line != "已同步过" { context.toast(line) }
+            await bgm.loadFromDiskAsync()
+            let owner = bgm.user
+            guard let ref = await BangumiRefs.ref(for: item), !Task.isCancelled,
+                  owner == nil || owner == bgm.user else { return }
+            await bgm.markWatched(ref, episode: episode)
         }
     }
 }

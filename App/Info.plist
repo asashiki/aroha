@@ -3,6 +3,18 @@
 <!-- Merged with the generated Info.plist (project.yml INFOPLIST_KEY_*). Array keys live here. -->
 <plist version="1.0">
 <dict>
+	<key>SUFeedURL</key>
+	<string>https://github.com/asashiki/aroha/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ITiayuL+NOiUJPeC4NW54reSd8GJM1rrwaEVuqhDUJI=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleLocalizations</key>

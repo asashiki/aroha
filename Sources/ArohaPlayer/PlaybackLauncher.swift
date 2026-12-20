@@ -64,6 +64,12 @@ public final class PlaybackLauncher {
 
     public init() {}
 
+    /// Closing the player cancels a pending auto-advance even while the server is resolving its URL.
+    func cancelPendingStart() {
+        startToken += 1
+        isResolving = false
+    }
+
     /// Waits for all queued server playback reports (including `.stopped`) to complete, up to `timeout`.
     public func flushReports(timeout: Duration = .seconds(2)) async {
         await reporter.flush(timeout: timeout)
@@ -105,25 +111,22 @@ public final class PlaybackLauncher {
     /// Jump to `index` of the current queue (queue lists, Now Playing).
     public func jump(to index: Int) async throws {
         guard queue.indices.contains(index) else { return }
-        queueIndex = index
-        try await start(queue[index], resume: false)
+        try await start(queue[index], resume: false, targetIndex: index)
     }
 
     public func next() async throws {
         guard let i = queueIndex, i + 1 < queue.count else { return }
-        queueIndex = i + 1
-        try await start(queue[i + 1], resume: false)
+        try await jump(to: i + 1)
     }
 
     public func previous() async throws {
         guard let i = queueIndex, i > 0 else { return }
-        queueIndex = i - 1
-        try await start(queue[i - 1], resume: false)
+        try await jump(to: i - 1)
     }
 
     // MARK: Internals
 
-    private func start(_ item: MediaItem, resume: Bool?) async throws {
+    private func start(_ item: MediaItem, resume: Bool?, targetIndex: Int? = nil) async throws {
         installObserver()
         guard let client = ServerManager.shared.client(item.ref.serverId) else { throw MediaServerError.notSignedIn }
         startToken += 1
@@ -134,6 +137,8 @@ public final class PlaybackLauncher {
         let source = try await client.playbackSource(for: item, startPosition: startAt > 0 ? startAt : nil,
                                                      audioStream: nil, subtitleStream: nil)
         guard startToken == token else { return }
+        // A failed "next" must not advance the cursor and skip an episode on retry.
+        if let targetIndex { queueIndex = targetIndex }
         self.source = source
         current = item
         lastProgressReport = .distantPast
@@ -213,11 +218,21 @@ public final class PlaybackLauncher {
             reportStopped(request: request, position: position, markPlayed: markPlayed)
             guard completed, let source = request.source, source == self.source else { return }
             let item = source.item
-            let autoplay = item.kind == .track || queueIsExplicit || Settings.bool(.autoPlayNext, default: true)
-            if autoplay, hasNext {
-                Task { @MainActor in
-                    do { try await self.next() } catch { model.osdMessage = "下一集播放失败：\(error.localizedDescription)" }
+            let autoplay = item.kind == .track || (queueIsExplicit && item.kind != .episode)
+                || Settings.bool(.autoPlayNext, default: true)
+            if autoplay, hasNext, !isResolving {
+                let token = startToken
+                let advance: () -> Void = {
+                    Task { @MainActor in
+                        guard token == self.startToken, model.phase == .ended, model.request == request else { return }
+                        do { try await self.next() } catch {
+                            guard model.request == request, model.phase == .ended, !self.isResolving else { return }
+                            model.osdMessage = "下一集播放失败：\(error.localizedDescription)"
+                        }
+                    }
                 }
+                if item.kind == .episode { model.scheduleNext(nextItem?.episodeLabel, advance: advance) }
+                else { advance() }
             }
         default:
             break

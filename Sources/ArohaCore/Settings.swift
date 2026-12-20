@@ -36,6 +36,7 @@ public enum SettingKey: String, CaseIterable, Sendable {
     case subtitleColor = "subtitle.color"
     case subtitleBorder = "subtitle.border"
     // Screenshots
+    case screenshotShortcut = "screenshot.shortcut"
     case screenshotIncludeSubtitles = "screenshot.subtitles"          // Bool, default false
     case screenshotIncludeDanmaku = "screenshot.includeDanmaku"       // Bool, default false
     case screenshotWatermark = "screenshot.watermark"

@@ -5,12 +5,14 @@ import ArohaCore
 /// Per-file bookkeeping of `PlayerModel` (not observed).
 @MainActor
 final class PlayerSession {
+    var subtitleSelection = SubtitleSelection()
+    let viewing = ViewingRecorder()
     var loadToken = 0
     var started = false
     var endedSent = false
     var nearlyFinishedSent = false
     var lastTickSecond = -1
-    var skippedMarkers: Set<Marker> = []
+    let actions = EpisodeActions()
     var chapterMarkers: [Marker] = []
     var eof = false
     /// Properties plugins set while no engine exists: replayed on the next engine.
@@ -18,9 +20,13 @@ final class PlayerSession {
     var nextObserveId: UInt64 = 1000
     var engineToken = 0
     var seekTarget: Double?
+    var seekToken = 0
     var seekTargetTask: Task<Void, Never>?
     var pausedForCache = false
     var seeking = false
+    var loadTask: Task<Void, Never>?
+    var stallTask: Task<Void, Never>?
+    var stallTimeout: Duration = .seconds(30)
     var system: PlaybackSystemIntegration?
 }
 
@@ -31,6 +37,9 @@ struct PropertyObservation {
 }
 
 public extension PlayerModel {
+    /// Also call on quit after a window has already stopped playback.
+    func flushViewingHistory() async { await session.viewing.flush() }
+
     /// Rewrites a request before it loads; nil = leave it. Gets the request after earlier rewriters.
     typealias RequestRewriter = @MainActor (PlaybackRequest) async -> PlaybackRequest?
 
@@ -76,15 +85,20 @@ public extension PlayerModel {
                                                 "ape", "alac", "wv", "dsf", "dff", "wma", "mka", "tta"]
 
     /// Retry the current request after an error.
-    func retry() { if let request { _load(request) } }
+    func retry() {
+        guard var request else { return }
+        if session.started, duration > 0, position < duration { request.startPosition = position }
+        _load(request)
+    }
 
     func togglePictureInPicture() { surface?.pictureInPicture.toggle() }
 
     /// Apply and persist a subtitle look (`sub-scale`, `sub-pos`, `sub-font`, `sub-color`, `sub-outline-size`).
     func setSubtitleStyle(_ style: SubtitleStyle) {
+        let previous = Dictionary(uniqueKeysWithValues: subtitleStyle.mpvProperties)
         subtitleStyle = style
         style.save()
-        for (name, value) in style.mpvProperties where name != "sub-pos" {
+        for (name, value) in style.mpvProperties where name != "sub-pos" && previous[name] != value {
             engine?.setProperty(name, string: value)
         }
         applyEffectiveSubtitlePosition()
@@ -115,7 +129,22 @@ public extension PlayerModel {
     func selectSecondarySubtitle(_ id: Int?) {
         if let id, id == selectedSubtitle?.id { return }
         secondarySubtitleId = id
+        session.subtitleSelection.remember(primary: selectedSubtitle, secondary: secondarySubtitle, editingPrimary: false)
         engine?.setProperty("secondary-sid", string: id.map(String.init) ?? "no")
+        if isPaused { engine?.redrawPausedFrame() }
+    }
+
+    /// Drop both per-show overrides and return to the selection mpv made for this file.
+    func resetSubtitleSelection() { restoreSubtitleSelection(reset: true) }
+
+    private func restoreSubtitleSelection(reset: Bool = false) {
+        guard session.started, let desired = session.subtitleSelection.restore(tracks: tracks, reset: reset) else { return }
+        guard desired.primary != selectedSubtitle?.id || desired.secondary != secondarySubtitleId else { return }
+        // mpv rejects assigning a track to both slots. Release the previous upper track before swapping.
+        if secondarySubtitleId != nil { engine?.setProperty("secondary-sid", string: "no") }
+        engine?.setProperty("sid", string: desired.primary.map(String.init) ?? "no")
+        if let upper = desired.secondary { engine?.setProperty("secondary-sid", string: String(upper)) }
+        secondarySubtitleId = desired.secondary
         if isPaused { engine?.redrawPausedFrame() }
     }
 
@@ -128,6 +157,7 @@ public extension PlayerModel {
             language: nil,
             select: true
         )
+        session.subtitleSelection.addingFile(title: track.title)
         addExternal(track)
         if isPaused { engine?.redrawPausedFrame() }
         osdMessage = "已加载字幕：\(url.lastPathComponent)"
@@ -138,6 +168,25 @@ public extension PlayerModel {
         videoZoomMode = mode
         surface?.applyZoomMode(mode)
         osdMessage = "画面：\(mode.label)"
+    }
+
+    /// macOS 14.4+ exposes the displayed video and subtitle layers for both hardware and software decoding.
+    /// The older mpv fallback can only capture one variant. Do not pair two successive frames.
+    func captureScreenshotFrame(includeSubtitles: Bool) async -> ScreenshotFrame? {
+        guard let engine, request != nil else { return nil }
+        let token = session.loadToken
+        // AVFoundation can briefly expose no display buffer while a new surface
+        // is being presented. Only retry the initial read, never preview edits.
+        if #available(macOS 14.4, *) {
+            for delay in [0, 16, 32, 48] {
+                if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                guard !Task.isCancelled, self.engine === engine, session.loadToken == token else { return nil }
+                if let frame = FrameCapture.capture(displayLayer: engine.surface.renderLayer) { return frame }
+            }
+        }
+        guard let frame = await captureRawFrame(includeSubtitles: includeSubtitles),
+              self.engine === engine, session.loadToken == token else { return nil }
+        return ScreenshotFrame(video: frame, subtitled: nil)
     }
 
     /// Captures the current video frame as a `CGImage` (for watermarking and preview toast).
@@ -210,27 +259,34 @@ extension PlayerModel {
     // MARK: Load / stop
 
     func _load(_ request: PlaybackRequest) {
+        session.viewing.begin(.playback(request))
         if let previous = self.request, session.started, !session.endedSent {
             emit(.ended(previous, position: position, completed: false))
         }
+        session.loadTask?.cancel()
+        // Rewriters and subtitle providers can await the network before the replacement is issued.
+        engine?.setPaused(true)
         session.loadToken += 1
         let token = session.loadToken
         session.started = false
         session.endedSent = false
         session.nearlyFinishedSent = false
         session.lastTickSecond = -1
-        session.skippedMarkers = []
+        session.actions.reset()
         session.eof = false
         clearSeekTarget()
         session.pausedForCache = false
         session.seeking = false
         self.request = request
         phase = .loading
+        isPaused = false
+        watchForStall()
         position = request.startPosition
         duration = request.source?.duration ?? 0
         buffered = 0
         tracks = []
         secondarySubtitleId = nil
+        session.subtitleSelection = SubtitleSelection(request: request)
         chapters = request.chapters
         session.chapterMarkers = Self.markers(fromChapters: request.chapters, duration: duration)
         activeMarker = nil
@@ -239,38 +295,48 @@ extension PlayerModel {
         isBuffering = false
         let providers = Array(trackProviders.values)
         let rewriters = requestRewriters.map(\.1)
-        Task { @MainActor in
+        session.loadTask = Task { @MainActor in
             var request = request
             for rewriter in rewriters {
+                guard !Task.isCancelled else { return }
                 if let rewritten = await rewriter(request) { request = rewritten; break }
             }
             guard token == self.session.loadToken else { return }
             if self.request != request { self.request = request }
             let provided = await Self.runProviders(providers, request: request)
             guard token == self.session.loadToken, self.request == request else { return }
+            self.session.loadTask = nil
             let engine = self.ensureEngine()
             // Plugins set options (shaders, vf) here, before loadfile.
             self.emit(.willLoad(request))
             engine.load(MpvEngine.Load(
+                token: token,
                 url: request.url.isFileURL ? request.url.path : request.url.absoluteString,
                 headers: request.headers,
                 startPosition: request.startPosition,
                 title: [request.title, request.subtitle].compactMap { $0 }.joined(separator: " · "),
                 properties: Self.perFileProperties(),
                 external: request.externalSubtitles + provided,
-                paused: false
+                paused: self.isPaused
             ))
             Log.info("player", "load \(request.title) at \(Int(request.startPosition)) s, \(provided.count) provided tracks")
         }
     }
 
     func _stop() {
+        session.viewing.finish()
+        session.actions.reset()
+        if self === PlayerModel.shared { PlaybackLauncher.shared.cancelPendingStart() }
         guard request != nil || engine != nil else { return }
         if let request, session.started, !session.endedSent {
             session.endedSent = true
             emit(.ended(request, position: position, completed: false))
         }
         session.loadToken += 1
+        session.loadTask?.cancel()
+        session.loadTask = nil
+        session.stallTask?.cancel()
+        session.stallTask = nil
         session.engineToken += 1
         session.started = false
         clearSeekTarget()
@@ -297,6 +363,24 @@ extension PlayerModel {
         systemIntegration.update(self)
     }
 
+    /// A missing first frame or a stalled demuxer must eventually give the user a retry/close action.
+    private func watchForStall() {
+        session.stallTask?.cancel()
+        session.stallTask = nil
+        guard phase == .loading || phase == .buffering else { return }
+        let timeout = session.stallTimeout
+        session.stallTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, self.phase == .loading || self.phase == .buffering else { return }
+            self.session.loadToken += 1
+            self.session.loadTask?.cancel()
+            self.session.loadTask = nil
+            self.engine?.stop()
+            let reason = self.phase == .loading ? "等待播放超时" : "缓冲超时"
+            self.handle(.endFile(error: reason + "，请检查片源或网络后重试"))
+        }
+    }
+
     private func clearSeekTarget() {
         session.seekTarget = nil
         session.seekTargetTask?.cancel()
@@ -312,7 +396,11 @@ extension PlayerModel {
             if !Task.isCancelled { tasks.forEach { $0.cancel() } }
         }
         var all: [ExternalTrack] = []
-        for task in tasks { all += await task.value }
+        await withTaskCancellationHandler {
+            for task in tasks { all += await task.value }
+        } onCancel: {
+            tasks.forEach { $0.cancel() }
+        }
         deadline.cancel()
         return all
     }
@@ -324,8 +412,10 @@ extension PlayerModel {
         ]
         let alang = Settings.string(.defaultAudioLanguage, default: "")
         if !alang.isEmpty { props.append(("alang", alang)) }
-        let slang = Settings.string(.defaultSubtitleLanguage, default: "")
-        if !slang.isEmpty { props.append(("slang", slang)) }
+        // An mpv handle can play many episodes. Do not inherit numeric track IDs or a stale language list.
+        props.append(("sid", "auto"))
+        props.append(("secondary-sid", "no"))
+        props.append(("slang", Settings.string(.defaultSubtitleLanguage, default: SubtitleStyle.defaultLanguages)))
         return props
     }
 
@@ -351,11 +441,14 @@ extension PlayerModel {
         surface.applyZoomMode(videoZoomMode)
         session.engineToken += 1
         let token = session.engineToken
-        let engine = MpvEngine(surface: surface, startup: Self.startup(style: subtitleStyle, volume: volume)) { [weak self] event in
+        let engine = MpvEngine(surface: surface, startup: Self.startup(style: subtitleStyle, volume: volume)) { [weak self] load, event in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    // Events of a released engine, already on their way, are dropped.
+                    // An old file's callbacks can still be in flight on the same engine.
                     guard let self, self.session.engineToken == token else { return }
+                    if load != self.session.loadToken {
+                        guard case .startupFailed = event else { return }
+                    }
                     self.handle(event)
                 }
             }
@@ -428,22 +521,41 @@ extension PlayerModel {
             guard let request, !session.started else { return }
             session.started = true
             phase = isPaused ? .paused : .playing
+            if !isPaused, !isBuffering {
+                session.viewing.sample(position: position, duration: duration, speed: speed)
+            }
+            watchForStall()
             canPictureInPicture = surface?.pictureInPicture.possible ?? false
             engine?.setProperty("sub-pos", double: effectiveSubtitlePosition)
+            restoreSubtitleSelection()
             emit(.started(request, video))
+            updateMarker()
             systemIntegration.update(self)
-        case .seeked:
+        case .seeked(let token):
+            guard session.started, session.seekTarget == nil || token == session.seekToken else { return }
             clearSeekTarget()
             emit(.seeked(position))
             systemIntegration.update(self)
+        case .seekFailed(let token):
+            guard token == session.seekToken, session.seekTarget != nil else { return }
+            clearSeekTarget()
+            osdMessage = "跳转失败，请重试"
         case .endFile(let error):
             clearSeekTarget()
             guard let error, request != nil else { return }
+            session.viewing.finish()
             phase = .failed(error)
+            session.actions.reset()
+            activeMarker = nil
+            watchForStall()
+            isPaused = true
             isBuffering = false
             systemIntegration.update(self)
         case .startupFailed(let message):
+            session.viewing.finish()
             phase = .failed("播放器启动失败：\(message)")
+            watchForStall()
+            isPaused = true
             session.engineToken += 1
             engine?.release()
             engine = nil
@@ -453,6 +565,8 @@ extension PlayerModel {
 
     private func apply(_ values: [String: MpvValue]) {
         var pauseChanged = false
+        let previouslyPlaying = phase == .playing && !isBuffering && !isPaused && session.seekTarget == nil
+        let previousSpeed = speed
         for (name, value) in values {
             switch name {
             case "time-pos":
@@ -490,34 +604,46 @@ extension PlayerModel {
             case "video-bitrate": stats.bitrate = value.double ?? 0
             case "hwdec-current": video.hwdec = value.string
             case "video-codec": video.codec = value.string
-            case "eof-reached":
-                let eof = value.flag ?? false
-                if eof != session.eof {
-                    session.eof = eof
-                    if eof { reachedEnd() } else if phase == .ended { phase = isPaused ? .paused : .playing; session.endedSent = false }
-                }
             default: break
             }
         }
+        if values["track-list"] != nil { restoreSubtitleSelection() }
         if let v = values["paused-for-cache"]?.flag { session.pausedForCache = v }
-        if let v = values["seeking"]?.flag {
-            let wasSeeking = session.seeking
-            session.seeking = v
-            if wasSeeking, !v { clearSeekTarget() }
-        }
+        if let v = values["seeking"]?.flag { session.seeking = v }
         let buffering = session.pausedForCache || session.seeking
         if buffering != isBuffering { isBuffering = buffering }
         stats.cacheSeconds = buffered
+        // A single batch can contain both EOF and the final time-pos. Resolve them
+        // after reading all fields so dictionary order cannot drop the last segment.
+        let ending = values["eof-reached"]?.flag == true && !session.eof
+        if let eof = values["eof-reached"]?.flag, eof != session.eof {
+            session.eof = eof
+            if !eof, phase == .ended, let request {
+                session.viewing.begin(.playback(request))
+                session.endedSent = false
+                phase = isPaused ? .paused : .playing
+            }
+        }
+        if session.started, !isFailed, phase != .ended {
+            let playing = !isPaused && !isBuffering && session.seekTarget == nil
+            let advanced = values["time-pos"]?.double != nil && !session.seeking && session.seekTarget == nil
+            if (advanced && (previouslyPlaying || playing)) || (playing && (!previouslyPlaying || speed != previousSpeed)) {
+                session.viewing.sample(position: position, duration: duration, speed: speed)
+            }
+            if ending { session.viewing.finish(completed: true) }
+            else if !playing && previouslyPlaying { session.viewing.interrupt() }
+        }
+        if ending { reachedEnd() }
         if session.started, phase != .ended, !isFailed {
             let next: PlayerPhase = isBuffering && !isPaused ? .buffering : (isPaused ? .paused : .playing)
-            if phase != next { phase = next }
+            if phase != next { phase = next; watchForStall() }
         }
         if pauseChanged, session.started {
             emit(.paused(isPaused))
             systemIntegration.update(self)
             surface?.pictureInPicture.playingChanged()
         }
-        if values["time-pos"] != nil { positionChanged() }
+        if values["time-pos"] != nil, session.seekTarget == nil { positionChanged() }
     }
 
     private var isFailed: Bool { if case .failed = phase { return true }; return false }
@@ -547,25 +673,11 @@ extension PlayerModel {
         updateMarker()
     }
 
-    private func updateMarker() {
-        let all = (request?.markers ?? []) + session.chapterMarkers
-        let current = all.first { position >= $0.start && position < $0.end - 0.5 }
-        if current != activeMarker { activeMarker = current }
-        guard let current, !session.skippedMarkers.contains(current) else { return }
-        let auto = switch current.kind {
-        case .intro, .recap: Settings.bool(.autoSkipIntro, default: false)
-        case .credits: Settings.bool(.autoSkipCredits, default: false)
-        case .preview: false
-        }
-        if auto {
-            session.skippedMarkers.insert(current)
-            osdMessage = current.kind == .credits ? "已跳过片尾" : "已跳过片头"
-            seek(to: current.end)
-        }
-    }
-
     private func reachedEnd() {
+        session.actions.clear()
+        activeMarker = nil
         phase = .ended
+        watchForStall()
         isBuffering = false
         guard let request, !session.endedSent else { return }
         session.endedSent = true
@@ -577,6 +689,10 @@ extension PlayerModel {
     // MARK: Commands
 
     func _setPaused(_ paused: Bool) {
+        if phase == .loading {
+            isPaused = paused
+            if session.loadTask != nil { return }
+        }
         if phase == .ended, !paused {
             // Play again from the start.
             seek(to: 0)
@@ -586,20 +702,28 @@ extension PlayerModel {
     }
 
     func _seek(to seconds: Double, relative: Bool) {
-        guard let engine else { return }
+        guard let engine, session.started, !isFailed, seconds.isFinite else { return }
+        session.viewing.interrupt()
+        if phase == .ended { session.actions.clear() }
+        session.actions.skippedToEnd = false
         var target = relative ? position + seconds : seconds
         if duration > 0 { target = min(target, max(duration - 0.5, 0)) }
         target = max(target, 0)
         position = target
         session.seekTarget = target
+        session.seekToken += 1
+        let token = session.seekToken
         session.seekTargetTask?.cancel()
         session.seekTargetTask = Task { @MainActor [weak self] in
+            // Reflect every key press immediately, but only decode the final target of a burst.
+            try? await Task.sleep(for: .milliseconds(45))
+            guard !Task.isCancelled else { return }
+            engine.seek(to: target, token: token)
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled, let self else { return }
             self.session.seekTarget = nil
             self.session.seekTargetTask = nil
         }
-        engine.command(["seek", String(format: "%.3f", target), "absolute"])
         updateMarker()
     }
 
@@ -639,6 +763,9 @@ extension PlayerModel {
             return t
         }
         engine?.setProperty(property, string: value)
+        if kind == .subtitle {
+            session.subtitleSelection.remember(primary: selectedSubtitle, secondary: secondarySubtitle, editingPrimary: true)
+        }
         // A paused frame keeps the old subtitles until it is decoded again.
         if kind == .subtitle, isPaused { engine?.redrawPausedFrame() }
     }
@@ -701,7 +828,9 @@ extension PlayerModel {
             if kind == .video, (t["albumart"] as? Bool) == true { return nil }
             return Track(id: id, kind: kind, title: t["title"] as? String, language: t["lang"] as? String,
                          codec: t["codec"] as? String, isExternal: (t["external"] as? Bool) ?? false,
-                         isSelected: (t["selected"] as? Bool) ?? false, isDefault: (t["default"] as? Bool) ?? false)
+                         // Both subtitle slots report selected=true. The menu's active row must denote the lower one.
+                         isSelected: (t["selected"] as? Bool) == true && (t["main-selection"] as? Int ?? 0) == 0,
+                         isDefault: (t["default"] as? Bool) ?? false)
         }
     }
 
@@ -719,12 +848,14 @@ extension PlayerModel {
         var result: [Marker] = []
         for (index, chapter) in chapters.enumerated() {
             guard let title = chapter.title?.lowercased() else { continue }
-            let end = index + 1 < chapters.count ? chapters[index + 1].start : duration
+            // The last chapter has no known boundary. A scene can follow an unmarked ending.
+            guard index + 1 < chapters.count else { continue }
+            let end = chapters[index + 1].start
             guard end > chapter.start else { continue }
             let words = title.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-            if title.contains("opening") || words.contains("op") || title.contains("片头") || title.contains("intro") {
+            if words.contains("opening") || words.contains("op") || title.contains("片头") || words.contains("intro") || title.contains("オープニング") {
                 result.append(Marker(kind: .intro, start: chapter.start, end: end))
-            } else if title.contains("ending") || words.contains("ed") || title.contains("片尾") || title.contains("credits") {
+            } else if words.contains("ending") || words.contains("ed") || title.contains("片尾") || words.contains("credits") || title.contains("エンディング") {
                 result.append(Marker(kind: .credits, start: chapter.start, end: end))
             }
         }

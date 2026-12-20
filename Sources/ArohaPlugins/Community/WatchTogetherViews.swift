@@ -34,6 +34,9 @@ struct WatchTogetherButton: View {
             WatchTogetherPanel()
                 .frostedPanel(cornerRadius: 16)
         }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.player.dismissIdlePopovers"))) { _ in
+            room.panelOpen = false
+        }
         .onChange(of: room.panelOpen) { _, open in PlayerModel.shared.holdControls("aroha.watch.panel", open) }
         .onDisappear { PlayerModel.shared.holdControls("aroha.watch.panel", false) }
     }

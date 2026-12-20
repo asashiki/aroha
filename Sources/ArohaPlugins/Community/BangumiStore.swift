@@ -23,10 +23,13 @@ final class BangumiStore {
     var lastSync: String?
     /// Marks waiting to be sent (offline, bgm.tv down).
     private(set) var pending: [PendingMark] = []
+    var pendingCount: Int { pending.filter { $0.owner == nil || $0.owner == user }.count }
 
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var synced = Set<String>()
     @ObservationIgnored private var flushing = false
+    @ObservationIgnored private var watchingRequest = 0
+    private(set) var detailRevision = 0
     @ObservationIgnored private var mapCache: [String: Int]?
     @ObservationIgnored private(set) var mapGeneration = 0
     @ObservationIgnored private(set) var lastWatchingFetch: Date = .distantPast
@@ -53,7 +56,7 @@ final class BangumiStore {
             nickname = u.nickname
         }
         watching = Self.cachedWatching()
-        pending = CommunityFiles.read([PendingMark].self, Self.pendingFile) ?? []
+        loadPending(CommunityFiles.read([PendingMark].self, Self.pendingFile) ?? [])
         if mapCache == nil {
             mapCache = CommunityFiles.read([String: Int].self, "bangumi_map.json") ?? [:]
         }
@@ -78,7 +81,7 @@ final class BangumiStore {
             nickname = u.nickname
         }
         watching = snap.2
-        pending = snap.3
+        loadPending(snap.3)
         mapCache = snap.4
         mapGeneration &+= 1
     }
@@ -86,10 +89,12 @@ final class BangumiStore {
     // MARK: Account
 
     func refreshUser() async {
-        guard token != nil else { user = nil; userError = nil; return }
+        guard let sessionToken = token else { user = nil; userError = nil; return }
         checking = true
         defer { checking = false }
-        switch await api.me() {
+        let result = await api.me()
+        guard token == sessionToken else { return }
+        switch result {
         case .ok(let me):
             user = me.username
             nickname = me.nickname
@@ -115,10 +120,12 @@ final class BangumiStore {
 
     /// Saves the token and checks it; nil on success, else what went wrong.
     func updateToken(_ t: String) async -> String? {
+        loadFromDisk()
         tokenCache = nil
         do { try CommunityFiles.writeSecret("bangumi_token", t.trimmingCharacters(in: .whitespacesAndNewlines)) } catch {
             return error.localizedDescription
         }
+        clearSession()
         user = nil  // a new token must check out itself, not ride on the cached account
         nickname = nil
         await refreshUser()
@@ -129,7 +136,19 @@ final class BangumiStore {
         return userError
     }
 
+    private func clearSession() {
+        watchingRequest &+= 1
+        loadingWatching = false
+        lastWatchingFetch = .distantPast
+        detailRevision &+= 1
+        synced.removeAll()
+        watching = []
+        lastSync = nil
+        watchingError = nil
+    }
+
     func disconnect() {
+        clearSession()
         try? CommunityFiles.writeSecret("bangumi_token", nil)
         tokenCache = nil
         Self.saveUser(nil, nil)
@@ -171,20 +190,25 @@ final class BangumiStore {
 
     /// 在看 (type 3) anime: three tries; a failure keeps the list shown and says why.
     func loadWatching(silent: Bool = false, force: Bool = false) async {
-        guard !loadingWatching else { return }
+        guard !loadingWatching || force else { return }
         if !force, !watching.isEmpty, Date().timeIntervalSince(lastWatchingFetch) < 300 { return }
+        watchingRequest &+= 1
+        let request = watchingRequest
         loadingWatching = true
-        defer { loadingWatching = false }
+        defer { if request == watchingRequest { loadingWatching = false } }
         if user == nil { await refreshUser() }
+        guard request == watchingRequest, !Task.isCancelled else { return }
         guard let u = user else {
             if !silent || watching.isEmpty { watchingError = userError ?? "还没有连接 Bangumi" }
             return
         }
         var list: [BangumiSubject]?
         for attempt in 0..<3 {
+            guard request == watchingRequest, !Task.isCancelled else { return }
             if let l = await api.watching(user: u) { list = l; break }
             try? await Task.sleep(for: .seconds(attempt + 1))
         }
+        guard request == watchingRequest, !Task.isCancelled else { return }
         guard let list else {
             if !silent || watching.isEmpty { watchingError = "Bangumi 暂时连不上，显示的是上次的列表" }
             return
@@ -215,32 +239,57 @@ final class BangumiStore {
         return loaded
     }
 
-    func saveMap(_ m: [String: Int]) {
-        mapCache = m
-        mapGeneration &+= 1
-        Task.detached(priority: .utility) {
-            CommunityFiles.write(m, "bangumi_map.json")
+    /// Existing unqualified keys remain readable. Never apply an ambiguous legacy id
+    /// to a second library whose item numbers happen to be the same.
+    func mappedSubject(server: String, series: String, season: Int) -> Int? {
+        let map = loadMap()
+        let legacy = "\(series)#\(season)"
+        if let id = map["\(server)/\(legacy)"] { return id }
+        guard let id = map[legacy] ?? (season == 1 ? map[series] : nil) else { return nil }
+        if ServerManager.shared.accounts.count > 1 {
+            let owners = Set(BangumiLibraryIndex.shared.entries.filter { $0.id == series }.compactMap(\.serverId))
+            guard owners == [server] else { return nil }
         }
+        return id
     }
 
-    /// Library series (+ season) → Bangumi subject: a saved match, the server's own Bangumi id, else a scored search.
-    func subject(_ s: BangumiSeriesRef, episode: Int?) async -> Int? {
-        let key = "\(s.seriesId)#\(s.season)"
-        if let id = loadMap()[key] { return id }
-        if s.season <= 1, let b = s.bangumiId, let id = Int(b) { return id }
-        guard let id = await api.searchSubject(series: s.series, original: s.original, season: s.season, year: s.year, episode: episode) else {
-            return nil
+    @discardableResult
+    func bind(server: String, series: String, season: Int, subject: Int, replacing: Bool = false) -> Bool {
+        guard season > 0, subject > 0 else { return false }
+        if let saved = mappedSubject(server: server, series: series, season: season), !replacing {
+            return saved == subject
         }
-        var m = loadMap()
-        m[key] = id
-        saveMap(m)
+        var map = loadMap()
+        let key = "\(server)/\(series)#\(season)"
+        if map[key] == subject { return true }
+        map[key] = subject
+        mapCache = map
+        mapGeneration &+= 1
+        // Only written for an actual binding, never during a grid render.
+        CommunityFiles.write(map, "bangumi_map.json")
+        if replacing { detailRevision &+= 1 }
+        return true
+    }
+
+    /// Use a season-specific mapping or provider match first. Search may return nil:
+    /// a same-title result for another season must not receive a playback mark.
+    func subject(_ s: BangumiSeriesRef, episode: Int?) async -> Int? {
+        guard s.season > 0 else { return nil }
+        if let id = mappedSubject(server: s.serverId, series: s.seriesId, season: s.season) { return id }
+        if s.season == 1 || s.seasonProvider == true, let b = s.bangumiId, let id = Int(b), id > 0 { return id }
+        guard let id = await api.searchSubject(series: s.series, original: s.original, season: s.season,
+                                               year: s.year, episode: episode), !Task.isCancelled else { return nil }
+        guard bind(server: s.serverId, series: s.seriesId, season: s.season, subject: id) else { return nil }
         return id
     }
 
     func info(_ s: BangumiSeriesRef) async -> BangumiSeriesInfo? {
         guard let sid = await subject(s, episode: nil) else { return nil }
         if token != nil, user == nil { await refreshUser() }
-        return await api.info(subject: sid, user: user)
+        if let info = await api.info(subject: sid, user: user) { return info }
+        guard let cached = watching.first(where: { $0.id == sid }) else { return nil }
+        return BangumiSeriesInfo(subject: sid, title: cached.display, score: cached.score, rank: nil,
+                                 eps: cached.eps, watched: cached.watched, status: "在看 · 缓存")
     }
 
     // MARK: Marking 看过 (with a retry queue)
@@ -250,90 +299,133 @@ final class BangumiStore {
         var episode: Int
         var added: Date
         var attempts: Int
-        var id: String { "\(ref.seriesId)#\(ref.season)#\(episode)" }
+        var owner: String? = nil
+        var submittedEpisodeId: Int? = nil
+        var id: String { "\(ref.serverId)/\(ref.seriesId)#\(ref.season)#\(episode)" }
     }
 
     private nonisolated static let pendingFile = "bangumi_pending_marks.json"
     private func savePending() { CommunityFiles.write(pending, Self.pendingFile) }
 
-    /// Queues the episode and sends it now; whatever can't go now stays queued and is retried.
-    func markWatched(_ ref: BangumiSeriesRef, episode: Int) async -> String {
-        guard token != nil else { return "没有 Bangumi 令牌" }
-        let tag = "\(ref.seriesId)#\(ref.season)#\(episode)"
-        if synced.contains(tag) { return "已同步过" }
-        if !pending.contains(where: { $0.id == tag }) {
-            pending.append(PendingMark(ref: ref, episode: episode, added: Date(), attempts: 0))
+    private func loadPending(_ marks: [PendingMark]) {
+        pending = marks
+        guard let user, pending.contains(where: { $0.owner == nil }) else { return }
+        // Preserve legacy queues but don't replay them into another account on reconnect.
+        for i in pending.indices where pending[i].owner == nil { pending[i].owner = user }
+        savePending()
+    }
+
+    func markWatched(_ ref: BangumiSeriesRef, episode: Int) async {
+        guard token != nil, episode > 0 else { return }
+        let mark = PendingMark(ref: ref, episode: episode, added: Date(), attempts: 0, owner: user)
+        guard !synced.contains(mark.id) else { return }
+        if !pending.contains(where: { $0.id == mark.id && ($0.owner == nil || $0.owner == user) }) {
+            pending.append(mark)
             savePending()
         }
         await flushPending()
-        return lastSync ?? ""
     }
 
-    /// Sends every queued mark once; permanent failures (no such subject / episode) leave the queue, the rest stay.
+    /// Drain new arrivals too, but don't spin on a failed mark. Feedback is per mark,
+    /// not the last line written by another episode while this request was suspended.
     func flushPending() async {
-        guard !flushing, token != nil, !pending.isEmpty else { return }
+        guard !flushing, let sessionToken = token, !pending.isEmpty else { return }
         flushing = true
-        defer { flushing = false }
         if user == nil { await refreshUser() }
-        for mark in pending {
+        var attempted = Set<String>()
+        var changed = false
+        while !Task.isCancelled, sessionToken == token, let mark = pending.first(where: {
+            !attempted.contains($0.id) && ($0.owner == nil || $0.owner == user)
+        }) {
+            attempted.insert(mark.id)
             let outcome = await send(mark)
-            if let i = pending.firstIndex(where: { $0.id == mark.id }) {
-                switch outcome {
-                case .done, .drop: pending.remove(at: i)
-                case .retry: pending[i].attempts += 1
-                    // A week of failures: give up on it.
-                    if Date().timeIntervalSince(pending[i].added) > 7 * 86400 { pending.remove(at: i) }
-                }
+            guard !Task.isCancelled, sessionToken == token else { break }
+            guard let i = pending.firstIndex(of: mark) else { continue }
+            switch outcome {
+            case .done:
+                synced.insert(mark.id)
+                pending.remove(at: i)
+                detailRevision &+= 1
+                changed = true
+            case .drop:
+                pending.remove(at: i)
+            case .retry, .submitted:
+                pending[i].attempts += 1
+                if case .submitted(let eid) = outcome { pending[i].submittedEpisodeId = eid }
+                if pending[i].owner == nil { pending[i].owner = user }
+            }
+            if let line = lastSync, mark.attempts == 0 || outcome == .done || outcome == .drop {
+                PluginHost.shared.toast = line
             }
             savePending()
         }
-        if pending.isEmpty { await loadWatching(silent: true) }
+        flushing = false
+        if changed, sessionToken == token { await loadWatching(silent: true, force: true) }
     }
 
-    private enum SendOutcome { case done, drop, retry }
+    private enum SendOutcome: Equatable { case done, drop, retry, submitted(Int) }
 
     private func send(_ mark: PendingMark) async -> SendOutcome {
         let ref = mark.ref, episode = mark.episode
-        let title = "\(ref.series) 第 \(episode) 话"
-        // Unknown subject: retry only when bgm.tv couldn't be asked (search returning nothing is final).
+        let title = "\(ref.series) S\(ref.season)E\(episode)"
+        guard let owner = user, let sessionToken = token else {
+            lastSync = "\(title) 待同步，请检查 Bangumi 连接"
+            return .retry
+        }
         guard let sid = await subject(ref, episode: episode) else {
-            if case .ok = await api.me() {
-                lastSync = "Bangumi 上没找到「\(ref.series)」"
-                return .drop
-            }
-            lastSync = "\(title)：Bangumi 暂时连不上，稍后自动重试"
+            lastSync = "\(title) 待同步，暂时无法确认条目，请检查网络或校正匹配"
             return .retry
         }
-        guard let eid = await api.episodeId(subject: sid, episode: episode) else {
-            if case .ok = await api.me() {
-                lastSync = "\(title)：Bangumi 上没有对应剧集"
-                return .drop
-            }
-            lastSync = "\(title)：Bangumi 暂时连不上，稍后自动重试"
+        let client = api
+        guard let eid = await client.episodeId(subject: sid, episode: episode) else {
+            lastSync = "\(title) 待同步，暂时无法确认对应剧集"
             return .retry
         }
-        switch await api.markEpisode(subject: sid, episodeId: eid, user: user) {
+        if mark.attempts > 0, await client.watched(subject: sid, episodeId: eid) == true {
+            lastSync = "\(title) 已同步到 Bangumi"
+            return .done
+        }
+        if mark.submittedEpisodeId == eid {
+            lastSync = "\(title) 已提交，等待 Bangumi 确认"
+            return .retry
+        }
+        guard !Task.isCancelled, owner == user, sessionToken == token,
+              mappedSubject(server: ref.serverId, series: ref.seriesId, season: ref.season).map({ $0 == sid }) ?? true
+        else { lastSync = "\(title) 待重新确认匹配"; return .retry }
+        switch await client.markEpisode(subject: sid, episodeId: eid, user: owner) {
         case .done:
-            synced.insert(mark.id)
             lastSync = "\(title) 已同步到 Bangumi"
             Log.info("bangumi", "marked \(sid) ep \(episode)")
             return .done
         case .failed(let code):
-            lastSync = "\(title) 同步失败（HTTP \(code)）"
+            let retry = code == 401 || code == 429 || code >= 500
+            lastSync = "\(title) \(retry ? "待同步" : "同步失败")（HTTP \(code)）"
             // 401: token gone — keep it for after reconnecting; 5xx / 429: later. Other 4xx won't get better.
-            return code == 401 || code == 429 || code >= 500 ? .retry : .drop
+            return retry ? .retry : .drop
         case .offline:
-            lastSync = "\(title)：连不上 Bangumi，稍后自动重试"
+            lastSync = "\(title) 待同步，连上 Bangumi 后自动重试"
             return .retry
+        case .unconfirmed:
+            lastSync = "\(title) 已提交，等待 Bangumi 确认"
+            return .submitted(eid)
         }
     }
 
     /// Marks one episode directly (detail page grid).
-    func toggleEpisode(subject sid: Int, episode: BangumiEpisode) async -> Bool {
+    func toggleEpisode(subject sid: Int, episode: BangumiEpisode, ref: BangumiSeriesRef) async -> Bool {
+        guard mappedSubject(server: ref.serverId, series: ref.seriesId, season: ref.season).map({ $0 == sid }) ?? true
+        else { return false }
         let type = episode.watched ? 0 : 2
         guard let (_, code) = try? await api.request("/v0/users/-/collections/-/episodes/\(episode.id)", method: "PUT", body: ["type": type])
         else { return false }
-        return (200..<300).contains(code)
+        guard (200..<300).contains(code) else { return false }
+        let tag = PendingMark(ref: ref, episode: episode.ep, added: Date(), attempts: 0).id
+        pending.removeAll { $0.id == tag && ($0.owner == nil || $0.owner == user) }
+        savePending()
+        if episode.watched { synced.remove(tag) } else { synced.insert(tag) }
+        detailRevision &+= 1
+        await loadWatching(silent: true, force: true)
+        return true
     }
 }
 
@@ -347,23 +439,6 @@ struct BangumiSeriesRef: Codable, Hashable, Sendable {
     var year: Int?
     /// The server's Bangumi provider id of the series, when it has one.
     var bangumiId: String?
-}
-
-/// Detail-page state shared by the badge and the section: the season picked for a series, and loaded infos (one
-/// request per series and season, whichever view asks first).
-@MainActor @Observable
-final class BangumiDetailState {
-    static let shared = BangumiDetailState()
-    var season: [String: Int] = [:]
-    @ObservationIgnored private var infos: [String: Task<BangumiSeriesInfo?, Never>] = [:]
-
-    func info(_ ref: BangumiSeriesRef, refresh: Bool = false) async -> BangumiSeriesInfo? {
-        let key = "\(ref.serverId)/\(ref.seriesId)#\(ref.season)"
-        if !refresh, let t = infos[key] { return await t.value }
-        let t = Task { @MainActor in await BangumiStore.shared.info(ref) }
-        infos[key] = t
-        let v = await t.value
-        if v == nil { infos[key] = nil }
-        return v
-    }
+    // Absent for older persisted marks, which carried only a series-level ID.
+    var seasonProvider: Bool? = nil
 }

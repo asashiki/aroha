@@ -8,28 +8,33 @@
 
 ## 下载安装（macOS Apple Silicon）
 
-- **直接下载安装包**：[Aroha-2.0.0-macOS-arm64.dmg](https://github.com/asashiki/aroha/releases/latest/download/Aroha-2.0.0-macOS-arm64.dmg)
-- **全部版本与校验值**：[GitHub Releases（Latest）](https://github.com/asashiki/aroha/releases/latest)
+- [下载最新正式版](https://github.com/asashiki/aroha/releases/latest) · [SHA-256 校验文件](https://github.com/asashiki/aroha/releases/latest/download/SHA256SUMS.txt) · [历史版本](https://github.com/asashiki/aroha/releases)
 
-下载 `.dmg` 后打开并将 `Aroha.app` 拖入 `Applications` 即可启动。
+在发布页的 Assets 中选择文件名以 `-macOS-arm64.dmg` 结尾的安装包。打开镜像，把 `Aroha.app` 拖入「应用程序」。如需校验，在终端输入 `shasum -a 256 `，拖入下载的 DMG 并按回车，与同版 `SHA256SUMS.txt` 中该文件的摘要比对。
 
-> 如遇系统提示「已损坏」或「无法验证开发者」（开源项目未经过 Apple 商业公证），可在终端执行以下命令移除隔离属性后重新打开：
->
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/Aroha.app
-> ```
+**从 v2.0.0 升级到 v2.0.3** 时，先退出 Aroha，再按上面的步骤手动替换一次，无需删除配置。之后可用「Aroha → 检查更新」，或在「设置 → 关于」管理自动检查和「自动下载并在退出时安装」。播放期间会延后自动提醒。
+
+直装包使用临时签名，未经过 Apple 公证。若 macOS 无法验证开发者，确认下载来源和校验值后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中允许打开。若提示文件损坏，先重新下载并校验。
 
 ---
 
 ## 核心特性
 
 - **纯 Swift 6 原生体验**：采用 SwiftUI + AppKit 原生窗口与分栏交互，无跨端框架或浏览器壳；默认采用极简黑白（Monochrome）界面，支持跟随系统、浅色与深色模式。
-- **libmpv 播放内核**：通过私有串行队列异步驱动 `libmpv`（`vo=avfoundation`），硬件解码 H.264 / HEVC / AV1 与 HDR，完整支持 ASS 特效字幕、多音轨/双字幕切换、片头片尾自动跳过、快捷键操作与原画对比。
+- **libmpv 播放内核**支持 H.264、HEVC、AV1、HDR、ASS 特效字幕和多音轨。硬件解码能力取决于设备和片源。双字幕可按作品记忆，播放时可在「更多」分别控制片头、片尾和自动连播。
 - **多媒体服务器支持**：统一抽象 Emby、Jellyfin 与 Plex 客户端，支持多服务器账号切换、本地 SQLite 元数据缓存、继续观看进度同步、季集浏览、搜索及本地视频直接播放。
 - **Apple Silicon 动画增强引擎**：集成 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine)，面向动画片源提供基于 GLSL 着色器（Anime4K / ArtCNN / NVScaler）的清晰度配方，以及基于 VideoToolbox 的实时/离线补帧能力，并支持按番剧自动记忆画面偏好。
-- **零开销热插拔模块系统**：所有扩展功能均以模块形态运行——关闭即销毁实例并撤销所有 UI 入口与播放钩子，不占用常驻资源；除内置 Swift 模块外，还支持基于 `JavaScriptCore` 的 `.arohaplugin` 脚本插件，拖入「模块」页即可安装。
+- **模块和脚本**支持独立启停。除内置 Swift 模块外，还可将 `.arohaplugin` 脚本文件夹拖入「模块」页安装。
 
 ---
+
+## 截图和本地观看记录
+
+播放时按 **S** 截图，按 **⇧S** 切换字幕。「设置 → 截图」可更换单键、停用单键或恢复默认，原有的 **⇧⌘S** 始终可用。开启水印后，右下角显示片名、可用的季集信息和截图时的影片时间。
+
+播放器会在本机保存影片名称（本地视频使用文件名）、季集和题材（如有）、观看时段、倍速、进度及完播情况，供个人统计使用。观看记录库不保存播放地址、完整文件路径或登录凭据，也不会上传到 Aroha 服务器。连接媒体库后，播放器仍会向对应服务器同步续播进度。启用 Bangumi 自动标记、在线弹幕或 AniSkip 时，相应模块会访问各自的服务。
+
+数据库位于 `~/Library/Application Support/Aroha/viewing-history.sqlite`，独立于缓存。更换应用和清理缓存均保留记录。不同设备的记录各自独立。
 
 ## 内置模块
 
@@ -40,6 +45,7 @@
 | **Aroha 超分与补帧** | 画面 | 是 | 基于 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 的 Apple Silicon 动画超分与补帧引擎，支持自动配方、原画对比与单番记忆 |
 | **弹幕** | 弹幕 | 是 | 自动匹配剧集加载弹弹play 与自建源弹幕，支持避让字幕、繁转简与手动检索 |
 | **Bangumi 追番** | 追番 | 是 | 侧栏追番列表与首页货架、详情页评分与集数进度展示、看完自动同步标记 |
+| **AniSkip 片头片尾** | 工具 | 是 | 自动跳过默认关闭。开启后优先采用片源章节或媒体库标记，缺少对应区间时才按本季的 MAL 编号和集号查询 |
 | **离线预补帧** | 画面 | 否 | 提前对选定动画单集进行系统级离线补帧缓存，播放时降低实时功耗与发热 |
 | **离线下载** | 工具 | 否 | 将剧集下载至本机离线观看，播放时自动优先读取本地缓存文件 |
 
@@ -47,7 +53,7 @@
 
 ## 架构概览
 
-项目以标准 Swift Package 组织为六层单向依赖模块（低层模块不导入高层模块），App Target（`App/`）仅负责应用装配与模块注册：
+项目以 Swift Package 组织为六个模块。App Target（`App/`）负责应用装配、模块注册和 Sparkle 更新。
 
 ```text
 App/ (Aroha.app)
@@ -61,14 +67,14 @@ App/ (Aroha.app)
 
 ### 插件扩展槽（`ArohaPluginSDK`）
 
-内置 Swift 插件与外部 `.arohaplugin` 脚本插件共享同一套声明式扩展机制，可按需向宿主贡献：
+内置 Swift 插件可按需使用以下扩展点。
 
 - 侧边栏页面（`SidebarPage`）与首页货架（`HomeShelf`）
 - 详情页评分徽章（`DetailBadge`）与扩展区块（`DetailSection`）
 - 播放器底栏控件（`PlayerControl`）、更多菜单与右键菜单（`PluginMenuItem`）
 - 视频浮层（`PlayerOverlay`）、外挂轨道注入、条目右键动作及播放生命周期钩子
 
-最小脚本插件示例见 [`Examples/hello.arohaplugin`](Examples/hello.arohaplugin)。
+外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。Mac 端用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道和片段查询。参见[最小示例](Examples/hello.arohaplugin)和[随包提供的 AniSkip 脚本](Resources/Plugins/aniskip.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
 
 ---
 
@@ -131,6 +137,12 @@ swift run aroha-probe
 ```
 
 ---
+
+### 制作带更新的直装包
+
+在 `project.yml` 递增构建号和版本号，执行 `Tools/package-release.sh`。需要本机钥匙串里的应用专用 Sparkle 签名密钥。脚本会编译 Release，检查包签名，生成 DMG、签名的 `appcast.xml` 和校验文件，并验证更新签名。私钥不随代码或安装包分发。
+
+将输出目录中的三个文件一起作为 GitHub Release 的附件，标签取 `v` 加版本号。更新器从最新正式版读取清单。发布前用上一版安装测试，确认重启后账号、偏好和播放数据仍在。Sparkle 更新签名和 Apple Developer ID 签名、公证各自独立。默认临时签名没有 Team ID，使用 `App/ArohaLocal.entitlements` 允许载入内嵌框架。使用 Developer ID 时应同时改用 `App/Aroha.entitlements` 以启用库验证。
 
 ## 相关项目
 

@@ -136,6 +136,7 @@ enum BangumiOpen {
             g.cancelAll()
             return first
         }
+        guard let seasonId else { return "无法确认对应季度，请在剧集详情的 bgm 菜单中校正匹配" }
         if play { return await CommunityNav.playNext(serverId: hit.serverId, seriesId: hit.series, seasonId: seasonId) }
         CommunityNav.open(serverId: hit.serverId, itemId: hit.series, seasonId: seasonId)
         return nil
@@ -223,6 +224,7 @@ struct BangumiWatchingPage: View {
                     }
                     Button {
                         Task {
+                            await bgm.flushPending()
                             async let a: Void = bgm.loadWatching(force: true)
                             async let b: Void = index.refresh(force: true)
                             _ = await (a, b)
@@ -247,8 +249,8 @@ struct BangumiWatchingPage: View {
                 } else if index.failed {
                     Label("媒体库暂时连不上，稍后点刷新再试", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout)
                 }
-                if !bgm.pending.isEmpty {
-                    Label("\(bgm.pending.count) 集的观看记录等待同步到 Bangumi", systemImage: "clock.arrow.circlepath")
+                if bgm.pendingCount > 0 {
+                    Label("\(bgm.pendingCount) 集的观看记录等待同步到 Bangumi", systemImage: "clock.arrow.circlepath")
                         .font(.callout).foregroundStyle(Theme.tertiaryText)
                 }
                 if let message {
@@ -465,25 +467,35 @@ struct BangumiHomeShelf: View {
 /// Clicking opens a popover to inspect sync progress, manually mark episodes, or open Bangumi in browser.
 struct BangumiDetailBadge: View {
     let item: MediaItem
-    @State private var state = BangumiDetailState.shared
+    @Environment(\.detailSeason) private var season
+    @State private var bgm = BangumiStore.shared
     @State private var info: BangumiSeriesInfo?
+    @State private var ref: BangumiSeriesRef?
     @State private var popoverOpen = false
+    @State private var resolved = false
 
     var body: some View {
         ZStack(alignment: .leading) {
             Color.clear.frame(width: 0, height: 0)
-            if let info {
+            if let ref, resolved, info != nil || item.kind != .movie {
                 Button {
                     popoverOpen.toggle()
                 } label: {
                     HStack(spacing: 6) {
                         BangumiMark()
-                        if let s = info.score, s > 0 {
+                        if let s = info?.score, s > 0 {
                             Text(String(format: "%.1f", s))
                                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(Theme.onBackground)
                         }
-                        if let watched = info.watched {
+                        if info == nil {
+                            Text("匹配").font(.system(size: 11.5, weight: .medium))
+                        }
+                        if let status = info?.status {
+                            Text(status).font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        if let info, let watched = info.watched {
                             Text("·")
                                 .foregroundStyle(Theme.tertiaryText)
                             Text(info.eps > 0 ? "\(watched)/\(info.eps)" : "\(watched)")
@@ -501,16 +513,19 @@ struct BangumiDetailBadge: View {
                 .help("查看 Bangumi 评分与追番进度")
                 .accessibilityIdentifier("detail.bangumi")
                 .popover(isPresented: $popoverOpen, arrowEdge: .bottom) {
-                    BangumiDetailPopover(item: item, info: $info)
+                    BangumiDetailPopover(item: item, ref: ref, info: info)
                         .frostedPanel(cornerRadius: 16)
                 }
             }
         }
-        .task(id: "\(item.id)#\(state.season[item.ref.itemId] ?? 0)") {
-            guard let ref = await BangumiRefs.ref(for: item, season: state.season[item.ref.itemId]) else { info = nil; return }
-            let result = await state.info(ref)
+        .task(id: "\(item.id)#\(season?.id ?? "")#\(bgm.user ?? "")#\(bgm.detailRevision)") {
+            await bgm.loadFromDiskAsync()
+            guard let target = await BangumiRefs.ref(for: item, selectedSeason: season), !Task.isCancelled else { return }
+            let result = await bgm.info(target)
             guard !Task.isCancelled else { return }
+            ref = target
             info = result
+            resolved = true
         }
     }
 }
@@ -518,15 +533,17 @@ struct BangumiDetailBadge: View {
 /// Unified obsidian frosted popover for inspecting Bangumi sync progress and manually marking episodes.
 private struct BangumiDetailPopover: View {
     let item: MediaItem
-    @Binding var info: BangumiSeriesInfo?
-    @State private var state = BangumiDetailState.shared
+    let ref: BangumiSeriesRef
+    let info: BangumiSeriesInfo?
     @State private var bgm = BangumiStore.shared
     @State private var episodes: [BangumiEpisode] = []
-    @State private var seasons: [Int] = []
     @State private var loadingEpisodes = false
     @State private var busy: Int?
-
-    private var seasonKey: Int? { state.season[item.ref.itemId] }
+    @State private var correcting = false
+    @State private var subjectInput = ""
+    @State private var candidate: BangumiSeriesInfo?
+    @State private var checking = false
+    @State private var error: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -573,18 +590,6 @@ private struct BangumiDetailPopover: View {
                     .help("在 Bangumi 打开")
                 }
 
-                if seasons.count > 1 {
-                    HStack {
-                        Text("季度").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
-                        Spacer()
-                        Picker("", selection: Binding(get: { seasonKey ?? seasons.first ?? 1 }, set: { state.season[item.ref.itemId] = $0 })) {
-                            ForEach(seasons, id: \.self) { Text("第 \($0) 季").tag($0) }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                    }
-                }
-
                 if item.kind != .movie {
                     Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
                     if loadingEpisodes {
@@ -618,20 +623,67 @@ private struct BangumiDetailPopover: View {
                     }
                 }
 
-                HStack {
-                    Spacer()
-                    Button("在 Bangumi 打开") {
-                        CommunityNav.openWeb("https://bgm.tv/subject/\(info.subject)")
+            }
+
+            if item.kind != .movie {
+                if correcting || info == nil {
+                    Text("匹配第 \(ref.season) 季").font(.system(size: 12, weight: .medium))
+                    HStack {
+                        TextField("Bangumi 条目 ID 或链接", text: $subjectInput)
+                            .textFieldStyle(.roundedBorder)
+                            .onChange(of: subjectInput) { candidate = nil; error = nil }
+                            .onSubmit(checkSubject)
+                        Button(checking ? "查询中" : "查找", action: checkSubject)
+                            .disabled(checking || subjectInput.isEmpty)
                     }
-                    .controlSize(.small)
+                    if let candidate {
+                        Text("\(candidate.title) · \(candidate.eps) 话")
+                        Button("确认匹配本季") {
+                            bgm.bind(server: ref.serverId, series: ref.seriesId, season: ref.season,
+                                     subject: candidate.subject, replacing: true)
+                            correcting = false
+                            self.candidate = nil
+                            Task { await bgm.flushPending() }
+                        }
+                    }
+                } else {
+                    Button("校正第 \(ref.season) 季匹配…") { correcting = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.secondaryText)
                 }
             }
+            if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
         }
         .padding(16)
         .frame(width: 336)
         .foregroundStyle(.white)
         .tint(Theme.accent)
-        .task(id: "\(item.id)#\(seasonKey ?? 0)#\(bgm.user ?? "")") { await load() }
+        .task(id: "\(info?.subject ?? 0)#\(bgm.user ?? "")#\(bgm.detailRevision)") {
+            guard let sid = info?.subject, item.kind != .movie else { episodes = []; return }
+            loadingEpisodes = true
+            let list = await bgm.api.episodes(subject: sid, signedIn: bgm.connected)
+            guard !Task.isCancelled else { return }
+            episodes = list ?? []
+            loadingEpisodes = false
+        }
+    }
+
+    private func checkSubject() {
+        guard !checking else { return }
+        let input = subjectInput
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = Int(text) ?? URL(string: text).flatMap({ Int($0.lastPathComponent) }), id > 0 else {
+            error = "请输入有效的 Bangumi 条目 ID"; return
+        }
+        checking = true
+        Task {
+            let match = await bgm.api.info(subject: id, user: bgm.user)
+            checking = false
+            guard input == subjectInput else { return }
+            candidate = match
+            error = match == nil ? "无法读取条目，请检查编号或网络" : nil
+        }
     }
 
     private func progressLine(_ info: BangumiSeriesInfo) -> String {
@@ -639,31 +691,11 @@ private struct BangumiDetailPopover: View {
         return info.eps > 0 ? "共 \(info.eps) 话" : ""
     }
 
-    private func load() async {
-        bgm.loadFromDisk()
-        if item.kind == .series, seasons.isEmpty, let client = ServerManager.shared.client(item.ref.serverId),
-           let list = try? await client.seasons(seriesId: item.ref.itemId) {
-            seasons = list.compactMap(\.index).filter { $0 > 0 }
-        }
-        guard let ref = await BangumiRefs.ref(for: item, season: seasonKey) else { info = nil; return }
-        let result = await state.info(ref)
-        guard !Task.isCancelled else { return }
-        info = result
-        if let sid = result?.subject, item.kind != .movie {
-            loadingEpisodes = true
-            episodes = await bgm.api.episodes(subject: sid, signedIn: bgm.connected) ?? []
-            loadingEpisodes = false
-        } else {
-            episodes = []
-        }
-    }
-
     private func toggle(_ e: BangumiEpisode, subject: Int) {
         busy = e.id
         Task {
-            if await bgm.toggleEpisode(subject: subject, episode: e), let i = episodes.firstIndex(of: e) {
-                episodes[i].watched.toggle()
-                if let ref = await BangumiRefs.ref(for: item, season: seasonKey) { info = await state.info(ref, refresh: true) }
+            if !(await bgm.toggleEpisode(subject: subject, episode: e, ref: ref)) {
+                error = "未能更新观看记录，请稍后重试"
             }
             busy = nil
         }
@@ -725,10 +757,10 @@ struct BangumiConfigView: View {
                         if let line = bgm.lastSync {
                             Text(line).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
                         }
-                        if !bgm.pending.isEmpty {
+                        if bgm.pendingCount > 0 {
                             ArohaHairline()
                             HStack {
-                                Text("待同步 \(bgm.pending.count) 集").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                                Text("待同步 \(bgm.pendingCount) 集").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
                                 Spacer()
                                 Button("立即重试") { Task { await bgm.flushPending() } }.controlSize(.small)
                             }

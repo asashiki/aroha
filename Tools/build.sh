@@ -7,5 +7,5 @@ config="${1:-Debug}"
 xcodegen="$(./Tools/install_xcodegen.sh ~/.cache)"
 "$xcodegen" generate --quiet
 xcodebuild -project Aroha.xcodeproj -scheme Aroha -configuration "$config" -destination platform=macOS,arch=arm64 \
-  -derivedDataPath .dd CODE_SIGNING_ALLOWED=YES build 2>&1 | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
+  -derivedDataPath .dd CODE_SIGNING_ALLOWED=YES build 2>&1 | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)"
 test -d ".dd/Build/Products/$config/Aroha.app" && echo ".dd/Build/Products/$config/Aroha.app"

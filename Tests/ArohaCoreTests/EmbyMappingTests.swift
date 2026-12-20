@@ -93,7 +93,8 @@ private let embyEpisode = """
     let chapters = EmbyMapper.chapters(j["Chapters"].array)
     #expect(chapters.count == 1) // marker entries are not chapters
     let markers = EmbyMapper.markers(chapters: j["Chapters"].array, runtime: 1421.42)
-    #expect(markers == [Marker(kind: .intro, start: 5, end: 95), Marker(kind: .credits, start: 1329.954, end: 1421.42)])
+    // CreditsStart alone cannot distinguish an ending song from the scene after it.
+    #expect(markers == [Marker(kind: .intro, start: 5, end: 95)])
 }
 
 @Test func chapterNameMarkers() {
@@ -102,7 +103,18 @@ private let embyEpisode = """
      {"StartPositionTicks":1500000000,"Name":"Part A"},{"StartPositionTicks":13000000000,"Name":"ED"}]
     """).array
     let m = EmbyMapper.markers(chapters: chs, runtime: 1420)
-    #expect(m == [Marker(kind: .intro, start: 60, end: 150), Marker(kind: .credits, start: 1300, end: 1420)])
+    #expect(m == [Marker(kind: .intro, start: 60, end: 150)])
+}
+
+@Test func partialMarkersPreservePostCreditsScene() {
+    let chs = json("""
+    [{"StartPositionTicks":100000000,"MarkerType":"IntroStart"},
+     {"StartPositionTicks":1000000000,"MarkerType":"IntroEnd"},
+     {"StartPositionTicks":13000000000,"Name":"ED"},
+     {"StartPositionTicks":13900000000,"Name":"After credits"}]
+    """).array
+    #expect(EmbyMapper.markers(chapters: chs, runtime: 1420) ==
+            [Marker(kind: .intro, start: 10, end: 100), Marker(kind: .credits, start: 1300, end: 1390)])
 }
 
 @Test func jellyfinMovieAndSegments() {

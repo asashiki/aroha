@@ -25,13 +25,10 @@ public struct RootView: View {
                 WelcomeView()
                     .disabled(playingFullScreen)
                     .allowsHitTesting(!playingFullScreen)
-                    .toolbar(playingFullScreen ? .hidden : .automatic, for: .windowToolbar)
             } else {
                 AppShell(app: app)
                     .disabled(playingFullScreen)
                     .allowsHitTesting(!playingFullScreen)
-                    // Only hide the native split-view toolbar while full-screen video is active.
-                    .toolbar(playingFullScreen ? .hidden : .automatic, for: .windowToolbar)
                     // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if PlayerScreen.shouldPresentMiniPlayer {
@@ -48,30 +45,11 @@ public struct RootView: View {
             ToastHost().zIndex(20)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tint(Theme.accent)
         .environment(\.dimens, Dimens(density: PosterDensity(rawValue: density) ?? .regular))
         .environment(\.showsWatchedBadges, watchedBadges)
         .frame(minWidth: 960, minHeight: 600)
-        .background(WindowConfigurator())
-        .onChange(of: playingFullScreen) { _, active in
-            if active {
-                NSApp.keyWindow?.makeFirstResponder(nil)
-            }
-            if let w = ShellEventMonitor.mainWindow {
-                WindowConfigurator.configureChrome(on: w)
-                if !active {
-                    WindowConfigurator.restoreTrafficLights(on: w)
-                }
-            }
-            // SwiftUI's `.toolbar(.hidden, for: .windowToolbar)` can reset `titleVisibility` on the next runloop turn.
-            Task { @MainActor in
-                if let w = ShellEventMonitor.mainWindow {
-                    WindowConfigurator.configureChrome(on: w)
-                    if !PlayerScreen.shouldPresentFullScreen {
-                        WindowConfigurator.restoreTrafficLights(on: w)
-                    }
-                }
-            }
-        }
+        .background(WindowConfigurator(playingVideo: playingFullScreen))
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -115,6 +93,11 @@ struct AppShell: View {
                         if route.usesFullBleedHero {
                             destination(route)
                                 .modifier(FlexiblePage())
+                                .overlay(alignment: .topLeading) {
+                                    ShellBackButton { app.back() }
+                                        .padding(.leading, columnVisibility == .detailOnly && !isWindowFullscreen ? 84 : 16)
+                                        .padding(.top, 10)
+                                }
                                 .ignoresSafeArea(.container, edges: .top)
                                 .modifier(TransparentToolbarBackground())
                         } else {
@@ -131,6 +114,9 @@ struct AppShell: View {
             }
             .background(Theme.background.ignoresSafeArea())
         }
+        // The native navigation back item otherwise creates a full-width floating
+        // toolbar over both columns in fullscreen, obscuring the search field.
+        .toolbar(isWindowFullscreen ? .hidden : .automatic, for: .windowToolbar)
         .onChange(of: app.sidebarVisible) { _, visible in
             let target: NavigationSplitViewVisibility = visible ? .all : .detailOnly
             if columnVisibility != target {
@@ -231,6 +217,9 @@ struct AppShell: View {
         return ZStack(alignment: .leading) {
             WindowDragArea()
             HStack(spacing: 8) {
+                if title == nil {
+                    ShellBackButton { app.back() }
+                }
                 if showExpandButton {
                     SidebarToggleButton(help: "显示边栏 (⌥⌘S)", action: toggleSidebarVisibility)
                 }
@@ -248,7 +237,7 @@ struct AppShell: View {
                     HomeEditButton()
                 }
             }
-            .padding(.leading, showExpandButton ? (isWindowFullscreen ? 14 : 76) : 20)
+            .padding(.leading, columnVisibility == .detailOnly && !isWindowFullscreen ? 84 : 16)
             .padding(.trailing, 18)
             .offset(y: verticalNudge)
         }
@@ -375,15 +364,16 @@ private struct RemoveSidebarToggle: ViewModifier {
     }
 }
 
-/// Keeps the unified window toolbar background transparent and suppresses stale toolbar title text across macOS 14 & 15+.
+/// Route navigation stays inside the detail column. A native toolbar would span the sidebar as well.
 private struct TransparentToolbarBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
             content
+                .navigationBarBackButtonHidden()
                 .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 .toolbar(removing: .title)
         } else {
-            content.toolbarBackground(.hidden, for: .windowToolbar)
+            content.navigationBarBackButtonHidden().toolbarBackground(.hidden, for: .windowToolbar)
         }
     }
 }
@@ -453,33 +443,94 @@ final class WindowChromeMetrics {
 
 /// Transparent title bar with full-size content under it; window remembers its frame and keeps traffic lights visible.
 struct WindowConfigurator: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        let v = NSView()
-        Task { @MainActor in
-            guard let w = v.window else { return }
-            Self.configureChrome(on: w)
-            w.setFrameAutosaveName("ArohaMain")
-            Self.restoreTrafficLights(on: w)
-            WindowChromeMetrics.shared.measure(window: w)
-            ShellEventMonitor.mainWindow = w
-            // Re-measure once AppKit finishes laying out the unified toolbar.
-            try? await Task.sleep(for: .milliseconds(80))
-            if let win = v.window {
-                WindowChromeMetrics.shared.measure(window: win)
-            }
-        }
-        return v
+    let playingVideo: Bool
+
+    func makeNSView(context: Context) -> WindowObserver { WindowObserver() }
+
+    func updateNSView(_ view: WindowObserver, context: Context) {
+        view.playingVideo = playingVideo
+        view.scheduleUpdate()
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        Task { @MainActor in
-            guard let w = nsView.window else { return }
-            ShellEventMonitor.mainWindow = w
-            Self.configureChrome(on: w)
-            if !PlayerScreen.shouldPresentFullScreen {
-                Self.restoreTrafficLights(on: w)
-                WindowChromeMetrics.shared.measure(window: w)
+    /// Lives with the window, including the time after PlayerScreen has disappeared
+    /// while AppKit is still completing a full-screen transition.
+    final class WindowObserver: NSView {
+        private struct Snapshot {
+            let frame: NSRect
+            let fullscreen: Bool
+            let toolbarVisible: Bool?
+        }
+
+        var playingVideo = false
+        private var snapshot: Snapshot?
+        private var transitioning = false
+        private var updatePending = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            guard let window else { return }
+            ShellEventMonitor.mainWindow = window
+            window.setFrameAutosaveName("ArohaMain")
+            for name in [NSWindow.willEnterFullScreenNotification, NSWindow.willExitFullScreenNotification] {
+                center.addObserver(self, selector: #selector(willTransition), name: name, object: window)
             }
+            for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+                center.addObserver(self, selector: #selector(didTransition), name: name, object: window)
+            }
+            scheduleUpdate()
+        }
+
+        @objc private func willTransition(_ note: Notification) {
+            transitioning = true
+        }
+
+        @objc private func didTransition(_ note: Notification) {
+            transitioning = false
+            scheduleUpdate()
+        }
+
+        func scheduleUpdate() {
+            guard !updatePending else { return }
+            updatePending = true
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.updatePending = false
+                self.applyWindowState()
+            }
+        }
+
+        private func applyWindowState() {
+            guard let window, !transitioning else { return }
+            WindowConfigurator.configureChrome(on: window)
+            let fullscreen = window.styleMask.contains(.fullScreen)
+            if playingVideo {
+                if snapshot == nil {
+                    snapshot = Snapshot(frame: window.frame, fullscreen: fullscreen, toolbarVisible: window.toolbar?.isVisible)
+                    window.makeFirstResponder(nil)
+                }
+                if window.toolbar?.isVisible == true { window.toolbar?.isVisible = false }
+                return
+            }
+
+            if let snapshot {
+                if fullscreen != snapshot.fullscreen {
+                    window.toggleFullScreen(nil)
+                    return // Finish from didEnter/Exit, never setFrame during a Space transition.
+                }
+                self.snapshot = nil
+                if let visible = snapshot.toolbarVisible, window.toolbar?.isVisible != visible {
+                    window.toolbar?.isVisible = visible
+                }
+                // Do not strand the window on an external screen that was unplugged during playback.
+                if !fullscreen, window.frame != snapshot.frame,
+                   let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: snapshot.frame.midX, y: snapshot.frame.midY)) }) {
+                    window.setFrame(window.constrainFrameRect(snapshot.frame, to: screen), display: true)
+                }
+            }
+            WindowConfigurator.restoreTrafficLights(on: window)
+            WindowChromeMetrics.shared.measure(window: window)
         }
     }
 

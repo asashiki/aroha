@@ -27,7 +27,8 @@ final class MpvEngine: @unchecked Sendable {
         case fileLoaded
         /// The start gate opened: the first frame is up; the format when the video reported one.
         case started(DisplayFormat?)
-        case seeked
+        case seeked(Int?)
+        case seekFailed(Int)
         /// The file ended without the end of file being reached (error / stop / replaced). EOF is `eof-reached`.
         case endFile(error: String?)
         case startupFailed(String)
@@ -44,7 +45,7 @@ final class MpvEngine: @unchecked Sendable {
     private let queue = DispatchQueue(label: "aroha.mpv", qos: .userInitiated)
     /// Keeps the layer mpv holds as `wid` alive until the handle is gone. Released on the main thread (`deinit`).
     let surface: VideoSurface
-    private let onEvent: @Sendable (Event) -> Void
+    private let onEvent: @Sendable (Int, Event) -> Void
 
     // Confined to `queue`.
     private var mpv: OpaquePointer?
@@ -72,7 +73,12 @@ final class MpvEngine: @unchecked Sendable {
     private var pendingObserved: [(UInt64, String?)] = []
     private var lastFlush = DispatchTime(uptimeNanoseconds: 0)
     private var flushScheduled = false
-    private var loads: UInt64 = 0
+    private var loadToken = 0
+    // A replace replies with the NEW playlist entry before the OLD file sends END_FILE.
+    // Only accept events between the matching START_FILE and END_FILE.
+    private var requestedEntry: Int64?
+    private var activeEntry: Int64?
+    private var acceptedSeek: Int?
 
     /// Properties that change with every frame: batched at most every `throttle`.
     private static let noisy: Set<String> = [
@@ -96,7 +102,7 @@ final class MpvEngine: @unchecked Sendable {
     ]
 
     @MainActor
-    init(surface: VideoSurface, startup: Startup, onEvent: @escaping @Sendable (Event) -> Void) {
+    init(surface: VideoSurface, startup: Startup, onEvent: @escaping @Sendable (Int, Event) -> Void) {
         self.surface = surface
         self.onEvent = onEvent
         let wid = Int64(Int(bitPattern: Unmanaged.passUnretained(surface.sampleBufferLayer).toOpaque()))
@@ -110,6 +116,7 @@ final class MpvEngine: @unchecked Sendable {
     // MARK: Commands (all async)
 
     struct Load: Sendable {
+        var token: Int
         var url: String
         var headers: [String: String]
         var startPosition: Double
@@ -122,13 +129,18 @@ final class MpvEngine: @unchecked Sendable {
 
     func load(_ load: Load) {
         queue.async { [self] in
-            guard let mpv, !released else { return }
-            _ = mpv
-            loads += 1
-            gate = Gate(load: loads)
+            guard mpv != nil, !released else { return }
+            loadToken = load.token
+            gate = Gate(load: load.token)
+            requestedEntry = nil
+            activeEntry = nil
+            acceptedSeek = nil
+            pending.removeAll()
+            pendingObserved.removeAll()
             wantPaused = load.paused
             fileLoaded = false
             videoParams = nil
+            fps = nil
             hasVideoTrack = true
             hwdecCurrent = nil
             presentedFormat = nil
@@ -143,7 +155,16 @@ final class MpvEngine: @unchecked Sendable {
             for (name, value) in load.headers.sorted(by: { $0.key < $1.key }) {
                 command(["change-list", "http-header-fields", "append", "\(name): \(value)"], description: "header \(name)")
             }
-            command(["loadfile", load.url, "replace"], description: "loadfile")
+            command(["loadfile", load.url, "replace"], description: "loadfile") { [weak self] status, result in
+                guard let self, self.loadToken == load.token, !self.released else { return }
+                guard status >= 0, let id = result?.int else {
+                    self.gate = nil
+                    let message = status < 0 ? Self.localized(Self.errorString(status)) : "未能确认播放条目"
+                    self.post(.endFile(error: "无法打开：\(message)"))
+                    return
+                }
+                self.requestedEntry = id
+            }
         }
     }
 
@@ -155,6 +176,20 @@ final class MpvEngine: @unchecked Sendable {
                 scheduleFlush()
             } else {
                 setProperty("pause", paused ? "yes" : "no")
+            }
+        }
+    }
+
+    /// PLAYBACK_RESTART is also raised for filter changes and other internal seeks.
+    /// Associate it with a user seek only after mpv accepted that specific command.
+    func seek(to target: Double, token: Int) {
+        queue.async { [self] in
+            let load = loadToken
+            let seconds = String(format: "%.3f", target)
+            command(["seek", seconds, "absolute+exact"], description: "seek") { [weak self] status, _ in
+                guard let self, self.loadToken == load else { return }
+                if status < 0 { self.post(.seekFailed(token)) }
+                else { self.acceptedSeek = token }
             }
         }
     }
@@ -231,7 +266,13 @@ final class MpvEngine: @unchecked Sendable {
     }
 
     func stop() {
-        queue.async { [self] in command(["stop"], description: nil) }
+        queue.async { [self] in
+            gate = nil
+            requestedEntry = nil
+            activeEntry = nil
+            fileLoaded = false
+            command(["stop"], description: nil)
+        }
     }
 
     /// Screenshot to `file`. Hardware-decoded frames fast-path directly to `FrameCapture` without failing
@@ -427,10 +468,6 @@ final class MpvEngine: @unchecked Sendable {
         if let reply = replies.removeValue(forKey: id) { reply(status, value) }
         if status < 0, let description {
             Log.warn("mpv", "\(description) failed: \(Self.errorString(status))")
-            if description == "loadfile", gate != nil {
-                gate = nil
-                post(.endFile(error: "无法打开：\(Self.errorString(status))"))
-            }
         }
     }
 
@@ -442,6 +479,18 @@ final class MpvEngine: @unchecked Sendable {
     }
 
     // MARK: Events (on queue)
+
+    /// Copy the entry ID out of the command result before the next mpv_wait_event.
+    private static func playlistEntry(_ data: UnsafeMutableRawPointer?) -> Int64? {
+        guard let result = data?.assumingMemoryBound(to: mpv_event_command.self).pointee.result,
+              result.format == MPV_FORMAT_NODE_MAP, let fields = result.u.list?.pointee else { return nil }
+        for i in 0..<Int(fields.num) {
+            if let key = fields.keys[i], mpvString(key) == "playlist_entry_id", fields.values[i].format == MPV_FORMAT_INT64 {
+                return fields.values[i].u.int64
+            }
+        }
+        return nil
+    }
 
     fileprivate func scheduleDrain() {
         queue.async { [weak self] in self?.drainEvents() }
@@ -464,14 +513,17 @@ final class MpvEngine: @unchecked Sendable {
         case MPV_EVENT_PROPERTY_CHANGE:
             guard let data = event.data else { return }
             let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
+            let name = mpvString(property.name)
+            guard activeEntry != nil || name == "speed" || name == "mute" || name == "volume" else { return }
             let value = MpvValue(property)
             if event.reply_userdata != 0 {
                 pendingObserved.append((event.reply_userdata, value.text))
             } else {
-                propertyChanged(mpvString(property.name), value)
+                propertyChanged(name, value)
             }
         case MPV_EVENT_COMMAND_REPLY, MPV_EVENT_SET_PROPERTY_REPLY:
-            complete(event.reply_userdata, event.error, nil)
+            let entry = descriptions[event.reply_userdata] == "loadfile" ? Self.playlistEntry(event.data) : nil
+            complete(event.reply_userdata, event.error, entry.map { MpvValue(int: $0) })
         case MPV_EVENT_GET_PROPERTY_REPLY:
             var value: MpvValue?
             if event.error >= 0, let data = event.data {
@@ -479,8 +531,13 @@ final class MpvEngine: @unchecked Sendable {
             }
             complete(event.reply_userdata, event.error, value)
         case MPV_EVENT_START_FILE:
+            guard let data = event.data else { return }
+            let entry = data.assumingMemoryBound(to: mpv_event_start_file.self).pointee.playlist_entry_id
+            guard entry == requestedEntry else { return }
+            activeEntry = entry
             fileLoaded = false
         case MPV_EVENT_FILE_LOADED:
+            guard activeEntry != nil else { return }
             fileLoaded = true
             let tracks = pendingExternal
             pendingExternal = []
@@ -488,10 +545,22 @@ final class MpvEngine: @unchecked Sendable {
             flush()
             post(.fileLoaded)
         case MPV_EVENT_PLAYBACK_RESTART:
-            if gate != nil { gateCheck() } else { flush(); post(.seeked) }
+            guard activeEntry != nil else { return }
+            if gate != nil { gateCheck() } else {
+                flush()
+                post(.seeked(acceptedSeek))
+                acceptedSeek = nil
+            }
         case MPV_EVENT_END_FILE:
             guard let data = event.data else { return }
             let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
+            guard end.playlist_entry_id == activeEntry else { return }
+            activeEntry = nil
+            fileLoaded = false
+            if end.reason == MPV_END_FILE_REASON_REDIRECT, end.playlist_insert_num_entries > 0 {
+                requestedEntry = end.playlist_insert_id
+                return
+            }
             if end.reason == MPV_END_FILE_REASON_ERROR {
                 let reason = Self.localized(Self.errorString(end.error))
                 let message = lastErrorLine.map { "\(reason)（\($0)）" } ?? reason
@@ -499,18 +568,16 @@ final class MpvEngine: @unchecked Sendable {
                 gate = nil
                 flush()
                 post(.endFile(error: message))
-            } else if end.reason == MPV_END_FILE_REASON_STOP || end.reason == MPV_END_FILE_REASON_QUIT {
+            } else if gate != nil {
                 gate = nil
                 flush()
+                post(.endFile(error: "未能开始播放，请重试"))
+            } else if end.reason == MPV_END_FILE_REASON_STOP || end.reason == MPV_END_FILE_REASON_QUIT {
+                flush()
                 post(.endFile(error: nil))
-            } else if end.reason == MPV_END_FILE_REASON_EOF {
-                if gate != nil {
-                    gate = nil
-                    flush()
-                }
             }
         case MPV_EVENT_LOG_MESSAGE:
-            guard let data = event.data else { return }
+            guard let data = event.data, activeEntry != nil else { return }
             let message = data.assumingMemoryBound(to: mpv_event_log_message.self).pointee
             let prefix = message.prefix.map(mpvString) ?? ""
             let text = (message.text.map(mpvString) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -583,7 +650,7 @@ final class MpvEngine: @unchecked Sendable {
 
     private func post(_ event: Event) {
         guard !released else { return }
-        onEvent(event)
+        onEvent(loadToken, event)
     }
 
     // MARK: Start gate (on queue)
@@ -603,7 +670,7 @@ final class MpvEngine: @unchecked Sendable {
         }
     }
 
-    private func openGate(_ load: UInt64) {
+    private func openGate(_ load: Int) {
         guard let gate, gate.load == load else { return }
         self.gate = nil
         let format = DisplayFormat(videoParams: videoParams, fps: fps)
@@ -636,7 +703,7 @@ final class MpvEngine: @unchecked Sendable {
 }
 
 private struct Gate {
-    let load: UInt64
+    let load: Int
     var waitingForParams = false
 }
 
