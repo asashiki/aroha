@@ -1,20 +1,20 @@
 <p align="center">
-  <img src="App/Assets.xcassets/AppIcon.appiconset/icon_128x128.png" width="84" alt="Aroha 小电视">
+  <img src="docs/screenshots/aroha.svg" width="84" height="84" alt="Aroha 小电视">
 </p>
 <h1 align="center">Aroha</h1>
 <p align="center">
-  <strong>为 Mac 打造的轻量影音播放器</strong><br>
+  <strong>可以自由搭配模块的轻量影音播放器</strong><br>
   本地视频和媒体库，打开就能看。追番、弹幕、动画增强，按需开启。
 </p>
 <p align="center">
-  <a href="https://github.com/asashiki/aroha/releases/latest"><strong>下载 macOS 版</strong></a>　·　
+  <a href="https://aroha.win/videos/aroha.mp4"><strong>▶ 播放宣传片 · 24 秒</strong></a>　·　
+  <a href="https://github.com/asashiki/aroha/releases/latest"><strong>下载</strong></a>　·　
   <a href="https://aroha.win">官网</a>　·　
   <a href="https://aroha.win/#module-center">模块中心</a>　·　
   <a href="docs/MODULES.md">开发插件</a>
 </p>
-<p align="center"><sub>macOS 14+　 /　 Apple Silicon　 /　 Swift 6 + libmpv　 /　 GPLv3</sub></p>
 
-![Aroha 播放窗口，海面上的白帆和远处的灯塔，下方是播放控制栏](docs/screenshots/player.webp)
+[![Aroha 播放动画片段时的窗口与播放控制栏，点击观看宣传片](docs/screenshots/player.webp)](https://aroha.win/videos/aroha.mp4)
 
 ## 从本地文件到媒体库
 
@@ -26,6 +26,8 @@
 
 <details>
 <summary><strong>安装、首次打开与更新</strong></summary>
+
+当前安装包适用于搭载 Apple Silicon 的 Mac，需要 macOS 14 或更高版本。
 
 - [下载最新正式版](https://github.com/asashiki/aroha/releases/latest) · [SHA-256 校验文件](https://github.com/asashiki/aroha/releases/latest/download/SHA256SUMS.txt) · [历史版本](https://github.com/asashiki/aroha/releases)
 
@@ -82,7 +84,7 @@
 | **番剧放送时间表** | 追番 | 在侧边栏新增每日新番更新日历与开播追更视图 |
 | **一键追番洗版** | 追番 | 一键订阅新番，自动多源检索去重、按偏好字幕组智能洗版并重命名入库 |
 | **ANI-RSS 自动追更** | 追番 | 对接 RSS 番剧订阅源与自动入库联动 |
-| **名场面台词卡** | 追番 | 截取当前帧与精准字幕生成台词卡片，结合心情标签沉淀个人追番资产与年度回顾 |
+| **名场面台词卡** | 追番 | 把喜欢的画面和台词做成可以收藏、分享的卡片 |
 | **观影手记与评论** | 追番 | 记录每部作品的观影笔记、短评与个人评分 |
 | **收藏与片单追踪** | 追番 | 自定义片单、想看清单与跨服务器收藏追踪 |
 | **更多动漫滤镜** | 画面 | 风格化与胶片质感滤镜扩展，持续调校中 |
@@ -96,18 +98,8 @@
 
 ## 截图和本地观看记录
 
-每年最后七天，Aroha 会送来一张年末放映邀请。哪一月看得最多，哪个时段看得最久，哪部作品陪你度过了最多时光？在「Aroha → 年度回顾」里翻翻这一年的记录。
-
-<p align="center">
-  <img src="docs/screenshots/year-cover.webp" width="49%" alt="Aroha 年度回顾的冬夜邀请函">
-  <img src="docs/screenshots/year-hours.webp" width="49%" alt="年度回顾中按小时展示的观看时长分布，使用示例数据">
-</p>
-<p align="center"><sub>年度回顾示例 · 图中使用虚构的观看数据</sub></p>
-
 <details>
 <summary>截图快捷键、记录存放和联网说明</summary>
-
-12 月 25–31 日，在本机有观看记录且未播放时，应用会提醒一次。次年 1 月还能回看上一年。示例不会写入个人记录。
 
 播放时按 **S** 截图，按 **⇧S** 切换字幕。「设置 → 截图」可更换单键、停用单键或恢复默认，原有的 **⇧⌘S** 始终可用。开启水印后，右下角显示片名、可用的季集信息和截图时的影片时间。
 
@@ -121,7 +113,7 @@
 
 Aroha 用 **SwiftUI 和 AppKit** 构建原生界面，使用 **libmpv** 播放视频，支持 H.264、HEVC、AV1、HDR、ASS 特效字幕和多音轨。硬件解码能力取决于设备和片源。
 
-[动画增强引擎](https://github.com/asashiki/aroha-anime-engine) 提供 Anime4K、ArtCNN、NVScaler 等着色器和基于 VideoToolbox 的补帧。画面模块会根据片源、屏幕和播放倍速调整策略。
+[动画增强引擎](https://github.com/asashiki/aroha-anime-engine) 提供 Anime4K、ArtCNN、NVScaler 等着色器和基于 VideoToolbox 的补帧。画面模块会根据片源、屏幕和播放倍速调整策略。[观看 12 秒画质对比 ↗](https://aroha.win/videos/engine.mp4)
 
 <details>
 <summary>查看 Swift 包结构和插件扩展点</summary>
@@ -147,7 +139,7 @@ App/ (Aroha.app)
 - 播放器底栏控件（`PlayerControl`）、更多菜单与右键菜单（`PluginMenuItem`）
 - 视频浮层（`PlayerOverlay`）、外挂轨道注入、条目右键动作及播放生命周期钩子
 
-外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。Mac 端用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道和片段查询。参见[最小示例](Examples/hello.arohaplugin)和[随包提供的 AniSkip 脚本](Resources/Plugins/aniskip.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
+外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道和片段查询。参见[最小示例](Examples/hello.arohaplugin)和[随包提供的 AniSkip 脚本](Resources/Plugins/aniskip.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
 
 </details>
 
