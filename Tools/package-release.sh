@@ -14,6 +14,7 @@ account=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
 pub=$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
 [[ "$account" == win.aroha.player2 && -d "$app/Contents/Frameworks/Sparkle.framework" ]]
+bash Tools/verify-release-engine.sh "$app"
 # Missing models silently fall back to GPU shaders even when playback succeeds.
 for model in {M5,ArtCNN}_{720,1080}.mlmodelc; do
   for file in coremldata.bin analytics/coremldata.bin metadata.json model.mil weights/weight.bin; do

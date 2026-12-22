@@ -33,7 +33,7 @@
 
 在发布页的 Assets 中选择文件名以 `-macOS-arm64.dmg` 结尾的安装包。打开镜像，把 `Aroha.app` 拖入「应用程序」。如需校验，在终端输入 `shasum -a 256 `，拖入下载的 DMG 并按回车，与同版 `SHA256SUMS.txt` 中该文件的摘要比对。
 
-**从 v2.0.0 升级** 时，先退出 Aroha，再按上面的步骤手动替换一次，无需删除配置。之后可用「Aroha → 检查更新」，或在「设置 → 关于」管理自动检查和「自动下载并在退出时安装」。播放期间会延后自动提醒。
+**从 v2.0.0 升级** 时，先退出 Aroha，再按上面的步骤手动替换一次，无需删除配置。从 v2.0.8 起，在「设置 → 关于」可开关自动更新。无论自动检查还是点击「检查更新」，发现新版都会直接下载并安装。播放期间会等到退出播放页再重启。
 
 直装包使用临时签名，未经过 Apple 公证。若 macOS 无法验证开发者，确认下载来源和校验值后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中允许打开。若提示文件损坏，先重新下载并校验。
 
@@ -187,7 +187,17 @@ swift run aroha-probe
 
 ### 制作带更新的直装包
 
+官方打包还需要同级 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 和带补丁的 mpv 源树。参考[引擎集成说明](https://github.com/asashiki/aroha-anime-engine/blob/a6a1ed5/plugin/README.md)。基于 [mpv-build 101582a](https://github.com/edde746/mpv-build/tree/101582ab6a0d162e57e8eac29dd00eadf42a18c3)，将两份补丁放入 `patches/mpv/pool/` 并依序追加到 `series.apple`，构建 macOS libmpv。MPVKit 需链接 CoreML，Libmpv 二进制目标应指向 `dist/release/xcframework/Libmpv.xcframework`。升级引擎时，核对双架构构建产物后更新 [Tools/verify-release-engine.sh](Tools/verify-release-engine.sh) 的引擎版本与库摘要。打包会检查源码、补丁、Xcode 缓存、链接清单和四个模型。
+
 在 `project.yml` 递增构建号和版本号，执行 `Tools/package-release.sh`。需要本机钥匙串里的应用专用 Sparkle 签名密钥。脚本会编译 Release，检查包签名，生成 DMG、签名的 `appcast.xml` 和校验文件，并验证更新签名。私钥不随代码或安装包分发。
+
+挂载 DMG 后，用带音轨、持续运动的 SDR 样片检查实际渲染后端、补帧和丢帧。下面是 M5 Mac 的 24 fps 片源示例。工具只运行隔离副本，音频输出到空设备；音画时钟差不能代替听感验收。
+
+```bash
+bash Tools/verify-release-engine.sh /Volumes/Aroha/Aroha.app
+python3 Tools/check-release-playback.py /Volumes/Aroha/Aroha.app clip720.mkv --expect-backend ane-m5 --require-audio
+python3 Tools/check-release-playback.py /Volumes/Aroha/Aroha.app clip1080.mkv --tier artcnn --expect-backend ane-artcnn --require-audio
+```
 
 将输出目录中的三个文件一起作为 GitHub Release 的附件，标签取 `v` 加版本号。更新器从最新正式版读取清单。发布前用上一版安装测试，确认重启后账号、偏好和播放数据仍在。Sparkle 更新签名和 Apple Developer ID 签名、公证各自独立。默认临时签名没有 Team ID，使用 `App/ArohaLocal.entitlements` 允许载入内嵌框架。使用 Developer ID 时应同时改用 `App/Aroha.entitlements` 以启用库验证。
 

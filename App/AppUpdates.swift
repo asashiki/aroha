@@ -3,94 +3,167 @@ import ArohaUI
 import Observation
 import Sparkle
 
-/// Keep the standard Sparkle installation UI. When an episode is playing, the
-/// scheduled alert stays pending until the player really closes (including autoplay).
+/// Sparkle owns validation, downloads and installation. All check/update feedback lives in About.
 @MainActor @Observable
-final class AppUpdates: NSObject, UpdateSettings, @preconcurrency SPUStandardUserDriverDelegate, SPUUpdaterDelegate {
+final class AppUpdates: NSObject, UpdateSettings, SPUUpdaterDelegate, SPUUserDriver {
     static let shared = AppUpdates()
-    @ObservationIgnored private lazy var controller = SPUStandardUpdaterController(
-        startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
+    @ObservationIgnored private lazy var updater = SPUUpdater(
+        hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: self)
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
-    @ObservationIgnored private var pendingReminder = false
-    @ObservationIgnored private var resumeInstall: (() -> Void)?
+    @ObservationIgnored private var cancelHandler: (() -> Void)?
     @ObservationIgnored private var deferred: Task<Void, Never>?
-    private(set) var available = false
+    private(set) var status: UpdateCheckStatus = .idle
+    private var canCheck = false
     private var checks = false
-    private var downloads = false
+
+    var available: Bool {
+        switch status {
+        case .checking, .updating, .waiting: false
+        default: canCheck
+        }
+    }
 
     var automaticChecks: Bool {
         get { checks }
-        set { controller.updater.automaticallyChecksForUpdates = newValue }
-    }
-    var automaticDownloads: Bool {
-        get { downloads }
-        set { controller.updater.automaticallyDownloadsUpdates = newValue }
+        set { updater.automaticallyChecksForUpdates = newValue }
     }
 
     func start() {
-        controller.startUpdater()
-        let updater = controller.updater
-        observers = [\.canCheckForUpdates, \.automaticallyChecksForUpdates, \.automaticallyDownloadsUpdates]
+        do {
+            try updater.start()
+        } catch {
+            status = .failed(error.localizedDescription)
+            return
+        }
+        refresh()
+        observers = [\.canCheckForUpdates, \.automaticallyChecksForUpdates]
             .map { (path: KeyPath<SPUUpdater, Bool>) in
-                updater.observe(path, options: [.initial, .new]) { [weak self] _, _ in
+                updater.observe(path, options: [.new]) { [weak self] _, _ in
                     Task { @MainActor in self?.refresh() }
                 }
             }
     }
 
     private func refresh() {
-        let updater = controller.updater
-        available = updater.canCheckForUpdates
+        canCheck = updater.canCheckForUpdates
         checks = updater.automaticallyChecksForUpdates
-        downloads = updater.automaticallyDownloadsUpdates
     }
 
     func check() {
-        guard controller.updater.canCheckForUpdates else { return }
-        pendingReminder = false
-        controller.checkForUpdates(nil)
+        guard available, updater.canCheckForUpdates else { return }
+        updater.checkForUpdates()
     }
 
-    var supportsGentleScheduledUpdateReminders: Bool { true }
-
-    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem,
-                                                              andInImmediateFocus immediateFocus: Bool) -> Bool {
-        !PlayerScreen.isPlaybackActive
+    func cancelCheck() {
+        cancelHandler?()
+        cancelHandler = nil
     }
 
-    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool,
-                                                   forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
-        guard !handleShowingUpdate else { return }
-        pendingReminder = true
-        deferUntilIdle()
+    func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
+        reply(SUUpdatePermissionResponse(automaticUpdateChecks: automaticChecks, sendSystemProfile: false))
     }
 
-    func standardUserDriverWillFinishUpdateSession() {
-        pendingReminder = false
+    func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
+        cancelHandler = cancellation
+        status = .checking
     }
 
-    func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
-                 untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
-        guard PlayerScreen.isPlaybackActive else { return false }
-        resumeInstall = installHandler
-        deferUntilIdle()
+    func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
+        let reason = ((error as NSError).userInfo[SPUNoUpdateFoundReasonKey] as? NSNumber)
+            .flatMap { SPUNoUpdateFoundReason(rawValue: $0.int32Value) }
+        status = reason == .onLatestVersion ? .current : .noUpdate
+        acknowledgement()
+    }
+
+    func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
+        status = .failed(error.localizedDescription)
+        acknowledgement()
+    }
+
+    func showUpdateFound(with item: SUAppcastItem, state: SPUUserUpdateState,
+                         reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        cancelHandler = nil
+        guard !item.isInformationOnlyUpdate, item.signingValidationStatus != .failed else {
+            status = .noUpdate
+            reply(.dismiss)
+            return
+        }
+        status = .updating
+        if state.stage == .installing {
+            // A resumed install skips showReady(toInstallAndRelaunch:).
+            installWhenIdle { reply(.install) }
+        } else {
+            reply(.install)
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {
+        status = .updating
+    }
+
+    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+        // Background downloads can fail without calling showUpdaterError.
+        if status == .updating || status == .waiting {
+            dismissUpdateInstallation()
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        installWhenIdle { reply(.install) }
+    }
+
+    // Automatic downloads bypass SPUUserDriver's update-found and ready callbacks.
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock install: @escaping () -> Void) -> Bool {
+        installWhenIdle(install)
         return true
     }
 
-    private func deferUntilIdle() {
-        guard deferred == nil else { return }
+    func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+                 untilInvokingBlock install: @escaping () -> Void) -> Bool {
+        guard PlayerScreen.isPlaybackActive else { return false }
+        installWhenIdle(install)
+        return true
+    }
+
+    private func installWhenIdle(_ install: @escaping () -> Void) {
+        deferred?.cancel()
+        status = PlayerScreen.isPlaybackActive ? .waiting : .updating
         deferred = Task { @MainActor in
-            defer { deferred = nil }
-            while pendingReminder || resumeInstall != nil {
-                try? await Task.sleep(for: .seconds(2))
-                guard !PlayerScreen.isPlaybackActive else { continue }
-                if let resumeInstall {
-                    self.resumeInstall = nil
-                    resumeInstall()
-                    return
-                }
-                if pendingReminder && NSApp.isActive { check() }
+            while PlayerScreen.isPlaybackActive {
+                status = .waiting
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
             }
+            guard !Task.isCancelled else { return }
+            deferred = nil
+            status = .updating
+            install()
         }
+    }
+
+    func dismissUpdateInstallation() {
+        cancelHandler = nil
+        deferred?.cancel()
+        deferred = nil
+        switch status {
+        case .checking, .updating, .waiting: status = .idle
+        default: break
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, shouldDownloadReleaseNotesForUpdate item: SUAppcastItem) -> Bool { false }
+    func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
+    func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
+    func showDownloadInitiated(cancellation: @escaping () -> Void) { status = .updating }
+    func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {}
+    func showDownloadDidReceiveData(ofLength length: UInt64) {}
+    func showDownloadDidStartExtractingUpdate() {}
+    func showExtractionReceivedProgress(_ progress: Double) {}
+    func showInstallingUpdate(withApplicationTerminated terminated: Bool,
+                              retryTerminatingApplication: @escaping () -> Void) {}
+    func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
+        acknowledgement()
     }
 }

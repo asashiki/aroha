@@ -17,13 +17,24 @@ struct ArohaApp: App {
         .commands {
             ArohaCommands()
             CommandGroup(after: .appInfo) {
-                Button("检查更新…") { AppUpdates.shared.check() }
-                    .disabled(!AppUpdates.shared.available)
+                CheckForUpdatesCommand()
             }
         }
 
         Settings {
             SettingsRootView().environment(\.arohaUpdates, AppUpdates.shared)
+        }
+    }
+}
+
+private struct CheckForUpdatesCommand: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("检查更新…") {
+            SettingsRootView.selectAbout()
+            openSettings()
+            AppUpdates.shared.check()
         }
     }
 }

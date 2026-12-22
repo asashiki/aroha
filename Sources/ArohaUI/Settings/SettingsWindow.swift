@@ -5,6 +5,21 @@ import ArohaCore
 import ArohaDesign
 import ArohaPlayer
 
+/// The menu can target an existing Settings window or one not yet created.
+@MainActor @Observable
+private final class SettingsDestination {
+    static let shared = SettingsDestination()
+    var selection: SettingsWindow.Category = .servers
+    var updatesRequest = 0
+}
+
+public extension SettingsRootView {
+    static func selectAbout() {
+        SettingsDestination.shared.selection = .about
+        SettingsDestination.shared.updatesRequest += 1
+    }
+}
+
 /// ⌘, window: spacious macOS sidebar-style Settings center.
 struct SettingsWindow: View {
     enum Category: String, CaseIterable, Identifiable {
@@ -34,7 +49,7 @@ struct SettingsWindow: View {
         }
     }
 
-    @State private var selection: Category = .servers
+    private var selection: Category { SettingsDestination.shared.selection }
     @Namespace private var sidebarNS
 
     var body: some View {
@@ -50,6 +65,7 @@ struct SettingsWindow: View {
                 .padding(.vertical, 22)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .id(SettingsDestination.shared.updatesRequest)
             .background(Theme.background)
         }
         .frame(width: 780, height: 560)
@@ -67,7 +83,7 @@ struct SettingsWindow: View {
             ForEach(Category.allCases) { cat in
                 SidebarCategoryRow(category: cat, selected: selection == cat, namespace: sidebarNS) {
                     withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        selection = cat
+                        SettingsDestination.shared.selection = cat
                     }
                 }
             }
@@ -1231,11 +1247,16 @@ struct StorageSettings: View {
 
 // MARK: - 7. About
 
+public enum UpdateCheckStatus: Equatable, Sendable {
+    case idle, checking, current, noUpdate, updating, waiting, failed(String)
+}
+
 @MainActor public protocol UpdateSettings: AnyObject, Sendable {
     var available: Bool { get }
+    var status: UpdateCheckStatus { get }
     var automaticChecks: Bool { get set }
-    var automaticDownloads: Bool { get set }
     func check()
+    func cancelCheck()
 }
 
 public extension EnvironmentValues {
@@ -1274,26 +1295,14 @@ struct AboutSettings: View {
                             .foregroundStyle(Theme.tertiaryText)
                     }
                     Spacer()
+                    if let updates { UpdateCheckControl(updates: updates) }
                 }
                 .padding(14)
-            }
-
-            if let updates {
-                SettingsSection("应用更新") {
-                    SettingsRow("自动检查更新", subtitle: "观看时暂缓提醒，退出播放后再显示。") {
+                if let updates {
+                    ArohaHairline()
+                    SettingsRow("自动更新", subtitle: "播放期间不重启。") {
                         Toggle("", isOn: Binding(get: { updates.automaticChecks }, set: { updates.automaticChecks = $0 }))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    }
-                    ArohaHairline()
-                    SettingsRow("自动下载并在退出时安装") {
-                        Toggle("", isOn: Binding(get: { updates.automaticChecks && updates.automaticDownloads },
-                                                 set: { updates.automaticDownloads = $0 }))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                            .disabled(!updates.automaticChecks)
-                    }
-                    ArohaHairline()
-                    SettingsRow("手动检查") {
-                        Button("检查更新…") { updates.check() }.disabled(!updates.available)
                     }
                 }
             }
@@ -1309,5 +1318,47 @@ struct AboutSettings: View {
                 }
             }
         }
+    }
+}
+
+private struct UpdateCheckControl: View {
+    let updates: any UpdateSettings
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch updates.status {
+            case .idle:
+                EmptyView()
+            case .checking:
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text("正在检查更新…")
+            case .current:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text("已是最新版本")
+            case .noUpdate:
+                Text("暂无可用更新")
+            case .updating:
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text("正在更新…")
+            case .waiting:
+                Text("已下载，退出播放后更新")
+            case .failed(let reason):
+                Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.error)
+                Text("更新失败").help(reason)
+            }
+            if updates.status == .checking {
+                Button("取消") { updates.cancelCheck() }
+            } else if updates.status != .updating && updates.status != .waiting {
+                Button(retry ? "重试" : "检查更新") { updates.check() }
+                    .disabled(!updates.available)
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(Theme.secondaryText)
+    }
+
+    private var retry: Bool {
+        if case .failed = updates.status { return true }
+        return false
     }
 }

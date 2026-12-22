@@ -11,8 +11,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "2.0.7"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "2.0.8"
+    CURRENT_PROJECT_VERSION: "11"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
@@ -44,6 +44,8 @@ targets:
       base:
         PRODUCT_NAME: Aroha
         PRODUCT_BUNDLE_IDENTIFIER: win.aroha.player2
+        LD_GENERATE_MAP_FILE: YES
+        LD_MAP_FILE_PATH: "$(TARGET_TEMP_DIR)/Aroha-$(CURRENT_ARCH).map"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Aroha
