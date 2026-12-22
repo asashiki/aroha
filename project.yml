@@ -34,6 +34,9 @@ targets:
       - path: Resources/shaders
         type: folder
         buildPhase: resources
+      - path: Resources/Neural
+        type: folder
+        buildPhase: resources
       - path: Resources/subtitle-fonts
         type: folder
         buildPhase: resources
