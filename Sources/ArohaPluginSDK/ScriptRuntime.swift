@@ -462,20 +462,20 @@ final class ScriptPlugin: ArohaPlugin {
             r.httpBody = Data((body.isString ? body.toString() : body.toObject().flatMap { try? JSONSerialization.data(withJSONObject: $0) }
                 .map { String(decoding: $0, as: UTF8.self) } ?? body.toString()).utf8)
         }
-        let request = r
+        // Create the request on the same actor that invalidates the session on deactivation.
+        let dataTask = session.dataTask(with: r)
         let token = UUID()
         let task = Task { @MainActor [weak self] in
             defer { self?.fetchTasks.removeValue(forKey: token) }
             do {
-                let (data, resp) = try await Self.performFetch(request, session: session)
+                let (data, resp) = try await Self.performFetch(dataTask)
                 guard let self, !Task.isCancelled, self.jsContext != nil else { return }
                 let http = resp as? HTTPURLResponse
                 var headers: [String: String] = [:]
                 for (k, v) in http?.allHeaderFields ?? [:] { headers["\(k)".lowercased()] = "\(v)" }
                 self.call(resolve, [["status": http?.statusCode ?? 0, "text": String(decoding: data, as: UTF8.self), "headers": headers]])
-            } catch is CancellationError {
-                return
             } catch {
+                // Only plugin shutdown should suppress rejection of the JS promise.
                 guard let self, !Task.isCancelled, self.jsContext != nil else { return }
                 self.call(reject, [error.localizedDescription])
             }
@@ -483,7 +483,7 @@ final class ScriptPlugin: ArohaPlugin {
         fetchTasks[token] = task
     }
 
-    nonisolated private static func performFetch(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+    nonisolated private static func performFetch(_ task: URLSessionDataTask) async throws -> (Data, URLResponse) {
         final class Collector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             let maxBytes: Int
             let state = OSAllocatedUnfairLock<(
@@ -536,11 +536,7 @@ final class ScriptPlugin: ArohaPlugin {
 
             func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
                 if let error {
-                    if (error as? URLError)?.code == .cancelled {
-                        finish(.failure(CancellationError()))
-                    } else {
-                        finish(.failure(error))
-                    }
+                    finish(.failure(error))
                     return
                 }
                 let result = state.withLock { st -> (Data, URLResponse)? in
@@ -558,7 +554,6 @@ final class ScriptPlugin: ArohaPlugin {
         let collector = Collector(maxBytes: maxFetchBytes)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(Data, URLResponse), Error>) in
-                let task = session.dataTask(with: request)
                 task.delegate = collector
                 let alreadyCancelled = collector.state.withLock { st -> Bool in
                     if st.cancelled { return true }
