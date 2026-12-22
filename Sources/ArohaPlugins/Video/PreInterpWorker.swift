@@ -443,6 +443,7 @@ enum PreInterpWorker {
         }
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
         let duration = try await asset.load(.duration)
+        let videoEnd = try await videoTrack.load(.timeRange).end.seconds
         let naturalSize = try await videoTrack.load(.naturalSize)
         let preferredTransform = try await videoTrack.load(.preferredTransform)
         let nominalFrameRate = try await videoTrack.load(.nominalFrameRate)
@@ -479,6 +480,7 @@ enum PreInterpWorker {
                             height: height,
                             transform: preferredTransform,
                             sourceFps: Double(nominalFrameRate),
+                            videoEnd: videoEnd,
                             durationSeconds: durationSeconds.isFinite ? max(0.1, durationSeconds) : 0,
                             outputURL: outputURL,
                             targetFps: targetFps,
@@ -511,6 +513,7 @@ enum PreInterpWorker {
         height: Int,
         transform: CGAffineTransform,
         sourceFps: Double,
+        videoEnd: Double,
         durationSeconds: Double,
         outputURL: URL,
         targetFps: Int,
@@ -677,6 +680,7 @@ enum PreInterpWorker {
         // Video interpolation loop
         var prevBuffer: CVPixelBuffer?
         var prevPTS: Double = 0
+        var prevDuration: Double = .nan
         var lastDt: Double = 1.0 / 23.976
         var anchorPTS: Double = 0
         var nextGridIndex: Int64 = 0
@@ -815,6 +819,8 @@ enum PreInterpWorker {
                 window.rejectCurrent()
                 continue
             }
+            // Keep the duration of the last accepted sample, even on the first frame or after a gap.
+            prevDuration = CMTimeGetSeconds(CMSampleBufferGetDuration(sample))
 
             guard let prev = prevBuffer else {
                 prevBuffer = curBuffer
@@ -857,20 +863,15 @@ enum PreInterpWorker {
             var slotSource: [CVPixelBuffer?] = []
             var synthPhases: [Float] = []
 
-            let llTolerance = min(0.0011, frameInterval * 0.12)
-            let t0Grid = anchorPTS + Double(nextGridIndex) * frameInterval
-            let llLocked = useLowLatency
-                && abs(dt - 2.0 * frameInterval) <= llTolerance
-                && abs(t0Grid - prevPTS) <= llTolerance
-                && abs(t0Grid + 2.0 * frameInterval - curPTS) <= llTolerance
-
-            while slotTimes.count < 16 {
+            // Hand off each grid slot exactly once. MKV timestamps round to milliseconds:
+            // testing the same boundary against two different source deltas can drop a slot.
+            // For 2x, align the source frame to the nearest slot and synthesize its midpoint.
+            let tolerance = useLowLatency ? frameInterval * 0.5 : dt * 0.02
+            while true {
                 let t = anchorPTS + Double(nextGridIndex) * frameInterval
-                let ph = llLocked ? Double(slotTimes.count) / 2.0 : (t - prevPTS) / dt
-                if ph >= 0.98 { break }
+                if t >= curPTS - tolerance { break }
                 nextGridIndex += 1
-                if ph < -0.02 { continue }
-                if !allowSynth || ph <= 0.02 {
+                if !allowSynth || t <= prevPTS + tolerance {
                     // On cuts and still holds, strictly hold `prev` across [prevPTS, curPTS).
                     slotTimes.append(t)
                     slotSource.append(prev)
@@ -878,7 +879,7 @@ enum PreInterpWorker {
                 }
                 slotTimes.append(t)
                 slotSource.append(nil)
-                synthPhases.append(Float(ph))
+                synthPhases.append(useLowLatency ? 0.5 : Float((t - prevPTS) / dt))
             }
 
             if synthPhases.isEmpty { prepared = nil }
@@ -911,8 +912,10 @@ enum PreInterpWorker {
         }
 
         if let last = prevBuffer {
-            // Preserve the final source frame across its own duration on the output grid.
-            let tailEnd = prevPTS + max(lastDt, frameInterval)
+            // Decoded samples can omit their duration. Prefer the video track end (audio may
+            // run longer), then the sample duration, and only then the preceding PTS delta.
+            let fallback = prevDuration.isFinite && prevDuration > 0 ? prevDuration : lastDt
+            let tailEnd = videoEnd.isFinite && videoEnd > prevPTS ? videoEnd : prevPTS + fallback
             var emitted = 0
             while emitted < 16 {
                 let t = anchorPTS + Double(nextGridIndex) * frameInterval
