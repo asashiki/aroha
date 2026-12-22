@@ -14,6 +14,16 @@ account=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
 pub=$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
 [[ "$account" == win.aroha.player2 && -d "$app/Contents/Frameworks/Sparkle.framework" ]]
+# Missing models silently fall back to GPU shaders even when playback succeeds.
+for model in {M5,ArtCNN}_{720,1080}.mlmodelc; do
+  for file in coremldata.bin analytics/coremldata.bin metadata.json model.mil weights/weight.bin; do
+    resource="Resources/Neural/$model/$file"
+    if [[ ! -s "$resource" ]] || ! cmp -s "$resource" "$app/Contents/$resource"; then
+      echo "Missing or mismatched Core ML resource: $resource" >&2
+      exit 1
+    fi
+  done
+done
 if [[ "$("$sparkle/generate_keys" --account "$account" -p)" != "$pub" ]]; then
   echo 'Missing or mismatched Sparkle signing key for this bundle.' >&2
   exit 1
