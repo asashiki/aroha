@@ -69,6 +69,26 @@ final class AppState {
         pendingCatalogPluginID = id
         selection = .modules
     }
+
+    /// The main window was shown, or 「先不登录，直接进入」 was chosen on an earlier day. It then stays, server or not.
+    var isInside = Settings.bool(.skipSignIn, default: false)
+
+    func enterWithoutServer() {
+        Settings.set(.skipSignIn, true)
+        isInside = true
+    }
+
+    /// The page that is shown for `selection`.
+    var page: SidebarItem {
+        Entry.page(selection, hasServer: !ServerManager.shared.accounts.isEmpty, pages: PluginHost.shared.sidebarPages.map(\.id))
+    }
+
+    /// The last server is gone, and with it what was opened or searched for there.
+    func leaveServers() {
+        path = []
+        searchText = ""
+    }
+
     /// Whether the left sidebar column is shown.
     var sidebarVisible = true
     /// Bumped by ⌘R; pages reload (bypassing the cache's instant value only for the refetch).
@@ -103,8 +123,9 @@ final class AppState {
 
     func refresh() { refreshTick &+= 1 }
 
-    /// Focuses the sidebar search box without jumping to an empty Search page.
+    /// Focuses the sidebar search box without jumping to an empty Search page. Only libraries can be searched.
     func focusSearch() {
+        guard !ServerManager.shared.accounts.isEmpty else { return }
         if !sidebarVisible {
             withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
                 sidebarVisible = true

@@ -24,23 +24,22 @@ public struct RootView: View {
         let _ = ThemeState.shared.accent
         let app = AppState.shared
         let playingFullScreen = PlayerScreen.shouldPresentFullScreen
+        let hasServer = !ServerManager.shared.accounts.isEmpty
+        let isWelcome = Entry.isWelcome(app.page, hasServer: hasServer, hasInstalledPages: PluginHost.shared.hasInstalledPages,
+                                        isInside: app.isInside)
         ZStack {
-            if ServerManager.shared.accounts.isEmpty && app.selection != .modules {
-                WelcomeView()
-                    .disabled(playingFullScreen)
-                    .allowsHitTesting(!playingFullScreen)
-            } else {
-                AppShell(app: app)
-                    .disabled(playingFullScreen)
-                    .allowsHitTesting(!playingFullScreen)
-                    // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if PlayerScreen.shouldPresentMiniPlayer {
-                            MiniPlayerBar().transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
-                    }
-                    .animation(.snappy(duration: 0.25), value: PlayerScreen.shouldPresentMiniPlayer)
+            Group {
+                if isWelcome { WelcomeView() } else { AppShell(app: app) }
             }
+            .disabled(playingFullScreen)
+            .allowsHitTesting(!playingFullScreen)
+            // Audio plays in the bar docked at the window's foot (the player's `MiniPlayerBar`).
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if PlayerScreen.shouldPresentMiniPlayer {
+                    MiniPlayerBar().transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.25), value: PlayerScreen.shouldPresentMiniPlayer)
             if playingFullScreen {
                 PlayerScreen()
                     .transition(.opacity)
@@ -74,6 +73,10 @@ public struct RootView: View {
         .sheet(isPresented: Binding(get: { app.addingServer }, set: { app.addingServer = $0 })) {
             AddServerSheet()
         }
+        // The selection follows what is shown, so that the sidebar marks it.
+        .onChange(of: app.page != app.selection, initial: true) { _, isElsewhere in if isElsewhere { app.selection = app.page } }
+        .onChange(of: hasServer) { _, hasServer in if !hasServer { app.leaveServers() } }
+        .onChange(of: isWelcome, initial: true) { _, isWelcome in if !isWelcome { app.isInside = true } }
     }
 }
 
@@ -168,9 +171,6 @@ struct AppShell: View {
         .task { await LibraryStore.shared.load() }
         .task(id: app.refreshTick) { if app.refreshTick > 0 { await LibraryStore.shared.load(force: true) } }
         .onChange(of: LibraryStore.shared.all.count) { applyStartPage() }
-        .onChange(of: PluginHost.shared.sidebarPages.map(\.id)) { _, ids in
-            if case .plugin(let id) = app.selection, !ids.contains(id) { app.selection = .home }
-        }
         .onAppear {
             applyStartPage()
             ShellEventMonitor.install()
@@ -200,18 +200,18 @@ struct AppShell: View {
             opaqueTopBar(
                 title: activeRootTitle,
                 showExpandButton: columnVisibility == .detailOnly,
-                showHomeEdit: app.selection == .home
+                showHomeEdit: app.page == .home && !ServerManager.shared.accounts.isEmpty
             )
             activeRootPage
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
-                .animation(.easeOut(duration: 0.14), value: app.selection)
+                .animation(.easeOut(duration: 0.14), value: app.page)
         }
         .navigationTitle("")
     }
 
     private var activeRootTitle: String {
-        switch app.selection {
+        switch app.page {
         case .home: "首页"
         case .search: "搜索"
         case .library(let lib): lib.name
@@ -268,11 +268,13 @@ struct AppShell: View {
     /// stay hot in memory for instant <16ms switching and 120fps scrolling).
     @ViewBuilder
     private var activeRootPage: some View {
-        switch app.selection {
+        switch app.page {
         case .home:
-            HomeView()
-                .navigationTitle("")
-                .transition(.opacity)
+            Group {
+                if ServerManager.shared.accounts.isEmpty { HomeWithoutServer() } else { HomeView() }
+            }
+            .navigationTitle("")
+            .transition(.opacity)
         case .search:
             SearchView(app: app)
                 .navigationTitle("")
@@ -297,10 +299,6 @@ struct AppShell: View {
                     .environment(\.pageRefresh, app.refreshTick)
                     .environment(\.pageCovered, !app.path.isEmpty || PlayerScreen.shouldPresentFullScreen)
                     .id(id)
-                    .navigationTitle("")
-                    .transition(.opacity)
-            } else {
-                HomeView()
                     .navigationTitle("")
                     .transition(.opacity)
             }
@@ -645,7 +643,7 @@ public struct ArohaCommands: Commands {
                 .disabled(reviews == nil || reviews?.sheet != nil || AppState.shared.addingServer)
         }
         CommandGroup(after: .newItem) {
-            Button("打开…") { openFile() }
+            Button("打开…") { Self.openFile() }
                 .keyboardShortcut("o", modifiers: .command)
         }
         CommandGroup(after: .sidebar) {
@@ -656,8 +654,10 @@ public struct ArohaCommands: Commands {
                 .keyboardShortcut("r", modifiers: .command)
             Button("搜索") { AppState.shared.focusSearch() }
                 .keyboardShortcut("f", modifiers: .command)
+                .disabled(ServerManager.shared.accounts.isEmpty)
             Button("快速搜索") { AppState.shared.focusSearch() }
                 .keyboardShortcut("k", modifiers: .command)
+                .disabled(ServerManager.shared.accounts.isEmpty)
             Button("返回") { AppState.shared.back() }
                 .keyboardShortcut("[", modifiers: .command)
             Divider()
@@ -671,7 +671,7 @@ public struct ArohaCommands: Commands {
         }
     }
 
-    @MainActor private func openFile() {
+    @MainActor static func openFile() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false

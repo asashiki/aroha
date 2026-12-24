@@ -53,6 +53,7 @@ let package = Package(
         // Headless checks against a real server / mpv (no UI): `swift run aroha-probe <command>`.
         .executableTarget(name: "aroha-probe", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .testTarget(name: "ArohaCoreTests", dependencies: ["ArohaCore"]),
+        .testTarget(name: "ArohaUITests", dependencies: ["ArohaUI", "ArohaPluginSDK"]),
     ],
     swiftLanguageModes: [.v6]
 )

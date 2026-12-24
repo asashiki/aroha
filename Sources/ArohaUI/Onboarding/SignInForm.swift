@@ -155,31 +155,33 @@ struct SignInForm: View {
     }
 }
 
-/// First launch: no server yet.
+/// No server yet, on the first launches. Files and links open over it all the same.
 struct WelcomeView: View {
     var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                Spacer(minLength: 60)
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 88, height: 88)
-                VStack(spacing: 6) {
-                    Text("欢迎使用 Aroha").font(.largeTitle.weight(.bold)).foregroundStyle(Theme.onBackground)
-                    Text("连接你的 Emby、Jellyfin 或 Plex 服务器开始观看。")
-                        .font(.title3).foregroundStyle(Theme.tertiaryText)
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: 22) {
+                    Spacer(minLength: 16)
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().frame(width: 88, height: 88)
+                    VStack(spacing: 6) {
+                        Text("欢迎使用 Aroha").font(.largeTitle.weight(.bold)).foregroundStyle(Theme.onBackground)
+                        Text("连接你的 Emby、Jellyfin 或 Plex 服务器开始观看。")
+                            .font(.title3).foregroundStyle(Theme.tertiaryText)
+                    }
+                    SignInForm { _ in
+                        Task { await LibraryStore.shared.load(force: true) }
+                    }
+                    .frame(width: 420)
+                    .padding(22)
+                    .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.outline))
+                    ArohaPill("先不登录，直接进入") { AppState.shared.enterWithoutServer() }
+                    Spacer(minLength: 16)
                 }
-                SignInForm { _ in
-                    Task { await LibraryStore.shared.load(force: true) }
-                }
-                .frame(width: 420)
-                .padding(22)
-                .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.outline))
-                Text("也可以把视频文件拖进窗口，或按 ⌘O 直接播放本地文件。")
-                    .font(.callout).foregroundStyle(Theme.tertiaryText)
-                Spacer(minLength: 40)
+                // In the middle while there is room, scrolling when there isn't.
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
             }
-            .frame(maxWidth: .infinity)
         }
         .background(Theme.background)
     }

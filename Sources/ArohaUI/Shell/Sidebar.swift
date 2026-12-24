@@ -52,10 +52,12 @@ struct SidebarView: View {
             }
             .frame(height: topBarHeight)
 
-            searchField
-                .padding(.horizontal, 12)
-                .padding(.top, 4)
-                .padding(.bottom, 12)
+            if !accounts.isEmpty {
+                searchField
+                    .padding(.horizontal, 12)
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
+            }
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
