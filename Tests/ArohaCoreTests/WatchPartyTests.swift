@@ -238,9 +238,13 @@ private let another = WatchMedia(title: "a", episode: 2, bangumi: .init(subject:
         stage.say(.state(state(3, [.media], media: another, position: 0)), from: 3)
         #expect(await eventually { stage.party.state?.media == another })
 
-        #expect(reports.map(\.seat) == [2, 3, 2, 3])
+        try #require(reports.map(\.seat) == [2, 3, 2, 3])
         #expect(reports.map(\.change) == [[.paused], [.speed], [.position], [.media]])
-        #expect(reports[0].state.paused == false && reports[1].state.speed == 1.5 && reports[2].state.position == 300 && reports[3].state.media == another)
+        #expect(reports[0].state.paused == false)
+        #expect(reports[1].state.speed == 1.5)
+        // The room plays on from 300 until this member, whose player never gets ready, asks the others to wait.
+        #expect((300..<400).contains(reports[2].state.position))
+        #expect(reports[3].state.media == another)
         stage.party.leave()
     }
 
@@ -265,7 +269,7 @@ private let another = WatchMedia(title: "a", episode: 2, bangumi: .init(subject:
         stage.transport.say(#"{"t":"leave","seat":3}"#)
         stage.say(.chat(id: "gone", text: "from nobody here"), from: 3)
         stage.say(.chat(id: "early", text: "hi"), from: 2)
-        #expect(await eventually { stage.party.chat.count == 1 })
+        try #require(await eventually { stage.party.chat.count == 1 })
         #expect(stage.party.chat[0].id == "early" && !stage.party.chat[0].isMine && stage.party.chat[0].name.isEmpty)
         stage.say(.hello(name: "Ming"), from: 2)
         #expect(await eventually { stage.party.chat[0].name == "Ming" })

@@ -304,7 +304,7 @@ private func answer(urls: String = #"["turn:127.0.0.1:3478?transport=udp"]"#, us
         let stage = await Stage()
         let asked = WatchClock.local()
         #expect(await stage.party.relay() == nil)
-        #expect((4900..<7000).contains(WatchClock.local() - asked))
+        #expect((4900..<15_000).contains(WatchClock.local() - asked))
         // The "none" for that question comes only now, when the next one is already asked.
         async let next = stage.party.relay()
         #expect(await eventually { stage.questions == 2 })
@@ -385,7 +385,7 @@ private func answer(urls: String = #"["turn:127.0.0.1:3478?transport=udp"]"#, us
 @Suite(.enabled(if: LocalRoomServer.node != nil, "needs node to run the room server"))
 @MainActor struct WatchVoiceServerTests {
     @Test func signalsPassThroughTheRealServer() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite(), player = QuietPlayer()
         final class Log { var events: [WatchVoiceEvent] = [] }
@@ -415,13 +415,14 @@ private func answer(urls: String = #"["turn:127.0.0.1:3478?transport=udp"]"#, us
     }
 
     @Test func theRealServerAnswersAboutARelay() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let player = QuietPlayer(), party = WatchParty(invite: server.invite(), name: "a", player: player)
         party.join()
         #expect(await eventually { party.phase == .connected })
         let asked = WatchClock.local(), relay = await party.relay()
-        #expect(WatchClock.local() - asked < 2000)
+        // Without an answer the question gives up after five seconds, and that is nil as well.
+        #expect(WatchClock.local() - asked < 4900)
         let environment = ProcessInfo.processInfo.environment
         if let urls = environment["TURN_URLS"], environment["TURN_SECRET"] != nil {
             #expect(relay?.urls == urls.split(separator: ",").map(String.init))

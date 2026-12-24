@@ -369,7 +369,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
 
     /// Four people for 15 seconds of operations, stalls and broken connections, in several rooms at once.
     @Test func fourPlayersEndUpTogether() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         try await withThrowingTaskGroup(of: Void.self) { group in
             for room in 0..<6 {
@@ -520,7 +520,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func aFifthPersonIsToldWhy() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let guests = (1...5).map { Guest(invite, name: "guest \($0)", seed: UInt64($0), base: 2) }
@@ -544,7 +544,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func namesChatAndStatusReachEveryone() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let (a, b) = (Guest(invite, name: "小明", seed: 1, base: 2), Guest(invite, name: "小红\u{202e}", seed: 2, base: 2))
@@ -577,7 +577,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func everybodyKnowsWhereEachCopyEnds() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let a = Guest(invite, name: "a", seed: 1, base: 2), b = Guest(invite, name: "b", seed: 2, base: 2)
@@ -599,7 +599,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func waitingAsksAfterThirtySecondsAndSleepIsMadeUpFor() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite(), clock = PushedClock()
         let (a, b) = (Guest(invite, name: "a", seed: 1, base: 2, clock: clock), Guest(invite, name: "b", seed: 2, base: 2))
@@ -645,7 +645,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func theRightRoomWithTheWrongKeyShowsNothing() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let guest = Guest(invite, name: "a", seed: 1, base: 2)
@@ -670,7 +670,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func aHostileMemberCannotShakeTheRoom() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite(), cipher = WatchCipher(invite)
         let guests = (1...2).map { Guest(invite, name: "guest \($0)", seed: UInt64($0), base: 2) }
@@ -740,7 +740,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func aRestartedServerLearnsTheRoomFromItsMembers() async throws {
-        let first = try LocalRoomServer()
+        let first = try await LocalRoomServer()
         let invite = first.invite(), log = RoomLog(invite), tap: @Sendable (String) -> Void = { log.add($0) }
         let guests = [Guest(invite, name: "guest 1", seed: 1, base: 2, tap: tap), Guest(invite, name: "guest 2", seed: 2, base: 2)]
         for guest in guests {
@@ -759,7 +759,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
         // Nobody stops watching because of it, give or take a correction that was just under way.
         #expect(await eventually(within: 2) { guests.allSatisfy { $0.player.isRunning } })
 
-        let second = try LocalRoomServer(port: first.port)
+        let second = try await LocalRoomServer(port: first.port)
         defer { second.stop() }
         #expect(await eventually(within: 12) { guests.allSatisfy { $0.party.phase == .connected } })
         let fresh = Guest(invite, name: "fresh", seed: 9, base: 2)
@@ -781,7 +781,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
 
     /// Connections that stand halfway, on the system's sockets, until the network is good again.
     @Test(arguments: [Relay.Mode.deaf, .mute]) func aConnectionStuckHalfwayComesBackByItself(_ mode: Relay.Mode) async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let relay = try await Relay(to: server)
         defer { relay.stop() }
@@ -839,7 +839,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
 
     /// The server takes a request that was held up on the way for a newer connection of the same member.
     @Test func aLateRequestOfAnEarlierTryDoesNotEndTheRoom() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let relay = try await Relay(to: server)
         defer { relay.stop() }
@@ -866,7 +866,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func aMemberWithoutAPlayerHoldsNobodyUp() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let a = Guest(invite, name: "a", seed: 1, base: 2)
@@ -877,8 +877,9 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
         #expect(await eventually { a.party.members.count == 2 && b.phase == .connected })
         a.act(.open(show[0], at: 0))
         #expect(await eventually { a.player.isRunning })
-        #expect(await eventually { a.party.members.first { !$0.isMe }?.media == .other })
-        #expect(b.state?.media == show[0] && !b.missing)
+        // To `a` this member looks the same before it has heard of the episode.
+        #expect(await eventually { b.state?.media == show[0] })
+        #expect(!b.missing && a.party.members.first { !$0.isMe }?.media == .other)
         b.act(.pause)
         #expect(await eventually { a.party.state?.paused == true && !a.player.isRunning })
         a.party.leave()
@@ -887,7 +888,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
 
     /// For someone who closed the player, and for someone the app had found no copy for and who then picked a file.
     @Test(arguments: [false, true]) func openingTheRoomsEpisodeIsTheWayBackIn(hadNoCopy: Bool) async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let a = Guest(invite, name: "a", seed: 1, base: 2), b = Guest(invite, name: "b", seed: 2, base: 2)
@@ -924,7 +925,7 @@ private func sameContent(_ a: WatchRoomState, _ b: WatchRoomState) -> Bool {
     }
 
     @Test func whatNobodyCanReadDoesNotHideTheRoom() async throws {
-        let server = try LocalRoomServer()
+        let server = try await LocalRoomServer()
         defer { server.stop() }
         let invite = server.invite()
         let a = Guest(invite, name: "a", seed: 1, base: 2)

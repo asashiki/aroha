@@ -49,6 +49,7 @@ jobs:
           path: ~/Library/Caches/org.swift.swiftpm/artifacts
           key: swiftpm-artifacts-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: swiftpm-artifacts-
-      - run: bash Tools/test.sh
+      # One after the other: many tests measure time, and this machine has too few cores for all of them at once.
+      - run: bash Tools/test.sh --no-parallel
       - run: bash Tools/build.sh Debug
       - run: bash Tools/check-bundle.sh .dd/Build/Products/Debug/Aroha.app
