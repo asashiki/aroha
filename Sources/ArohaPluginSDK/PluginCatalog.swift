@@ -43,8 +43,9 @@ struct CatalogReceipt: Codable, Hashable, Sendable {
 public struct InstallConsent: Identifiable, Hashable, Sendable {
     public let plugin: CatalogPlugin
     public let isUpdate: Bool
-    /// Everything it can reach; for an update only what is new.
+    /// Everything it can reach and read; for an update only what is new.
     public let hosts: [String]
+    public let access: [String]
     public var id: String { plugin.id }
 }
 
@@ -53,7 +54,7 @@ enum CatalogError: String, Error, LocalizedError {
     case source = "无法从 Aroha 官网获取模块，请稍后重试"
     case missing = "官网上没有这个文件，请刷新后重试"
     case limit = "模块文件过大"
-    case consent = "请先确认模块要访问的网站"
+    case consent = "请先确认模块的权限"
     case conflict = "模块已更改或与本地模块冲突，请刷新后重试"
     case checksum = "下载的模块与目录不符，请刷新后重试"
     case script = "模块脚本无效，无法安装"
@@ -198,20 +199,20 @@ public final class PluginCatalog {
         if plugin.source == nil, entry.receipt?.catalogSource != nil { return .update }
         if CatalogFiles.older(local.version, than: new.version) { return .update }
         guard !CatalogFiles.older(new.version, than: local.version) else { return .installed }
-        // Same version: an app that did not know `hosts` dropped it on install.
-        return local.hosts == nil && new.hosts?.isEmpty == false ? .update : .installed
+        // Same version: an app that did not know `hosts` or `access` dropped it on install.
+        return (local.hosts == nil && new.hosts?.isEmpty == false) || (local.access == nil && new.access?.isEmpty == false) ? .update : .installed
     }
 
     public func unsupportedReason(_ plugin: CatalogPlugin) -> String? { app.unsupportedReason(plugin.manifest) }
 
     /// nil: installs with one click.
     public func consent(for plugin: CatalogPlugin) -> InstallConsent? {
-        let hosts = plugin.manifest.hosts ?? []
+        let hosts = plugin.manifest.hosts ?? [], access = plugin.manifest.access ?? []
         guard let local = host.manifest(plugin.id) else {
-            return plugin.source == nil ? nil : InstallConsent(plugin: plugin, isUpdate: false, hosts: hosts)
+            return plugin.source == nil ? nil : InstallConsent(plugin: plugin, isUpdate: false, hosts: hosts, access: access)
         }
-        let added = hosts.filter { local.hosts?.contains($0) != true }
-        return added.isEmpty ? nil : InstallConsent(plugin: plugin, isUpdate: true, hosts: added)
+        let newHosts = hosts.filter { local.hosts?.contains($0) != true }, newAccess = access.filter { local.access?.contains($0) != true }
+        return newHosts.isEmpty && newAccess.isEmpty ? nil : InstallConsent(plugin: plugin, isUpdate: true, hosts: newHosts, access: newAccess)
     }
 
     private func destination(_ plugin: CatalogPlugin) -> URL {
@@ -227,7 +228,7 @@ public final class PluginCatalog {
         guard action == .available || action == .update, lists(plugin) else { throw CatalogError.conflict }
         if let needed = self.consent(for: plugin) {
             guard let consent, consent.plugin.isSame(plugin), consent.isUpdate == needed.isUpdate,
-                  Set(needed.hosts).isSubset(of: consent.hosts) else { throw CatalogError.consent }
+                  Set(needed.hosts).isSubset(of: consent.hosts), Set(needed.access).isSubset(of: consent.access) else { throw CatalogError.consent }
         }
         guard installing.insert(plugin.id).inserted else { throw CatalogError.conflict }
         defer { installing.remove(plugin.id) }

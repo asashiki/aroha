@@ -1,0 +1,20 @@
+{
+  "id": "aroha.schedule",
+  "name": "番剧时间表",
+  "summary": "一周番剧播出时间，在追的排在前面",
+  "symbol": "calendar",
+  "tint": "#7C93F2",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "requires": ["settings", "fetch", "pages"],
+  "access": ["library"],
+  "hosts": ["aroha.win", "bgm.tv", "lain.bgm.tv"],
+  "author": "Aroha",
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "追番",
+  "homepageURL": "https://aroha.win/",
+  "config": [
+    { "key": "foreign", "title": "也显示国产和欧美动画", "type": "toggle", "defaultValue": "false" }
+  ]
+}

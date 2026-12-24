@@ -1,0 +1,17 @@
+{
+  "id": "aroha.stats",
+  "name": "观看统计",
+  "summary": "看了什么、看了多久，还能生成分享图",
+  "symbol": "chart.bar",
+  "tint": "#E9A94B",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "requires": ["settings", "pages"],
+  "access": ["history"],
+  "author": "Aroha",
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "追番",
+  "homepageURL": "https://aroha.win/",
+  "config": []
+}

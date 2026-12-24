@@ -22,6 +22,50 @@ public struct SidebarPage: Identifiable {
     }
 }
 
+/// An item in one of the signed-in libraries.
+public struct LibraryLocation: Hashable, Sendable {
+    /// Asks the main window to show an item. userInfo: `serverId`, `itemId`, optional `seasonId`.
+    public static let openRequest = Notification.Name("aroha.openItem")
+
+    public var serverId: String
+    public var itemId: String
+    public var seasonId: String?
+    public init(serverId: String, itemId: String, seasonId: String? = nil) {
+        self.serverId = serverId; self.itemId = itemId; self.seasonId = seasonId
+    }
+
+    @MainActor public func open() {
+        var info = ["serverId": serverId, "itemId": itemId]
+        info["seasonId"] = seasonId
+        NotificationCenter.default.post(name: Self.openRequest, object: nil, userInfo: info)
+    }
+}
+
+/// A show by its Bangumi subject.
+public struct FollowedWork: Hashable, Sendable {
+    public var subject: Int
+    public var title: String
+    public init(subject: Int, title: String) { self.subject = subject; self.title = title }
+}
+
+/// Shows followed on a tracking site, from the module that is signed in there. Scripts get them from
+/// `aroha.library.following()`.
+public struct Watchlist: Identifiable {
+    public var id: String
+    public var pluginId = ""
+    /// Reads observable state: an open page is refreshed when the list changes.
+    public var works: @MainActor () -> [FollowedWork]
+    /// Number of main episodes of a subject, nil when unknown.
+    public var episodes: @MainActor (Int) async -> Int?
+    /// Where the libraries have a subject. Has to stop when it is cancelled.
+    public var locate: @MainActor (Int) async -> LibraryLocation?
+    public init(id: String, works: @escaping @MainActor () -> [FollowedWork],
+                episodes: @escaping @MainActor (Int) async -> Int? = { _ in nil },
+                locate: @escaping @MainActor (Int) async -> LibraryLocation? = { _ in nil }) {
+        self.id = id; self.works = works; self.episodes = episodes; self.locate = locate
+    }
+}
+
 public struct HomeShelf: Identifiable {
     public var id: String
     public var pluginId = ""

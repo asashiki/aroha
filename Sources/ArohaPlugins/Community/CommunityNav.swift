@@ -4,17 +4,11 @@ import ArohaCore
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// Navigation from plugin pages into the app. The SDK has no "open this item" call yet, so this posts
-/// `aroha.openItem` (userInfo: `serverId`, `itemId`, optional `seasonId`) for the shell to route; when nothing is
-/// listening the caller can fall back to playing.
+/// Navigation from plugin pages into the app.
 @MainActor
 enum CommunityNav {
-    static let openItem = Notification.Name("aroha.openItem")
-
     static func open(serverId: String, itemId: String, seasonId: String? = nil) {
-        var info: [String: String] = ["serverId": serverId, "itemId": itemId]
-        if let seasonId { info["seasonId"] = seasonId }
-        NotificationCenter.default.post(name: openItem, object: nil, userInfo: info)
+        LibraryLocation(serverId: serverId, itemId: itemId, seasonId: seasonId).open()
     }
 
     /// Same scoped resume decision as the detail page, even when the server suggests a different season.

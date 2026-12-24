@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import SwiftUI
 import ArohaCore
+import ArohaDesign
 import ArohaPlayer
 
 // JavaScriptCore runtime of `.arohaplugin` script plugins. One `JSContext` per plugin, created in `activate` and
@@ -25,6 +26,12 @@ import ArohaPlayer
 //                                                   on every load; text subtitles from `hosts`, downloaded by the app
 //   aroha.markers.provide(fn)                       fn({item, duration, missing}) → [{kind, start, end}] in seconds
 //   aroha.filters.add({id, title, note, shader})     register one MAIN-pass filter during startup
+//   aroha.pages.add({id, title, symbol}, fn)        a page in the sidebar, during startup, at most 3; fn(page) runs when
+//                                                   it opens, on ⌘R and, with `access`, when records change
+//     page.show(() => parts) / .redraw() / .width / .isOpen / .scrollTo(id)      parts: `PagePart` in ArohaDesign
+//   aroha.library.following()                       → Promise<[{subject, title}]>, `access`: library
+//   aroha.history.summary({from, to})               → Promise<{minutes, episodes, days, …}>, `access`: history
+//   aroha.open({subject, url}) / aroha.share(card)  once per click on the page, within 1 s; the script learns nothing
 //   setTimeout(fn, ms) / clearTimeout(id)
 
 /// Lines a script plugin shows over the video (`aroha.overlay.text`).
@@ -74,6 +81,8 @@ final class ScriptPlugin: ArohaPlugin {
     let manifest: PluginManifest
     let folder: URL
     private let resolver: HostResolver
+    /// Answer instead of the network in a check.
+    private let protocols: [AnyClass]
 
     private(set) var jsContext: JSContext?
     private var context: PluginContext?
@@ -89,7 +98,16 @@ final class ScriptPlugin: ArohaPlugin {
     private var observing = false
     private var overlay: ScriptOverlayModel?
     private var filters: [VideoFilter] = []
-    private var registeringFilters = false
+    private(set) var pages: [ScriptPage] = []
+    private var isStarting = false
+    /// The last click on a page that hasn't been used by `aroha.open` or `aroha.share`, and the page.
+    var lastClick: ContinuousClock.Instant?
+    private var clickedPage: String?
+    private var opening: Task<Void, Never>?
+    /// Where the works of the last summaries are.
+    private var workPlaces: [String: [WorkPlace]] = [:]
+    private(set) lazy var artwork = ScriptArtwork(site: { [weak self] in await self?.picture($0) },
+                                                  places: { [weak self] in self?.places(of: $0) ?? [] })
     /// The last uncaught script error (shown nowhere yet; for the self-check and debugging).
     private(set) var lastError: String?
     private var readingError = false
@@ -110,8 +128,8 @@ final class ScriptPlugin: ArohaPlugin {
         "video-aspect-override", "video-zoom", "video-rotate",
     ]
 
-    init(manifest: PluginManifest, folder: URL, resolver: HostResolver = .system) {
-        self.manifest = manifest; self.folder = folder; self.resolver = resolver
+    init(manifest: PluginManifest, folder: URL, resolver: HostResolver = .system, protocols: [AnyClass] = []) {
+        self.manifest = manifest; self.folder = folder; self.resolver = resolver; self.protocols = protocols
     }
 
     private var tag: String { "script.\(manifest.id)" }
@@ -126,6 +144,7 @@ final class ScriptPlugin: ArohaPlugin {
         cfg.httpShouldSetCookies = false
         cfg.timeoutIntervalForRequest = 30
         cfg.timeoutIntervalForResource = 60
+        cfg.protocolClasses = protocols + (cfg.protocolClasses ?? [])
         fetchSession = URLSession(configuration: cfg)
         guard let js = JSContext() else { Log.error(tag, "JavaScriptCore unavailable"); return }
         js.name = manifest.id
@@ -149,9 +168,9 @@ final class ScriptPlugin: ArohaPlugin {
             lastError = "missing main.js"
             return
         }
-        registeringFilters = manifest.requires?.contains("video.filters") == true
+        isStarting = true
         js.evaluateScript(source, withSourceURL: main)
-        registeringFilters = false
+        isStarting = false
         if lastError == nil, !filters.isEmpty {
             context.host.videoFilters.append(contentsOf: filters)
         }
@@ -159,6 +178,12 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     func deactivate() {
+        pages.forEach { $0.close() }
+        pages = []
+        artwork.close()
+        opening?.cancel()
+        lastClick = nil
+        workPlaces = [:]
         for filter in filters { try? FileManager.default.removeItem(at: filter.file) }
         filters = []
         for file in subtitleFiles { try? FileManager.default.removeItem(at: file) }
@@ -174,7 +199,8 @@ final class ScriptPlugin: ArohaPlugin {
         trackProviders = []
         overlay = nil
         observing = false
-        jsContext?.exceptionHandler = nil
+        // Whatever still holds one of the script's values keeps the context. Without a handler its next error crashes the app.
+        jsContext?.exceptionHandler = { _, _ in }
         jsContext = nil
         context = nil
     }
@@ -324,12 +350,81 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("clearTimeout", clearTimeout)
 
+        let pageAdd: @convention(block) (JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] id, title, symbol, event in
+            MainActor.assumeIsolated { self?.addPage(id: Self.text(id), title: Self.text(title), symbol: Self.text(symbol), event) }
+        }
+        def("pageAdd", pageAdd)
+
+        let pageShow: @convention(block) (JSValue, JSValue, JSValue, JSValue) -> String = { [weak self] id, revision, json, isNew in
+            MainActor.assumeIsolated {
+                guard let page = self?.page(id) else { return "模块已停用" }
+                return page.show(Self.number(revision).flatMap(Int.init(exactly:)) ?? 0, Self.text(json) ?? "", isNew: isNew.toBool()) ?? ""
+            }
+        }
+        def("pageShow", pageShow)
+
+        let pageDone: @convention(block) (JSValue, JSValue, JSValue) -> Void = { [weak self] id, problem, run in
+            MainActor.assumeIsolated {
+                guard let self, let page = self.page(id) else { return }
+                let problem = Self.text(problem)
+                if let problem { Log.warn(self.tag, "page \(page.id): \(problem.prefix(500))") }
+                page.finish(problem, run: Self.number(run).flatMap(Int.init(exactly:)))
+            }
+        }
+        def("pageDone", pageDone)
+
+        let pageGet: @convention(block) (JSValue, JSValue) -> JSValue = { [weak self] id, name in
+            MainActor.assumeIsolated {
+                let js = JSContext.current(), page = self?.page(id)
+                return Self.text(name) == "width" ? JSValue(double: page?.width ?? 0, in: js) : JSValue(bool: page?.isOpen ?? false, in: js)
+            }
+        }
+        def("pageGet", pageGet)
+
+        let pageScroll: @convention(block) (JSValue, JSValue) -> Void = { [weak self] id, target in
+            MainActor.assumeIsolated { if let target = Self.text(target) { self?.page(id)?.scroll(to: target) } }
+        }
+        def("pageScroll", pageScroll)
+
+        let following: @convention(block) (JSValue, JSValue) -> Void = { [weak self] resolve, reject in
+            MainActor.assumeIsolated {
+                self?.answer("library", "读不到在追的作品", resolve, reject) { plugin in
+                    guard let host = plugin.context?.host else { throw CancellationError() }
+                    let list = try await ScriptLibrary.following(host).map { ["subject": $0.subject, "title": $0.title] as [String: Any] }
+                    return String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
+                }
+            }
+        }
+        def("following", following)
+
+        let summary: @convention(block) (JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] from, to, resolve, reject in
+            MainActor.assumeIsolated {
+                let from = Self.text(from), to = Self.text(to)
+                self?.answer("history", "读不到观看记录", resolve, reject) { plugin in
+                    let (json, places) = try await ScriptLibrary.summary(from: from, to: to)
+                    plugin.workPlaces.merge(places) { _, new in new }
+                    return json
+                }
+            }
+        }
+        def("summary", summary)
+
+        let open: @convention(block) (JSValue, JSValue) -> Void = { [weak self] subject, url in
+            MainActor.assumeIsolated { self?.open(subject: Self.number(subject).flatMap(Int.init(exactly:)) ?? 0, url: Self.text(url)) }
+        }
+        def("open", open)
+
+        let share: @convention(block) (JSValue) -> Void = { [weak self] card in
+            MainActor.assumeIsolated { self?.share(Self.text(card) ?? "") }
+        }
+        def("share", share)
+
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
         // The built-ins are kept in constants: a script may replace the globals later.
         let prelude = """
-        (function (native, manifest, version, capabilities) {
-          const { String, Number, Array, Object, Promise, Error, TypeError } = globalThis;
-          const { stringify } = JSON;
+        (function (native, manifest, version, capabilities, partTypes) {
+          const { String, Number, Array, Object, Promise, Error, TypeError, Set } = globalThis;
+          const { stringify, parse } = JSON;
           const isFunction = (f) => typeof f === "function";
           const optional = (v) => v == null ? null : String(v);
           const show = (x) => {
@@ -340,6 +435,56 @@ final class ScriptPlugin: ArohaPlugin {
             new Promise((ok) => ok(f(info)))
               .then((list) => stringify(Array.isArray(list) ? list.slice(0, 16) : []))
               .then(done, (e) => { native.log("provider failed: " + show(e)); done(null); });
+          };
+          const asked = (start) => new Promise((ok, no) => start((text) => ok(parse(text)), (text) => no(new Error(text))));
+
+          // Pages. native.pageAdd(id, title, symbol, event)   event("open", run) · event("draw") · event("call", revision, index, value)
+          // native.pageShow(id, revision, json, isNew)   parts, functions replaced by their index → what is wrong with them, or ""
+          // native.pageDone(id, error | null, run)   the page's function has settled; a failed click has no `run`, a failed redraw 0
+          // native.pageGet(id, "width" | "isOpen") · native.pageScroll(id, target)
+          const reason = (e) => { try { if (e instanceof Error && e.message) return String(e.message); } catch (_) {} return show(e); };
+          const unknown = new Set();
+          const pageParts = (list) => [list].flat(Infinity).filter((part) => {
+            if (!part || typeof part !== "object") return false;
+            const { type } = part;
+            if (typeof type !== "string" || partTypes.includes(type)) return true;
+            if (unknown.size < 20 && !unknown.has(type)) { unknown.add(type); native.log("unknown part skipped: " + type); }
+            return false;
+          });
+          const addPage = (info, open) => {
+            const { id: key, title, symbol } = info || {};
+            if (!isFunction(open)) throw new TypeError("pages.add: the second argument must be a function");
+            const id = optional(key);
+            let draw = null, handlers = [], revision = 0;
+            const render = (f, isNew) => {
+              const next = [];
+              const json = stringify(pageParts(f()), (key, value) =>
+                isFunction(value) ? next.push(value) - 1 : key === "children" ? pageParts(value) : value);
+              const problem = native.pageShow(id, revision + 1, json, isNew);
+              if (problem) throw new Error(problem);
+              // Only now: the page on screen keeps its buttons and its way to draw until another one takes its place.
+              revision += 1;
+              handlers = next;
+              draw = f;
+            };
+            const page = Object.freeze({
+              get width() { return native.pageGet(id, "width"); },
+              get isOpen() { return native.pageGet(id, "isOpen"); },
+              show: (f) => render(isFunction(f) ? f : () => f, true),
+              redraw: () => { if (draw) render(draw, false); },
+              scrollTo: (target) => native.pageScroll(id, String(target)),
+            });
+            const settle = (work, run) => {
+              new Promise((ok) => ok(work())).then(() => { if (run) native.pageDone(id, null, run); }, (e) => native.pageDone(id, reason(e), run));
+            };
+            native.pageAdd(id, optional(title), optional(symbol), (event, from, index, value) => {
+              if (event === "open") settle(() => open(page), from);
+              else if (event === "draw") { try { page.redraw(); } catch (e) { native.pageDone(id, reason(e), 0); } }
+              else if (from === revision && isFunction(handlers[index])) {
+                const handler = handlers[index];
+                settle(() => value === undefined ? handler() : handler(value));
+              }
+            });
           };
           const aroha = {
             manifest: manifest,
@@ -386,6 +531,25 @@ final class ScriptPlugin: ArohaPlugin {
             tracks: { provide: (f) => { if (isFunction(f)) native.provideTracks(provider(f)); } },
             markers: { provide: (f) => { if (isFunction(f)) native.provideMarkers(provider(f)); } },
             filters: { add: (item) => { const { id, title, note, shader } = item || {}; native.filterAdd(id, title, note, shader); } },
+            pages: { add: addPage },
+            library: { following: () => asked((ok, no) => native.following(ok, no)) },
+            history: {
+              summary: (range) => asked((ok, no) => {
+                const { from, to } = range || {};
+                native.summary(optional(from), optional(to), ok, no);
+              }),
+            },
+            // The script learns nothing from these two, not even that they failed.
+            open: (target) => {
+              let from = 0, to = null;
+              try { const { subject, url } = target || {}; from = Number(subject) || 0; to = optional(url); } catch (e) { native.log("open: " + reason(e)); }
+              native.open(from, to);
+            },
+            share: (card) => {
+              let json = "";
+              try { json = stringify(card); } catch (e) { native.log("share: " + reason(e)); }
+              native.share(json);
+            },
           };
           Object.freeze(aroha.player);
           globalThis.aroha = aroha;
@@ -394,11 +558,11 @@ final class ScriptPlugin: ArohaPlugin {
           globalThis.clearTimeout = (id) => native.clearTimeout(id);
         })
         """
-        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities])
+        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities, PagePart.types])
     }
 
     private func addFilter(id: String?, title: String?, note: String?, shader: String?) {
-        guard registeringFilters, filters.count < 12, let id, let title, let shader,
+        guard isStarting, manifest.requires?.contains("video.filters") == true, filters.count < 12, let id, let title, let shader,
               !filters.contains(where: { $0.id == manifest.id + "/" + id }) else {
             lastError = "Invalid or duplicate filter registration"
             return
@@ -407,6 +571,123 @@ final class ScriptPlugin: ArohaPlugin {
             filters.append(try VideoFilter(pluginId: manifest.id, key: id, title: title, note: note ?? "", shader: shader))
         } catch {
             lastError = "Cannot register filter \(id.prefix(100)): \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Pages
+
+    private func page(_ id: JSValue) -> ScriptPage? {
+        guard let id = Self.text(id) else { return nil }
+        return pages.first { $0.id == id }
+    }
+
+    /// Tells the author in the log. The script itself learns nothing.
+    private func refuse(_ message: String) {
+        lastError = message
+        Log.warn(tag, message)
+    }
+
+    private func addPage(id: String?, title: String?, symbol: String?, _ event: JSValue) {
+        let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard manifest.requires?.contains("pages") == true else { return refuse("pages.add: \"pages\" is missing in requires") }
+        guard isStarting, pages.count < 3, let context, let id, HostAccess.isPageId(id), !pages.contains(where: { $0.id == id }),
+              !title.isEmpty, title.count <= 40, title.unicodeScalars.count <= 160 else {
+            return refuse("pages.add(\((id ?? "").prefix(100))): needs its own id like \"week\" and a title, at most 3 pages, only while the script starts")
+        }
+        let page = ScriptPage(id: id, event: { [weak self] in self?.call(event, $0) }, clicked: { [weak self] in
+            self?.lastClick = .now
+            self?.clickedPage = id
+        }, left: { [weak self] in
+            guard let self, clickedPage == nil || clickedPage == id else { return }
+            lastClick = nil
+            opening?.cancel()
+        })
+        pages.append(page)
+        let known = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 }
+        let manifest = manifest, artwork = artwork, host = context.host
+        context.add(SidebarPage(id: "\(manifest.id).\(id)", title: title, symbol: known ?? manifest.symbol, order: 200) {
+            // An update keeps the id of the page but not the page. Without its own identity the new one would never be opened.
+            ScriptPageView(page: page, manifest: manifest, artwork: artwork, host: host).id(ObjectIdentifier(page))
+        })
+    }
+
+    /// Answers a script's question about the user's data, if its manifest says that it asks.
+    private func answer(_ access: String, _ consequence: String, _ resolve: JSValue, _ reject: JSValue,
+                        _ work: @escaping @MainActor (ScriptPlugin) async throws -> String) {
+        guard manifest.access?.contains(access) == true else {
+            call(reject, ["manifest.json 的 access 里没有 \"\(access)\"，\(consequence)"])
+            return
+        }
+        guard jsContext != nil else { return }
+        whileActive { plugin in
+            do {
+                let json = try await work(plugin)
+                guard !Task.isCancelled, plugin.jsContext != nil else { return }
+                plugin.call(resolve, [json])
+            } catch {
+                guard !Task.isCancelled, plugin.jsContext != nil else { return }
+                plugin.call(reject, [error.localizedDescription])
+            }
+        }
+    }
+
+    /// By the time of the click, so waiting before the call doesn't help. One click pays for one call.
+    private func useClick(_ name: String) -> Bool {
+        guard jsContext != nil, let click = lastClick, click.duration(to: .now) <= .seconds(1) else {
+            refuse("\(name): only within 1 s of a click on the page, once per click")
+            return false
+        }
+        lastClick = nil
+        return true
+    }
+
+    private func open(subject: Int, url: String?) {
+        let link = url.flatMap(URL.init(string:))
+        guard link != nil || (url == nil && subject > 0) else { return refuse("open: needs a subject or a url") }
+        if let link {
+            guard link.user == nil, link.password == nil, HostPolicy(manifest).match(link) == .site else {
+                return refuse("open: \(link.absoluteString.prefix(200)) is not an https address of a site in hosts")
+            }
+        }
+        guard useClick("open"), let host = context?.host else { return }
+        opening?.cancel()
+        opening = Task { [weak self] in
+            let found = subject > 0 ? await ScriptLibrary.locate(subject, host) : nil
+            // Cancelled when the page is left: nothing may come up over what the user looks at by then.
+            guard !Task.isCancelled, self?.jsContext != nil else { return }
+            if let found { found.open() } else if let link { host.openURL(link) }
+        }
+    }
+
+    private func share(_ json: String) {
+        do {
+            let card = try ShareCard.decode(json)
+            guard useClick("share") else { return }
+            pages.first(where: \.isOpen)?.shared = card
+        } catch {
+            refuse("share: \(error.localizedDescription)")
+        }
+    }
+
+    /// A picture from one of the plugin's sites.
+    private func picture(_ url: URL) async -> Data? {
+        do {
+            let (data, http) = try await load(URLRequest(url: url, timeoutInterval: 30), limit: 5 << 20)
+            if http.statusCode == 200 { return data }
+            Log.warn(tag, "picture: HTTP \(http.statusCode)")
+        } catch {
+            Log.warn(tag, "picture: \(error.localizedDescription)")
+        }
+        return nil
+    }
+
+    private func places(of work: String) -> [WorkPlace] {
+        if let known = workPlaces[work] { return known }
+        // A key the script kept from an earlier launch.
+        return WorkStore.shared.aliases(of: WorkID(rawValue: work)).compactMap { alias in
+            guard alias.namespace == .server, alias.retired == nil, let slash = alias.value.firstIndex(of: "/") else { return nil }
+            return WorkPlace(server: String(alias.value[..<slash]), series: String(alias.value[alias.value.index(after: slash)...]),
+                             season: alias.season)
         }
     }
 
@@ -554,12 +835,12 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     /// The only way a script's URL reaches the network.
-    private func load(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    private func load(_ request: URLRequest, limit: Int = GuardedFetch.maxBytes) async throws -> (Data, HTTPURLResponse) {
         let policy = HostPolicy(manifest)
         try await policy.check(request.url!, resolver)
         // Switched off during the lookup: an invalidated session must not get a new task.
         guard !Task.isCancelled, let session = fetchSession else { throw CancellationError() }
-        return try await GuardedFetch(policy, resolver).run(session.dataTask(with: request))
+        return try await GuardedFetch(policy, resolver, limit: limit).run(session.dataTask(with: request))
     }
 
     /// Downloads a subtitle for mpv, which would follow any redirect and send the media server's headers along.

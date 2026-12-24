@@ -17,6 +17,18 @@ struct BangumiSubject: Identifiable, Hashable, Sendable, Codable {
     var display: String { nameCN.isEmpty ? name : nameCN }
 }
 
+extension BangumiSubject {
+    /// A v0 subject object. The score is `score` inside a collection row, `rating.score` in a full subject.
+    init?(json s: [String: Any], watched: Int = 0) {
+        guard let id = s["id"] as? Int else { return nil }
+        let img = (s["images"] as? [String: Any]).flatMap { $0["large"] as? String ?? $0["common"] as? String }
+        let score = s["score"] ?? (s["rating"] as? [String: Any])?["score"]
+        self.init(id: id, name: s["name"] as? String ?? "", nameCN: s["name_cn"] as? String ?? "", image: img,
+                  eps: s["eps"] as? Int ?? 0, watched: watched,
+                  score: (score as? Double) ?? (score as? Int).map(Double.init), date: s["date"] as? String)
+    }
+}
+
 /// The series' state on Bangumi as the detail page shows it.
 struct BangumiSeriesInfo: Equatable, Sendable {
     var subject: Int
@@ -97,12 +109,14 @@ struct BangumiAPI: Sendable {
         guard let j = await json("/v0/users/\(user)/collections?subject_type=2&type=3&limit=100"),
               let list = j["data"] as? [[String: Any]] else { return nil }
         return list.compactMap { c in
-            guard let s = c["subject"] as? [String: Any], let id = s["id"] as? Int else { return nil }
-            let img = (s["images"] as? [String: Any]).flatMap { $0["large"] as? String ?? $0["common"] as? String }
-            return BangumiSubject(id: id, name: s["name"] as? String ?? "", nameCN: s["name_cn"] as? String ?? "", image: img,
-                                  eps: s["eps"] as? Int ?? 0, watched: c["ep_status"] as? Int ?? 0,
-                                  score: (s["score"] as? Double) ?? (s["score"] as? Int).map(Double.init), date: s["date"] as? String)
+            (c["subject"] as? [String: Any]).flatMap { BangumiSubject(json: $0, watched: c["ep_status"] as? Int ?? 0) }
         }
+    }
+
+    /// Anime only, like the 在看 list: a novel or live-action entry of the same title must not be linked to a season.
+    func subject(_ sid: Int) async -> BangumiSubject? {
+        guard let j = await json("/v0/subjects/\(sid)"), j["type"] as? Int == 2 else { return nil }
+        return BangumiSubject(json: j)
     }
 
     static func cnNumber(_ n: Int) -> String { n < 11 ? ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][n] : String(n) }

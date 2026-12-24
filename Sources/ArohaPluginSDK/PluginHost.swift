@@ -37,6 +37,7 @@ public final class PluginContext {
     public func add(_ c: PlayerMenuEntry) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.playerMenu.append(c); host.sortAll() }
     public func add(_ c: PlayerOverlay) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.playerOverlays.append(c) }
     public func add(_ c: ItemAction) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.itemActions.append(c) }
+    public func add(_ c: Watchlist) { guard !isInvalidated else { return }; var c = c; c.pluginId = pluginId; host.watchlists.append(c) }
 
     // MARK: Player hooks
     fileprivate var filtersChanged: (() -> Void)?
@@ -153,6 +154,7 @@ public final class PluginHost {
     public internal(set) var playerMenu: [PlayerMenuEntry] = []
     public internal(set) var playerOverlays: [PlayerOverlay] = []
     public internal(set) var itemActions: [ItemAction] = []
+    public internal(set) var watchlists: [Watchlist] = []
     public internal(set) var videoFilters: [VideoFilter] = [] {
         didSet {
             guard oldValue != videoFilters else { return }
@@ -174,7 +176,15 @@ public final class PluginHost {
     /// Holds the id of the script that is starting right now.
     @ObservationIgnored private let startMarker: URL
 
-    init(startMarker: URL = ArohaPaths.plugins.appendingPathComponent("starting")) { self.startMarker = startMarker }
+    /// For script plugins: `resolver` and `protocols` replace the network in a check, `openURL` the browser.
+    @ObservationIgnored private let resolver: HostResolver
+    @ObservationIgnored private let protocols: [AnyClass]
+    @ObservationIgnored let openURL: @MainActor (URL) -> Void
+
+    init(startMarker: URL = ArohaPaths.plugins.appendingPathComponent("starting"), resolver: HostResolver = .system,
+         protocols: [AnyClass] = [], openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+        self.startMarker = startMarker; self.resolver = resolver; self.protocols = protocols; self.openURL = openURL
+    }
 
     // MARK: Registration
     public func register<P: BuiltinPlugin>(_ type: P.Type, config: (@MainActor () -> PluginConfigView?)? = nil) {
@@ -185,8 +195,9 @@ public final class PluginHost {
     /// A script plugin: a folder the user installed (no receipt) or a catalog package.
     func registerScript(_ manifest: PluginManifest, at folder: URL, receipt: CatalogReceipt?) {
         entries.removeAll { $0.id == manifest.id }
-        entries.append(Entry(manifest: manifest, folder: folder, receipt: receipt,
-                             make: { ScriptPlugin(manifest: manifest, folder: folder) }, config: nil))
+        entries.append(Entry(manifest: manifest, folder: folder, receipt: receipt, make: { [resolver, protocols] in
+            ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols)
+        }, config: nil))
     }
 
     public func manifest(_ id: String) -> PluginManifest? { entries.first { $0.id == id }?.manifest }
@@ -346,7 +357,7 @@ public final class PluginHost {
         deactivate(id)
         registerScript(manifest, at: folder, receipt: receipt)
         if enabled {
-            let plugin = ScriptPlugin(manifest: manifest, folder: folder)
+            let plugin = ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols)
             let context = PluginContext(pluginId: id, host: self)
             start(plugin, context)
             guard plugin.jsContext != nil, plugin.lastError == nil else {
@@ -378,11 +389,13 @@ public final class PluginHost {
         playerMenu.removeAll { $0.pluginId == id }
         playerOverlays.removeAll { $0.pluginId == id }
         itemActions.removeAll { $0.pluginId == id }
+        watchlists.removeAll { $0.pluginId == id }
         videoFilters.removeAll { $0.pluginId == id }
     }
 
     func sortAll() {
-        sidebarPages.sort { $0.order < $1.order }
+        // Pages of modules share one order. By id they stay where they are when a module is updated.
+        sidebarPages.sort { ($0.order, $0.id) < ($1.order, $1.id) }
         homeShelves.sort { $0.order < $1.order }
         detailBadges.sort { $0.order < $1.order }
         detailSections.sort { $0.order < $1.order }

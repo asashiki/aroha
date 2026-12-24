@@ -33,14 +33,6 @@ public enum BuiltinPlugins {
             category: "字幕"
         ),
         PluginManifest(
-            id: "aroha.planned.calendar",
-            name: "番剧放送时间表",
-            summary: "在侧边栏新增每日新番更新日历与开播追更视图",
-            symbol: "calendar",
-            tint: "#8E8E93",
-            category: "追番"
-        ),
-        PluginManifest(
             id: "aroha.planned.watch-notes",
             name: "观影手记与评论",
             summary: "记录每部作品的观影笔记、短评与个人评分",

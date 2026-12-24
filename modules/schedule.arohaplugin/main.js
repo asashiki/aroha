@@ -1,0 +1,175 @@
+// 番剧时间表。播出时间由 aroha.win 每天汇总一次（Tools/build-schedule.mjs）。
+const SOURCE = "https://aroha.win/data/schedule.json";
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const DATE = 116, POSTER = 138, GAP = 18, COLUMN = 300, GUTTER = 24;
+
+let loaded = null;
+let mine = new Set();
+let onlyMine = aroha.settings.get("onlyMine") === true;
+let first = 0;
+let timer = 0;
+const expanded = new Set();
+
+const text = (value, style, tone, more) => ({ type: "text", text: value, style, tone, ...more });
+const dayKey = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const clock = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const byTime = (a, b) => (a.at?.getTime() ?? 8e15) - (b.at?.getTime() ?? 8e15) || b.show.watchers - a.show.watchers;
+const popular = (list, count) => [...list].sort((a, b) => b.show.watchers - a.show.watchers).slice(0, count).sort(byTime);
+
+async function load() {
+  if (loaded && Date.now() - loaded.at < 3600000) return;
+  try {
+    const r = await aroha.fetch(SOURCE);
+    if (r.status !== 200) throw new Error("时间表暂时打不开，请稍后再试");
+    loaded = { at: Date.now(), shows: JSON.parse(r.text).shows };
+  } catch (e) {
+    if (!loaded) throw e;
+    aroha.log("沿用上次的时间表", e);
+  }
+}
+
+/** 前天到六天后，每天按时间排好。 */
+function calendar() {
+  const foreign = aroha.settings.get("foreign") === true;
+  const byDay = new Map();
+  for (const show of loaded.shows) {
+    const followed = mine.has(show.id);
+    if (!followed && (onlyMine || (show.region !== "ja" && !foreign))) continue;
+    for (const { at: iso, date, episode, last = episode } of show.airings) {
+      const at = iso ? new Date(iso) : null;
+      const key = at ? dayKey(at) : date;
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push({ show, at, followed, episode, last });
+    }
+  }
+  const now = new Date();
+  return Array.from({ length: 9 }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - 2);
+    return { date, offset: i - 2, list: (byDay.get(dayKey(date)) ?? []).sort(byTime) };
+  });
+}
+
+const open = ({ show }) => aroha.open({ subject: show.id, url: `https://bgm.tv/subject/${show.id}` });
+
+function tag({ show, episode, last }) {
+  if (episode === 1) return "首播";
+  return last && last === show.eps ? "完结" : "";
+}
+
+function number(e) {
+  if (!e.episode || e.episode === 1) return tag(e);
+  const range = e.last > e.episode ? `第 ${e.episode}–${e.last} 集` : `第 ${e.episode} 集`;
+  return [range, tag(e)].filter(Boolean).join(" · ");
+}
+
+function soon(at) {
+  const minutes = Math.ceil((at - Date.now()) / 60000);
+  return minutes < 60 ? `${minutes} 分钟后` : `${Math.round(minutes / 60)} 小时后`;
+}
+
+const card = (e, next) => ({
+  type: "column", gap: 9, width: POSTER, label: e.show.title, onTap: () => open(e), children: [
+    { type: "poster", image: e.show.image, width: POSTER, badge: e === next ? soon(e.at) : null },
+    { type: "column", gap: 3, children: [
+      { type: "row", gap: 6, align: "baseline", children: [
+        text(e.at ? clock(e.at) : "时间未定", "label", "primary", { bold: true }), text(number(e), "small", "tertiary", { lines: 1 })] },
+      text(e.show.title, "label", "secondary", { lines: 1 })] }],
+});
+
+const line = (e) => ({
+  type: "row", gap: 11, label: e.show.title, dim: e.at !== null && e.at < Date.now(), onTap: () => open(e), children: [
+    { type: "poster", image: e.show.image, width: 32 },
+    { type: "column", gap: 3, grow: true, children: [
+      text(e.show.title, "label", "secondary", { lines: 1 }),
+      text([e.at ? clock(e.at) : "时间未定", tag(e)].filter(Boolean).join("  "), "small", "tertiary")] }],
+});
+
+function chunks(list, size) {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+}
+
+function band(page, { date, offset, list }, following) {
+  const space = page.width - DATE;
+  const perRow = Math.max(1, Math.floor((space + GAP) / (POSTER + GAP)));
+  // 没有在追的动画时，热门的当大图：一行放得下就全放，否则留一栏小图。
+  const fit = Math.max(1, Math.min(5, Math.floor((space - COLUMN - 36 + GAP) / (POSTER + GAP))));
+  const big = following ? list.filter((e) => e.followed) : list.length <= perRow ? list : popular(list, fit);
+  const small = list.filter((e) => !big.includes(e));
+  const next = offset === 0 ? big.find((e) => e.at && e.at > Date.now()) : null;
+
+  const left = space - (big.length ? big.length * (POSTER + GAP) - GAP + 36 : 0);
+  const beside = big.length > 0 && left >= COLUMN;
+  const columns = Math.min(beside ? 2 : 3, Math.max(1, Math.floor(((beside ? left : space) + GUTTER) / (COLUMN + GUTTER))));
+  const limit = columns * (big.length && !beside ? 2 : 4);
+
+  const key = dayKey(date), all = expanded.has(key);
+  const cells = (small.length <= limit || all ? small : popular(small, limit - 1)).map(line);
+  if (small.length > limit) {
+    cells.push({ type: "button", style: "more", title: all ? "收起" : `还有 ${small.length - limit + 1} 部`, symbol: all ? "chevron.up" : null, onTap: () => {
+      if (!expanded.delete(key)) expanded.add(key);
+      page.redraw();
+    } });
+  }
+  const rest = cells.length > 0 && {
+    type: "row", gap: GUTTER, align: "top", ...(beside ? { width: columns * (COLUMN + GUTTER) - GUTTER } : { grow: true }),
+    children: chunks(cells, Math.ceil(cells.length / columns)).map((part) => ({ type: "column", gap: 14, grow: true, children: part })),
+  };
+  const posters = big.length > 0 && {
+    type: "column", gap: 22, children: chunks(big, perRow).map((row) => ({ type: "row", gap: GAP, align: "top", children: row.map((e) => card(e, next)) })),
+  };
+  return {
+    type: "row", id: `d${offset}`, gap: 0, align: list.length ? "top" : "center", children: [
+      { type: "column", gap: 3, width: DATE, children: [
+        text(String(date.getDate()), "number", "primary"),
+        text(offset === 0 ? "今天" : offset === 1 ? "明天" : offset === -1 ? "昨天" : WEEKDAYS[date.getDay()], "label", "tertiary")] },
+      ...(beside || !posters || !rest ? [posters, posters && { type: "spacer" }, rest || (!posters && text("没有播出", "label", "tertiary"))]
+        : [{ type: "column", gap: 22, grow: true, children: [posters, rest] }])],
+  };
+}
+
+function view(page) {
+  const days = calendar();
+  const following = days.some((d) => d.list.some((e) => e.followed));
+  const strip = page.width >= 700 ? days : days.slice(2);
+  // 没有节目的日子不占地方，今天除外。
+  const shown = days.filter((d) => d.offset >= first && (d.list.length || d.offset === 0));
+  const pick = (offset) => () => {
+    first = Math.min(offset, 0);
+    page.redraw();
+    page.scrollTo(`d${offset}`);
+  };
+  return [
+    { type: "row", children: [
+      { type: "week", days: strip.map(({ date, offset, list }) => ({
+        weekday: WEEKDAYS[date.getDay()], day: date.getDate(), dots: list.filter((e) => e.followed).length,
+        today: offset === 0, past: offset < 0, onTap: list.length ? pick(offset) : null })) },
+      { type: "spacer" },
+      mine.size > 0 && { type: "picker", selected: onlyMine ? "mine" : "all", options: [{ value: "all", label: "全部" }, { value: "mine", label: "在追" }],
+        onChange: (value) => {
+          onlyMine = value === "mine";
+          aroha.settings.set("onlyMine", onlyMine);
+          page.redraw();
+        } }] },
+    onlyMine && !following
+      ? { type: "empty", symbol: "calendar", title: "这几天没有在追的动画播出" }
+      : shown.map((day, i) => [i > 0 && { type: "divider" }, band(page, day, following)]),
+    text("电视台播出时间，字幕通常更晚 · 数据来自 Bangumi 和 bangumi-data", "small", "tertiary"),
+  ];
+}
+
+/** 让「35 分钟后」跟着走。 */
+function tick(page) {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (!page.isOpen) return;
+    page.redraw();
+    tick(page);
+  }, 60000);
+}
+
+aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (page) => {
+  const [followed] = await Promise.all([aroha.library.following(), load()]);
+  mine = new Set(followed.map((work) => work.subject));
+  page.show(() => view(page));
+  tick(page);
+});

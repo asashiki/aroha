@@ -48,6 +48,21 @@ jobs:
       - run: node Tools/collect-modules.mjs --out _site ${{ inputs.first-run && '--first-run' || '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # The schedule must never hold back the catalog, and the one that is online stays online: a deployment
+      # replaces the whole site, so it is copied first and the builder only swaps in a finished file.
+      - name: Keep the published schedule
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          curl -fsSL --retry 4 --retry-all-errors --connect-timeout 10 --max-time 30 \
+            -o "$RUNNER_TEMP/schedule.json" https://aroha.win/data/schedule.json
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1]))' "$RUNNER_TEMP/schedule.json"
+          mkdir -p _site/data
+          mv "$RUNNER_TEMP/schedule.json" _site/data/schedule.json
+      - name: Build the schedule
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node Tools/build-schedule.mjs _site/data/schedule.json https://aroha.win/data/schedule.json
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

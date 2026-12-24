@@ -14,11 +14,11 @@
 | `platforms` | 适用平台：`macos` `ios` `android` `windows` `linux`，省略表示不限 |
 | `minAppVersion` | 最低 Aroha 版本，省略表示不限 |
 
-能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters`。
+能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages`。
 
 可有可无的能力在脚本里判断：`aroha.capabilities.includes("markers")`。接口版本是 `aroha.apiVersion`，清单内容是 `aroha.manifest`。
 
-`requires` 只说明兼容性，不授予权限。能访问哪些网站只看 `hosts`。
+`requires` 只说明兼容性，不授予权限。能访问哪些网站只看 `hosts`，能读到哪些记录只看 `access`。
 
 ## 联网
 
@@ -74,6 +74,62 @@ if (server) {
 - 只放行这个地址的协议、主机和端口，跳转到别处同样拦截。
 - 宿主会补上缺少的 `http://`，去掉末尾的 `/`。
 - 只有用户能改。脚本写入这个设置项无效，宿主要把它存在脚本写不到的地方。
+
+## 读取记录
+
+### 声明
+
+```json
+"access": ["library", "history"]
+```
+
+| 值 | 能读到 | 安装前显示给用户 |
+|---|---|---|
+| `library` | 在追哪些作品 | 能看到你在追的作品 |
+| `history` | 看过什么、什么时候看的、看了多久 | 能看到你的观看记录 |
+
+没声明就读不到：调用时 Promise 失败，错误里写明缺哪一项。宿主遇到不认识的值时不安装，提示需要更新 Aroha。
+
+### 在追的作品
+
+需要 `library`。
+
+```js
+const list = await aroha.library.following();   // [{ subject: 554779, title: "…" }]
+```
+
+`subject` 是 Bangumi 条目编号。同一条目只出现一次，按这个顺序排：
+
+1. 「Bangumi 追番」模块开着并且已登录时，账号里的「在看」。
+2. 最近 60 天在 Aroha 看过、还没看完、已对上 Bangumi 条目的剧集，最近看的排前面。电影和特典不算。
+
+「看完」是指总集数已知，并且最后一集已经看过，中间漏看几集也算看完。总集数未知时一律算没看完，60 天没再看才会消失。总集数由「Bangumi 追番」模块提供，它关着、连不上 Bangumi，或 2 秒内没有答复，就是未知。
+
+### 观看统计
+
+需要 `history`。
+
+```js
+const s = await aroha.history.summary({ from: "2026-12-01", to: "2026-12-31" });
+```
+
+`from` 和 `to` 写成 `YYYY-MM-DD`，是这台设备当前时区的日期，两天都算在内。省略哪个，那一头就不限。日期写错，或 `from` 晚于 `to` 时，Promise 失败。
+
+| 字段 | 含义 |
+|---|---|
+| `minutes` | 总分钟数 |
+| `episodes` | 看完了多少集 |
+| `days` | 有几天看过 |
+| `first` | 最早一条记录的日期，不受范围影响。没有记录时是 `null` |
+| `byDay` | 每天的分钟数，如 `{ "2026-12-01": 48 }`。没看的日子不列出 |
+| `byHour` | 24 个数，依次是 0 点到 23 点的分钟数 |
+| `works` | 每部作品的 `work` `title` `minutes` `episodes`，按分钟从多到少，最多 200 部 |
+
+- 分钟按实际花掉的时间算，暂停和缓冲不算。两倍速看完 40 分钟是 20 分钟。数字不取整，由脚本自己取。
+- 集数只算范围内看完的，同一集看几遍都算一集，换一台服务器看也一样。电影和单个视频不计入集数。
+- 播到 90% 后再正常播几秒，或播到片尾后跳过片尾，就算看完。直接拖过去不算。
+- 动画一季是一部作品，其他剧整部是一部。
+- `work` 是作品的编号，用来[取海报](#图片)。同一部作品的编号以后可能变，不要解析，也不要长期保存。
 
 ## 设置
 
@@ -132,6 +188,262 @@ aroha.overlay.text("now", "第 3 集");   // 传 null 移除
 - `symbol` 用 SF Symbols 的名字，其他平台换成相近的图标。
 - `aroha.log(...)` 和 `console.log(...)` 写入应用日志。
 - `setTimeout(fn, 毫秒)` 和 `clearTimeout(id)` 可用。
+
+## 页面
+
+需要能力 `pages`。模块可以在侧边栏加自己的页面。脚本只描述内容，字体、颜色和大小由宿主决定。页面里没有 HTML 和输入框，要用户填的内容放在[设置](#设置)里。
+
+```js
+aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (page) => {
+  const shows = await load();
+  page.show(() => shows.map((show) => ({ type: "text", text: show.title })));
+});
+```
+
+- 只能在脚本启动时加，每个模块最多 3 个，排在内置页面之后。
+- `id` 在模块内唯一，匹配 `^[a-z][a-z0-9_-]{0,39}$`，更新时不要改。`title` 必填，最多 40 个字符。`symbol` 省略时用模块的图标。
+- 不符合上面任何一条，这个页面就不会出现。脚本启动时就写错的，安装也会取消。
+- 第二个参数是页面函数，可以返回 Promise。用户打开页面、按 ⌘R 或点「重试」时调用。从播放器或详情页回到这一页，也算重新打开。
+- 声明了 `access` 的模块，应用里的记录变化时也会调用。只在页面正在显示时调用，最多每 2 秒一次。
+
+### page
+
+模块启用期间，每个页面的 `page` 一直是同一个对象。
+
+| 用法 | 作用 |
+|---|---|
+| `page.show(draw)` | 显示内容。`draw` 是函数，返回一个零件或数组。内容不随宽度变化时，也可以直接传零件 |
+| `page.redraw()` | 用上次的 `draw` 重画 |
+| `page.width` | 内容区的宽度，已去掉页边距，按 20 向下取整 |
+| `page.isOpen` | 页面是不是正在显示。被播放器或详情页盖住时是 `false` |
+| `page.scrollTo(id)` | 滚到这个 `id` 的零件。刚显示或重画过，就等画好再滚 |
+
+- 宽度变化时宿主会再次调用 `draw`。它只能用手上的数据计算，不能联网，也不能返回 Promise。
+- 离开后内容会留着。再次打开时先显示上次的内容，同时调用页面函数。
+- 内容不合格时 `page.show` 会抛错，画面和按钮保持原样。脚本自己接住这个错误，用户也会看到提示。
+
+### 出错
+
+页面函数、`draw` 或点击后的处理函数出错时：
+
+- 还没有内容：显示错误和「重试」。
+- 已有内容：内容不动，顶部显示错误和「重试」。
+
+用户看到的是错误的 `message`，最多 300 字，请写成一句看得懂的话：`throw new Error("时间表暂时打不开，请稍后再试")`。
+
+错误提示什么时候消失：
+
+| 来源 | 消失时机 |
+|---|---|
+| 页面函数失败 | 它后来成功，或者 `page.show` 显示了合格的内容 |
+| 点击后的处理函数失败 | 用户下一次点击，`page.show` 显示了合格的内容，或者页面函数后来成功 |
+| 内容不合格，或 `draw` 抛错 | 下一次显示或重画成功，或者页面函数成功且那次没有不合格的内容 |
+
+- `page.redraw()` 和宽度变化用的是旧数据，只能清掉第三种。
+- 用户按 ⌘R 或点「重试」时全部清掉，再重新运行页面函数。
+- 同时有几种时，显示表里靠上的那种。
+
+### 零件
+
+每个零件是一个对象：`{ type, … }`。`draw` 的返回值和 `children` 里可以再套数组，也可以混入 `null` 和 `false`，所以能写 `条件 && { type: "divider" }`。
+
+| `type` | 样子 | 字段 |
+|---|---|---|
+| `column` | 从上往下排 | `children`。`gap` 间距，默认 8。`align`：`start`（默认）`center` `end` |
+| `row` | 从左往右排 | `children`。`gap` 间距，默认 8。`align`：`top` `center`（默认）`bottom` `baseline`（文字底边对齐） |
+| `spacer` | 占满剩余空间，把两边推开 | 无 |
+| `divider` | 一条细线 | 无 |
+| `text` | 文字 | `text`。`style` `tone` 见下表。`bold` 加粗。`lines` 最多几行，1–50，多出的省略 |
+| `duration` | 「31 小时 3 分」这样的大字 | `minutes`，四舍五入到分钟 |
+| `poster` | 圆角海报，固定 2:3 | `image` 见[图片](#图片)。`width` 默认 138，范围 16–480。`badge` 左下角的小标签 |
+| `button` | 按钮 | `title` `symbol` `onTap`。`style` 见下表。`disabled` 变淡，不能点。`busy` 正在处理，不能点 |
+| `picker` | 一排选项，选一个 | `options: [{ value, label }]`。`selected` 当前的 `value`。`onChange(value)` |
+| `week` | 一排日期 | `days`，每天是 `{ weekday, day, dots, today, past, onTap }` |
+| `bars` | 柱状图，占满宽度，最高的一根突出显示 | `values`，`null` 表示还没到。`labels` 每根下面的字。`height` 默认 132，范围 40–320 |
+| `clock` | 一圈 24 小时，0 点在上，看得多的时段突出显示 | `hours` 24 个数。`text` 中间的字。`caption` 它下面的小字 |
+| `progress` | 细进度条，占满宽度 | `value`，0–1 |
+| `empty` | 没有内容时的提示，居中 | `symbol` `title` `text` |
+
+`text` 的样式：
+
+| 字段 | 值 |
+|---|---|
+| `style` | `number` 特大数字，`heading` 小标题，`body` 正文（默认），`label` 较小，`small` 最小 |
+| `tone` | `primary`（默认）`secondary` `tertiary`，依次变淡 |
+
+`button` 的样式：
+
+| `style` | 样子 |
+|---|---|
+| `pill` | 带边框的胶囊，默认 |
+| `plain` | 只有图标和文字。`busy` 时图标换成转圈 |
+| `more` | 小字，图标在文字后面。不写 `symbol` 就是向右的箭头 |
+
+- `picker` 选中哪个由脚本决定：在 `onChange` 里记下新值，再调用 `page.redraw()`。点已选中的那个不会触发。
+- `week` 的 `weekday` 是文字，如 `"周一"`，`day` 是几号，这两项必填。`dots` 是日期下的圆点，最多 4 个。`today` 突出显示，`past` 变淡。没有 `onTap` 的日子不能点。
+- `lines`、`day` 和 `dots` 必须是整数。
+
+任何零件都可以有：
+
+| 字段 | 作用 |
+|---|---|
+| `id` | 给 `page.scrollTo` 用的名字，同一层里不能重复 |
+| `width` | 固定宽度，8–1600 |
+| `grow` | 占满这一行剩下的宽度 |
+| `dim` | 变淡 |
+| `label` | 朗读用的说明。图表、图片、只有图标的按钮和整块可点的零件要写 |
+| `onTap` | 点击时调用，整块都能点 |
+
+尺寸的单位是点，不是像素。超出范围的尺寸按最近的边界算。
+
+### 图片
+
+| `image` | 来源 |
+|---|---|
+| `"https://img.example.com/1.jpg"` | 网址，域名必须在 `hosts` 里 |
+| `{ work: "…" }` | 媒体库里这部作品的海报。值取自 `aroha.history.summary()` 的 `work` |
+
+- 网址图片最大 5 MB、5000 万像素，支持 JPEG、PNG、WebP、GIF（只显示第一帧）、HEIC、AVIF。
+- 海报由宿主去取，脚本拿不到媒体服务器的地址。
+- 取不到时显示灰底，脚本不会收到通知。用户按 ⌘R 或点「重试」时会再取一次。
+
+### 上限
+
+| 项目 | 上限 |
+|---|---|
+| 零件 | 3,000 个。`values` `labels` `hours` `days` `options` 里的每一项也算一个 |
+| 嵌套 | 20 层 |
+| 整页 | 1 MiB，按转成 JSON 后的大小算 |
+| 每段文字 | 500 字，并且不超过 2,000 个 Unicode 码位（防止一个字上叠加大量符号） |
+| 数字 | 绝对值不超过 10⁹ |
+
+超过任何一项，或者字段的类型写错，这次的内容整页作废，按[出错](#出错)处理。类型写错时，错误里写明位置，如 `[0].children[2].gap`。
+
+不认识的 `type` 只跳过那一个零件，连同它的 `children`，并记入日志。`style`、`tone` 和 `align` 的值不认识时按默认值处理。
+
+### 打开作品
+
+```js
+aroha.open({ subject: 554779, url: "https://bgm.tv/subject/554779" });
+```
+
+媒体库里有这部作品就打开它的详情页，没有或 4 秒内没找到，就用浏览器打开 `url`。
+
+- `subject` 是 Bangumi 条目编号，`url` 必须是 https，域名在 `hosts` 里，不能带账号密码。
+- 可以只写一个。只写 `subject` 时，库里没有就什么也不发生。只写 `url` 时直接打开网页。
+- 「Bangumi 追番」模块开着时，没有关联过的作品也会按标题和季去媒体库里找。应用刚启动、媒体库索引还没建好时，第一次点可能会打开网页。
+
+### 分享图
+
+```js
+aroha.share({
+  title: "2026 年 12 月",
+  minutes: 1863,
+  image: { work: works[0].work },
+  lead: { title: "学生会也有洞！", minutes: 432 },
+  facts: [{ value: "11", label: "部作品" }],
+  bars: { values: [48, 0, null], labels: ["1", "2", "3"] },
+  items: [{ image: { work: works[1].work }, title: "…", minutes: 120 }],
+});
+```
+
+宿主画一张 1080×1620 的图片，先给用户预览，再由用户拷贝、保存或分享。底部的图标、「Aroha 播放器」和二维码由宿主加，模块改不了。
+
+| 字段 | 说明 |
+|---|---|
+| `title` `minutes` | 必填。时间段的名称和总时长 |
+| `image` | 背景大图，写法同[图片](#图片) |
+| `lead` | 看得最多的一部：`title` `minutes` |
+| `facts` | 最多 4 个：`value` `label`，都是文字 |
+| `bars` | 柱状图：`values` 和 `labels`，各最多 62 个 |
+| `items` | 最多 6 个：`title` `minutes`，`image` 可省略 |
+
+除了 `title` 和 `minutes`，其他都可以不写，写了就要填全。每段文字最多 100 字、400 个码位，换行会变成空格。数字绝对值不超过 10⁹，全部内容最多 64 KB。不符合时不会出现预览，只记日志。取不到的图片会留空。
+
+### 只能由点击触发
+
+`aroha.open` 和 `aroha.share` 只在用户点了本模块页面后的 1 秒内有效：
+
+- 从点下去的那一刻算起，中间 `await` 花掉的时间也算。需要的数据请提前准备好。
+- 点一次只能用一次。
+- 用户离开这一页，或者它被播放器、详情页盖住，这次点击就作废。还在查找的作品不再打开，分享预览也会关掉。
+- 两者都没有返回值。没生效时只记日志，脚本不会知道。
+
+### 完整例子
+
+`manifest.json`：
+
+```json
+{
+  "id": "mira.recent",
+  "name": "最近看了什么",
+  "summary": "列出最近 7 天看过的作品",
+  "symbol": "clock",
+  "tint": "#5B8DEF",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "追番",
+  "requires": ["pages"],
+  "access": ["history"],
+  "config": []
+}
+```
+
+`main.js`：
+
+```js
+let all = false;
+
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
+}
+
+const line = (w) => ({
+  type: "row", gap: 14, children: [
+    { type: "poster", image: { work: w.work }, width: 44 },
+    { type: "text", text: w.title, lines: 1, grow: true },
+    { type: "text", text: `${Math.round(w.minutes)} 分钟`, style: "label", tone: "secondary" },
+  ],
+});
+
+aroha.pages.add({ id: "recent", title: "最近", symbol: "clock" }, async (page) => {
+  const { minutes, works } = await aroha.history.summary({ from: daysAgo(6) });
+  page.show(() => {
+    if (!works.length) return { type: "empty", symbol: "clock", title: "最近 7 天没有观看记录" };
+    return [
+      { type: "duration", minutes },
+      (all ? works : works.slice(0, 5)).map(line),
+      works.length > 5 && {
+        type: "button", title: all ? "收起" : "显示全部",
+        onTap: () => { all = !all; page.redraw(); },
+      },
+    ];
+  });
+});
+```
+
+更完整的例子见[番剧时间表](../modules/schedule.arohaplugin)和[观看统计](../modules/stats.arohaplugin)。
+
+### 宿主必须做到
+
+1. 脚本里的函数不离开脚本引擎。交给界面的是 JSON，每个函数换成一个编号。点击时把画面的版本号、编号和 `picker` 的值送回脚本一侧，由那里调用函数。
+2. 每接受一次新内容，版本号加一。点击带着它所在画面的版本号，与当前不符就丢弃。
+3. 先检查，再替换。内容不合格时，画面、版本号、处理函数和用来重画的 `draw` 都保持原样，旧按钮继续可用。
+4. 先去掉不认识的 `type`，不看它的其他字段，再检查剩下的。不认识的字段忽略。已知字段的类型写错或缺少必填字段时，整页不接受，错误写明位置。
+5. `page.width` 只由窗口留给页面的空间决定，内容再宽也不能影响它，否则会来回重画。
+6. 取整后的宽度变了才重画。连续拖动时至少隔 50 毫秒，并且不短于上次重画用时的两倍，最后一次一定用最终的宽度。隐藏期间宽度变了，下次打开时先重画。
+7. 页面函数可能还没结束又被调用。成功或失败只看最近一次调用，较早那次的结果忽略。
+8. 点击时刻由宿主用单调时钟记录，只记当前画面上的有效点击。`aroha.open` 和 `aroha.share` 到达宿主时再核对是否在 1 秒内，用过就作废，离开或盖住页面时也作废。
+9. `access` 每次调用都核对。没声明就让 Promise 失败，不返回任何数据。
+10. 不告诉脚本这些事：`aroha.open` 和 `aroha.share` 的结果，图片有没有取到，海报的地址。`works` 里的 `work` 也不能含有服务器的编号或地址。
+11. 网址图片遵守[联网](#联网)一节的全部要求。先看类型和像素数再解码，不在主线程解码，内存占用要有上限。
+12. 分享图底部的图标、名称和二维码由宿主画，不接受脚本的内容。
+13. 停用、更新或卸载时立即移除页面，正停在这一页就回首页，并清掉内容、处理函数、等待中的任务和图片。脚本手里剩下的 `page` 和 `aroha` 再怎么调用都不起作用。
+14. 更新正在显示的模块后，要调用新版本的页面函数，不能留着旧画面。
 
 ## 外挂字幕
 
@@ -213,11 +525,11 @@ vec4 hook() {
 
 ## 出错与停用
 
-脚本抛出的错误只进日志，不影响播放。启动时出错则安装或更新取消，保留原来的版本。停用后，宿主移除模块的菜单、浮层、字幕和片段提供方、滤镜、定时器和临时文件。
+脚本抛出的错误只进日志，不影响播放。页面里的错误[另有说明](#出错)。启动时出错则安装或更新取消，保留原来的版本。停用后，宿主移除模块的页面、菜单、浮层、字幕和片段提供方、滤镜、定时器和临时文件。
 
 ## macOS 版
 
 - 用 JavaScriptCore 运行，脚本在主线程执行，长循环会卡住界面。
 - 滤镜在「画面 → 滤镜」里选择，需要先启用「Aroha 超分与补帧」。
 - 用户填的地址是 IP、`localhost` 或 `.local` 名字时，可以用 HTTP。普通域名必须用 HTTPS，否则系统会拒绝（错误 -1022）。
-- 运行 `swift run --package-path Examples/script-check` 检查脚本运行时、访问限制和字幕，不需要联网。
+- 运行 `swift run --package-path Examples/script-check` 检查脚本运行时、访问限制、页面和字幕，不需要联网。

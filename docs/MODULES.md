@@ -18,13 +18,17 @@ Aroha 2.0.8 和更早的版本看不到「非官方」区。
 一个仓库放一个模块，两个文件都放在仓库根目录：
 
 ```text
-manifest.json    名称、版本、要访问的网站、设置项
+manifest.json    名称、版本、要访问的网站、要读取的记录、设置项
 main.js          脚本，UTF-8，最大 1 MiB
 ```
 
 可以从[最小示例](../Examples/hello.arohaplugin)开始，记得把 `id` 换成自己的。脚本能做什么，看[脚本接口](SCRIPT_API.md)。依赖要打包进 `main.js`，不能用 Node 或浏览器的接口。
 
 试运行：把两个文件放进名为 `随便起.arohaplugin` 的文件夹，拖到 Aroha 的「模块」页。测试完先卸载，再从「发现」安装正式版，两者不会互相覆盖。
+
+有[页面](SCRIPT_API.md#页面)的模块启用后会出现在侧边栏。停在那一页按 ⌘R 会重新读取数据。改了代码要再拖一次。
+
+拖进来的文件夹不会询问 `hosts` 和 `access`，拖别人的模块之前，先看一遍它的 `manifest.json`。
 
 ### 2. 本地检查
 
@@ -59,7 +63,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 - 收录的是默认分支的最新提交，不看 Release。
 - 用户在「发现」里手动点「更新」，原来的设置和开关都会保留。
-- 新版本多了要访问的网站时，用户要再确认一次。
+- 新版本多了要访问的网站或要读取的记录时，用户要再确认一次，只列出新增的部分。
 - 新版本没通过检查，或者 GitHub 暂时出错时，线上保留上一版。
 
 ## ID 归谁
@@ -119,6 +123,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 | `config` | 是 | 设置项，见下文。没有就写 `[]` |
 | `requires` | 否 | 缺了就不能运行的[能力](SCRIPT_API.md)。应用不支持时不让安装 |
 | `hosts` | 否 | 要访问的网站，见下文。不写就不能联网 |
+| `access` | 否 | 要读取的记录，见下文。不写就读不到 |
 | `platforms` | 否 | 只支持部分平台时才写：`macos` `ios` `android` `windows` `linux` |
 | `minAppVersion` | 否 | 需要的最低 Aroha 版本，如 `2.1.0` |
 | `author` | 否 | 作者名，最多 100 个字符。非官方区显示仓库所有者 |
@@ -138,6 +143,22 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 - 上面的公网域名不能指向本机或局域网。要连用户自己的服务器，只能用 `config:`。
 - `config:` 后面的设置项必须是 `text` 类型，不能带 `defaultValue`。地址由用户填写，脚本改不了。
 
+### access
+
+安装前会显示给用户。没列出的，脚本一律读不到。
+
+| 值 | 能读到 | 用户看到的说明 |
+|---|---|---|
+| `library` | 在追哪些作品 | 能看到你在追的作品 |
+| `history` | 看过什么、什么时候看的、看了多久 | 能看到你的观看记录 |
+
+- 只写真正用到的，不能重复。读取方法见[脚本接口](SCRIPT_API.md#读取记录)。
+- 同时写了 `hosts` 时，用户还会看到「能把这些内容发到上面的网站」。
+
+### 页面
+
+要在侧边栏显示页面，在 `requires` 里写 `"pages"`。不支持的 Aroha 装不了这个模块：2.0.4 到 2.0.8 显示「版本不兼容」，以后的版本缺少某项能力时显示「需要更新 Aroha」。
+
 ### config
 
 最多 48 项，应用会自动生成设置界面。
@@ -156,11 +177,11 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 1. Fork [Aroha](https://github.com/asashiki/aroha)，把两个文件放进 `modules/英文短名.arohaplugin/`。
 2. 执行 `node Tools/build-catalog.mjs`，把两份生成的目录一起提交。
-3. 提 [Pull Request](https://github.com/asashiki/aroha/compare)，写明用途、许可证、访问哪些网站、发送什么数据、怎么测试。
+3. 提 [Pull Request](https://github.com/asashiki/aroha/compare)，写明用途、许可证、访问哪些网站、读取哪些记录、发送什么数据、怎么测试。
 
 合并后随官网发布，以后每次更新也走这个流程。
 
-Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`platforms` 和 `minAppVersion`。官方模块不能靠这三个字段挡住旧版。
+Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`access`、`platforms` 和 `minAppVersion`。官方模块不能靠这四个字段挡住旧版。`requires` 可以：写上旧版没有的能力，如 `pages`，旧版就装不了。
 
 ## 分享
 
@@ -194,6 +215,7 @@ Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`platfor
 - `modules/community.json`：非官方目录
 - `modules/community-ids.json`：登记表，记着每个 ID 归哪个仓库、发布过的最高版本和内容校验值
 - `modules/community/<ID>/<commit>/`：脚本和许可证
+- `data/schedule.json`：番剧时间表的数据，每天更新一次。更新失败时沿用官网上的那一份，不影响模块目录
 
 **Settings → Pages 的 Source 必须一直是 GitHub Actions。** 改回分支发布会清掉这些文件。
 

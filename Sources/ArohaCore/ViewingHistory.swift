@@ -258,6 +258,13 @@ public actor ViewingHistory {
                         hours: Set<Int>? = nil, works: WorkIndex = .empty) throws -> ViewingSummary {
         try aggregate(from, to, year: nil, profile: profileID, zone: timeZone, hours: hours, works: works)
     }
+
+    /// When the earliest record began, nil without any.
+    public func firstDate(profileID: String = "local") throws -> Date? {
+        var first: Date?
+        try connection().run("SELECT start FROM spans WHERE profile = ? ORDER BY end LIMIT 1", [.text(profileID)]) { first = $0.date(0) }
+        return first
+    }
 }
 
 // MARK: - Records of earlier versions

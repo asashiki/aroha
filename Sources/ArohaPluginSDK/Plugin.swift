@@ -20,6 +20,8 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     public var requires: [String]?
     /// Every site a script may reach: a public domain, or `config:<key>` for an address the user types. None = offline.
     public var hosts: [String]?
+    /// What a script may read of the user's data: `library`, `history`. None = nothing.
+    public var access: [String]?
     /// Platforms and lowest app version the module runs on. Missing means any.
     public var platforms: [String]?
     public var minAppVersion: String?
@@ -51,6 +53,11 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
             guard let field = config.first(where: { host == "config:" + $0.key }) else { return host }
             return "你填写的「\(field.title)」"
         }
+    }
+
+    /// Entries of `access` in the words shown to the user.
+    public func accessLabels(_ access: [String]) -> [String] {
+        access.map { ["library": "能看到你在追的作品", "history": "能看到你的观看记录"][$0] ?? $0 }
     }
 }
 

@@ -256,6 +256,37 @@ final class BangumiStore {
         await flushPending()
     }
 
+    // MARK: For other modules (`Watchlist`)
+
+    var followed: [FollowedWork] {
+        guard connected, token != nil else { return [] }
+        return watching.map { FollowedWork(subject: $0.id, title: $0.display) }
+    }
+
+    /// Asked once per subject and launch, whatever came of it.
+    @ObservationIgnored private var episodeCounts: [Int: Task<Int?, Never>] = [:]
+
+    func episodeCount(_ subject: Int) async -> Int? {
+        if let known = watching.first(where: { $0.id == subject })?.eps, known > 0 { return known }
+        if let asked = episodeCounts[subject] { return await asked.value }
+        let api = api
+        let task = Task { await api.info(subject: subject, user: nil)?.eps }
+        episodeCounts[subject] = task
+        return await task.value
+    }
+
+    /// A subject off the list is fetched for its names and date.
+    func locate(_ subject: Int) async -> LibraryLocation? {
+        let index = BangumiLibraryIndex.shared
+        // Its own task: the caller's cancellation must not cut a refresh short. The next call finds the index.
+        if index.entries.isEmpty { Task { await index.refresh() } }
+        var known = watching.first { $0.id == subject }
+        if known == nil { known = await api.subject(subject) }
+        guard let known, let hit = index.match(known), !Task.isCancelled,
+              let season = await index.season(for: hit, subject: known) else { return nil }
+        return LibraryLocation(serverId: hit.serverId, itemId: hit.series, seasonId: season.id)
+    }
+
     // MARK: Series ↔ subject (`WorkStore`; `bangumi_map.json` is only read)
 
     private nonisolated static func readLegacyMap() -> [String: Int] {

@@ -15,7 +15,9 @@ import assert from "node:assert/strict";
 
 const root = new URL("../modules/", import.meta.url);
 const platforms = ["macos", "ios", "android", "windows", "linux"];
-const capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters"];
+const capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages"];
+// What a module may read, as the person installing it is told.
+const accessLabels = { library: "能看到你在追的作品", history: "能看到你的观看记录" };
 const idPattern = /^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$/;
 const versionPattern = /^\d{1,8}(\.\d{1,8}){0,3}$/;
 const domainPattern = /^(?=.{1,253}(:|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])(:[1-9]\d{0,4})?$/;
@@ -27,7 +29,7 @@ export const maxScript = 1048576;
 export const maxManifest = 16384;
 
 const manifestKeys = ["id", "name", "summary", "symbol", "tint", "version", "apiVersion", "requires", "author", "kind",
-  "enabledByDefault", "config", "category", "homepageURL", "hosts", "platforms", "minAppVersion"];
+  "enabledByDefault", "config", "category", "homepageURL", "hosts", "platforms", "minAppVersion", "access"];
 const fieldKeys = ["key", "title", "help", "type", "defaultValue", "options", "min", "max", "step"];
 
 const isObject = value => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -149,6 +151,10 @@ export function manifestErrors(m) {
     if (list(m.hosts, 16)) errors.push(...m.hosts.map(host => hostError(host, config)));
     else errors.push("hosts 必须是数组，最多 16 项，不能重复");
   }
+  if (m.access !== undefined) {
+    need(list(m.access, 2) && m.access.every(key => Object.hasOwn(accessLabels, key)),
+      "access 只能从这些里选：" + Object.keys(accessLabels).join("、") + "，不能重复");
+  }
   if (m.platforms !== undefined) {
     need(list(m.platforms, platforms.length) && m.platforms.length && m.platforms.every(key => platforms.includes(key)),
       "platforms 只能从这些里选：" + platforms.join("、") + "。不限平台就不写");
@@ -257,10 +263,11 @@ function build(check) {
   const takedowns = readTakedowns();
   const plugins = readOfficial().filter(({ manifest }) => !takedown(takedowns, manifest.id, manifest.version));
   publish("catalog-v2.json", plugins, check);
-  // 2.0.4–2.0.5 already register AniSkip in the app and cannot install filter packs.
+  // 2.0.4–2.0.5 already register AniSkip in the app and cannot install filter packs. A module with pages is listed for
+  // them all the same: no release up to 2.0.8 knows "pages", so it is shown as incompatible and cannot be installed.
   const legacy = new Set(["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv"]);
-  publish("catalog.json", plugins.filter(({ manifest }) =>
-    manifest.id !== "aroha.aniskip" && (manifest.requires ?? []).every(key => legacy.has(key))), check);
+  publish("catalog.json", plugins.filter(({ manifest }) => manifest.id !== "aroha.aniskip" &&
+    (manifest.requires?.includes("pages") || (manifest.requires ?? []).every(key => legacy.has(key)))), check);
   console.log(plugins.length + " modules");
 }
 
@@ -291,6 +298,7 @@ async function checkModule(path) {
   }
   console.log(`通过：${manifest.name} ${manifest.id} v${manifest.version}`);
   console.log("可访问：" + (manifest.hosts?.length ? manifest.hosts.join("、") : "不联网"));
+  console.log("可读取：" + (manifest.access?.length ? manifest.access.map(key => accessLabels[key]).join("、") : "不读取"));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

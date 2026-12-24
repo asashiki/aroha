@@ -12,7 +12,8 @@ const json = value => Buffer.from(JSON.stringify(value));
 
 const good = {
   id: "mira.subs", name: "字幕助手", summary: "按集查找字幕", symbol: "captions.bubble", tint: "#97979F", version: "1.0.0",
-  apiVersion: 1, author: "Mira", kind: "script", enabledByDefault: true, category: "字幕", requires: ["settings", "fetch"],
+  apiVersion: 1, author: "Mira", kind: "script", enabledByDefault: true, category: "字幕", requires: ["settings", "fetch", "pages"],
+  access: ["library", "history"],
   hosts: ["api.example.com", "cdn.example.com:8443", "config:server"], platforms: ["macos", "ios"], minAppVersion: "2.1.0",
   homepageURL: "https://example.com/a?b=1#c",
   config: [
@@ -22,8 +23,9 @@ const good = {
   ],
 };
 assert.deepEqual(manifestErrors(good), []);
-const { hosts, platforms, minAppVersion, author, requires, homepageURL, ...minimal } = good;
+const { hosts, platforms, minAppVersion, access, author, requires, homepageURL, ...minimal } = good;
 assert.deepEqual(manifestErrors({ ...minimal, config: [] }), []);
+for (const access of [[], ["library"], ["history"]]) assert.deepEqual(manifestErrors({ ...good, access }), []);
 
 const field = extra => ({ config: [{ key: "x", title: "X", type: "text", ...extra }], hosts: [] });
 const bad = {
@@ -32,7 +34,9 @@ const bad = {
   "id": [{ id: "mira" }, { id: "Mira.subs" }, { id: "mira.subs/.." }, { id: "mira.subs\n" }, { id: "a." + "b".repeat(96) }, { id: 1 }],
   "version": [{ version: "1.0-beta" }, { version: "1.0.0.0.0" }, { version: "v1" }, { version: 1 }, { version: "123456789" }],
   "types Swift cannot decode": [{ kind: "builtin" }, { apiVersion: "1" }, { apiVersion: 2 }, { enabledByDefault: "true" }, { author: null },
-    { requires: "fetch" }, { requires: ["shell"] }, { summary: 1 }],
+    { requires: "fetch" }, { requires: "pages" }, { requires: ["shell"] }, { requires: ["page"] }, { requires: ["pages", "pages"] }, { summary: 1 }],
+  "access": ["library", null, {}, [1], ["files"], ["Library"], ["toString"], ["library", "library"], ["library", "history", "library"]]
+    .map(access => ({ access })),
   "text": [{ name: "  " }, { name: "名".repeat(81) }, { name: "a\u202eb" }, { name: "a\nb" }, { name: "\ud800" }, { summary: "s".repeat(1001) },
     { category: "c".repeat(33) }, { author: "a".repeat(101) }],
   "look": [{ symbol: "a b" }, { tint: "red" }],
@@ -106,6 +110,8 @@ for (const name of ["catalog-v2.json", "catalog.json"]) {
     assert.match(path, /^modules\/[a-z0-9][a-z0-9_-]{0,94}\.arohaplugin$/);
     assert.equal(sha256(await readFile(new URL("../" + path + "/main.js", import.meta.url))), hash);
   }
+  // 2.0.4–2.0.8 show a module with pages as incompatible, so it is in their lists too.
+  for (const id of ["aroha.schedule", "aroha.stats"]) assert(feed.plugins.some(({ manifest }) => manifest.id === id), `${id} in ${name}`);
 }
 
 // MARK: Fake GitHub
@@ -204,6 +210,7 @@ const checks = {
     assert.equal(String(files.get(entry.path + "/LICENSE")), "MIT License");
     assert.equal(entry.manifest.homepageURL, "https://github.com/Mira/Subs");
     assert.equal(entry.manifest.extra, undefined);
+    assert.deepEqual(entry.manifest.access, good.access);
     assert.deepEqual(manifestErrors(entry.manifest), []);
     const { schema, ids } = JSON.parse(files.get("modules/community-ids.json"));
     assert.equal(schema, 1);
@@ -385,6 +392,19 @@ const checks = {
     const reordered = await run();
     assert.deepEqual(reordered.feed.plugins[0], before);
     assert.equal(reordered.reason("a/one"), "");
+  },
+
+  async "an update that adds access needs a higher version and then carries it"() {
+    const target = repo(1, "a/one", { manifest: { access: undefined } });
+    const [before] = (await run()).feed.plugins;
+    assert.equal(before.manifest.access, undefined);
+    update(target, { access: ["history"] }, "aroha.log(1);");
+    const sneaky = await run();
+    assert.deepEqual(sneaky.feed.plugins[0], before);
+    assert.match(sneaky.reason("a/one"), /版本号/);
+    update(target, { version: "1.1" }, "aroha.log(1);");
+    const { feed } = await run();
+    assert.deepEqual([feed.plugins[0].manifest.version, feed.plugins[0].manifest.access], ["1.1", ["history"]]);
   },
 
   async "a tampered last version is not kept"() {
@@ -589,3 +609,4 @@ for (const [name, check] of Object.entries(checks)) {
   }
 }
 console.log(`PASS module rules and collector (${Object.keys(checks).length} scenarios)`);
+await import("./check-schedule.mjs");

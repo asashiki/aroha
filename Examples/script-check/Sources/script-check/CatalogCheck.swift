@@ -320,7 +320,7 @@ private extension Site {
         await host.activate(id)
         expect(!host.isActive(id) && host.isSwitchedOn(id), "it cannot be switched on, the user's switch is untouched")
         host.uninstall(id)
-        let again = await failure { try await catalog.install(listed, consent: InstallConsent(plugin: listed, isUpdate: false, hosts: [])) }
+        let again = await failure { try await catalog.install(listed, consent: InstallConsent(plugin: listed, isUpdate: false, hosts: [], access: [])) }
         expect(catalog.community.isEmpty && again == .conflict, "it cannot be installed again")
 
         // Next launch, offline: the cached list applies before anything starts.

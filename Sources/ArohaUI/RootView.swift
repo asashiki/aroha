@@ -175,9 +175,9 @@ struct AppShell: View {
             applyStartPage()
             ShellEventMonitor.install()
         }
-        // Plugins ask the shell to show an item: `aroha.openItem` with `serverId`, `itemId`, optional `seasonId`.
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.openItem"))) { note in
-            guard !PlayerModel.shared.isActive,
+        .onReceive(NotificationCenter.default.publisher(for: LibraryLocation.openRequest)) { note in
+            // Music in the mini player leaves the window free.
+            guard !PlayerScreen.shouldPresentFullScreen,
                   let info = note.userInfo, let serverId = info["serverId"] as? String, let itemId = info["itemId"] as? String
             else { return }
             NSApp.activate(ignoringOtherApps: true)
@@ -294,6 +294,8 @@ struct AppShell: View {
         case .plugin(let id):
             if let page = PluginHost.shared.sidebarPages.first(where: { $0.id == id }) {
                 page.content()
+                    .environment(\.pageRefresh, app.refreshTick)
+                    .environment(\.pageCovered, !app.path.isEmpty || PlayerScreen.shouldPresentFullScreen)
                     .id(id)
                     .navigationTitle("")
                     .transition(.opacity)

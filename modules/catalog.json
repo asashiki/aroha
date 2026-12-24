@@ -1,4 +1,70 @@
 {
   "schema": 1,
-  "plugins": []
+  "plugins": [
+    {
+      "manifest": {
+        "id": "aroha.schedule",
+        "name": "番剧时间表",
+        "summary": "一周番剧播出时间，在追的排在前面",
+        "symbol": "calendar",
+        "tint": "#7C93F2",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "requires": [
+          "settings",
+          "fetch",
+          "pages"
+        ],
+        "access": [
+          "library"
+        ],
+        "hosts": [
+          "aroha.win",
+          "bgm.tv",
+          "lain.bgm.tv"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "追番",
+        "homepageURL": "https://aroha.win/",
+        "config": [
+          {
+            "key": "foreign",
+            "title": "也显示国产和欧美动画",
+            "type": "toggle",
+            "defaultValue": "false"
+          }
+        ]
+      },
+      "path": "modules/schedule.arohaplugin",
+      "sha256": "b0d60305b67cb9cbe6616e40fecae3eafab265dfbe4643c0309b3c52733cbce2"
+    },
+    {
+      "manifest": {
+        "id": "aroha.stats",
+        "name": "观看统计",
+        "summary": "看了什么、看了多久，还能生成分享图",
+        "symbol": "chart.bar",
+        "tint": "#E9A94B",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "requires": [
+          "settings",
+          "pages"
+        ],
+        "access": [
+          "history"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "追番",
+        "homepageURL": "https://aroha.win/",
+        "config": []
+      },
+      "path": "modules/stats.arohaplugin",
+      "sha256": "246cdd92bae84d1815330035796730340e71d3d609ab4501bfde8ae8d8181857"
+    }
+  ]
 }

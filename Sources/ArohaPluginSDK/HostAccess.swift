@@ -8,11 +8,14 @@ import ArohaCore
 enum HostAccess {
     // MARK: Manifest
 
-    /// Format of `hosts`, `platforms` and `minAppVersion`.
+    /// Format of `hosts`, `access`, `platforms` and `minAppVersion`.
     static func valid(_ m: PluginManifest) -> Bool {
         if let hosts = m.hosts {
             guard hosts.count <= 16, Set(hosts).count == hosts.count,
                   hosts.allSatisfy({ site($0) != nil || isAddressField($0, m) }) else { return false }
+        }
+        if let access = m.access {
+            guard access.count <= 16, Set(access).count == access.count, access.allSatisfy({ matches($0, "[a-z]{2,16}") }) else { return false }
         }
         if let platforms = m.platforms {
             guard !platforms.isEmpty, platforms.count <= 16, Set(platforms).count == platforms.count,
@@ -23,6 +26,8 @@ enum HostAccess {
 
     /// Keys a script may read and write. A dot would reach into the settings of a module whose id starts with this one's.
     static func isKey(_ key: String) -> Bool { key != "enabled" && matches(key, "[A-Za-z0-9_-]{1,80}") }
+
+    static func isPageId(_ id: String) -> Bool { matches(id, "[a-z][a-z0-9_-]{0,39}") }
 
     /// A default would let the author, not the user, choose the address.
     private static func isAddressField(_ host: String, _ m: PluginManifest) -> Bool {
@@ -161,14 +166,14 @@ struct Origin: Hashable, Sendable, CustomStringConvertible {
 }
 
 enum HostError: LocalizedError {
-    case notDeclared(String), internalAddress(String), unresolved(String), tooLarge
+    case notDeclared(String), internalAddress(String), unresolved(String), tooLarge(Int)
 
     var errorDescription: String? {
         switch self {
         case .notDeclared(let origin): "\(origin) is not in this module's hosts"
         case .internalAddress(let host): "\(host) leads to a local address"
         case .unresolved(let host): "cannot resolve \(host)"
-        case .tooLarge: "response exceeds 10 MB"
+        case .tooLarge(let limit): "response exceeds \(limit >> 20) MB"
         }
     }
 }
@@ -255,7 +260,7 @@ extension HostPolicy {
 /// A site's DNS answer may change between the lookup in `check` and the connection. HTTPS closes that gap: whoever answers
 /// must hold a certificate for the declared name, or the handshake fails before any part of the request is sent.
 final class GuardedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    private static let maxBytes = 10 * 1024 * 1024
+    static let maxBytes = 10 * 1024 * 1024
 
     private struct State {
         var task: URLSessionDataTask?
@@ -267,9 +272,12 @@ final class GuardedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     private let policy: HostPolicy
     private let resolver: HostResolver
+    private let limit: Int
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(_ policy: HostPolicy, _ resolver: HostResolver) { self.policy = policy; self.resolver = resolver }
+    init(_ policy: HostPolicy, _ resolver: HostResolver, limit: Int = maxBytes) {
+        self.policy = policy; self.resolver = resolver; self.limit = limit
+    }
 
     /// The caller has checked the first URL.
     func run(_ task: URLSessionDataTask) async throws -> (Data, HTTPURLResponse) {
@@ -324,8 +332,8 @@ final class GuardedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        if response.expectedContentLength > Int64(Self.maxBytes) {
-            fail(HostError.tooLarge)
+        if response.expectedContentLength > Int64(limit) {
+            fail(HostError.tooLarge(limit))
             return completionHandler(.cancel)
         }
         state.withLock { st in
@@ -337,11 +345,11 @@ final class GuardedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
         let fits = state.withLock { st -> Bool in
-            guard st.data.count + chunk.count <= Self.maxBytes else { return false }
+            guard st.data.count + chunk.count <= limit else { return false }
             st.data.append(chunk)
             return true
         }
-        if !fits { fail(HostError.tooLarge) }
+        if !fits { fail(HostError.tooLarge(limit)) }
     }
 
     /// Arrives before `didCompleteWithError`: drop an answer that did come from a local address.

@@ -2,7 +2,7 @@ import SwiftUI
 import ArohaDesign
 import ArohaPluginSDK
 
-/// Asked before an unofficial module is installed, and before any update that reaches new sites.
+/// Asked before an unofficial module is installed, and before any update that reaches new sites or reads more.
 struct InstallConsentSheet: View {
     let consent: InstallConsent
     let confirm: () -> Void
@@ -10,6 +10,15 @@ struct InstallConsentSheet: View {
 
     private var manifest: PluginManifest { consent.plugin.manifest }
     private var action: String { consent.isUpdate ? "更新" : "安装" }
+
+    /// What it reads can leave this Mac. Names what the rows above don't list.
+    private var warning: String? {
+        let hosts = manifest.hosts ?? [], access = manifest.access ?? []
+        guard !hosts.isEmpty, !access.isEmpty else { return nil }
+        let data = access.compactMap { ["library": "你在追的作品", "history": "你的观看记录"][$0] }.joined(separator: "和")
+        let sites = manifest.hostLabels(hosts).joined(separator: "、")
+        return "能把\(consent.access.count == access.count ? "这些内容" : data)发到\(consent.hosts.count == hosts.count ? "上面的网站" : " \(sites)")"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -21,14 +30,21 @@ struct InstallConsentSheet: View {
                     }
                     ArohaHairline()
                 }
-                row(consent.isUpdate ? "新增访问" : "可访问") {
-                    let sites = manifest.hostLabels(consent.hosts)
-                    VStack(alignment: .leading, spacing: 5) {
-                        if sites.isEmpty { Text("不联网") }
-                        ForEach(sites, id: \.self) { Text($0).textSelection(.enabled) }
+                if !consent.hosts.isEmpty || !consent.isUpdate {
+                    row(consent.isUpdate ? "新增访问" : "可访问") {
+                        list(consent.hosts.isEmpty ? ["不联网"] : manifest.hostLabels(consent.hosts))
                     }
-                    .foregroundStyle(Theme.onBackground)
                 }
+                if !consent.access.isEmpty {
+                    if !consent.hosts.isEmpty || !consent.isUpdate { ArohaHairline() }
+                    row(consent.isUpdate ? "新增读取" : "可读取") { list(manifest.accessLabels(consent.access)) }
+                }
+            }
+            if let warning {
+                Text(warning)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if consent.plugin.source != nil {
                 Text("非官方模块，Aroha 没有审核")
@@ -46,6 +62,13 @@ struct InstallConsentSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
         .tint(Theme.accent)
+    }
+
+    private func list(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(lines, id: \.self) { Text($0).textSelection(.enabled) }
+        }
+        .foregroundStyle(Theme.onBackground)
     }
 
     private func row<Value: View>(_ title: String, @ViewBuilder value: () -> Value) -> some View {

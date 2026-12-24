@@ -53,6 +53,19 @@ private func checkpoint(start: Date, elapsed: Double, id: UUID = UUID(), session
     #expect(guest.total.wallSeconds == 8)
 }
 
+@Test func historyKnowsItsFirstRecord() async throws {
+    let url = freshHistory()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let history = ViewingHistory(fileURL: url)
+    #expect(try await history.firstDate() == nil)
+    let start = try Date("2026-03-01T10:00:00Z", strategy: .iso8601)
+    // Saved out of order: a segment can be written late.
+    try await history.save([checkpoint(start: start.addingTimeInterval(86400), elapsed: 30), checkpoint(start: start, elapsed: 30),
+                            checkpoint(start: start.addingTimeInterval(-86400), elapsed: 30, profile: "guest")])
+    #expect(try await history.firstDate() == start)
+    #expect(try await history.firstDate(profileID: "guest") == start.addingTimeInterval(-86400))
+}
+
 @Test func historyCountsOnlyPlayedTimeAndClipsTheRequestedInterval() async throws {
     let url = freshHistory()
     defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
