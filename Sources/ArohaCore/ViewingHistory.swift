@@ -71,6 +71,16 @@ public extension ViewingMedia {
                             title: "网络视频", kind: ItemKind.video.rawValue)
     }
 
+    /// For sums: a file of one's own says in its name which episode it is. The record keeps the name, so that a better
+    /// reading also reaches old records.
+    internal func readingName() -> ViewingMedia {
+        guard serverID == nil, kind == ItemKind.video.rawValue else { return self }
+        let file = FileTitle.read(title)
+        return ViewingMedia(id: id, title: file.isEpisode ? title : file.title,
+                            kind: file.isEpisode ? ItemKind.episode.rawValue : kind, seriesTitle: file.isEpisode ? file.title : nil,
+                            season: file.season, episode: file.episode, genres: genres, duration: duration, year: year)
+    }
+
     internal static func libraryID(server: String, user: String, item: String) -> String {
         digest(["library", server, user, item])
     }
@@ -408,7 +418,7 @@ private extension ViewingHistory {
             """, [.text(profile), .number(from.timeIntervalSince1970), .number(to.timeIntervalSince1970)]) { row in
             guard let id = row.text(0).flatMap(UUID.init(uuidString:)), let name = row.text(3)
             else { throw HistoryError.invalidSegment }
-            if previous?.id != id { previous = (id, try Self.media(row.text(8))) }
+            if previous?.id != id { previous = (id, try Self.media(row.text(8)).readingName()) }
             guard let media = previous?.media else { throw HistoryError.invalidSegment }
             if zoneName != name {
                 zoneName = name
