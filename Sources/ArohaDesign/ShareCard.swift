@@ -82,6 +82,12 @@ public struct ShareCardView: View {
             picture(card.image, width: Self.size.width, height: 540, alignment: .top)
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.38), .init(color: .clear, location: 0.78)],
                                      startPoint: .top, endPoint: .bottom))
+            if loaded(card.image) == nil, let lead = card.lead {
+                Text(lead.title).font(.system(size: 54, weight: .bold)).foregroundStyle(Night.cream)
+                    .lineLimit(4).minimumScaleFactor(0.5)
+                    .frame(width: Self.size.width - 64, height: 300, alignment: .topLeading)
+                    .padding(.top, 40)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
                 heading
@@ -102,11 +108,14 @@ public struct ShareCardView: View {
         Text(text).font(.system(size: size, weight: .medium)).monospacedDigit().foregroundStyle(Night.cream.opacity(0.68))
     }
 
+    /// A file of one's own has no poster, and one may fail to load: the work's name then stands in its place.
+    private func loaded(_ image: PageImage?) -> NSImage? { image.flatMap { pictures[$0] } }
+
     private func picture(_ image: PageImage?, width: CGFloat, height: CGFloat, alignment: Alignment = .center) -> some View {
         Color.clear
             .frame(width: width, height: height)
             .overlay(alignment: alignment) {
-                if let picture = image.flatMap({ pictures[$0] }) {
+                if let picture = loaded(image) {
                     Image(nsImage: picture).resizable().interpolation(.high).scaledToFill()
                 }
             }
@@ -174,6 +183,11 @@ public struct ShareCardView: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let art = picture(item.image, width: width, height: (width * 1.45).rounded())
                     .background(Night.cream.opacity(0.08))
+                    .overlay(alignment: .bottomLeading) {
+                        if !named, loaded(item.image) == nil {
+                            Text(item.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Night.cream).lineLimit(6).padding(7)
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 if named {
                     HStack(alignment: .top, spacing: 11) {

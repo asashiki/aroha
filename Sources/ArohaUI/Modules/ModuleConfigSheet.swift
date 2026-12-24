@@ -232,18 +232,29 @@ private struct AddressField: View {
     }
 
     var body: some View {
-        TextField("http://192.168.1.2:7789", text: $text)
-            .textFieldStyle(.roundedBorder)
-            .accessibilityLabel(title)
-            .focused($focused)
-            .onSubmit(commit)
-            .onChange(of: focused) { if !focused { commit() } }
-            .onChange(of: value) { text = value }
-            .onDisappear(perform: commit)
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("http://192.168.1.2:7789", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel(title)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { if !focused { commit() } }
+                .onChange(of: value) { text = value }
+            if isWrong, !focused {
+                Text("这不是有效的地址").font(.system(size: 11.5)).foregroundStyle(Theme.error)
+            }
+        }
+        .onDisappear {
+            commit()
+            // Closing the sheet takes the message above with it.
+            if isWrong { PluginHost.shared.toast = "「\(title)」不是有效的地址，没有生效" }
+        }
     }
 
+    private var typed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isWrong: Bool { !typed.isEmpty && !PluginSettings.isAddress(typed) }
+
     private func commit() {
-        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed != value { save(typed) }
     }
 }

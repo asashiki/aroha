@@ -38,10 +38,31 @@ struct SharePicture: Transferable {
                 if left == 0 { break }
             }
         }
-        let renderer = ImageRenderer(content: ShareCardView(card, pictures: pictures, icon: NSImage(named: NSImage.applicationIconName)))
+        let icon = NSImage(named: NSImage.applicationIconName).map { plain($0) }
+        let renderer = ImageRenderer(content: ShareCardView(card, pictures: pictures.mapValues { plain($0) }, icon: icon))
         renderer.scale = 2
         guard !Task.isCancelled, let drawn = renderer.cgImage, let png = await encode(drawn) else { return nil }
         return SharePicture(title: card.title, image: NSImage(cgImage: drawn, size: ShareCardView.size), png: png)
+    }
+
+    /// The picture in 8-bit sRGB. macOS hands out the app's icon in HDR, and a poster may be HDR too. One such picture
+    /// turns the whole card into 16-bit PQ, which looks grey wherever that isn't understood.
+    @MainActor static func plain(_ picture: NSImage) -> NSImage {
+        let size = picture.size
+        guard size.width > 0, size.height > 0 else { return picture }
+        // An icon may be smaller in points than it is on the card.
+        let scale = max(1, 256 / max(size.width, size.height))
+        let frame = CGRect(x: 0, y: 0, width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        guard let context = CGContext(data: nil, width: Int(frame.width), height: Int(frame.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return picture }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let target = NSGraphicsContext(cgContext: context, flipped: false)
+        target.imageInterpolation = .high
+        NSGraphicsContext.current = target
+        picture.draw(in: frame)
+        return context.makeImage().map { NSImage(cgImage: $0, size: size) } ?? picture
     }
 
     nonisolated private static func encode(_ image: CGImage) async -> Data? {

@@ -95,7 +95,7 @@
         ]
       },
       "path": "modules/schedule.arohaplugin",
-      "sha256": "113a33e5c0e44f64e6684374497e42f3e6d547035ac33eb5b2c85cf8b448e071"
+      "sha256": "4b2ccf1f21d3af1f0db3a11a2fe95d10c27ddf528ca51ee0c6005a4b6f68f404"
     },
     {
       "manifest": {
@@ -121,7 +121,7 @@
         "config": []
       },
       "path": "modules/stats.arohaplugin",
-      "sha256": "246cdd92bae84d1815330035796730340e71d3d609ab4501bfde8ae8d8181857"
+      "sha256": "f018791b8361422f332cb1f44a0f3ca71630e7207ff61de696bc31e7c9b77281"
     }
   ]
 }

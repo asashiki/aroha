@@ -4,7 +4,16 @@ import SQLite3
 
 /// A small private database (0600, no symlinks, WAL). Not thread-safe: the owner serialises access.
 final class SQLiteFile {
-    enum Failure: Error { case sqlite(Int32), version(Int) }
+    enum Failure: LocalizedError {
+        case sqlite(Int32), version(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .sqlite(let code): "本机记录读写失败（\(code)）"
+            case .version: "本机记录是更新版本的 Aroha 存的，请先更新 Aroha"
+            }
+        }
+    }
     enum Value { case text(String), number(Double), null }
 
     private let db: OpaquePointer

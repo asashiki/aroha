@@ -189,7 +189,8 @@ private final class TrustAnything: NSObject, URLSessionDelegate {
 
     // Typed addresses.
     for (typed, want) in [("192.168.1.2:7789", "http://192.168.1.2:7789"), (" https://nas.example.com/rss/ ", "https://nas.example.com/rss"),
-                          ("http://nas.local:80/?a=1#b", "http://nas.local:80"), ("ftp://nas", nil), ("", nil), ("a b", nil)] as [(String, String?)] {
+                          ("http://nas.local:80/?a=1#b", "http://nas.local:80"), ("ftp://nas", nil), ("", nil), ("a b", nil),
+                          ("http//nas:8096", nil), ("https:/nas.example.com", nil), ("HTTP:nas", nil), ("httpd.example.com", "http://httpd.example.com")] as [(String, String?)] {
         expect("address '\(typed)'", HostAccess.address(typed) == want, HostAccess.address(typed) ?? "nil")
     }
 

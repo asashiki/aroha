@@ -74,14 +74,17 @@ const ranked = (work, top) => ({
       work.episodes > 0 && text(`${work.episodes} 集`, "small", "tertiary")] }],
 });
 
+/** 分享图里一段文字最多 100 字，下载来的文件名可能更长。 */
+const short = (title) => [...title].slice(0, 100).join("");
+
 function share(range, data, chart) {
   const [lead, ...others] = data.works;
   aroha.share({
     title: range.title, minutes: data.minutes, bars: chart,
-    image: lead && { work: lead.work }, lead: lead && { title: lead.title, minutes: lead.minutes },
+    image: lead && { work: lead.work }, lead: lead && { title: short(lead.title), minutes: lead.minutes },
     facts: [[data.works.length, "部作品"], [data.episodes, "集"], [data.days, "天"], [peak(data.byHour), "最常看"]]
       .filter(([value]) => value).map(([value, label]) => ({ value: String(value), label })),
-    items: others.slice(0, 6).map((w) => ({ image: { work: w.work }, title: w.title, minutes: w.minutes })),
+    items: others.slice(0, 6).map((w) => ({ image: { work: w.work }, title: short(w.title), minutes: w.minutes })),
   });
 }
 

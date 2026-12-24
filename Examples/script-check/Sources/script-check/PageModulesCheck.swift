@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import SwiftUI
 import os
 import ArohaCore
@@ -94,14 +95,16 @@ private func history() -> [Watched] {
                      season: 1, episode: number, serverID: server, itemID: "\(show)\(number)", seriesItemID: show, seriesProviderIDs: ["tmdb": tmdb])
     }
     let film = ViewingMedia(id: "a-film", title: "长夜车站", kind: "movie", serverID: "a", itemID: "film", providerIDs: ["tmdb": "222"])
-    let file = ViewingMedia.external(URL(fileURLWithPath: "/tmp/aroha-pages/周末录像.mkv"))
+    // Names of downloads run longer than a line on a share card may be.
+    let name = "周末录像" + String(repeating: " 很长的文件名", count: 20)
+    let file = ViewingMedia.external(URL(fileURLWithPath: "/tmp/aroha-pages/\(name).mkv"))
     let show = "星之旅人"
     return [
         Watched(title: show, episode: 1, offset: 0, hour: 10, minutes: 24, media: episode("a", show, "111", 1)),
         Watched(title: show, episode: 1, offset: 0, hour: 11, minutes: 24, media: episode("a", show, "111", 1)),
         Watched(title: show, episode: 2, offset: -1, hour: 20, minutes: 23, media: episode("b", show, "111", 2)),
         Watched(title: "长夜车站", offset: -3, hour: 21, minutes: 100, media: film),
-        Watched(title: "周末录像", offset: -40, hour: 15, minutes: 31, media: file, completed: false),
+        Watched(title: name, offset: -40, hour: 15, minutes: 31, media: file, completed: false),
         Watched(title: "旧日物语", episode: 5, offset: -400, hour: 10, minutes: 50, media: episode("a", "旧日物语", "333", 5)),
     ]
 }
@@ -362,12 +365,18 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
         expect("share card: the most watched work", card.lead?.title == all.works[0].title && abs((card.lead?.minutes ?? 0) - all.works[0].minutes) < 0.01
                 && card.image == lead.map { .work($0.key) }, "\(card.lead?.title ?? "nil")")
         expect("share card: numbers", facts.prefix(3) == ["\(all.works.count) 部作品", "\(all.episodes) 集", "\(all.days) 天"] && facts.last?.hasSuffix("最常看") == true, "\(facts)")
-        expect("share card: the other works and the chart", (card.items ?? []).map(\.title) == all.works.dropFirst().map(\.title)
+        expect("share card: the other works and the chart", (card.items ?? []).map(\.title) == all.works.dropFirst().map { String($0.title.prefix(100)) }
                 && abs((card.bars?.values.compactMap { $0 }.reduce(0, +) ?? 0) - all.minutes) < 0.01, "\((card.items ?? []).map(\.title))")
-        let renderer = ImageRenderer(content: ShareCardView(card, pictures: [:], icon: nil))
-        renderer.scale = 2
-        let image = renderer.cgImage
-        expect("the card renders to 1080 × 1620", image?.width == 1080 && image?.height == 1620, "\(image?.width ?? 0) × \(image?.height ?? 0)")
+        let bright = HDRArtwork()
+        let untouched = ImageRenderer(content: ShareCardView(card, pictures: Dictionary(card.images.map { ($0, bright.poster) }, uniquingKeysWith: { a, _ in a }), icon: nil))
+        note("share card with HDR posters left as they are: \(untouched.cgImage?.bitsPerComponent ?? 0) bits")
+        let png = await SharePicture.make(card, bright)?.png
+        let info = png.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
+        let (width, height) = (info[kCGImagePropertyPixelWidth] as? Int ?? 0, info[kCGImagePropertyPixelHeight] as? Int ?? 0)
+        let (depth, profile) = (info[kCGImagePropertyDepth] as? Int ?? 0, info[kCGImagePropertyProfileName] as? String ?? "no profile")
+        expect("the shared picture is 1080 × 1620 in plain sRGB, whatever its posters are",
+               width == 1080 && height == 1620 && depth == 8 && profile.contains("sRGB"), "\(width) × \(height), \(depth) bits, \(profile)")
         stats.shared = nil
     } else {
         expect("the share button hands over a card", false, stats.error ?? host.instance(ScriptPlugin.self, id: "aroha.stats")?.lastError ?? "no card")
@@ -432,4 +441,21 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
         }
     }
     return out
+}
+
+/// Every poster in HDR.
+@MainActor private final class HDRArtwork: PageArtwork {
+    let poster: NSImage
+
+    init() {
+        let width = 90, height = 135
+        let picture = CGImage(width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: width * 8,
+                              space: CGColorSpace(name: CGColorSpace.itur_2100_PQ)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                              provider: CGDataProvider(data: Data(repeating: 0x90, count: width * height * 8) as CFData)!,
+                              decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+        poster = NSImage(cgImage: picture, size: .zero)
+    }
+
+    func cached(_ image: PageImage, width: CGFloat) -> NSImage? { poster }
+    func load(_ image: PageImage, width: CGFloat) async -> NSImage? { poster }
 }

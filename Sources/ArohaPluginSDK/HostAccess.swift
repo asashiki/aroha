@@ -48,6 +48,8 @@ enum HostAccess {
     /// The typed address as `scheme://host[:port][/path]`, nil when it isn't one.
     static func address(_ text: String) -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // `http//nas` or `http:/nas`: with a scheme put in front, `http` would become the name of the server.
+        if !text.contains("://"), text.range(of: "^https?[:/]", options: [.regularExpression, .caseInsensitive]) != nil { return nil }
         guard var parts = URLComponents(string: text.contains("://") ? text : "http://" + text),
               let url = parts.url, let origin = Origin(url),
               !origin.host.contains(where: { $0.isWhitespace || $0 == "%" }) else { return nil }

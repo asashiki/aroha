@@ -98,9 +98,11 @@ function band(page, { date, offset, list }, following) {
   const small = list.filter((e) => !big.includes(e));
   const next = offset === 0 ? big.find((e) => e.at && e.at > Date.now()) : null;
 
+  // 窄窗口里栏窄一点，小图也能排两栏。
+  const column = Math.min(COLUMN, Math.max(240, Math.floor((space - GUTTER) / 2)));
   const left = space - (big.length ? big.length * (POSTER + GAP) - GAP + 36 : 0);
-  const beside = big.length > 0 && left >= COLUMN;
-  const columns = Math.max(1, Math.floor(((beside ? left : space) + GUTTER) / (COLUMN + GUTTER)));
+  const beside = big.length > 0 && left >= column;
+  const columns = Math.max(1, Math.floor(((beside ? left : space) + GUTTER) / (column + GUTTER)));
   const limit = columns * (big.length && !beside ? 2 : 4);
 
   const key = dayKey(date), all = expanded.has(key);
@@ -117,7 +119,7 @@ function band(page, { date, offset, list }, following) {
   const rest = cells.length > 0 && {
     type: "row", gap: GUTTER, align: "top", grow: !beside,
     children: Array.from({ length: columns }, (_, i) =>
-      ({ type: "column", gap: 14, ...(beside || i > 0 ? { width: COLUMN } : { grow: true }), children: lists[i] ?? [] })),
+      ({ type: "column", gap: 14, ...(beside || i > 0 ? { width: column } : { grow: true }), children: lists[i] ?? [] })),
   };
   const posters = big.length > 0 && {
     type: "column", gap: 22, children: chunks(big, perRow).map((row) => ({ type: "row", gap: GAP, align: "top", children: row.map((e) => card(e, next)) })),

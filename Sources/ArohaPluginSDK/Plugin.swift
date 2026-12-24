@@ -162,6 +162,8 @@ public struct PluginSettings {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         set("host:" + key, text.isEmpty ? nil : HostAccess.address(text) ?? text)
     }
+    /// Whether a module can use what was typed. Text that is no address is kept all the same, so that the user can correct it.
+    public static func isAddress(_ text: String) -> Bool { HostAccess.address(text) != nil }
     /// The plugin's own data folder (caches, maps …).
     public var dataFolder: URL { ArohaPaths.pluginData(pluginId) }
 
