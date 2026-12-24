@@ -34,6 +34,12 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v6
+      # Prebuilt libraries, 687 MB of them for voice chat alone. They change only with the pinned versions.
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm/artifacts
+          key: swiftpm-artifacts-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: swiftpm-artifacts-
       - run: swift test
       - run: bash Tools/build.sh Debug
       - run: bash Tools/check-bundle.sh .dd/Build/Products/Debug/Aroha.app
