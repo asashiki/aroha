@@ -63,6 +63,22 @@ import Testing
     #expect(review.favorites.first?.title == "未命名影片")
 }
 
+@Test func yearReviewKeepsFilesOfOneNameApart() async throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent("review-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let history = ViewingHistory(fileURL: temp.appendingPathComponent("test.sqlite"))
+    let start = try Date("2026-05-01T12:00:00Z", strategy: .iso8601)
+    for (i, path) in ["/甲/01.mkv", "/乙/01.mkv"].enumerated() {
+        let from = start.addingTimeInterval(Double(i) * 100)
+        try await history.save(ViewingSegment(sessionID: UUID(), media: .external(URL(fileURLWithPath: path)), start: from,
+                                              end: from.addingTimeInterval(10), wallSeconds: 10, contentSeconds: 10,
+                                              startPosition: 0, endPosition: 10, speed: 1, timeZone: .gmt))
+    }
+    let review = YearReview(year: 2026, summary: try await history.summary(year: 2026))
+    #expect(review.works == 2 && review.favorites.map(\.title) == ["01", "01"])
+    #expect(review.favorites.allSatisfy { $0.episodes == 0 })
+}
+
 @Test func yearReviewUsesLocalDecemberDates() throws {
     let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
     let begins = try Date("2026-12-24T16:00:00Z", strategy: .iso8601)

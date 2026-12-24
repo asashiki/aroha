@@ -91,7 +91,9 @@ public enum PlaybackEvent: Sendable {
     case speedChanged(Double)
     /// Once per second while playing.
     case tick(position: Double, duration: Double)
-    /// Position crossed 90% of the duration (once per file).
+    /// Watched: normal playback past 90% of the duration for a few seconds, or credits that were played into and then
+    /// skipped. Seeking to either place doesn't count, nor does reaching the end that way. Once per playback; playing
+    /// again from the end can send it again.
     case nearlyFinished(PlaybackRequest)
     /// File ended or the user stopped. `completed` = reached the end.
     case ended(PlaybackRequest, position: Double, completed: Bool)

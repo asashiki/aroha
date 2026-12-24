@@ -201,6 +201,17 @@ private let embyEpisode = """
     #expect(e.value(forHTTPHeaderField: "X-Emby-Authorization")?.contains("Version=\"2.0\"") == true)
 }
 
+@Test func itemSavedWithoutSeriesProviderIdsDecodes() throws {
+    var item = EmbyMapper.item(json(embyEpisode), serverId: "s")
+    item.seriesProviderIds = ["tvdb": "1"]
+    let data = try JSONEncoder().encode(item)
+    var saved = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    saved["seriesProviderIds"] = nil
+    let old = try JSONDecoder().decode(MediaItem.self, from: JSONSerialization.data(withJSONObject: saved))
+    item.seriesProviderIds = nil
+    #expect(old == item)
+}
+
 @Test func dates() {
     let d = ServerDates.parse("2021-04-11T12:30:00.1234567Z")!
     #expect(abs(d.timeIntervalSince1970 - 1618144200.1234567) < 0.0001)

@@ -14,7 +14,7 @@ struct DanmakuComment: Sendable, Hashable, Identifiable {
 
 /// What the player plays, as the danmaku match needs it.
 struct DanmakuTarget: Equatable, Sendable {
-    var key: String          // series (or movie) key on its server, plus the season
+    var key: String          // series (or movie) key on its server, plus the season; picks made before works existed use it
     var series: String
     var original: String?
     var season: Int
@@ -291,7 +291,8 @@ enum DanmakuTitleMatch {
 }
 
 
-/// Saved manual matches: series key → anime id (per source), so the next episodes match by position in that anime.
+/// Saved manual matches: work key (older: series key) → anime id (per source), so the next episodes match by position in
+/// that anime.
 enum DanmakuMatches {
     private static func file(_ src: DanmakuSource) -> URL {
         CommunityFiles.url(src.matchesFileName)

@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import ArohaCore
+import ArohaPlayer
 import ArohaPluginSDK
 
 @MainActor @Observable
@@ -18,7 +19,10 @@ final class DetailModel {
     private var suggested: MediaItem?
     var selectedSeason: MediaItem? { seasons.first { $0.ref.itemId == seasonId } }
     var nextUp: MediaItem? {
-        EpisodeContinuation.next(in: episodes.map(\.current), suggested: suggested)
+        let shown = episodes.map(\.current)
+        guard let next = Rewatch.current(in: shown) ?? EpisodeContinuation.next(in: shown, suggested: suggested)
+        else { return nil }
+        return episodes.first { $0.ref == next.ref }
     }
 
     // Containers (collections, folders, playlists)
@@ -61,11 +65,14 @@ final class DetailModel {
         }
         async let similarTask: [MediaItem] = (try? await client.similar(to: ref.itemId)) ?? []
         do {
+            let settled = UserStateOverrides.shared.settled()
             let fresh = try await client.item(ref.itemId)
             guard generation == loadGeneration, !Task.isCancelled else { return }
             item = fresh
             error = nil
             MediaCache.shared.store(fresh, key: Self.key(ref))
+            WorkStore.shared.noteServerState([fresh])
+            UserStateOverrides.shared.serverAnswered([fresh], settled: settled)
         } catch is CancellationError {
             return
         } catch {
@@ -77,7 +84,10 @@ final class DetailModel {
             await loadSeasons()
         } else if item.kind.isContainer {
             loadingChildren = true
+            let settled = UserStateOverrides.shared.settled()
             children = (try? await client.children(of: ref.itemId)) ?? []
+            WorkStore.shared.noteServerState(children)
+            UserStateOverrides.shared.serverAnswered(children, settled: settled)
             loadingChildren = false
         }
         similar = await similarTask
@@ -104,10 +114,12 @@ final class DetailModel {
             seasons = cached
         }
         do {
+            let settled = UserStateOverrides.shared.settled()
             let list = try await client.seasons(seriesId: seriesId)
             guard generation == loadGeneration, !Task.isCancelled else { return }
             seasons = list
             MediaCache.shared.store(list, key: key)
+            UserStateOverrides.shared.serverAnswered(list, settled: settled)
         } catch is CancellationError {
             return
         } catch {
@@ -156,6 +168,7 @@ final class DetailModel {
             episodes = list
             episodesError = nil
             MediaCache.shared.store(list, key: key)
+            WorkStore.shared.noteServerState(list)
         } catch is CancellationError {
         } catch {
             if stillCurrent() { episodesError = error.localizedDescription }

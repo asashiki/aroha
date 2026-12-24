@@ -240,12 +240,13 @@ struct DetailView: View {
     }
 
     private func actionsRow(_ item: MediaItem) -> some View {
-        let target = model.playTarget?.current
+        let playable = model.playTarget
+        let target = playable?.current
         let starting = UserStateOverrides.shared.starting
 
         return HStack(spacing: 10) {
-            if let target {
-                let resume = EpisodeContinuation.canResume(target)
+            if let playable, let target {
+                let resume = target.resumes
                 let label: String = {
                     if target.ref != item.ref, let l = target.episodeLabel {
                         return resume ? "继续 \(l)" : "播放 \(l)"
@@ -262,13 +263,13 @@ struct DetailView: View {
                        let idx = model.playableChildren.firstIndex(where: { $0.id == target.id }) {
                         Task { await Actions.play(queue: model.playableChildren, startAt: idx) }
                     } else {
-                        Task { await Actions.play(target) }
+                        Task { await Actions.play(playable) }
                     }
                 }
 
                 if resume {
                     DetailIconButton("gobackward", help: "从头播放") {
-                        Task { await Actions.play(target, resume: false) }
+                        Task { await Actions.play(playable, resume: false) }
                     }
                 }
             } else if model.loadingItem || model.loadingEpisodes || model.loadingChildren {
@@ -295,7 +296,7 @@ struct DetailView: View {
             }
 
             Menu {
-                ItemContextMenu(item: item)
+                ItemContextMenu(item: model.item)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))

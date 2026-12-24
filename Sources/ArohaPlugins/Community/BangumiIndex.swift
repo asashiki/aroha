@@ -181,14 +181,15 @@ final class BangumiLibraryIndex {
         return String(folded.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 
-    struct Hit: Hashable, Sendable { var serverId: String; var series: String; var season: Int }
+    /// `linked`: already known to be this subject, as opposed to a name that matches.
+    struct Hit: Hashable, Sendable { var serverId: String; var series: String; var season: Int; var linked = false }
 
     /// All servers that hold a copy of this Bangumi subject, ordered by `ServerManager.shared.accounts`.
-    /// Memoized per `(indexGeneration, accountOrder, mapGeneration)` so SwiftUI grid renders in O(1).
+    /// Memoized per `(indexGeneration, accountOrder, link revisions)` so SwiftUI grid renders in O(1).
     func matches(_ s: BangumiSubject) -> [Hit] {
         let bgm = BangumiStore.shared
         let accounts = ServerManager.shared.accounts
-        let sig = "\(indexGeneration)|\(bgm.mapGeneration)|\(accounts.map(\.id).joined(separator: ","))"
+        let sig = "\(indexGeneration)|\(bgm.legacyGeneration)|\(WorkStore.shared.aliasRevision)|\(accounts.map(\.id).joined(separator: ","))"
         if sig != matchCacheSignature {
             matchCache.removeAll(keepingCapacity: true)
             matchCacheSignature = sig
@@ -206,18 +207,18 @@ final class BangumiLibraryIndex {
             }
         }
 
-        // 1. Honor the current library's binding before trying any title heuristics.
-        for (key, subjectId) in bgm.loadMap() where subjectId == s.id {
-            let parts = key.split(separator: "#")
-            guard let first = parts.first else { continue }
-            let season = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
-            let path = first.split(separator: "/", maxSplits: 1)
-            guard let series = path.last.map(String.init) else { continue }
-            let servers = path.count == 2 ? [String(path[0])] : accounts.map(\.id)
-            for server in servers where order[server] != nil && byServer[server] == nil {
-                if bgm.mappedSubject(server: server, series: series, season: season) == s.id {
-                    byServer[server] = Hit(serverId: server, series: series, season: season)
-                }
+        // 1. Honor the current library's links before trying any title heuristics.
+        for place in WorkStore.shared.places(subject: s.id) {
+            guard let season = place.season, season > 0, order[place.server] != nil, byServer[place.server] == nil else { continue }
+            byServer[place.server] = Hit(serverId: place.server, series: place.series, season: season, linked: true)
+        }
+        for old in bgm.legacyPlaces[s.id] ?? [] {
+            for account in accounts where byServer[account.id] == nil {
+                let place = WorkPlace(server: account.id, series: old.series, season: old.season)
+                // A link made since says otherwise.
+                guard WorkStore.shared.subject(at: place) == nil, !WorkStore.shared.hasCorrection(place),
+                      bgm.legacySubject(place) == s.id else { continue }
+                byServer[account.id] = Hit(serverId: account.id, series: old.series, season: old.season, linked: true)
             }
         }
 
@@ -281,8 +282,18 @@ final class BangumiLibraryIndex {
     func season(for hit: Hit, subject: BangumiSubject) async -> (number: Int, id: String)? {
         guard let client = ServerManager.shared.client(hit.serverId),
               let seasons = try? await client.seasons(seriesId: hit.series), !Task.isCancelled else { return nil }
+        if hit.linked {
+            guard let season = seasons.first(where: { $0.index == hit.season }) else { return nil }
+            return (hit.season, season.ref.itemId)
+        }
+        let ids = await client.seriesProviderIds(hit.series)
+        let name = entries.first { $0.id == hit.series && ($0.serverId ?? hit.serverId) == hit.serverId }?.name ?? subject.display
+        func ref(_ number: Int) -> BangumiSeriesRef {
+            BangumiSeriesRef(serverId: hit.serverId, seriesId: hit.series, series: name, original: nil, season: number,
+                             year: nil, bangumiId: nil, seriesIDs: ids)
+        }
         var season = seasons.first { $0.index == hit.season && hit.season > 0 }
-        let saved = BangumiStore.shared.mappedSubject(server: hit.serverId, series: hit.series, season: hit.season)
+        let saved = hit.season > 0 ? BangumiStore.shared.savedSubject(ref(hit.season)) : nil
         // Some sequels differ only by punctuation. The normalized title can then look
         // like season one. Respect saved bindings and check the date before inferring it.
         if hit.season <= 1, saved != subject.id, let date = subject.date, let when = Self.day(date) {
@@ -294,9 +305,8 @@ final class BangumiLibraryIndex {
             if candidates.count == 1 { season = candidates.first }
             else if candidates.count > 1 || season?.year.map({ $0 != Int(date.prefix(4)) }) == true { season = nil }
         }
-        guard let season, let number = season.index,
-              BangumiStore.shared.bind(server: hit.serverId, series: hit.series, season: number,
-                                       subject: subject.id) else { return nil }
+        guard !Task.isCancelled, let season, let number = season.index,
+              BangumiStore.shared.adopt(ref(number), subject: subject) else { return nil }
         return (number, season.ref.itemId)
     }
 
@@ -321,15 +331,14 @@ enum BangumiRefs {
             let provider = bangumiId(season)
             return BangumiSeriesRef(serverId: serverId, seriesId: item.ref.itemId, series: item.title,
                                     original: item.originalTitle, season: n, year: season.year ?? (n == 1 ? item.year : nil),
-                                    bangumiId: provider ?? (n == 1 ? bangumiId(item) : nil), seasonProvider: provider != nil)
+                                    bangumiId: provider ?? (n == 1 ? bangumiId(item) : nil), seasonProvider: provider != nil,
+                                    seriesIDs: item.providerIds)
         case .season, .episode:
             guard let seriesId = item.seriesId ?? (item.kind == .season ? item.parentId : nil) else { return nil }
-            if item.kind == .episode, selectedSeason == nil, let n = item.parentIndex, n > 0,
-               let title = item.seriesTitle,
-               BangumiStore.shared.mappedSubject(server: serverId, series: seriesId, season: n) != nil {
-                // Queue a previously bound episode even when the library is now offline.
-                return BangumiSeriesRef(serverId: serverId, seriesId: seriesId, series: title,
-                                        original: nil, season: n, year: item.year, bangumiId: nil)
+            // Settled by the user or the server's own id: the library has nothing to add, and may be offline.
+            if selectedSeason == nil, let known = BangumiSeriesRef(episode: item), known.season > 0,
+               let linked = WorkStore.shared.match(known.item(episode: item.index)), linked.subject != nil, linked.origin <= .server {
+                return known
             }
             let series = try? await client?.item(seriesId)
             var season = selectedSeason ?? (item.kind == .season ? item : nil)
@@ -338,15 +347,29 @@ enum BangumiRefs {
             let provider = season.flatMap(bangumiId)
             return BangumiSeriesRef(serverId: serverId, seriesId: seriesId, series: series?.title ?? item.seriesTitle ?? item.title,
                                     original: series?.originalTitle, season: n, year: season?.year ?? item.year,
-                                    bangumiId: provider ?? (n == 1 ? series.flatMap(bangumiId) : nil), seasonProvider: provider != nil)
+                                    bangumiId: provider ?? (n == 1 ? series.flatMap(bangumiId) : nil), seasonProvider: provider != nil,
+                                    seriesIDs: series?.providerIds ?? item.seriesProviderIds)
         case .movie:
             // Movies only with the server's own Bangumi id (titles alone match too loosely).
             guard let b = bangumiId(item) else { return nil }
             return BangumiSeriesRef(serverId: serverId, seriesId: item.ref.itemId, series: item.title, original: item.originalTitle,
-                                    season: 1, year: item.year, bangumiId: b)
+                                    season: 1, year: item.year, bangumiId: b, seriesIDs: item.providerIds, isFilm: true)
         default:
             return nil
         }
+    }
+
+    /// A queued ref with what its library adds: the series' other name and the ids. Unchanged while the library is away.
+    static func completed(_ ref: BangumiSeriesRef) async -> BangumiSeriesRef {
+        guard let client = ServerManager.shared.client(ref.serverId),
+              let series = try? await client.item(ref.seriesId),
+              let seasons = try? await client.seasons(seriesId: ref.seriesId) else { return ref }
+        let season = seasons.first { $0.index == ref.season }
+        let provider = season.flatMap(bangumiId)
+        return BangumiSeriesRef(serverId: ref.serverId, seriesId: ref.seriesId, series: series.title, original: series.originalTitle,
+                                season: ref.season, year: season?.year ?? ref.year,
+                                bangumiId: provider ?? (ref.season == 1 ? bangumiId(series) : nil), seasonProvider: provider != nil,
+                                seriesIDs: series.providerIds)
     }
 
     static func bangumiId(_ item: MediaItem) -> String? {

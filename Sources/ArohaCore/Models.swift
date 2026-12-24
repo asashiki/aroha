@@ -137,6 +137,9 @@ public struct MediaItem: Codable, Sendable, Hashable, Identifiable {
     public var people: [Person] = []
     /// TMDB / TVDB / IMDB / AniDB / Bangumi … ids as the server reports them (keys lower-cased).
     public var providerIds: [String: String] = [:]
+    /// Provider ids of the series an episode belongs to (keys lower-cased). Optional so that items saved
+    /// before this field existed still decode.
+    public var seriesProviderIds: [String: String]?
 
     // Hierarchy
     public var parentId: String?

@@ -1,6 +1,5 @@
-import Darwin
+import CryptoKit
 import Foundation
-import SQLite3
 
 /// Snapshot of the catalog at play time. IDs are scoped to their source; never store stream URLs or credentials.
 public struct ViewingMedia: Codable, Hashable, Sendable {
@@ -14,8 +13,19 @@ public struct ViewingMedia: Codable, Hashable, Sendable {
     public let genres: [String]
     public var duration: Double?
 
+    // What names the item outside this Mac. Absent in records of earlier versions, and for files and streams.
+    public let serverID: String?
+    public let itemID: String?
+    public let seriesItemID: String?
+    /// Keys lower-cased.
+    public let providerIDs: [String: String]?
+    public let seriesProviderIDs: [String: String]?
+    public let year: Int?
+
     public init(id: String, title: String, kind: String, seriesID: String? = nil, seriesTitle: String? = nil,
-                season: Int? = nil, episode: Int? = nil, genres: [String] = [], duration: Double? = nil) {
+                season: Int? = nil, episode: Int? = nil, genres: [String] = [], duration: Double? = nil,
+                serverID: String? = nil, itemID: String? = nil, seriesItemID: String? = nil,
+                providerIDs: [String: String]? = nil, seriesProviderIDs: [String: String]? = nil, year: Int? = nil) {
         self.id = id
         self.title = title
         self.kind = kind
@@ -25,6 +35,64 @@ public struct ViewingMedia: Codable, Hashable, Sendable {
         self.episode = episode
         self.genres = genres
         self.duration = duration
+        self.serverID = serverID
+        self.itemID = itemID
+        self.seriesItemID = seriesItemID
+        self.providerIDs = providerIDs
+        self.seriesProviderIDs = seriesProviderIDs
+        self.year = year
+    }
+}
+
+public extension ViewingMedia {
+    /// `userID`: the account's user on that server. The id is a digest and must never change: old records are found by it.
+    static func library(_ item: MediaItem, userID: String) -> ViewingMedia {
+        let server = item.ref.serverId
+        return ViewingMedia(
+            id: libraryID(server: server, user: userID, item: item.ref.itemId), title: label(item.title) ?? "媒体库影片",
+            kind: item.kind.rawValue, seriesID: item.seriesId.map { libraryID(server: server, user: userID, item: $0) },
+            seriesTitle: item.seriesTitle.flatMap(label), season: item.parentIndex, episode: item.index,
+            genres: item.genres.compactMap(label), duration: item.runtime.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
+            serverID: server, itemID: item.ref.itemId, seriesItemID: item.seriesId.flatMap { $0.isEmpty ? nil : $0 },
+            providerIDs: identifiers(item.providerIds), seriesProviderIDs: identifiers(item.seriesProviderIds ?? [:]),
+            year: item.year
+        )
+    }
+
+    /// A file or stream that belongs to no server. The address itself is not kept.
+    static func external(_ url: URL) -> ViewingMedia {
+        if url.isFileURL {
+            let file = url.standardizedFileURL
+            return ViewingMedia(id: digest(["file", file.path]),
+                                title: label(file.deletingPathExtension().lastPathComponent) ?? "本地影片",
+                                kind: ItemKind.video.rawValue)
+        }
+        return ViewingMedia(id: digest(["stream", url.scheme ?? "", url.host ?? "", url.port.map(String.init) ?? "", url.path]),
+                            title: "网络视频", kind: ItemKind.video.rawValue)
+    }
+
+    internal static func libraryID(server: String, user: String, item: String) -> String {
+        digest(["library", server, user, item])
+    }
+
+    internal static func digest(_ parts: [String]) -> String {
+        Data(SHA256.hash(data: Data(parts.joined(separator: "\u{0}").utf8))).base64EncodedString()
+    }
+
+    /// Servers also file web pages under provider ids. Addresses are not kept.
+    private static func identifiers(_ ids: [String: String]) -> [String: String]? {
+        let kept = ids.reduce(into: [String: String]()) { out, pair in
+            if !pair.value.isEmpty, !pair.value.contains("://") { out[pair.key.lowercased()] = pair.value }
+        }
+        return kept.isEmpty ? nil : kept
+    }
+
+    private static func label(_ value: String) -> String? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains("://"), !text.hasPrefix("/"), !text.hasPrefix("~/"),
+              !text.contains("\\"), text.range(of: #"(?i)(bearer\s|(?:key|token|signature|password|auth)\s*=)"#,
+                                               options: .regularExpression) == nil else { return nil }
+        return text
     }
 }
 
@@ -98,6 +166,12 @@ public struct ViewingSummary: Sendable {
     public fileprivate(set) var byWeekday: [Int: ViewingTime] = [:] // Sunday = 1
     public fileprivate(set) var byHour: [Int: ViewingTime] = [:] // 0...23
     public fileprivate(set) var sessions: [UUID: ViewingSessionSummary] = [:]
+    /// By `WorkMatch.work`, across servers and rebuilt libraries. Records that belong to no work keep a key of their own.
+    public fileprivate(set) var byWorkID: [String: ViewingTime] = [:]
+    /// What each of `media` was matched to, by media id.
+    public fileprivate(set) var matches: [String: WorkMatch] = [:]
+    /// The works among `byWorkID` that have been saved.
+    public fileprivate(set) var works: [String: Work] = [:]
     public var completedCount: Int { sessions.values.count(where: { $0.completed }) }
     public var longestSession: ViewingSessionSummary? { sessions.values.max { $0.time.wallSeconds < $1.time.wallSeconds } }
     public var peakHour: Int? {
@@ -110,19 +184,25 @@ public struct ViewingSummary: Sendable {
 /// Independent of server credentials, the disposable cache and its purge operations.
 public actor ViewingHistory {
     public static let shared = ViewingHistory()
-    public enum HistoryError: Error { case invalidSegment, invalidRange, unsupportedVersion(Int), sqlite(Int32) }
+    public enum HistoryError: Error { case invalidSegment, invalidRange, unsupportedVersion(Int) }
 
     private let fileURL: URL?
-    private var database: Database?
+    private var database: SQLiteFile?
 
     public init(fileURL: URL? = nil) { self.fileURL = fileURL }
 
-    private func connection() throws -> Database {
+    private var location: URL { fileURL ?? ArohaPaths.appSupport.appendingPathComponent("viewing-history.sqlite") }
+
+    private func connection() throws -> SQLiteFile {
         if let database { return database }
-        let url = fileURL ?? ArohaPaths.appSupport.appendingPathComponent("viewing-history.sqlite")
-        let db = try Database(url)
-        database = db
-        return db
+        do {
+            // Stays at version 1: new fields go into the JSON snapshot, so earlier versions can still open the file.
+            let db = try SQLiteFile(location, version: 1, create: Self.create)
+            database = db
+            return db
+        } catch SQLiteFile.Failure.version(let found) {
+            throw HistoryError.unsupportedVersion(found)
+        }
     }
 
     public func save(_ segment: ViewingSegment) throws { try save([segment]) }
@@ -140,13 +220,14 @@ public actor ViewingHistory {
                       s.start < s.end || (s.wallSeconds == 0 && s.contentSeconds == 0 && s.completed)
                 else { throw HistoryError.invalidSegment }
 
-                // An early checkpoint can precede the player's first known duration.
+                // An early checkpoint can precede the player's first known duration or the series' ids. A later one
+                // fills what is missing and never replaces what is there.
                 let snapshot = String(decoding: try JSONEncoder().encode(s.media), as: UTF8.self)
                 try db.run("""
                     INSERT INTO sessions(profile, session, media) VALUES (?,?,?)
-                    ON CONFLICT(profile, session) DO UPDATE SET media = excluded.media
-                    WHERE json_extract(sessions.media, '$.duration') IS NULL
-                      AND json_extract(excluded.media, '$.duration') IS NOT NULL
+                    ON CONFLICT(profile, session) DO UPDATE SET media = json_patch(excluded.media, sessions.media)
+                    WHERE EXISTS (SELECT 1 FROM json_each(excluded.media) new
+                                  WHERE json_type(sessions.media, '$.' || new.key) IS NULL)
                     """, [.text(s.profileID), .text(s.sessionID.uuidString), .text(snapshot)])
                 try db.run("""
                     INSERT INTO spans(profile, id, session, start, end, zone, wall, content, p0, p1, speed, completed)
@@ -160,27 +241,152 @@ public actor ViewingHistory {
     }
 
     /// By default keep the local clock at viewing time. Pass a time zone to regroup all trips into that zone.
+    /// `works` decides what counts as one work; without it only the ids in the records do.
     public func summary(year: Int, profileID: String = "local", timeZone: TimeZone? = nil,
-                        hours: Set<Int>? = nil) throws -> ViewingSummary {
+                        hours: Set<Int>? = nil, works: WorkIndex = .empty) throws -> ViewingSummary {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
         guard (1...9998).contains(year), let start = utc.date(from: DateComponents(year: year, month: 1, day: 1)),
               let end = utc.date(byAdding: .year, value: 1, to: start) else { throw HistoryError.invalidRange }
         // Widen the SQL window, then filter civil years in the viewer's clock at each hour.
         return try aggregate(start.addingTimeInterval(-86400), end.addingTimeInterval(86400),
-                             year: year, profile: profileID, zone: timeZone, hours: hours)
+                             year: year, profile: profileID, zone: timeZone, hours: hours, works: works)
     }
 
     /// An absolute [from, to) interval, optionally filtered to local hours (0...23).
     public func summary(from: Date, to: Date, profileID: String = "local", timeZone: TimeZone? = nil,
-                        hours: Set<Int>? = nil) throws -> ViewingSummary {
-        try aggregate(from, to, year: nil, profile: profileID, zone: timeZone, hours: hours)
+                        hours: Set<Int>? = nil, works: WorkIndex = .empty) throws -> ViewingSummary {
+        try aggregate(from, to, year: nil, profile: profileID, zone: timeZone, hours: hours, works: works)
+    }
+}
+
+// MARK: - Records of earlier versions
+
+extension ViewingHistory {
+    /// A record without a server identity, by the digests it was saved under.
+    struct Unidentified: Hashable, Sendable {
+        let id: String
+        /// Of an episode.
+        let seriesID: String?
+        /// When the session was watched to its end, if it was.
+        let finished: Date?
+        let seen: Date
+        /// Certainly of a server. A loose video could as well be a file or a stream, also a new one.
+        let isFromLibrary: Bool
+    }
+
+    /// Files and streams are among them: earlier versions did not tell them from a server's loose videos.
+    func unidentified() throws -> [Unidentified] {
+        try unidentifiedRows().compactMap { row in
+            guard let kind = ItemKind(rawValue: row.media.kind),
+                  [.episode, .movie, .video, .musicVideo, .recording].contains(kind) else { return nil }
+            return Unidentified(id: row.media.id, seriesID: row.media.seriesID, finished: row.finished,
+                                seen: row.seen, isFromLibrary: kind != .video)
+        }
+    }
+
+    /// Fills in what old records lack, found by digest, so never by guess. `items` are library items as they would be
+    /// recorded today; `series` are the shows themselves, for records whose episode is gone. All or nothing, and what a
+    /// record already says stays. Records of the media ids in `leaving` are not touched.
+    func identify(items: [String: ViewingMedia], series: [String: ViewingMedia], leaving: Set<String> = []) throws {
+        let encoder = JSONEncoder()
+        var patches: [(profile: String, session: String, identity: String)] = []
+        for row in try unidentifiedRows() where !leaving.contains(row.media.id) {
+            let identity: Identity
+            if let item = items[row.media.id] {
+                identity = Identity(serverID: item.serverID, itemID: item.itemID, seriesItemID: item.seriesItemID,
+                                    providerIDs: item.providerIDs, seriesProviderIDs: item.seriesProviderIDs, year: item.year)
+            } else if let show = row.media.seriesID.flatMap({ series[$0] }) {
+                identity = Identity(serverID: show.serverID, seriesItemID: show.itemID, seriesProviderIDs: show.providerIDs)
+            } else { continue }
+            patches.append((row.profile, row.session, String(decoding: try encoder.encode(identity), as: UTF8.self)))
+        }
+        guard !patches.isEmpty else { return }
+        let db = try connection()
+        let copy = Self.backupURL(of: location)
+        if !FileManager.default.fileExists(atPath: copy.path) { try db.backup(to: copy) }
+        try db.transaction {
+            for patch in patches {
+                try db.run("UPDATE sessions SET media = json_patch(?, media) WHERE profile = ? AND session = ?",
+                           [.text(patch.identity), .text(patch.profile), .text(patch.session)])
+            }
+        }
+    }
+
+    /// The history as it was before the first backfill.
+    static func backupURL(of file: URL) -> URL {
+        file.deletingPathExtension().appendingPathExtension("before-works").appendingPathExtension(file.pathExtension)
+    }
+
+    /// Sessions that were watched to the end and have a server identity, oldest first, with the time of that.
+    func finished() throws -> [(media: ViewingMedia, date: Date)] {
+        var sessions: [(media: ViewingMedia, date: Date)] = []
+        try connection().run("""
+            SELECT m.media, max(s.end) FROM sessions m JOIN spans s ON s.profile = m.profile AND s.session = m.session
+            WHERE m.profile = 'local' AND s.completed != 0 AND json_extract(m.media, '$.serverID') IS NOT NULL
+            GROUP BY m.session ORDER BY max(s.end)
+            """) { row in
+            sessions.append((try Self.media(row.text(0)), Date(timeIntervalSince1970: row.number(1))))
+        }
+        return sessions
+    }
+
+    private struct Identity: Encodable {
+        var serverID: String?
+        var itemID: String?
+        var seriesItemID: String?
+        var providerIDs: [String: String]?
+        var seriesProviderIDs: [String: String]?
+        var year: Int?
+    }
+
+    private typealias Row = (profile: String, session: String, media: ViewingMedia, finished: Date?, seen: Date)
+
+    private func unidentifiedRows() throws -> [Row] {
+        var rows: [Row] = []
+        try connection().run("""
+            SELECT m.profile, m.session, m.media, f.finished, f.seen FROM sessions m
+            JOIN (SELECT s.profile, s.session, max(s.end) AS seen,
+                         max(CASE WHEN s.profile = 'local' AND s.completed != 0 THEN s.end END) AS finished
+                  FROM spans s GROUP BY s.profile, s.session) f
+              ON f.profile = m.profile AND f.session = m.session
+            WHERE json_extract(m.media, '$.serverID') IS NULL ORDER BY m.profile, m.session
+            """) { row in
+            guard let profile = row.text(0), let session = row.text(1), let seen = row.date(4)
+            else { throw HistoryError.invalidSegment }
+            rows.append((profile, session, try Self.media(row.text(2)), row.date(3), seen))
+        }
+        return rows
     }
 }
 
 private extension ViewingHistory {
+    static func create(_ db: SQLiteFile) throws {
+        try db.run("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                profile TEXT NOT NULL, session TEXT NOT NULL, media TEXT NOT NULL,
+                PRIMARY KEY(profile, session)
+            ) WITHOUT ROWID
+            """)
+        try db.run("""
+            CREATE TABLE IF NOT EXISTS spans (
+                profile TEXT NOT NULL, id TEXT NOT NULL, session TEXT NOT NULL,
+                start REAL NOT NULL, end REAL NOT NULL, zone TEXT NOT NULL,
+                wall REAL NOT NULL, content REAL NOT NULL, p0 REAL NOT NULL, p1 REAL NOT NULL,
+                speed REAL NOT NULL, completed INTEGER NOT NULL,
+                PRIMARY KEY(profile, id), FOREIGN KEY(profile, session) REFERENCES sessions(profile, session)
+            )
+            """)
+        try db.run("CREATE INDEX IF NOT EXISTS spans_by_date ON spans(profile, end)")
+    }
+
+    static func media(_ snapshot: String?) throws -> ViewingMedia {
+        guard let snapshot else { throw HistoryError.invalidSegment }
+        return try JSONDecoder().decode(ViewingMedia.self, from: Data(snapshot.utf8))
+    }
+
     func aggregate(_ from: Date, _ to: Date, year: Int?, profile: String, zone: TimeZone?,
-                   hours: Set<Int>?) throws -> ViewingSummary {
+                   hours: Set<Int>?, works: WorkIndex) throws -> ViewingSummary {
         guard from < to, !profile.isEmpty, !profile.contains("\0"), hours?.allSatisfy({ (0...23).contains($0) }) != false
         else { throw HistoryError.invalidRange }
         var summary = ViewingSummary()
@@ -193,19 +399,16 @@ private extension ViewingHistory {
             FROM spans s JOIN sessions m ON s.profile = m.profile AND s.session = m.session
             WHERE s.profile = ? AND s.end >= ? AND s.start < ? ORDER BY s.end
             """, [.text(profile), .number(from.timeIntervalSince1970), .number(to.timeIntervalSince1970)]) { row in
-            func text(_ index: Int32) -> String { String(cString: sqlite3_column_text(row, index)) }
-            func number(_ index: Int32) -> Double { sqlite3_column_double(row, index) }
-            guard let id = UUID(uuidString: text(0)) else { throw HistoryError.invalidSegment }
-            if previous?.id != id {
-                previous = (id, try JSONDecoder().decode(ViewingMedia.self, from: Data(text(8).utf8)))
-            }
+            guard let id = row.text(0).flatMap(UUID.init(uuidString:)), let name = row.text(3)
+            else { throw HistoryError.invalidSegment }
+            if previous?.id != id { previous = (id, try Self.media(row.text(8))) }
             guard let media = previous?.media else { throw HistoryError.invalidSegment }
-            if zoneName != text(3) {
-                zoneName = text(3)
+            if zoneName != name {
+                zoneName = name
                 calendar.timeZone = zone ?? TimeZone(identifier: zoneName) ?? .gmt
             }
-            let start = Date(timeIntervalSince1970: number(1))
-            let end = Date(timeIntervalSince1970: number(2))
+            let start = Date(timeIntervalSince1970: row.number(1))
+            let end = Date(timeIntervalSince1970: row.number(2))
             var cursor = max(from, start)
             let limit = min(to, end)
             // Calendar boundaries handle DST gaps and the repeated local hour. Allocate only played time.
@@ -218,14 +421,14 @@ private extension ViewingHistory {
                       let hour = parts.hour else { throw HistoryError.invalidRange }
                 if (year == nil || y == year), hours?.contains(hour) != false {
                     let fraction = until.timeIntervalSince(cursor) / end.timeIntervalSince(start)
-                    let time = ViewingTime(wallSeconds: number(4) * fraction, contentSeconds: number(5) * fraction)
+                    let time = ViewingTime(wallSeconds: row.number(4) * fraction, contentSeconds: row.number(5) * fraction)
                     let month = y * 100 + m
                     summary.total += time
                     summary.byMediaID[media.id, default: .init()] += time
                     summary.byKind[media.kind, default: .init()] += time
                     if let series = media.seriesID { summary.bySeriesID[series, default: .init()] += time }
                     for genre in Set(media.genres) { summary.byGenre[genre, default: .init()] += time }
-                    summary.bySpeed[number(6), default: .init()] += time
+                    summary.bySpeed[row.number(6), default: .init()] += time
                     summary.byMonth[month, default: .init()] += time
                     summary.byDay[month * 100 + day, default: .init()] += time
                     summary.byWeekday[weekday, default: .init()] += time
@@ -235,105 +438,19 @@ private extension ViewingHistory {
                 cursor = until
             }
             // Completion belongs to the instant it happened, including a standalone EOF checkpoint.
-            if number(7) != 0, end < to, year == nil || calendar.component(.year, from: end) == year,
+            if row.number(7) != 0, end < to, year == nil || calendar.component(.year, from: end) == year,
                hours?.contains(calendar.component(.hour, from: end)) != false {
                 summary.record(id: id, media: media, start: end, end: end, time: .init())
                 summary.sessions[id]?.completed = true
             }
         }
+        for (id, media) in summary.media {
+            let match = works.resolve(media)
+            summary.matches[id] = match
+            summary.byWorkID[match.work.rawValue, default: .init()] += summary.byMediaID[id] ?? .init()
+            if let work = works.work(match.work) { summary.works[match.work.rawValue] = work }
+        }
         return summary
-    }
-
-    /// Kept private to the actor. SQLite work runs serially; no suspension point within a transaction.
-    final class Database {
-        enum Value { case text(String), number(Double) }
-        let db: OpaquePointer
-
-        init(_ url: URL) throws {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            // macOS aliases /var and /tmp. Resolve only the directory and reject a symlink at the file.
-            guard let directory = realpath(url.deletingLastPathComponent().path, nil) else {
-                throw POSIXError(.init(rawValue: errno) ?? .EIO)
-            }
-            defer { free(directory) }
-            let path = String(cString: directory) + "/" + url.lastPathComponent
-            let descriptor = Darwin.open(path, O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
-            if descriptor >= 0 {
-                Darwin.close(descriptor)
-            } else if errno != EEXIST {
-                throw POSIXError(.init(rawValue: errno) ?? .EIO)
-            }
-            guard fchmodat(AT_FDCWD, path, 0o600, AT_SYMLINK_NOFOLLOW) == 0 else {
-                throw POSIXError(.init(rawValue: errno) ?? .EIO)
-            }
-            var handle: OpaquePointer?
-            let status = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW, nil)
-            guard status == SQLITE_OK, let handle else { sqlite3_close_v2(handle); throw HistoryError.sqlite(status) }
-            db = handle
-            sqlite3_busy_timeout(db, 2500)
-            try run("PRAGMA foreign_keys = ON")
-            var version = 0
-            try run("PRAGMA user_version") { version = Int(sqlite3_column_int($0, 0)) }
-            guard version == 0 || version == 1 else { throw HistoryError.unsupportedVersion(version) }
-            try run("PRAGMA journal_mode = WAL")
-            try run("PRAGMA synchronous = FULL")
-            if version == 0 {
-                try transaction {
-                    try run("""
-                        CREATE TABLE IF NOT EXISTS sessions (
-                            profile TEXT NOT NULL, session TEXT NOT NULL, media TEXT NOT NULL,
-                            PRIMARY KEY(profile, session)
-                        ) WITHOUT ROWID
-                        """)
-                    try run("""
-                        CREATE TABLE IF NOT EXISTS spans (
-                            profile TEXT NOT NULL, id TEXT NOT NULL, session TEXT NOT NULL,
-                            start REAL NOT NULL, end REAL NOT NULL, zone TEXT NOT NULL,
-                            wall REAL NOT NULL, content REAL NOT NULL, p0 REAL NOT NULL, p1 REAL NOT NULL,
-                            speed REAL NOT NULL, completed INTEGER NOT NULL,
-                            PRIMARY KEY(profile, id), FOREIGN KEY(profile, session) REFERENCES sessions(profile, session)
-                        )
-                        """)
-                    try run("CREATE INDEX IF NOT EXISTS spans_by_date ON spans(profile, end)")
-                    try run("PRAGMA user_version = 1")
-                }
-            }
-        }
-
-        deinit { sqlite3_close_v2(db) }
-
-        func transaction(_ work: () throws -> Void) throws {
-            try run("BEGIN IMMEDIATE")
-            do { try work(); try run("COMMIT") }
-            catch { try? run("ROLLBACK"); throw error }
-        }
-
-        func run(_ sql: String, _ values: [Value] = [], row: (OpaquePointer) throws -> Void = { _ in }) throws {
-            var statement: OpaquePointer?
-            let rc = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
-            guard rc == SQLITE_OK, let statement else { throw HistoryError.sqlite(rc) }
-            defer { sqlite3_finalize(statement) }
-            for (offset, value) in values.enumerated() {
-                let index = Int32(offset + 1)
-                let code: Int32
-                switch value {
-                case .text(let text):
-                    code = sqlite3_bind_text(statement, index, text, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                case .number(let number):
-                    code = sqlite3_bind_double(statement, index, number)
-                }
-                guard code == SQLITE_OK else { throw HistoryError.sqlite(code) }
-            }
-            while true {
-                let result = sqlite3_step(statement)
-                switch result {
-                case SQLITE_ROW: try row(statement)
-                case SQLITE_DONE: return
-                default: throw HistoryError.sqlite(result)
-                }
-            }
-        }
     }
 }
 

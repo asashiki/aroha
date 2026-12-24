@@ -1,44 +1,13 @@
 import Foundation
-import CryptoKit
 import ArohaCore
 
 /// Convert to the small history model *before* plugins replace a source with e.g. a
 /// temporary download. Neither the URL, request headers nor the library login are retained.
 extension ViewingMedia {
     @MainActor static func playback(_ request: PlaybackRequest) -> ViewingMedia {
-        if let item = request.item {
-            let server = item.ref.serverId
-            let user = ServerManager.shared.accounts.first { $0.id == server }?.userId ?? ""
-            let scope = ["library", server, user]
-            return ViewingMedia(
-                id: digest(scope + [item.ref.itemId]), title: label(item.title) ?? "媒体库影片",
-                kind: item.kind.rawValue, seriesID: item.seriesId.map { digest(scope + [$0]) },
-                seriesTitle: item.seriesTitle.flatMap(label), season: item.parentIndex, episode: item.index,
-                genres: item.genres.compactMap(label),
-                duration: item.runtime.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-            )
-        }
-        if request.url.isFileURL {
-            let url = request.url.standardizedFileURL
-            return ViewingMedia(id: digest(["file", url.path]),
-                                title: label(url.deletingPathExtension().lastPathComponent) ?? "本地影片",
-                                kind: ItemKind.video.rawValue)
-        }
-        let url = request.url
-        return ViewingMedia(id: digest(["stream", url.scheme ?? "", url.host ?? "", url.port.map(String.init) ?? "", url.path]),
-                            title: "网络视频", kind: ItemKind.video.rawValue)
-    }
-
-    private static func digest(_ parts: [String]) -> String {
-        Data(SHA256.hash(data: Data(parts.joined(separator: "\u{0}").utf8))).base64EncodedString()
-    }
-
-    private static func label(_ value: String) -> String? {
-        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !text.contains("://"), !text.hasPrefix("/"), !text.hasPrefix("~/"),
-              !text.contains("\\"), text.range(of: #"(?i)(bearer\s|(?:key|token|signature|password|auth)\s*=)"#,
-                                               options: .regularExpression) == nil else { return nil }
-        return text
+        guard let item = request.item else { return .external(request.url) }
+        let user = ServerManager.shared.accounts.first { $0.id == item.ref.serverId }?.userId ?? ""
+        return .library(item, userID: user)
     }
 }
 
@@ -54,12 +23,15 @@ final class ViewingRecorder {
         let date: Date
     }
 
+    /// The watch rule was met, once per `begin`. Only continuous playback counts towards it.
+    var onWatched: (() -> Void)?
+
     private var media: ViewingMedia?
     private var sessionID = UUID()
     private var first: Sample?
     private var last: Sample?
     private var rate = 1.0
-    private var watched = false
+    private var gate = WatchGate()
     private var write: Task<[ViewingSegment], Never>?
     private let save: Save
 
@@ -75,7 +47,7 @@ final class ViewingRecorder {
         finish()
         self.media = media
         sessionID = UUID()
-        watched = false
+        gate = WatchGate()
     }
 
     func sample(position: Double, duration: Double, speed: Double,
@@ -94,7 +66,12 @@ final class ViewingRecorder {
                 && abs(delta / rate - elapsed) <= max(0.35, elapsed * 0.35)
             if continuous {
                 last = point
-                watched = true
+                if gate.played(from: previous.position, to: position, wall: elapsed, duration: media?.duration ?? 0) {
+                    complete(at: position)
+                    rate = speed
+                    onWatched?()
+                    return
+                }
                 if rate == speed, let first, uptime - first.uptime < 30 { return }
             } else if delta == 0, rate == speed, elapsed >= 0, elapsed < 0.5 {
                 return
@@ -108,34 +85,46 @@ final class ViewingRecorder {
 
     /// Invalidate the anchor before the UI starts showing an optimistic seek target.
     func interrupt() {
-        seal(completed: false)
+        seal()
         first = nil
         last = nil
     }
 
-    func finish(completed: Bool = false) {
-        seal(completed: completed && watched)
-        first = nil
-        last = nil
+    func finish() {
+        interrupt()
         media = nil
     }
 
-    private func seal(completed: Bool) {
+    /// The credits are about to be skipped. That counts as watched when playback had run into them.
+    func skipCredits(from start: Double, at position: Double) {
+        guard let media, gate.skippedCredits(start: start, duration: media.duration ?? 0) else { return }
+        complete(at: position)
+        onWatched?()
+    }
+
+    /// False when no played time was open to save.
+    @discardableResult
+    private func seal(completed: Bool = false) -> Bool {
+        guard let media, let first, let last, last.position > first.position else { return false }
+        let wall = last.uptime - first.uptime
+        enqueue(ViewingSegment(sessionID: sessionID, media: media, start: first.date,
+                               end: first.date.addingTimeInterval(wall), wallSeconds: wall,
+                               contentSeconds: last.position - first.position, startPosition: first.position,
+                               endPosition: last.position, speed: rate, completed: completed))
+        return true
+    }
+
+    /// Completion belongs to this instant. What follows is a new segment of the same session.
+    private func complete(at position: Double) {
         guard let media else { return }
-        if let first, let last, last.position > first.position {
-            let wall = last.uptime - first.uptime
-            enqueue(ViewingSegment(sessionID: sessionID, media: media, start: first.date,
-                                   end: first.date.addingTimeInterval(wall), wallSeconds: wall,
-                                   contentSeconds: last.position - first.position, startPosition: first.position,
-                                   endPosition: last.position, speed: rate, completed: completed))
-        } else if completed {
-            // EOF can follow the last checkpoint or mpv's keep-open pause.
+        if !seal(completed: true) {
+            // Paused, or right after a checkpoint.
             let now = Date()
-            let position = last?.position ?? media.duration ?? 0
-            enqueue(ViewingSegment(sessionID: sessionID, media: media, start: now, end: now,
-                                   wallSeconds: 0, contentSeconds: 0, startPosition: position,
-                                   endPosition: position, speed: rate, completed: true))
+            enqueue(ViewingSegment(sessionID: sessionID, media: media, start: now, end: now, wallSeconds: 0,
+                                   contentSeconds: 0, startPosition: position, endPosition: position, speed: rate,
+                                   completed: true))
         }
+        first = last
     }
 
     /// Keep failed segments in order, retaining their UUIDs for idempotent retries.
@@ -157,7 +146,7 @@ final class ViewingRecorder {
     }
 
     func flush() async {
-        seal(completed: false)
+        seal()
         first = last
         if let remaining = await write?.value, !remaining.isEmpty {
             enqueue(nil)

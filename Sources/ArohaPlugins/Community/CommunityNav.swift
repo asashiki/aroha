@@ -23,8 +23,16 @@ enum CommunityNav {
         do {
             async let suggestion = try? client.nextUp(seriesId: seriesId).first
             let episodes = try await client.episodes(seriesId: seriesId, seasonId: seasonId)
-            let next = EpisodeContinuation.next(in: episodes, suggested: await suggestion) ?? episodes.first
-            guard let next else { return "没有可播放的剧集" }
+            let works = WorkStore.shared
+            works.noteServerState(episodes)
+            let merged = episodes.map { item in
+                var item = item
+                item.user = works.state(of: item, server: item.user)
+                return item
+            }
+            let suggested = await suggestion
+            let choice = (Rewatch.current(in: merged) ?? EpisodeContinuation.next(in: merged, suggested: suggested))?.ref
+            guard let next = episodes.first(where: { $0.ref == choice }) ?? episodes.first else { return "没有可播放的剧集" }
             try await PlaybackLauncher.shared.play(next)
             return nil
         } catch {

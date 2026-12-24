@@ -61,7 +61,8 @@ enum Cards {
 
     static func model(_ item: MediaItem, style: CardStyle, width: CGFloat) -> CardModel {
         let shape = shape(for: item, style: style)
-        let state = UserStateOverrides.shared.state(of: item)
+        let current = item.current
+        let state = current.user
         var title = item.title
         var caption: String?
         switch item.kind {
@@ -81,7 +82,7 @@ enum Cards {
         return CardModel(
             id: item.id, title: title, caption: caption,
             artwork: artwork(item, shape: shape, width: width), shape: shape,
-            progress: state.played ? nil : item.progress, played: state.played,
+            progress: current.shownProgress, played: state.played,
             count: state.played ? nil : state.unplayedCount, circular: item.kind == .person || item.kind == .musicArtist,
             symbol: symbol(item)
         )

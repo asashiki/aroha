@@ -97,6 +97,8 @@ public extension PlayerModel {
             guard marker == activeMarker, marker.start <= position, position < marker.end,
                   session.seekTarget == nil, phase == .playing || phase == .paused,
                   markerEnabled(marker.kind) else { return }
+            // Before the seek, so the position it reports already belongs to a watched item.
+            if marker.kind == .credits { session.viewing.skipCredits(from: marker.start, at: position) }
             cancelEpisodeAction()
             seek(to: marker.end)
             state.skippedToEnd = marker.kind == .credits && marker.end >= duration - 0.5

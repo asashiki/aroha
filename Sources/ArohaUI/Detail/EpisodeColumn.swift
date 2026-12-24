@@ -91,8 +91,9 @@ struct EpisodesSection: View {
                             isCurrent: isCurrent,
                             hovered: hoveredEpisode == ep.id
                         ) {
-                            Task { await Actions.play(ep) }
+                            Task { await Actions.play(entry.episode) }
                         }
+                        .contextMenu { ItemContextMenu(item: entry.episode) }
                         .onHover { inside in
                             if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
                         }
@@ -108,8 +109,9 @@ struct EpisodesSection: View {
                             highlighted: ep.ref == model.item.ref || ep.ref == nextUp?.ref,
                             hovered: hoveredEpisode == ep.id
                         ) {
-                            Task { await Actions.play(ep) }
+                            Task { await Actions.play(entry.episode) }
                         }
+                        .contextMenu { ItemContextMenu(item: entry.episode) }
                         .onHover { inside in
                             if inside { hoveredEpisode = ep.id } else if hoveredEpisode == ep.id { hoveredEpisode = nil }
                         }
@@ -357,7 +359,7 @@ struct EpisodesSection: View {
         let targetIdx: Int = {
             if let i = model.episodes.firstIndex(where: { $0.ref == model.item.ref }) { return i }
             if let next = model.nextUp, let i = model.episodes.firstIndex(where: { $0.ref == next.ref }) { return i }
-            if let i = model.episodes.firstIndex(where: { $0.current.progress != nil && !$0.current.user.played }) { return i }
+            if let i = model.episodes.firstIndex(where: { $0.current.resumes }) { return i }
             if let i = model.episodes.firstIndex(where: { !$0.current.user.played }) { return i }
             return 0
         }()
@@ -376,7 +378,7 @@ private struct EpisodeNumberTile: View {
 
     var body: some View {
         let num = episode.index ?? fallbackNumber
-        let progress = episode.user.played ? nil : episode.progress
+        let progress = episode.shownProgress
         let inProgress = progress != nil
         let highlighted = isCurrent || inProgress
         let played = episode.user.played && !isCurrent
@@ -423,7 +425,6 @@ private struct EpisodeNumberTile: View {
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.12), value: hovered)
         .help(tooltip(num: num))
-        .contextMenu { ItemContextMenu(item: episode) }
     }
 
     private func tooltip(num: Int) -> String {
@@ -454,7 +455,7 @@ private struct EpisodeCard: View {
                 ZStack {
                     ArtworkImage(url, size: CGSize(width: width, height: thumbH), symbol: "tv")
 
-                    if let p = episode.progress, !episode.user.played {
+                    if let p = episode.shownProgress {
                         ArtworkProgress(value: p)
                     }
 
@@ -527,7 +528,6 @@ private struct EpisodeCard: View {
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.14), value: hovered)
-        .contextMenu { ItemContextMenu(item: episode) }
     }
 
     private var runtimeText: String? {

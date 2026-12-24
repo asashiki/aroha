@@ -79,7 +79,9 @@ public final class PlayerModel {
     /// Bumped when a new surface appears, so `PlayerVideoView` swaps it in.
     var surfaceGeneration = 0
 
-    public init() {}
+    public init() {
+        session.viewing.onWatched = { [weak self] in self?.watchRuleMet() }
+    }
 
     /// Subscribe to playback events. Keep the token; pass it to `removeObserver`.
     @discardableResult

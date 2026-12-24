@@ -4,7 +4,28 @@ import Foundation
 public enum ArohaClientInfo {
     public static let name = "Aroha"
     public static let version = "2.0"
-    public static let userAgent = "Aroha/2.0 (Macintosh; mpv)"
+    public static let userAgent = "Aroha/2.0 (\(userAgentPlatform); mpv)"
+
+#if os(macOS)
+    public static let platformName = "macOS"
+    /// Hardware family: the generic device label and the fallback device name.
+    public static let deviceModel = "Mac"
+    static let userAgentPlatform = "Macintosh"
+#else
+    public static let platformName = "iOS"
+    /// Hardware family: the generic device label and the fallback device name.
+    public static let deviceModel: String = {
+        // The simulator reports the host CPU in uname, so prefer its model variable.
+        if let m = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
+            return m.hasPrefix("iPad") ? "iPad" : "iPhone"
+        }
+        var info = utsname()
+        uname(&info)
+        let isPad = withUnsafeBytes(of: info.machine) { $0.starts(with: "iPad".utf8) }
+        return isPad ? "iPad" : "iPhone"
+    }()
+    static var userAgentPlatform: String { deviceModel }
+#endif
 
     /// Stable per-install device id (UserDefaults).
     public static var deviceId: String {
@@ -16,10 +37,14 @@ public enum ArohaClientInfo {
     }
 
     public static let deviceName: String = {
-        let n = Host.current().localizedName ?? "Mac"
+#if os(macOS)
+        let n = Host.current().localizedName ?? deviceModel
+#else
+        let n = deviceModel
+#endif
         // Header-safe: no quotes / commas / non-ASCII surprises.
         let cleaned = n.unicodeScalars.filter { $0.isASCII && $0 != "\"" && $0 != "," }.map(String.init).joined()
-        return cleaned.trimmingCharacters(in: .whitespaces).isEmpty ? "Mac" : cleaned
+        return cleaned.trimmingCharacters(in: .whitespaces).isEmpty ? deviceModel : cleaned
     }()
 }
 
@@ -46,8 +71,10 @@ struct HTTPTransport: Sendable {
         return URLSession(configuration: cfg)
     }()
 
-    static func send(_ request: URLRequest, session: URLSession = HTTPTransport.session) async throws -> (Data, HTTPURLResponse) {
-        let retryable = (request.httpMethod ?? "GET") == "GET"
+    /// `once`: a request that must not be repeated although it is a GET, because the first one may have taken effect.
+    static func send(_ request: URLRequest, session: URLSession = HTTPTransport.session,
+                     once: Bool = false) async throws -> (Data, HTTPURLResponse) {
+        let retryable = !once && (request.httpMethod ?? "GET") == "GET"
         var attempt = 0
         while true {
             attempt += 1

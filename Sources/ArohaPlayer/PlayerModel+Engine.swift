@@ -10,7 +10,6 @@ final class PlayerSession {
     var loadToken = 0
     var started = false
     var endedSent = false
-    var nearlyFinishedSent = false
     var lastTickSecond = -1
     let actions = EpisodeActions()
     var chapterMarkers: [Marker] = []
@@ -270,7 +269,6 @@ extension PlayerModel {
         let token = session.loadToken
         session.started = false
         session.endedSent = false
-        session.nearlyFinishedSent = false
         session.lastTickSecond = -1
         session.actions.reset()
         session.eof = false
@@ -630,7 +628,7 @@ extension PlayerModel {
             if (advanced && (previouslyPlaying || playing)) || (playing && (!previouslyPlaying || speed != previousSpeed)) {
                 session.viewing.sample(position: position, duration: duration, speed: speed)
             }
-            if ending { session.viewing.finish(completed: true) }
+            if ending { session.viewing.finish() }
             else if !playing && previouslyPlaying { session.viewing.interrupt() }
         }
         if ending { reachedEnd() }
@@ -659,18 +657,20 @@ extension PlayerModel {
     }
 
     private func positionChanged() {
-        guard let request, session.started else { return }
+        guard request != nil, session.started else { return }
         let second = Int(position)
         if second != session.lastTickSecond, !isPaused {
             session.lastTickSecond = second
             emit(.tick(position: position, duration: duration))
             if second % 15 == 0 { systemIntegration.update(self) }
         }
-        if !session.nearlyFinishedSent, duration > 0, position >= duration * 0.9 {
-            session.nearlyFinishedSent = true
-            emit(.nearlyFinished(request))
-        }
         updateMarker()
+    }
+
+    /// The recorder saw normal playback past 90 % for long enough.
+    func watchRuleMet() {
+        guard let request, session.started else { return }
+        emit(.nearlyFinished(request))
     }
 
     private func reachedEnd() {
@@ -681,7 +681,6 @@ extension PlayerModel {
         isBuffering = false
         guard let request, !session.endedSent else { return }
         session.endedSent = true
-        if !session.nearlyFinishedSent { session.nearlyFinishedSent = true; emit(.nearlyFinished(request)) }
         emit(.ended(request, position: duration > 0 ? duration : position, completed: true))
         systemIntegration.update(self)
     }

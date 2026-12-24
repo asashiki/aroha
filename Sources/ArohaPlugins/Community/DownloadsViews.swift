@@ -9,10 +9,7 @@ import ArohaPluginSDK
 @MainActor
 private func playDownloaded(_ record: DownloadRecord) {
     if let item = record.item {
-        var request = PlaybackRequest(url: record.fileURL, title: record.title)
-        request.subtitle = record.subtitle
-        request.source = PlaybackSource(item: item, url: record.fileURL)
-        PlayerModel.shared.load(request)
+        PlaybackLauncher.shared.playFile(record.fileURL, of: item)
     } else {
         PlaybackLauncher.shared.playFile(record.fileURL)
     }

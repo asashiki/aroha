@@ -48,7 +48,8 @@ final class CastPlugin: BuiltinPlugin {
         context.add(ItemAction(id: "cast.item") { item in
             guard item.kind.isPlayable else { return nil }
             return controller.castMenu(title: "投屏到…") { receiver in
-                controller.cast(item: item, position: item.user.position, to: receiver, stopLocal: false)
+                let position = WorkStore.shared.state(of: item, server: item.user).position
+                controller.cast(item: item, position: position, to: receiver, stopLocal: false)
             }
         })
     }
@@ -196,10 +197,8 @@ final class CastController {
             }
             Task {
                 do {
-                    var item = try await client.item(itemId)
-                    let position = message.position ?? 0
-                    item.user.position = position
-                    try await PlaybackLauncher.shared.play(item, resume: position > 0)
+                    let item = try await client.item(itemId)
+                    try await PlaybackLauncher.shared.play(item, at: message.position ?? 0)
                     NSApp.activate()
                 } catch {
                     reply(.error("接收端播放失败：\(error.localizedDescription)"))

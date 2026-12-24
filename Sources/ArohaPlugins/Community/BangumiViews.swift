@@ -526,6 +526,7 @@ struct BangumiDetailBadge: View {
             ref = target
             info = result
             resolved = true
+            if let subject = result?.subject { await bgm.noteWatched(target, subject: subject) }
         }
     }
 }
@@ -639,18 +640,24 @@ private struct BangumiDetailPopover: View {
                     if let candidate {
                         Text("\(candidate.title) · \(candidate.eps) 话")
                         Button("确认匹配本季") {
-                            bgm.bind(server: ref.serverId, series: ref.seriesId, season: ref.season,
-                                     subject: candidate.subject, replacing: true)
                             correcting = false
                             self.candidate = nil
-                            Task { await bgm.flushPending() }
+                            Task { await bgm.correct(ref, to: candidate) }
                         }
                     }
-                } else {
-                    Button("校正第 \(ref.season) 季匹配…") { correcting = true }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.secondaryText)
+                }
+                let corrected = WorkStore.shared.hasCorrection(ref.place)
+                if info != nil || corrected {
+                    HStack(spacing: 14) {
+                        if info != nil {
+                            if !correcting { Button("校正第 \(ref.season) 季匹配…") { correcting = true } }
+                            Button("不是这部") { Task { await bgm.split(ref) } }
+                        }
+                        if corrected { Button("撤销校正") { Task { await bgm.undoCorrection(ref) } } }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondaryText)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
@@ -662,9 +669,9 @@ private struct BangumiDetailPopover: View {
         .task(id: "\(info?.subject ?? 0)#\(bgm.user ?? "")#\(bgm.detailRevision)") {
             guard let sid = info?.subject, item.kind != .movie else { episodes = []; return }
             loadingEpisodes = true
-            let list = await bgm.api.episodes(subject: sid, signedIn: bgm.connected)
+            let list = await bgm.episodes(subject: sid)
             guard !Task.isCancelled else { return }
-            episodes = list ?? []
+            episodes = list
             loadingEpisodes = false
         }
     }

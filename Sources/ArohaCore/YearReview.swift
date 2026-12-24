@@ -46,7 +46,7 @@ public struct YearReview: Sendable {
             return a == b ? lhs.start > rhs.start : a < b
         }) {
             longestSeconds = longest.time.wallSeconds
-            longestTitle = summary.media[longest.mediaID].map(Self.title)
+            longestTitle = summary.media[longest.mediaID].map { Self.title($0, in: summary) }
         }
         genre = summary.byGenre.filter { $0.value.wallSeconds > 0 && Self.label($0.key) != nil }
             .max { lhs, rhs in
@@ -56,34 +56,34 @@ public struct YearReview: Sendable {
         favorites = Self.rank(summary)
     }
 
+    /// One entry per work: the same show on two servers, or before and after a library was rebuilt, counts once.
     private static func rank(_ summary: ViewingSummary) -> [Favorite] {
         let watched = summary.media.values.filter { (summary.byMediaID[$0.id]?.wallSeconds ?? 0) > 0 }
-        let groups = Dictionary(grouping: watched) { item in
-            if let id = item.seriesID, !id.isEmpty { return "series:\(id)" }
-            if item.kind == "episode", let name = label(item.seriesTitle) { return "title:\(name)" }
-            return "item:\(item.id)"
-        }
-        return groups.values.map { group in
+        let groups = Dictionary(grouping: watched) { summary.matches[$0.id]?.work.rawValue ?? "item:\($0.id)" }
+        return groups.map { work, group in
             var seconds = 0.0
             var episodes: Set<String> = []
             for media in group {
                 seconds += summary.byMediaID[media.id]?.wallSeconds ?? 0
                 guard media.kind == "episode" else { continue }
-                if let season = media.season, let number = media.episode {
-                    episodes.insert("s\(season)e\(number)")
+                // Numbers inside the work: servers can count the same episode as S2E1 and as S1E29.
+                if let match = summary.matches[media.id], let number = match.episode, match.season != nil || match.subject != nil {
+                    episodes.insert("s\(match.season.map(String.init) ?? "")e\(number)")
                 } else {
                     episodes.insert("item:\(media.id)")
                 }
             }
-            let title = group.compactMap { label($0.seriesTitle) }.min() ?? group.map(Self.title).min() ?? "未命名影片"
+            let title = label(summary.works[work]?.title) ?? group.compactMap { label($0.seriesTitle) }.min()
+                ?? group.map { Self.title($0, in: summary) }.min() ?? "未命名影片"
             return Favorite(title: title, seconds: seconds, episodes: episodes.count)
         }.sorted {
             $0.seconds == $1.seconds ? $0.title < $1.title : $0.seconds > $1.seconds
         }
     }
 
-    private static func title(_ media: ViewingMedia) -> String {
-        label(media.seriesTitle) ?? label(media.title) ?? "未命名影片"
+    private static func title(_ media: ViewingMedia, in summary: ViewingSummary) -> String {
+        let work = summary.matches[media.id].flatMap { summary.works[$0.work.rawValue] }
+        return label(work?.title) ?? label(media.seriesTitle) ?? label(media.title) ?? "未命名影片"
     }
 
     private static func label(_ value: String?) -> String? {

@@ -115,6 +115,7 @@ final class DanmakuStore {
     private(set) var comments: [DanmakuComment] = []
     @ObservationIgnored private var original: [DanmakuComment] = []
     var target: DanmakuTarget?
+    @ObservationIgnored private var item: MediaItem?
     var panelOpen = false
     /// The panel over the video (from the banner or the menu, when the controls may be hidden).
     var inlinePanel = false
@@ -131,15 +132,17 @@ final class DanmakuStore {
     var searchError: String?
 
     /// Called as the player's item changes.
-    func play(_ t: DanmakuTarget?) {
-        guard t != target else { return }
-        target = t
+    func play(_ request: PlaybackRequest) {
+        let next = Self.target(for: request)
+        item = request.item
+        guard next != target else { return }
+        target = next
         setComments([])
         offset = 0
         results = []
         searchError = nil
         bannerShown = false
-        guard let t else { status = .idle; return }
+        guard let t = next else { status = .idle; return }
         searchText = t.series
         load(t)
     }
@@ -186,7 +189,7 @@ final class DanmakuStore {
 
     private func load(_ t: DanmakuTarget, from src: DanmakuSource, gen: Int) async throws {
         var found: (Int, String)?
-        if let anime = DanmakuMatches.load(src)[t.key], let ep = t.episode ?? (t.movie ? 1 : nil) {
+        if let (anime, ep) = picked(t, src) {
             let eps = try await DanmakuRelay.episodes(anime: anime, src)
             if ep - 1 < eps.count, ep >= 1 { found = (eps[ep - 1].id, eps[ep - 1].title) }
         }
@@ -199,6 +202,16 @@ final class DanmakuStore {
             return
         }
         try await fetch(id, title: title, gen: gen)
+    }
+
+    /// The anime picked by hand for what plays, and which of its episodes this is. The work's own pick counts within the
+    /// work; older ones count the way the server does.
+    private func picked(_ t: DanmakuTarget, _ src: DanmakuSource) -> (anime: Int, episode: Int)? {
+        let saved = DanmakuMatches.load(src)
+        guard let item, !saved.isEmpty, let number = t.episode ?? (t.movie ? 1 : nil) else { return nil }
+        let keys = WorkStore.shared.settingKeys(for: item, perSeason: true, legacy: t.key)
+        if let own = keys.first, let anime = saved[own] { return (anime, WorkStore.shared.match(item)?.episode ?? number) }
+        return keys.dropFirst().lazy.compactMap { saved[$0] }.first.map { ($0, number) }
     }
 
     private func fetch(_ id: Int, title: String, gen: Int) async throws {
@@ -228,9 +241,13 @@ final class DanmakuStore {
         }
     }
 
-    /// The user picked an episode of a search result: load it, and remember the anime for this series.
+    /// The user picked an episode of a search result: load it, and remember the anime for this work.
     func choose(anime: DanmakuRelay.Anime, episode: DanmakuRelay.Episode) {
-        if let key = target?.key { DanmakuMatches.save(key, anime: anime.id, source) }
+        if let target, let item {
+            WorkStore.shared.ensure(item)
+            let own = WorkStore.shared.settingKeys(for: item, perSeason: true, legacy: target.key).first
+            DanmakuMatches.save(own ?? target.key, anime: anime.id, source)
+        }
         generation += 1
         let gen = generation
         status = .loading

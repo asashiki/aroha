@@ -103,7 +103,7 @@ final class YearReviewPresenter {
     }
 
     private nonisolated static func read(year: Int) async throws -> YearReview {
-        let summary = try await ViewingHistory.shared.summary(year: year)
+        let summary = try await ViewingHistory.shared.summary(year: year, works: WorkStore.shared.index)
         return YearReview(year: year, summary: summary)
     }
 
@@ -138,9 +138,20 @@ extension FocusedValues {
 struct YearReviewHost: ViewModifier {
     @Bindable var presenter: YearReviewPresenter
 
+    /// Changes when a server is added, removed or signed in as someone else.
+    @MainActor private var accounts: [String] { ServerManager.shared.accounts.map { "\($0.id)/\($0.userId)" } }
+
     func body(content: Content) -> some View {
         content
             .focusedSceneValue(\.yearReviewPresenter, presenter)
+            .task(id: accounts, priority: .utility) {
+                // Launch comes first. Nothing on screen waits for this.
+                try? await Task.sleep(for: .seconds(5))
+                let clients = ServerManager.shared.allClients
+                guard !Task.isCancelled, !clients.isEmpty else { return }
+                await HistoryUpgrade.run(clients: clients)
+                await PlaybackLauncher.shared.syncWatched()
+            }
             .onChange(of: presenter.busy, initial: true) {
                 if presenter.busy {
                     presenter.cancel()

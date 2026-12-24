@@ -8,36 +8,39 @@ public extension Notification.Name {
     static let arohaPlaybackDidStop = Notification.Name("aroha.playbackDidStop")
 }
 
-/// Strictly FIFO async serial queue for server playback reports so `.stopped` never races with an in-flight `.progress`.
+/// Writes to one server, strictly in order: `.stopped` never races with an in-flight `.progress`, nor a mark made right
+/// afterwards with either.
 @MainActor
-private final class SerialPlaybackReporter {
-    private var tail: Task<Void, Never>?
+private final class ServerQueue {
+    private struct Entry { let isProgress: Bool; let work: @Sendable () async -> Void }
+    private var waiting: [Entry] = []
+    private var isRunning = false
+    private var watchers: [CheckedContinuation<Void, Never>] = []
 
-    @discardableResult
-    func enqueue(_ work: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
-        let previous = tail
-        let next = Task.detached(priority: .utility) {
-            await previous?.value
-            await work()
-        }
-        tail = next
-        return next
+    /// A progress report still waiting is worth nothing once there is a newer one. Everything else keeps its turn.
+    func enqueue(isProgress: Bool = false, _ work: @escaping @Sendable () async -> Void) {
+        if isProgress { waiting.removeAll(where: \.isProgress) }
+        waiting.append(Entry(isProgress: isProgress, work: work))
+        guard !isRunning else { return }
+        isRunning = true
+        Task(priority: .utility) { await run() }
     }
 
-    func flush(timeout: Duration = .seconds(2)) async {
-        guard let current = tail else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await current.value }
-            group.addTask { try? await Task.sleep(for: timeout) }
-            await group.next()
-            group.cancelAll()
-        }
+    private func run() async {
+        while !waiting.isEmpty { await waiting.removeFirst().work() }
+        isRunning = false
+        for watcher in watchers { watcher.resume() }
+        watchers = []
+    }
+
+    func finished() async {
+        if isRunning { await withCheckedContinuation { watchers.append($0) } }
     }
 }
 
 /// CONTRACT: how the UI starts playback. Resolves the server's `PlaybackSource`, applies resume, builds the
-/// `PlaybackRequest`, loads it into `PlayerModel.shared`, reports progress to the server, marks played, and queues the
-/// next episode.
+/// `PlaybackRequest`, loads it into `PlayerModel.shared`, reports progress to the server, records progress and what was
+/// watched in `WorkStore`, and queues the next episode.
 @MainActor @Observable
 public final class PlaybackLauncher {
     public static let shared = PlaybackLauncher()
@@ -56,11 +59,13 @@ public final class PlaybackLauncher {
     public var nextItem: MediaItem? { queueIndex.flatMap { $0 + 1 < queue.count ? queue[$0 + 1] : nil } }
 
     @ObservationIgnored private var source: PlaybackSource?
+    /// The source that met the watch rule in this playback.
+    @ObservationIgnored private var watched: PlaybackSource?
     @ObservationIgnored private var lastProgressReport = Date.distantPast
     @ObservationIgnored private var observer: UUID?
     @ObservationIgnored private var queueIsExplicit = false
     @ObservationIgnored private var startToken = 0
-    @ObservationIgnored private let reporter = SerialPlaybackReporter()
+    @ObservationIgnored private var servers: [String: ServerQueue] = [:]
 
     public init() {}
 
@@ -70,33 +75,89 @@ public final class PlaybackLauncher {
         isResolving = false
     }
 
-    /// Waits for all queued server playback reports (including `.stopped`) to complete, up to `timeout`.
-    public func flushReports(timeout: Duration = .seconds(2)) async {
-        await reporter.flush(timeout: timeout)
+    /// One server that doesn't answer holds up only its own writes.
+    private func queue(for server: String) -> ServerQueue {
+        if let known = servers[server] { return known }
+        let new = ServerQueue()
+        servers[server] = new
+        return new
     }
 
-    /// Play a server item. `resume`: nil = follow the user's setting, true/false = force.
-    public func play(_ item: MediaItem, resume: Bool? = nil) async throws {
+    /// Waits for all queued server writes (including `.stopped`), for `timeout` at most. What is still under way then is
+    /// left to itself; marks are saved before they are sent.
+    public func flushReports(timeout: Duration = .seconds(2)) async {
+        let (over, end) = AsyncStream.makeStream(of: Void.self)
+        let queues = Array(servers.values)
+        Task {
+            for queue in queues { await queue.finished() }
+            end.finish()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: timeout)
+            end.finish()
+        }
+        for await _ in over {}
+        limit.cancel()
+    }
+
+    /// Sends what was marked by hand, behind every report already queued for that server: a stopped report arriving
+    /// later would mark an episode again that was just unmarked. nil: every signed-in server. false: something is still
+    /// waiting.
+    @discardableResult
+    public func syncWatched(server: String? = nil) async -> Bool {
+        guard let server else {
+            let runs = ServerManager.shared.accounts.map { account in Task { await syncWatched(server: account.id) } }
+            var done = true
+            for run in runs where await !run.value { done = false }
+            return done
+        }
+        return await withCheckedContinuation { result in
+            queue(for: server).enqueue { result.resume(returning: await WatchSync.shared.flush(server: server)) }
+        }
+    }
+
+    /// Play a server item. `resume`: nil = follow the user's setting, true/false = force. `position` overrides both.
+    public func play(_ item: MediaItem, resume: Bool? = nil, at position: Double? = nil) async throws {
         queueIsExplicit = false
         if !queue.contains(where: { $0.id == item.id }) { queue = [item]; queueIndex = 0 } else {
             queueIndex = queue.firstIndex { $0.id == item.id }
         }
-        try await start(item, resume: resume)
+        try await start(item, resume: resume, position: position)
         if item.kind == .episode { Task { await self.loadEpisodes(around: item) } }
     }
 
     /// Play a local file (drag-and-drop / Open…).
     public func playFile(_ url: URL) {
-        installObserver()
-        startToken += 1
-        isResolving = false
-        queue = []
-        queueIndex = nil
-        current = nil
-        source = nil
+        takeOver(queue: [])
         var request = PlaybackRequest(url: url, title: url.deletingPathExtension().lastPathComponent)
         request.subtitle = url.deletingLastPathComponent().lastPathComponent
         PlayerModel.shared.load(request)
+    }
+
+    /// Play the finished download of a server item. Works without the server; its state is as old as the download, so
+    /// it is not taken for news.
+    public func playFile(_ url: URL, of item: MediaItem) {
+        takeOver(queue: [item])
+        var source = PlaybackSource(item: item, url: url)
+        source.duration = item.runtime
+        self.source = source
+        current = item
+        let startAt = resumePosition(item, resume: nil)
+        // Its started report still reaches the server, which may clear the played flag there.
+        WorkStore.shared.recordStarted(item, isFresh: false)
+        PlayerModel.shared.load(Self.request(for: source, startAt: startAt))
+    }
+
+    /// Drops whatever was playing or still being resolved.
+    private func takeOver(queue items: [MediaItem]) {
+        installObserver()
+        cancelPendingStart()
+        queue = items
+        queueIndex = items.isEmpty ? nil : 0
+        queueIsExplicit = false
+        current = nil
+        source = nil
+        lastProgressReport = .distantPast
     }
 
     /// Play a list in order (album, playlist, season) starting at `index`.
@@ -105,13 +166,13 @@ public final class PlaybackLauncher {
         queue = items
         queueIndex = index
         queueIsExplicit = true
-        try await start(items[index], resume: items.count > 1 ? false : nil)
+        try await start(items[index], resume: nil)
     }
 
     /// Jump to `index` of the current queue (queue lists, Now Playing).
     public func jump(to index: Int) async throws {
         guard queue.indices.contains(index) else { return }
-        try await start(queue[index], resume: false, targetIndex: index)
+        try await start(queue[index], resume: nil, targetIndex: index)
     }
 
     public func next() async throws {
@@ -126,15 +187,14 @@ public final class PlaybackLauncher {
 
     // MARK: Internals
 
-    private func start(_ item: MediaItem, resume: Bool?, targetIndex: Int? = nil) async throws {
+    private func start(_ item: MediaItem, resume: Bool?, position: Double? = nil, targetIndex: Int? = nil) async throws {
         installObserver()
         guard let client = ServerManager.shared.client(item.ref.serverId) else { throw MediaServerError.notSignedIn }
         startToken += 1
         let token = startToken
         isResolving = true
         defer { if startToken == token { isResolving = false } }
-        let startAt = resumePosition(item, resume: resume)
-        let source = try await client.playbackSource(for: item, startPosition: startAt > 0 ? startAt : nil,
+        let source = try await client.playbackSource(for: item, startPosition: position ?? resumePosition(item, resume: resume),
                                                      audioStream: nil, subtitleStream: nil)
         guard startToken == token else { return }
         // A failed "next" must not advance the cursor and skip an episode on retry.
@@ -142,16 +202,21 @@ public final class PlaybackLauncher {
         self.source = source
         current = item
         lastProgressReport = .distantPast
+        // The source carries the server's newest position; the list the item came from can be old.
+        let startAt = position ?? resumePosition(source.item, resume: resume)
+        // Before the first report: some servers clear their played flag when playback starts.
+        WorkStore.shared.recordStarted(source.item)
         PlayerModel.shared.load(Self.request(for: source, startAt: startAt))
     }
 
+    /// The newer of the server's and this Mac's positions; 0 starts over.
     private func resumePosition(_ item: MediaItem, resume: Bool?) -> Double {
-        let position = item.user.position
-        guard position > 0 else { return 0 }
-        // A position in the last 5% counts as watched: start over.
-        if let runtime = item.runtime, runtime > 0, position >= runtime * 0.95 { return 0 }
-        let wanted = resume ?? (Settings.string(.resumeBehaviour, default: "ask") != "start")
-        return wanted ? position : 0
+        guard resume ?? (Settings.string(.resumeBehaviour, default: "ask") != "start") else { return 0 }
+        let state = WorkStore.shared.state(of: item, server: item.user)
+        // Watched, or in the last 5%: start over.
+        if let runtime = item.runtime, runtime > 0,
+           state.position >= runtime * (state.played ? WatchGate.fraction : 0.95) { return 0 }
+        return max(0, state.position)
     }
 
     static func request(for source: PlaybackSource, startAt: Double) -> PlaybackRequest {
@@ -171,7 +236,7 @@ public final class PlaybackLauncher {
         var request = PlaybackRequest(url: source.url, title: title)
         request.subtitle = subtitle?.isEmpty == false ? subtitle : nil
         request.headers = source.headers
-        request.startPosition = source.startPosition > 0 ? source.startPosition : startAt
+        request.startPosition = startAt
         request.chapters = source.chapters
         request.markers = source.markers
         request.source = source
@@ -204,18 +269,27 @@ public final class PlaybackLauncher {
         let model = PlayerModel.shared
         switch event {
         case .started(let request, _):
+            watched = nil
             report(.started, request: request, position: model.position, paused: model.isPaused)
+        case .nearlyFinished(let request):
+            guard let source = request.source else { return }
+            watched = source
+            WorkStore.shared.recordFinished(source.item)
         case .paused(let paused):
-            if let request = model.request { report(paused ? .paused : .progress, request: request, position: model.position, paused: paused) }
+            // Reaching the end also pauses the file, after its stopped report. Nothing may follow that one.
+            if let request = model.request, model.phase != .ended {
+                report(paused ? .paused : .progress, request: request, position: model.position, paused: paused)
+            }
         case .seeked(let position):
-            if let request = model.request { report(.progress, request: request, position: position, paused: model.isPaused) }
+            if let request = model.request, model.phase != .ended {
+                report(.progress, request: request, position: position, paused: model.isPaused)
+            }
         case .tick(let position, _):
             if Date().timeIntervalSince(lastProgressReport) >= 10, let request = model.request {
                 report(.progress, request: request, position: position, paused: false)
             }
         case .ended(let request, let position, let completed):
-            let markPlayed = completed && request.source == self.source && request.source?.item.kind != .liveChannel
-            reportStopped(request: request, position: position, markPlayed: markPlayed)
+            reportStopped(request: request, position: position, completed: completed)
             guard completed, let source = request.source, source == self.source else { return }
             let item = source.item
             let autoplay = item.kind == .track || (queueIsExplicit && item.kind != .episode)
@@ -240,28 +314,70 @@ public final class PlaybackLauncher {
     }
 
     private func report(_ kind: PlaybackReport, request: PlaybackRequest, position: Double, paused: Bool) {
-        guard let source = request.source, let client = ServerManager.shared.client(source.item.ref.serverId) else { return }
+        guard let source = request.source else { return }
         lastProgressReport = Date()
-        reporter.enqueue {
+        let position = record(position, of: source)
+        guard let client = ServerManager.shared.client(source.item.ref.serverId) else { return }
+        queue(for: source.item.ref.serverId).enqueue(isProgress: kind == .progress) {
             await client.report(kind, source: source, position: position, paused: paused)
         }
     }
 
-    private func reportStopped(request: PlaybackRequest, position: Double, markPlayed: Bool) {
-        guard let source = request.source, let client = ServerManager.shared.client(source.item.ref.serverId) else {
+    /// Keeps the position on this Mac, reachable server or not. Returns the one the server may be told: servers mark an
+    /// item played by position alone, so they don't hear of the last tenth until the watch rule is met.
+    private func record(_ position: Double, of source: PlaybackSource) -> Double {
+        let item = source.item
+        guard WorkQuery(item) != nil else { return position }
+        let played = PlayerModel.shared.duration
+        let runtime = [source.duration, item.runtime].compactMap { $0 }.first { $0 > 0 } ?? played
+        WorkStore.shared.recordProgress(item, position: position, duration: played > 0 ? played : runtime)
+        return WatchGate.reportable(position, duration: runtime, passed: source == watched)
+    }
+
+    private func reportStopped(request: PlaybackRequest, position: Double, completed: Bool) {
+        guard let source = request.source else {
             NotificationCenter.default.post(name: .arohaPlaybackDidStop, object: nil)
             return
         }
         lastProgressReport = Date()
-        let itemId = source.item.ref.itemId
-        reporter.enqueue {
-            await client.report(.stopped, source: source, position: position, paused: true)
-            if markPlayed {
-                try? await client.setPlayed(itemId, true)
+        let item = source.item
+        let position = record(position, of: source)
+        // Playing again from the end has to meet the rule again.
+        watched = nil
+        // Music has no watch rule: a track played to its end counts.
+        let trackPlayed = completed && source == self.source && item.kind != .liveChannel && WorkQuery(item) == nil
+        let client = ServerManager.shared.client(item.ref.serverId)
+        queue(for: item.ref.serverId).enqueue {
+            if let client {
+                await client.report(.stopped, source: source, position: position, paused: true)
+                if trackPlayed { try? await client.setPlayed(item.ref.itemId, true) }
             }
+            // The stopped report may have marked the item already, so this comes after it.
+            await WatchSync.shared.flush(server: item.ref.serverId)
             await MainActor.run {
                 NotificationCenter.default.post(name: .arohaPlaybackDidStop, object: nil)
             }
         }
+    }
+}
+
+public extension MediaItem {
+    /// Play picks up from a saved position, as `PlaybackLauncher` does. Ask an item whose `user` is the merged state,
+    /// `WorkStore.state(of:server:)`.
+    var resumes: Bool {
+        guard let progress else { return false }
+        return progress < (user.played ? WatchGate.fraction : 0.95)
+    }
+}
+
+/// `EpisodeContinuation` is done with whatever was watched. Ask this first.
+public enum Rewatch {
+    /// The episode played last, when it was already watched and stopped partway. One left like that earlier does not
+    /// come back once another was played. `episodes` carry the merged state.
+    public static func current(in episodes: [MediaItem]) -> MediaItem? {
+        guard let last = episodes.max(by: {
+            ($0.user.lastPlayed ?? .distantPast) < ($1.user.lastPlayed ?? .distantPast)
+        }), last.user.played, last.resumes else { return nil }
+        return last
     }
 }

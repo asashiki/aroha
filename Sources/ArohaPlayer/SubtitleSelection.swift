@@ -77,11 +77,15 @@ struct SubtitleSelection {
         }
     }
 
+    /// Also stored inside a saved `Match`: a different value would forget every remembered track.
     private static func digest(_ value: String) -> String {
         Data(SHA256.hash(data: Data(value.utf8))).base64EncodedString()
     }
 
-    private var key: String?
+    private static func key(_ identity: String) -> String { "subtitle.pair." + digest(identity) }
+
+    /// Where the choice is saved, then the places an earlier one may still be read from.
+    private var keys = [String]()
     private var preference: Preference?
     private var knownTracks = [Track]()
     private var addedFile: String?
@@ -89,22 +93,23 @@ struct SubtitleSelection {
 
     init(request: PlaybackRequest? = nil) {
         guard let request else { return }
-        let identity: String
         if let item = request.item {
             let series = item.seriesId.flatMap { $0.isEmpty ? nil : $0 }
-            identity = item.ref.serverId + "/" + (series ?? item.ref.itemId)
+            keys = WorkStore.shared.settingKeys(for: item, perSeason: false,
+                                                legacy: item.ref.serverId + "/" + (series ?? item.ref.itemId)).map(Self.key)
         } else if request.url.isFileURL {
-            identity = request.url.standardizedFileURL.path
-        } else { return }
-        let name = "subtitle.pair." + Self.digest(identity)
-        key = name
-        if let data = Settings.defaults.data(forKey: name) {
-            preference = try? JSONDecoder().decode(Preference.self, from: data)
+            keys = [Self.key(request.url.standardizedFileURL.path)]
+        }
+        for key in keys {
+            guard let data = Settings.defaults.data(forKey: key),
+                  let saved = try? JSONDecoder().decode(Preference.self, from: data) else { continue }
+            preference = saved
+            break
         }
     }
 
     mutating func remember(primary: Track?, secondary: Track?, editingPrimary: Bool) {
-        guard let key else { return }
+        guard let key = keys.first else { return }
         var pair = preference ?? Preference(bottom: Choice(primary), top: Choice(secondary))
         if editingPrimary {
             pair.bottom = Choice(primary)
@@ -123,7 +128,7 @@ struct SubtitleSelection {
         let signature = subtitles.map { var t = $0; t.isSelected = false; return t }
         let primary = subtitles.first(where: \.isSelected)
         if reset {
-            if let key { Settings.defaults.removeObject(forKey: key) }
+            for key in keys { Settings.defaults.removeObject(forKey: key) }
             preference = nil
             addedFile = nil
             return (originalPrimary, nil)

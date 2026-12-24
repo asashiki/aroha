@@ -82,6 +82,21 @@ private let plexEpisode = """
     #expect(r[1].title == "Some Actor" && r[1].ref.itemId == "55")
 }
 
+@Test func plexListRowGuidsBecomeProviderIds() {
+    let r = PlexMapper.searchResults(json("""
+    {"MediaContainer":{"Hub":[{"type":"show","Metadata":[
+      {"ratingKey":"2","type":"show","title":"S","Guid":[{"id":"tmdb://123"},{"id":"tvdb://456"}]}]}]}}
+    """), serverId: "px")
+    #expect(r.first?.providerIds == ["tmdb": "123", "tvdb": "456"])
+}
+
+@Test func plexContainerKeyQueryIsKept() throws {
+    let acct = ServerAccount(id: "m", kind: .plex, name: "P", url: "https://plex.example:32400", userId: "1", userName: nil, tokenRef: nil)
+    let c = PlexClient(account: acct, token: "TOK")
+    let u = try c.url("/library/sections/1/all?type=2", PlexClient.page(start: 0, size: 24) + [PlexClient.includeGuids])
+    #expect(u.query == "type=2&X-Plex-Container-Start=0&X-Plex-Container-Size=24&includeGuids=1")
+}
+
 @Test func plexConnectionOrder() {
     let conns = json("""
     [{"uri":"https://relay.plex.direct:8443","local":false,"relay":true,"protocol":"https"},

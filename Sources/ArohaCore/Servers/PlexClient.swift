@@ -6,6 +6,11 @@ public actor PlexClient: MediaServerClient {
     nonisolated let base: String
     nonisolated let token: String
     private var sectionCache: [Library]?
+    /// Successful series lookups only, so a failed one is retried.
+    private var seriesIdsCache: [String: [String: String]] = [:]
+
+    /// Plex leaves the external ids (`Guid`) out unless asked.
+    static let includeGuids: (String, String?) = ("includeGuids", "1")
 
     public init(account: ServerAccount, token: String) {
         self.account = account
@@ -21,9 +26,9 @@ public actor PlexClient: MediaServerClient {
             "X-Plex-Product": ArohaClientInfo.name,
             "X-Plex-Version": ArohaClientInfo.version,
             "X-Plex-Client-Identifier": ArohaClientInfo.deviceId,
-            "X-Plex-Platform": "macOS",
+            "X-Plex-Platform": ArohaClientInfo.platformName,
             "X-Plex-Platform-Version": ProcessInfo.processInfo.operatingSystemVersionString,
-            "X-Plex-Device": "Mac",
+            "X-Plex-Device": ArohaClientInfo.deviceModel,
             "X-Plex-Device-Name": ArohaClientInfo.deviceName,
             "X-Plex-Language": Locale.preferredLanguages.first ?? "en",
         ]
@@ -42,16 +47,21 @@ public actor PlexClient: MediaServerClient {
     }
 
     func send(_ path: String, _ query: [(String, String?)] = [], method: String = "GET",
-              headers: [String: String] = [:]) async throws -> JSONValue {
+              headers: [String: String] = [:], once: Bool = false) async throws -> JSONValue {
         var r = URLRequest(url: try url(path, query))
         r.httpMethod = method
         for (k, v) in Self.plexHeaders(token: token).merging(headers, uniquingKeysWith: { _, b in b }) { r.setValue(v, forHTTPHeaderField: k) }
-        let (data, _) = try await HTTPTransport.send(r)
+        let (data, _) = try await HTTPTransport.send(r, once: once)
         if data.isEmpty || data.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) { return .null }
         return try JSONValue.parse(data)
     }
 
     func get(_ path: String, _ query: [(String, String?)] = []) async throws -> JSONValue { try await send(path, query) }
+
+    /// `get` for every response that is mapped to items.
+    func getItems(_ path: String, _ query: [(String, String?)] = []) async throws -> JSONValue {
+        try await get(path, query + [Self.includeGuids])
+    }
 
     func metadata(_ j: JSONValue) -> [MediaItem] {
         j["MediaContainer"]["Metadata"].array.map { PlexMapper.item($0, serverId: account.id) }
@@ -82,14 +92,14 @@ public actor PlexClient: MediaServerClient {
 
     public func homeSections() async throws -> [HomeSection] {
         let libs = try await sections()
-        async let deckJ = try? get("/library/onDeck", Self.page(start: 0, size: 24))
-        async let continueJ = try? get("/hubs/continueWatching/items", Self.page(start: 0, size: 24))
+        async let deckJ = try? getItems("/library/onDeck", Self.page(start: 0, size: 24))
+        async let continueJ = try? getItems("/hubs/continueWatching/items", Self.page(start: 0, size: 24))
         let latestLibs = libs.filter { ["movies", "tvshows", "music"].contains($0.collectionType ?? "") }
         let latest: [(Int, [MediaItem])] = await withTaskGroup(of: (Int, [MediaItem]).self) { group in
             for (i, lib) in latestLibs.enumerated() {
                 guard let key = sectionKey(lib.itemId) else { continue }
                 group.addTask {
-                    let j = try? await self.get("/library/sections/\(key)/recentlyAdded", Self.page(start: 0, size: 24))
+                    let j = try? await self.getItems("/library/sections/\(key)/recentlyAdded", Self.page(start: 0, size: 24))
                     return (i, await self.metadata(j ?? .null))
                 }
             }
@@ -153,7 +163,7 @@ public actor PlexClient: MediaServerClient {
                 if !ids.isEmpty { extra.append(("genre", ids.joined(separator: ","))) }
             }
             let path = query.recursive || !query.kinds.isEmpty ? "/library/sections/\(key)/all" : "/library/sections/\(key)/folder"
-            let j = try await get(path, filterQuery(q) + extra + Self.page(start: query.start, size: query.limit))
+            let j = try await getItems(path, filterQuery(q) + extra + Self.page(start: query.start, size: query.limit))
             let items = metadata(j)
             let c = j["MediaContainer"]
             return ItemPage(items: items, total: c["totalSize"].int ?? c["size"].int ?? items.count)
@@ -161,7 +171,7 @@ public actor PlexClient: MediaServerClient {
         if let parent = query.parentId {
             // A collection / playlist / any container.
             let path = parent.hasPrefix("/") ? parent : "/library/metadata/\(parent)/children"
-            let j = try await get(path, Self.page(start: query.start, size: query.limit))
+            let j = try await getItems(path, Self.page(start: query.start, size: query.limit))
             let items = metadata(j)
             let c = j["MediaContainer"]
             return ItemPage(items: items, total: c["totalSize"].int ?? c["size"].int ?? items.count)
@@ -212,7 +222,7 @@ public actor PlexClient: MediaServerClient {
 
     func itemJSON(_ id: String) async throws -> JSONValue {
         let j = try await get("/library/metadata/\(id)", [("includeMarkers", "1"), ("includeChapters", "1"),
-                                                         ("includeGuids", "1"), ("includeOnDeck", "1")])
+                                                         Self.includeGuids, ("includeOnDeck", "1")])
         let m = j["MediaContainer"]["Metadata"][0]
         guard !m.isNull else { throw MediaServerError.http(404, "找不到") }
         return m
@@ -224,16 +234,27 @@ public actor PlexClient: MediaServerClient {
 
     public func children(of id: String) async throws -> [MediaItem] {
         if let key = sectionKey(id) { return try await items(ItemQuery(parentId: PlexMapper.sectionPrefix + key, recursive: false)).items }
-        return metadata(try await get("/library/metadata/\(id)/children"))
+        return metadata(try await getItems("/library/metadata/\(id)/children"))
     }
 
     public func seasons(seriesId: String) async throws -> [MediaItem] {
-        metadata(try await get("/library/metadata/\(seriesId)/children")).filter { $0.kind == .season }
+        metadata(try await getItems("/library/metadata/\(seriesId)/children")).filter { $0.kind == .season }
+    }
+
+    public func seriesProviderIds(_ seriesId: String) async -> [String: String]? {
+        if let cached = seriesIdsCache[seriesId] { return cached }
+        guard let ids = try? await item(seriesId).providerIds else { return nil }
+        seriesIdsCache[seriesId] = ids
+        return ids
     }
 
     public func episodes(seriesId: String, seasonId: String?) async throws -> [MediaItem] {
-        if let seasonId { return metadata(try await get("/library/metadata/\(seasonId)/children")) }
-        return metadata(try await get("/library/metadata/\(seriesId)/allLeaves"))
+        async let seriesIds = seriesProviderIds(seriesId)
+        let path = seasonId.map { "/library/metadata/\($0)/children" } ?? "/library/metadata/\(seriesId)/allLeaves"
+        var episodes = metadata(try await getItems(path))
+        let ids = await seriesIds
+        for i in episodes.indices { episodes[i].seriesProviderIds = ids }
+        return episodes
     }
 
     public func nextUp(seriesId: String?) async throws -> [MediaItem] {
@@ -241,17 +262,17 @@ public actor PlexClient: MediaServerClient {
             let j = try await itemJSON(seriesId)
             return j["OnDeck"]["Metadata"].array.map { PlexMapper.item($0, serverId: account.id) }
         }
-        return metadata(try await get("/library/onDeck", Self.page(start: 0, size: 24))).filter { $0.kind == .episode }
+        return metadata(try await getItems("/library/onDeck", Self.page(start: 0, size: 24))).filter { $0.kind == .episode }
     }
 
     public func similar(to id: String) async throws -> [MediaItem] {
-        metadata(try await get("/library/metadata/\(id)/similar", Self.page(start: 0, size: 24)))
+        metadata(try await getItems("/library/metadata/\(id)/similar", Self.page(start: 0, size: 24)))
     }
 
     public func search(_ term: String, limit: Int) async throws -> [MediaItem] {
         let t = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return [] }
-        let j = try await get("/hubs/search", [("query", t), ("limit", String(limit)), ("includeCollections", "1")])
+        let j = try await getItems("/hubs/search", [("query", t), ("limit", String(limit)), ("includeCollections", "1")])
         return PlexMapper.searchResults(j, serverId: account.id)
     }
 
@@ -292,8 +313,10 @@ public actor PlexClient: MediaServerClient {
     // MARK: - Playback
 
     public func playbackSource(for item: MediaItem, startPosition: Double?, audioStream: Int?, subtitleStream: Int?) async throws -> PlaybackSource {
+        async let seriesIds = seriesProviderIds(of: item)
         let j = try await itemJSON(item.ref.itemId)
-        let mapped = PlexMapper.item(j, serverId: account.id)
+        var mapped = PlexMapper.item(j, serverId: account.id)
+        if let ids = await seriesIds { mapped.seriesProviderIds = ids }
         let media = j["Media"][0]
         let part = media["Part"][0]
         guard let key = part["key"].text, let playURL = try? url(key, [("X-Plex-Token", token)]) else {
@@ -338,9 +361,10 @@ public actor PlexClient: MediaServerClient {
         catch { Log.warn("plex", "timeline \(state) failed: \(error.localizedDescription)") }
     }
 
+    /// Every scrobble counts as a play, so it is never repeated blindly. `WatchSync` asks the server before a retry.
     public func setPlayed(_ itemId: String, _ played: Bool) async throws {
-        _ = try await get(played ? "/:/scrobble" : "/:/unscrobble",
-                          [("identifier", "com.plexapp.plugins.library"), ("key", itemId)])
+        _ = try await send(played ? "/:/scrobble" : "/:/unscrobble",
+                           [("identifier", "com.plexapp.plugins.library"), ("key", itemId)], once: true)
     }
 
     /// Plex has no favourites; a 10-star user rating stands in for one.

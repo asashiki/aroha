@@ -50,6 +50,8 @@ public protocol MediaServerClient: Sendable {
     func similar(to id: String) async throws -> [MediaItem]
     func search(_ term: String, limit: Int) async throws -> [MediaItem]
     func genres(parentId: String?) async throws -> [String]
+    /// Provider ids of a series, nil when they could not be fetched.
+    func seriesProviderIds(_ seriesId: String) async -> [String: String]?
 
     // Images
     /// Absolute URL for an item image; `tag` from `MediaItem.images` / `backdrops`. `maxWidth` in pixels.
@@ -83,6 +85,15 @@ public extension MediaServerClient {
 
     func liveChannels() async throws -> [MediaItem] { [] }
     func guide(channelIds: [String], from: Date, to: Date) async throws -> [GuideProgram] { [] }
+    func seriesProviderIds(_ seriesId: String) async -> [String: String]? {
+        try? await item(seriesId).providerIds
+    }
+
+    /// Series ids for an episode; nil for anything else.
+    internal func seriesProviderIds(of item: MediaItem) async -> [String: String]? {
+        guard item.kind == .episode, let seriesId = item.seriesId else { return nil }
+        return await seriesProviderIds(seriesId)
+    }
 }
 
 /// Signs in to a server of one kind. Returns the account and the access token (the caller stores the token).

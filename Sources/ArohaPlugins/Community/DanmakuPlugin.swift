@@ -34,7 +34,7 @@ final class DanmakuPlugin: BuiltinPlugin {
         context.onPlayback { event in
             switch event {
             case .willLoad(let request), .started(let request, _):
-                dm.play(DanmakuStore.target(for: request))
+                dm.play(request)
             case .ended:
                 dm.stop()
             default:
@@ -42,7 +42,7 @@ final class DanmakuPlugin: BuiltinPlugin {
             }
         }
         // Already playing when switched on.
-        if let request = context.player.request { dm.play(DanmakuStore.target(for: request)) }
+        if let request = context.player.request { dm.play(request) }
     }
 
     func deactivate() {

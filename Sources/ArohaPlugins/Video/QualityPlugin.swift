@@ -66,7 +66,7 @@ final class QualityPlugin: BuiltinPlugin {
 
         // Turned on mid-playback: pick up the open file.
         if context.player.isActive {
-            if let item = context.player.request?.item { state.bindShow(key: Self.showKey(item)) }
+            if let item = context.player.request?.item { state.bindShow(item) }
             refreshSource()
         }
     }
@@ -108,7 +108,7 @@ final class QualityPlugin: BuiltinPlugin {
             monitor?.cancel()
             protection = QualityProtection()
             state.resetForNewFile()
-            state.bindShow(key: request.item.flatMap(Self.showKey))
+            state.bindShow(request.item)
             if !appliedVf.isEmpty {
                 context?.player.command(["vf", "remove", "@interp"])
                 appliedVf = ""
@@ -318,7 +318,8 @@ final class QualityPlugin: BuiltinPlugin {
 
     // MARK: Per-show key
 
-    /// Series (or the movie itself) the recipe memory is keyed by; nil for local files and loose episodes.
+    /// The key of earlier versions: the series (or the movie itself) on its server; nil for local files and loose
+    /// episodes, which have no memory.
     static func showKey(_ item: MediaItem) -> String? {
         if let series = item.seriesId, !series.isEmpty { return "\(item.ref.serverId)/\(series)" }
         switch item.kind {
@@ -342,7 +343,9 @@ final class QualityState {
 
     @ObservationIgnored var onChoicesChanged: (() -> Void)?
     @ObservationIgnored private var suppressSave = false
+    /// The work the memory is written to; nil when none is bound.
     private(set) var currentShowKey: String?
+    @ObservationIgnored private var show: MediaItem?
     private(set) var hasShowOverride = false
 
     var tier: String = QualityState.globalTier {
@@ -421,15 +424,22 @@ final class QualityState {
 
     // MARK: Per-show memory
 
+    /// Where a show's memory is looked up: its work first, the key of earlier versions last. A split season has no part
+    /// in the old key, which its series still uses.
+    private static func showKeys(_ item: MediaItem) -> [String] {
+        guard let old = QualityPlugin.showKey(item) else { return [] }
+        return WorkStore.shared.settingKeys(for: item, perSeason: false, legacy: old)
+    }
+
     /// Binds per-show recipe & interpolation memory; nil restores global defaults.
-    func bindShow(key: String?) {
-        let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalized = (trimmed?.isEmpty == false) ? trimmed : nil
-        guard normalized != currentShowKey else { return }
-        currentShowKey = normalized
+    func bindShow(_ item: MediaItem?) {
+        let keys = item.map(Self.showKeys) ?? []
+        show = keys.isEmpty ? nil : item
+        guard keys.first != currentShowKey else { return }
+        currentShowKey = keys.first
         let map = Self.loadShowMemory()
         suppressSave = true
-        if let normalized, let saved = map[normalized] {
+        if let saved = keys.lazy.compactMap({ map[$0] }).first {
             tier = saved.tier
             interpolation = saved.interpolation
             interpToDisplay = saved.interpToDisplay
@@ -441,10 +451,11 @@ final class QualityState {
         suppressSave = false
     }
 
+    /// Forgets every key the memory could come back from.
     func resetShowOverride() {
-        guard let key = currentShowKey else { return }
+        guard let show else { return }
         var map = Self.loadShowMemory()
-        map.removeValue(forKey: key)
+        for key in Self.showKeys(show) { map.removeValue(forKey: key) }
         Self.saveShowMemory(map)
         hasShowOverride = false
         suppressSave = true
@@ -469,9 +480,16 @@ final class QualityState {
     }
 
     private func persistChoice() {
-        if let key = currentShowKey {
+        if let show {
+            WorkStore.shared.ensure(show)
+            let keys = Self.showKeys(show)
             var map = Self.loadShowMemory()
-            map[key] = ShowPreset(tier: tier, interpolation: interpolation, interpToDisplay: interpToDisplay)
+            // The old key covered this same show; left in place it would count twice.
+            if let old = QualityPlugin.showKey(show), keys.contains(old) { map.removeValue(forKey: old) }
+            currentShowKey = keys.first
+            if let key = keys.first {
+                map[key] = ShowPreset(tier: tier, interpolation: interpolation, interpToDisplay: interpToDisplay)
+            }
             Self.saveShowMemory(map)
             hasShowOverride = true
         } else {

@@ -9,6 +9,8 @@ public actor EmbyClient: MediaServerClient {
     nonisolated let base: String
     nonisolated let token: String
     var userId: String { account.userId }
+    /// Successful series lookups only, so a failed one is retried.
+    private var seriesIdsCache: [String: [String: String]] = [:]
 
     /// Fields asked for on list pages (cheap) and on detail pages (everything).
     static let listFields = "PrimaryImageAspectRatio,Overview,Genres,ProviderIds,DateCreated,ChildCount,RecursiveItemCount,ProductionYear,PremiereDate,SortName,OriginalTitle,CommunityRating,OfficialRating,BasicSyncInfo"
@@ -170,9 +172,20 @@ public actor EmbyClient: MediaServerClient {
         mapItems(try await get("/Shows/\(seriesId)/Seasons", [("UserId", userId), ("Fields", Self.listFields)] + Self.imageQuery))
     }
 
+    public func seriesProviderIds(_ seriesId: String) async -> [String: String]? {
+        if let cached = seriesIdsCache[seriesId] { return cached }
+        guard let ids = try? await item(seriesId).providerIds else { return nil }
+        seriesIdsCache[seriesId] = ids
+        return ids
+    }
+
     public func episodes(seriesId: String, seasonId: String?) async throws -> [MediaItem] {
-        mapItems(try await get("/Shows/\(seriesId)/Episodes",
-                               [("UserId", userId), ("SeasonId", seasonId), ("Fields", Self.listFields + ",MediaStreams")] + Self.imageQuery))
+        async let seriesIds = seriesProviderIds(seriesId)
+        var episodes = mapItems(try await get("/Shows/\(seriesId)/Episodes",
+                                              [("UserId", userId), ("SeasonId", seasonId), ("Fields", Self.listFields + ",MediaStreams")] + Self.imageQuery))
+        let ids = await seriesIds
+        for i in episodes.indices { episodes[i].seriesProviderIds = ids }
+        return episodes
     }
 
     public func nextUp(seriesId: String?) async throws -> [MediaItem] {
@@ -286,6 +299,7 @@ public actor EmbyClient: MediaServerClient {
                                           ("SubtitleStreamIndex", subtitleStream.map(String.init))]
         async let detailJ = try? itemJSON(id)
         async let segmentsJ: JSONValue? = flavor == .jellyfin ? try? get("/MediaSegments/\(id)") : nil
+        async let seriesIds = seriesProviderIds(of: item)
         let info = try await send("/Items/\(id)/PlaybackInfo", query, method: "POST", body: body)
         let detail = await detailJ
         if let code = info["ErrorCode"].text { throw MediaServerError.http(200, "PlaybackInfo: \(code)") }
@@ -326,6 +340,7 @@ public actor EmbyClient: MediaServerClient {
 
         var mapped = detail.map { EmbyMapper.item($0, serverId: account.id) } ?? item
         if detail == nil { mapped = item }
+        if let ids = await seriesIds { mapped.seriesProviderIds = ids }
         var ps = PlaybackSource(item: mapped, url: playURL)
         ps.headers = ["User-Agent": ArohaClientInfo.userAgent]
         ps.mediaSourceId = msid

@@ -112,3 +112,27 @@ private func checkpoint(start: Date, elapsed: Double, id: UUID = UUID(), session
         Issue.record("accepted an unrecognized schema")
     } catch ViewingHistory.HistoryError.unsupportedVersion(99) { }
 }
+
+@Test func historySnapshotGainsFieldsAndLosesNone() async throws {
+    let url = freshHistory()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let history = ViewingHistory(fileURL: url)
+    let start = try Date("2026-06-01T12:00:00Z", strategy: .iso8601)
+    let session = UUID()
+    func save(title: String, duration: Double?, ids: [String: String]?, at offset: Double) async throws {
+        let media = ViewingMedia(id: "e", title: title, kind: "episode", duration: duration, serverID: "srv", itemID: "e",
+                                 seriesItemID: "s", seriesProviderIDs: ids)
+        let from = start.addingTimeInterval(offset)
+        try await history.save(ViewingSegment(sessionID: session, media: media, start: from, end: from.addingTimeInterval(5),
+                                              wallSeconds: 5, contentSeconds: 5, startPosition: 0, endPosition: 5, speed: 1,
+                                              timeZone: .gmt))
+    }
+    // The series' ids can arrive after the first checkpoint, and a later one can lack them again.
+    try await save(title: "雨", duration: nil, ids: nil, at: 0)
+    try await save(title: "改名", duration: 1440, ids: ["tmdb": "1"], at: 10)
+    try await save(title: "再改", duration: nil, ids: nil, at: 20)
+    let summary = try await history.summary(year: 2026)
+    let media = try #require(summary.media["e"])
+    #expect(media.title == "雨" && media.duration == 1440 && media.seriesProviderIDs == ["tmdb": "1"])
+    #expect(summary.sessions.count == 1 && summary.total.wallSeconds == 15)
+}
