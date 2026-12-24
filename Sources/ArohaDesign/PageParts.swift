@@ -114,11 +114,16 @@ public struct PagePart: Decodable, Sendable {
     }
 
     private func check(depth: Int, left: inout Int) throws {
-        left -= 1 + (values?.count ?? 0) + (labels?.count ?? 0) + (hours?.count ?? 0) + (days?.count ?? 0) + (options?.count ?? 0)
+        // In steps: Xcode 26.3 gives up on these sums as single expressions.
+        let counts: [Int?] = [values?.count, labels?.count, hours?.count, days?.count, options?.count]
+        left -= counts.reduce(1) { $0 + ($1 ?? 0) }
         guard left >= 0 else { throw PageError("页面零件超过 3000 个") }
         guard depth <= 20 else { throw PageError.depth }
-        let words = [id, text, label, title, caption, badge, symbol, selected].compactMap(\.self) + (labels ?? [])
-            + (days ?? []).map(\.weekday) + (options ?? []).flatMap { [$0.value, $0.label] }
+        let own: [String?] = [id, text, label, title, caption, badge, symbol, selected]
+        var words = own.compactMap(\.self)
+        words += labels ?? []
+        for day in days ?? [] { words.append(day.weekday) }
+        for option in options ?? [] { words += [option.value, option.label] }
         guard words.allSatisfy({ $0.fits(500) }) else { throw PageError("单段文字超过 500 字") }
         // The product of two such numbers is still a size.
         let numbers: [(String, [Double?])] = [("width", [width]), ("gap", [gap]), ("height", [height]), ("minutes", [minutes]),

@@ -68,7 +68,8 @@ enum ScriptLibrary {
     }
 
     private static func day(_ text: String, _ calendar: Calendar) throws -> Date {
-        let parts = text.utf8.count == 10 ? text.split(separator: "-", omittingEmptySubsequences: false).map { $0.utf8.allSatisfy((0x30...0x39).contains) ? Int($0) : nil } : []
+        let fields = text.utf8.count == 10 ? text.split(separator: "-", omittingEmptySubsequences: false) : []
+        let parts = fields.map { field in field.utf8.allSatisfy { (0x30...0x39).contains($0) } ? Int(field) : nil }
         guard parts.count == 3, let year = parts[0], let month = parts[1], let day = parts[2], year > 0 else { throw Failure("日期要写成 2026-12-01") }
         let date = DateComponents(year: year, month: month, day: day)
         guard text == name(date), date.isValidDate(in: calendar), let start = calendar.date(from: date) else {

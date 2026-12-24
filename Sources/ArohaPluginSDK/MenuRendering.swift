@@ -24,11 +24,12 @@ struct PluginMenuRow: View {
                 .disabled(item.disabled)
                 .modifier(Shortcut(key: item.shortcut, modifiers: item.modifiers))
         case .toggle(let isOn, let set):
-            Toggle(isOn: Binding(get: isOn, set: set)) { label }
+            // Handing `set` itself to the binding crashes the compiler of Xcode 26.3.
+            Toggle(isOn: Binding(get: { isOn() }, set: { set($0) })) { label }
                 .disabled(item.disabled)
                 .modifier(Shortcut(key: item.shortcut, modifiers: item.modifiers))
         case .picker(let options, let selected, let select):
-            Picker(selection: Binding(get: { selected() ?? "" }, set: select)) {
+            Picker(selection: Binding(get: { selected() ?? "" }, set: { select($0) })) {
                 ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
             } label: { label }
                 .pickerStyle(.menu)
