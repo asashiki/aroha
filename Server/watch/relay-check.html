@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Opened by `node setup.js relay`. Sends data through the relay for a minute, from this page to itself, so that the usage
+     has something to show. -->
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<title>一起看：试一次语音中继</title>
+<style>
+  body { font: 18px/1.6 -apple-system, sans-serif; max-width: 32em; margin: 4em auto; padding: 0 1em; }
+</style>
+<h1>试一次语音中继</h1>
+<p id="state">正在连接中继……</p>
+<script>
+const SECONDS = 60, CHUNK = 16_000, EVERY = 25; // at most 5 Mbit/s, 38 MB in all
+const state = document.getElementById("state");
+
+send().then((bytes) => {
+  state.textContent = "传完了。请回到终端，看最后的结果。这一页可以关掉。";
+  return { bytes };
+}, ({ message }) => {
+  state.textContent = `没有成功：${message}`;
+  return { problem: message };
+}).then((result) => fetch("/result", { method: "POST", body: JSON.stringify(result) }));
+
+/** Two connections in this page that may only meet at the relay. Resolves to the bytes that arrived. */
+async function send() {
+  const iceServers = await (await fetch("/servers")).json();
+  const [a, b] = [0, 1].map(() => new RTCPeerConnection({ iceServers, iceTransportPolicy: "relay" }));
+  try {
+    let described;
+    const ready = new Promise((resolve) => (described = resolve));
+    a.onicecandidate = ({ candidate }) => ready.then(() => b.addIceCandidate(candidate)).catch(() => {});
+    b.onicecandidate = ({ candidate }) => ready.then(() => a.addIceCandidate(candidate)).catch(() => {});
+    let bytes = 0;
+    b.ondatachannel = ({ channel }) => (channel.onmessage = ({ data }) => (bytes += data.byteLength ?? data.size));
+    const channel = a.createDataChannel("check", { ordered: false, maxRetransmits: 0 });
+    const open = new Promise((resolve, reject) => {
+      channel.onopen = resolve;
+      setTimeout(reject, 30_000, new Error("30 秒没有连上中继"));
+    });
+    await a.setLocalDescription();
+    await b.setRemoteDescription(a.localDescription);
+    await b.setLocalDescription();
+    await a.setRemoteDescription(b.localDescription);
+    described();
+    await open;
+
+    const chunk = new Uint8Array(CHUNK);
+    for (const end = Date.now() + SECONDS * 1000; Date.now() < end;) {
+      if (channel.readyState !== "open") throw new Error("中继中途断开了");
+      if (channel.bufferedAmount < 1e6) channel.send(chunk);
+      state.textContent = `正在传，还有 ${Math.ceil((end - Date.now()) / 1000)} 秒，已收到 ${(bytes / 1e6).toFixed(0)} MB。不要关掉或切走这一页。`;
+      await new Promise((resolve) => setTimeout(resolve, EVERY));
+    }
+    if (!bytes) throw new Error("连上了，但是什么都没有收到");
+    return bytes;
+  } finally {
+    for (const peer of [a, b]) peer.close();
+  }
+}
+</script>
+</html>

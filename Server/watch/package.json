@@ -1,0 +1,11 @@
+{
+  "name": "aroha-watch",
+  "private": true,
+  "type": "module",
+  "main": "test.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test test.js"
+  }
+}

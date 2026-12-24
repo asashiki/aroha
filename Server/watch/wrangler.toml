@@ -1,0 +1,33 @@
+name = "aroha-watch"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# The firewall rules of the zone do not see these addresses, so there is only the one in our own domain.
+workers_dev = false
+preview_urls = false
+# The domain has to be in the same Cloudflare account. Which one that is stands in .env and is not committed. Deploy with
+# `node setup.js deploy`: without .env, wrangler itself would take whichever account the login has.
+routes = [{ pattern = "watch.aroha.win", custom_domain = true }]
+
+# Request logs would contain room numbers and addresses.
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "WatchRoom"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "RelayDesk"
+
+# SQLite storage is the only kind for new objects.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WatchRoom", "RelayDesk"]
+
+# The voice relay stays off until `node setup.js secrets` has set TURN_KEY_ID, TURN_KEY_API_TOKEN, ACCOUNT_ID and
+# ANALYTICS_TOKEN (Account Analytics: Read). See docs/WATCH_PROTOCOL.md.
+# The limit is for 31 days, and above 900 counts as 900. "0" revokes everything within two minutes, but only when deployed
+# with `--durable-objects-code-update-mode immediate`: otherwise a busy object keeps the old limit for up to 5 minutes.
+# [vars]
+# RELAY_LIMIT_GB = "800"
