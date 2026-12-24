@@ -2,6 +2,11 @@
 # Stage a local release. Publishing is deliberately separate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Building with the local engine rewrites the pins. A release uses the committed ones.
+if ! git diff --quiet HEAD -- Package.resolved; then
+  echo 'Restoring the committed Package.resolved'
+  git checkout --quiet HEAD -- Package.resolved
+fi
 # A release must be exactly one commit. Files that only exist on this Mac are how the models went missing.
 dirty=$(git status --porcelain --untracked-files=no; git ls-files --others --exclude-standard App Sources Resources modules)
 if [[ -n "$dirty" ]]; then

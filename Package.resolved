@@ -1,6 +1,14 @@
 {
-  "originHash" : "c5619a7d33b3110256001e7fc5865247b7ae4f4beb61fb9df08ac90227b65e3b",
+  "originHash" : "c45f4a2eb3eb023ccf1263b70143f5c082b16defde72c2086768a756f86d8e59",
   "pins" : [
+    {
+      "identity" : "mpv-build",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/edde746/mpv-build",
+      "state" : {
+        "revision" : "101582ab6a0d162e57e8eac29dd00eadf42a18c3"
+      }
+    },
     {
       "identity" : "nuke",
       "kind" : "remoteSourceControl",
