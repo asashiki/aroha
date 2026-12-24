@@ -2,6 +2,12 @@
 # Stage a local release. Publishing is deliberately separate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# A release must be exactly one commit. Files that only exist on this Mac are how the models went missing.
+dirty=$(git status --porcelain --untracked-files=no; git ls-files --others --exclude-standard App Sources Resources modules)
+if [[ -n "$dirty" ]]; then
+  printf 'Commit or remove these first:\n%s\n' "$dirty" >&2
+  exit 1
+fi
 if [[ "${1:-}" != --built ]]; then
   bash Tools/build.sh Release
 fi
@@ -13,18 +19,13 @@ build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
 account=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
 pub=$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
-[[ "$account" == win.aroha.player2 && -d "$app/Contents/Frameworks/Sparkle.framework" ]]
+[[ "$account" == win.aroha.player2 ]]
+if ! grep -q "^## $version " CHANGELOG.md; then
+  echo "CHANGELOG.md has no section for $version" >&2
+  exit 1
+fi
 bash Tools/verify-release-engine.sh "$app"
-# Missing models silently fall back to GPU shaders even when playback succeeds.
-for model in {M5,ArtCNN}_{720,1080}.mlmodelc; do
-  for file in coremldata.bin analytics/coremldata.bin metadata.json model.mil weights/weight.bin; do
-    resource="Resources/Neural/$model/$file"
-    if [[ ! -s "$resource" ]] || ! cmp -s "$resource" "$app/Contents/$resource"; then
-      echo "Missing or mismatched Core ML resource: $resource" >&2
-      exit 1
-    fi
-  done
-done
+bash Tools/check-bundle.sh "$app"
 if [[ "$("$sparkle/generate_keys" --account "$account" -p)" != "$pub" ]]; then
   echo 'Missing or mismatched Sparkle signing key for this bundle.' >&2
   exit 1
@@ -53,5 +54,6 @@ hdiutil create -quiet -volname Aroha -format UDZO -srcfolder "$tmp/volume" "$tmp
 "$sparkle/sign_update" --account "$account" --verify "$tmp/assets/appcast.xml"
 signature=$(xmllint --xpath 'string(//item[1]/enclosure/@*[local-name()="edSignature"])' "$tmp/assets/appcast.xml")
 "$sparkle/sign_update" --account "$account" --verify "$tmp/assets/$name" "$signature"
+git rev-parse HEAD > "$tmp/assets/COMMIT"
 mv "$tmp/assets" "$out"
-echo "Stage ready for GitHub release v$version in $out"
+echo "Staged $out. Next: Tools/publish-release.sh $out"

@@ -1,0 +1,31 @@
+name: 遇到问题
+description: 播放、界面或模块不正常
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 写下操作步骤和你期望的结果，有截图更好。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Aroha 版本
+      description: 在「设置 → 关于」里查看。
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统和设备
+      placeholder: macOS 15.5，M2 MacBook Air
+    validations:
+      required: true
+  - type: input
+    id: media
+    attributes:
+      label: 片源
+      description: 播放问题请填写来源、分辨率和编码。
+      placeholder: Emby，1080p HEVC 10-bit MKV

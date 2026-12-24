@@ -1267,8 +1267,8 @@ struct AboutSettings: View {
     @Environment(\.arohaUpdates) private var updates
     private struct Component: Identifiable { var id: String { name }; let name: String; let licence: String; let note: String }
     private let components: [Component] = [
-        .init(name: "libmpv", licence: "LGPL-2.1+", note: "播放内核"),
-        .init(name: "FFmpeg", licence: "LGPL-2.1+", note: "解码与封装"),
+        .init(name: "libmpv", licence: "GPL-2.0+", note: "播放内核"),
+        .init(name: "FFmpeg", licence: "GPL-3.0+", note: "解码与封装"),
         .init(name: "libass", licence: "ISC", note: "ASS/SSA 字幕渲染"),
         .init(name: "Nuke", licence: "MIT", note: "图片加载与缓存"),
         .init(name: "Sparkle", licence: "MIT", note: "应用更新"),

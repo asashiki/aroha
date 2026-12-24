@@ -1,31 +1,43 @@
-# Aroha v2 — 架构北极星
+# Aroha 架构
 
-纯 Swift 6 + SwiftUI/AppKit + libmpv（MPVKit，来自 ../aroha-mpv-build）。无 Kotlin / Gradle / JDK，无 iOS/tvOS 分支，无上游项目名。
+Aroha 是通用的影音播放器，以追番为主。目前提供 macOS 版，其他平台在计划中。
 
-## 模块（Package.swift，低层不 import 高层）
+## 相关仓库
+
+| 仓库 | 内容 |
+|---|---|
+| [aroha](https://github.com/asashiki/aroha) | 播放器、官网和模块目录 |
+| [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) | 超分与补帧的源码、模型和 mpv 补丁 |
+| [mpv-build](https://github.com/edde746/mpv-build) | 上游 libmpv。从源码构建时默认使用它，官方安装包使用加了上述补丁的版本 |
+
+## 代码分层
+
+低层不引用高层，依赖关系见 `Package.swift`。
+
 | 模块 | 职责 |
 |---|---|
-| ArohaCore | 模型（MediaItem/Library/PlaybackSource…）、`MediaServerClient` 协议及 Emby/Jellyfin/Plex 实现、`ServerManager`（servers.json + credentials/，兼容 v1）、SQLite 缓存、Settings、Log |
-| ArohaDesign | 颜色/尺寸 token、通用组件（海报卡、货架、芯片、毛玻璃面板）、图片加载（Nuke） |
-| ArohaPlayer | `MpvEngine`（私有串行队列 + 异步 API，绝不在主线程同步调用 libmpv）、`VideoSurface`（vo=avfoundation）、`PlayerModel`（@Observable 单例）、播放进度回报 |
-| ArohaPluginSDK | `ArohaPlugin` 协议、`PluginManifest`、`PluginHost`、扩展槽（Contributions.swift）、`.arohaplugin` 脚本插件（JavaScriptCore） |
-| ArohaUI | 主窗口壳（侧栏+路由）、首页、媒体库、详情、搜索、设置、模块中心、播放界面 |
-| ArohaPlugins | 内置插件：画质增强、更多滤镜、弹弹play 弹幕、弹幕繁转简、Bangumi 追番、离线预补帧、一起看、离线下载 |
-| App/ | 只做装配（注册服务器类型、插件，激活已启用插件） |
+| ArohaCore | 媒体模型、Emby / Jellyfin / Plex 客户端、账号、观看记录、缓存、设置、日志 |
+| ArohaDesign | 颜色与尺寸、通用组件、图片加载 |
+| ArohaPlayer | libmpv 封装、视频画面、播放状态、进度回报。libmpv 只在自己的串行队列上调用，不占用主线程 |
+| ArohaPluginSDK | 模块协议、模块清单、扩展位置、脚本运行环境 |
+| ArohaUI | 主窗口、首页、媒体库、详情、搜索、设置、模块页、播放界面 |
+| ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载 |
+| App/ | 装配以上模块，接入应用内更新 |
 
-## 插件原则
-- 关掉 = 零开销：只有开启时才实例化；`PluginContext` 注册的一切（UI 贡献、播放钩子、轨道提供者、任务）在关闭时自动撤销。
-- 扩展槽：侧栏页、首页货架、详情徽章/区块、播放底栏按钮（最多 3 个，多余进「…」菜单）、「…」菜单与右键菜单（同一 `PluginMenuItem` 声明）、视频浮层、外挂轨道注入、播放事件钩子、条目右键动作。
-- 插件配置只在「模块」页点开配置（`PluginConfigView` 或 manifest 的 `config` 表单自动渲染），主「设置」不放插件配置。
+一起看和投屏的代码在 ArohaPlugins 里，还没有启用。
 
-## 设置
-通用项（服务器、外观、播放/字幕、截图、缓存/日志、关于）。关于页不提旧项目名，开源许可只列实际打包组件。
+## 跨平台
 
-## 构建
-`Tools/build.sh` → `.dd/Build/Products/Debug/Aroha.app`。单模块：`swift build --target ArohaCore`。
+- 各平台共用脚本模块、模块目录和数据格式。新增字段时要让旧版本仍能读取，接口文档写成对任何平台都成立的要求。
+- ArohaCore 和 ArohaPluginSDK 不使用 AppKit。
+- 界面、视频画面和 Apple 神经网络引擎属于平台实现，各平台可以不同。
 
-## 参考旧代码（只借逻辑与踩坑，不搬旧壳）
-- `../aroha/apple/Plezy/AppKit/Aroha/`：现有 Aroha 模块（Swift）
-- `../aroha/apple/Plezy/Shared/Mpv/`、`AppKit/VideoSurface.swift`：mpv 引擎与渲染层
-- `../aroha/apple/Plezy/Shared/`：现有界面（视觉参照）；`../aroha/shared/`：Kotlin 业务逻辑（Emby/Plex/Music/LiveTV/WatchTogether/Downloads）
-- `../aroha-pending/report/`：v1 验收截图
+## 模块原则
+
+- 关掉的模块不运行。界面入口、播放事件、轨道来源和后台任务都通过 `PluginContext` 注册，关闭时自动撤销。
+- 模块的设置只放在「模块」页，不进主设置。
+- 播放器底栏最多放 3 个模块按钮，多出的进入「更多」菜单。
+
+## 发布
+
+只发布正式版。版本内容写在 [CHANGELOG.md](../CHANGELOG.md)，步骤见 [README](../README.md#本地构建)。

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  modules:
+    name: Module catalog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: node Tools/build-catalog.mjs --check
+      - run: node Examples/check-markers.mjs
+
+  app:
+    name: Build and test
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # Offline interpolation needs the macOS 26 SDK. The image's default Xcode is older.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - run: swift test
+      - run: bash Tools/build.sh Debug
+      - run: bash Tools/check-bundle.sh .dd/Build/Products/Debug/Aroha.app
