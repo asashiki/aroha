@@ -1,0 +1,70 @@
+name: Modules
+
+# Publishes aroha.win: the files on main plus the unofficial modules collected from GitHub.
+# Generated files only live in the Pages deployment, never on a branch. Settings → Pages → Source must stay on
+# "GitHub Actions": a branch build would publish without them and lose who owns which module id.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      first-run:
+        description: 首次运行（官网从未发布过非官方目录时才勾选）
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Collect modules
+    if: github.repository == 'asashiki/aroha' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      # The collector reads the last published lists. The CDN can serve older ones for 10 minutes after a deployment.
+      - name: Wait for the last deployment to reach the CDN
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=5" \
+            --jq '[.[].updated_at | fromdateiso8601] | max // 0')
+          left=$(( last + 630 - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then echo "$left s"; sleep "$left"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node Tools/build-catalog.mjs --check
+      - run: git checkout-index --all --prefix=_site/
+      - run: node Tools/collect-modules.mjs --out _site ${{ inputs.first-run && '--first-run' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+          # Long enough to deploy a good run again if the published lists get lost.
+          retention-days: 14
+
+  deploy:
+    name: Publish site
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

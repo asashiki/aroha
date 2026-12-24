@@ -18,6 +18,11 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     /// Portable JS API version, separate from the plugin's own version. Missing means legacy v1.
     public var apiVersion: Int?
     public var requires: [String]?
+    /// Every site a script may reach: a public domain, or `config:<key>` for an address the user types. None = offline.
+    public var hosts: [String]?
+    /// Platforms and lowest app version the module runs on. Missing means any.
+    public var platforms: [String]?
+    public var minAppVersion: String?
     public var author: String?
     public var kind: Kind
     /// On for a fresh install?
@@ -35,6 +40,17 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
         self.id = id; self.name = name; self.summary = summary; self.symbol = symbol; self.tint = tint
         self.version = version; self.author = author; self.kind = kind; self.enabledByDefault = enabledByDefault
         self.config = config; self.category = category; self.homepageURL = homepageURL
+    }
+
+    /// Is this setting an address the user types, one of `hosts`?
+    public func isAddress(_ key: String) -> Bool { hosts?.contains("config:" + key) == true }
+
+    /// Entries of `hosts` in the words shown to the user.
+    public func hostLabels(_ hosts: [String]) -> [String] {
+        hosts.map { host in
+            guard let field = config.first(where: { host == "config:" + $0.key }) else { return host }
+            return "你填写的「\(field.title)」"
+        }
     }
 }
 
@@ -128,6 +144,16 @@ public struct PluginSettings {
     public func setSecret(_ key: String, _ value: String?) {
         Credentials.setSecret("\(pluginId).\(key)", value)
         PluginHost.shared.settingsVersion &+= 1
+    }
+    /// An address the user typed (`PluginManifest.isAddress`). Neither script keys nor module ids can contain the colon,
+    /// so no module can write it.
+    public func address(_ key: String) -> String {
+        _ = PluginHost.shared.settingsVersion
+        return UserDefaults.standard.string(forKey: k("host:" + key)) ?? ""
+    }
+    public func setAddress(_ key: String, _ value: String) {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        set("host:" + key, text.isEmpty ? nil : HostAccess.address(text) ?? text)
     }
     /// The plugin's own data folder (caches, maps …).
     public var dataFolder: URL { ArohaPaths.pluginData(pluginId) }

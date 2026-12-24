@@ -17,6 +17,7 @@ struct ModuleConfigSheet: View {
         let busy = catalog.installing.contains(pluginId)
         if let m = host.manifest(pluginId) {
             let isOn = host.isEnabled(pluginId)
+            let takedown = host.takedown(pluginId)
             VStack(spacing: 0) {
                 SheetHeader(
                     symbol: m.symbol,
@@ -34,7 +35,7 @@ struct ModuleConfigSheet: View {
                                 if m.kind == .script {
                                     Text("v\(m.version)").font(.caption.monospacedDigit()).foregroundStyle(Theme.tertiaryText)
                                 }
-                                Text(m.summary)
+                                Text(takedown.map { "已下架：\($0.reason)" } ?? m.summary)
                                     .font(.system(size: 12))
                                     .foregroundStyle(Theme.tertiaryText)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -44,7 +45,7 @@ struct ModuleConfigSheet: View {
                                 .toggleStyle(.switch)
                                 .tint(Theme.accent)
                                 .labelsHidden()
-                                .disabled(busy)
+                                .disabled(busy || takedown != nil)
                         }
                         .padding(14)
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -53,7 +54,7 @@ struct ModuleConfigSheet: View {
                         if let custom = host.configView(pluginId) {
                             custom.content()
                         } else if !m.config.isEmpty {
-                            ConfigForm(pluginId: pluginId, fields: m.config)
+                            ConfigForm(manifest: m)
                         } else if m.requires?.contains("video.filters") != true {
                             Text("此模块没有可配置的选项。")
                                 .font(.system(size: 12))
@@ -115,14 +116,13 @@ struct ModuleConfigSheet: View {
 
 /// Auto-form from `ConfigField`s, backed by `PluginSettings`.
 struct ConfigForm: View {
-    let pluginId: String
-    let fields: [ConfigField]
+    let manifest: PluginManifest
 
     var body: some View {
         let _ = PluginHost.shared.settingsVersion
-        let s = PluginSettings(pluginId: pluginId)
+        let s = PluginSettings(pluginId: manifest.id)
         ArohaListBox {
-            ForEach(Array(fields.enumerated()), id: \.element.id) { i, f in
+            ForEach(Array(manifest.config.enumerated()), id: \.element.id) { i, f in
                 if i > 0 { ArohaHairline() }
                 row(f, s)
                     .padding(.horizontal, 14)
@@ -147,8 +147,12 @@ struct ConfigForm: View {
         case .text:
             VStack(alignment: .leading, spacing: 6) {
                 label(f)
-                TextField(f.defaultValue ?? "", text: Binding(get: { s.string(f.key) ?? "" }, set: { s.set(f.key, $0) }))
-                    .textFieldStyle(.roundedBorder)
+                if manifest.isAddress(f.key) {
+                    AddressField(title: f.title, value: s.address(f.key)) { s.setAddress(f.key, $0) }
+                } else {
+                    TextField(f.defaultValue ?? "", text: Binding(get: { s.string(f.key) ?? "" }, set: { s.set(f.key, $0) }))
+                        .textFieldStyle(.roundedBorder)
+                }
             }
         case .secret:
             VStack(alignment: .leading, spacing: 6) {
@@ -160,7 +164,7 @@ struct ConfigForm: View {
             }
         case .number:
             let step = f.step ?? 1
-            let v = s.double(f.key)
+            let v = clamp(s.double(f.key), f)
             HStack {
                 label(f)
                 Spacer()
@@ -179,15 +183,16 @@ struct ConfigForm: View {
             }
         case .slider:
             let step = f.step
+            let v = clamp(s.double(f.key), f)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     label(f)
                     Spacer()
-                    Text(formatted(s.double(f.key), step: step ?? 0.1))
+                    Text(formatted(v, step: step ?? 0.1))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(Theme.secondaryText)
                 }
-                ArohaSlider(value: Binding(get: { s.double(f.key) }, set: { s.set(f.key, $0) }),
+                ArohaSlider(value: Binding(get: { v }, set: { s.set(f.key, $0) }),
                             in: (f.min ?? 0)...(f.max ?? 1), step: step)
             }
         }
@@ -202,12 +207,44 @@ struct ConfigForm: View {
         }
     }
 
+    /// Also applied on read: an older version may have stored a number `Int` cannot hold.
     private func clamp(_ v: Double, _ f: ConfigField) -> Double {
-        min(max(v, f.min ?? -.greatestFiniteMagnitude), f.max ?? .greatestFiniteMagnitude)
+        min(max(v.isNaN ? 0 : v, f.min ?? -1e12, -1e12), f.max ?? 1e12, 1e12)
     }
 
     private func formatted(_ v: Double, step: Double) -> String {
         step >= 1 ? String(Int(v.rounded())) : String(format: "%.2f", v)
+    }
+}
+
+/// The one server a module may reach at an address of the user's choosing. Saved when editing ends, so a script
+/// never sees a half-typed address.
+private struct AddressField: View {
+    let title: String
+    let value: String
+    let save: (String) -> Void
+    @State private var text: String
+    @FocusState private var focused: Bool
+
+    init(title: String, value: String, save: @escaping (String) -> Void) {
+        self.title = title; self.value = value; self.save = save
+        _text = State(initialValue: value)
+    }
+
+    var body: some View {
+        TextField("http://192.168.1.2:7789", text: $text)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(title)
+            .focused($focused)
+            .onSubmit(commit)
+            .onChange(of: focused) { if !focused { commit() } }
+            .onChange(of: value) { text = value }
+            .onDisappear(perform: commit)
+    }
+
+    private func commit() {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed != value { save(typed) }
     }
 }
 

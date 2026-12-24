@@ -133,6 +133,8 @@ public final class PluginHost {
         public var id: String { manifest.id }
         /// Script plugins: their folder.
         public var folder: URL?
+        /// Set for modules installed from the catalog.
+        var receipt: CatalogReceipt?
         let make: @MainActor () -> any ArohaPlugin
         /// Config view factory (built-ins may provide one statically, without activation).
         let config: (@MainActor () -> PluginConfigView?)?
@@ -140,6 +142,7 @@ public final class PluginHost {
 
     public private(set) var entries: [Entry] = []
     public private(set) var activeIds: Set<String> = []
+    private(set) var takedowns: [Takedown] = []
 
     // Contributions (UI reads these)
     public internal(set) var sidebarPages: [SidebarPage] = []
@@ -168,7 +171,10 @@ public final class PluginHost {
     @ObservationIgnored private var lifecycleQueue: [String: (token: UUID, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var lifecycleGeneration: [String: UInt64] = [:]
 
-    public init() {}
+    /// Holds the id of the script that is starting right now.
+    @ObservationIgnored private let startMarker: URL
+
+    init(startMarker: URL = ArohaPaths.plugins.appendingPathComponent("starting")) { self.startMarker = startMarker }
 
     // MARK: Registration
     public func register<P: BuiltinPlugin>(_ type: P.Type, config: (@MainActor () -> PluginConfigView?)? = nil) {
@@ -176,28 +182,57 @@ public final class PluginHost {
         entries.append(Entry(manifest: P.manifest, folder: nil, make: { P() }, config: config))
     }
 
-    /// Registers an already-built plugin factory (script plugins).
-    public func register(manifest: PluginManifest, folder: URL?, make: @escaping @MainActor () -> any ArohaPlugin,
-                         config: (@MainActor () -> PluginConfigView?)? = nil) {
+    /// A script plugin: a folder the user installed (no receipt) or a catalog package.
+    func registerScript(_ manifest: PluginManifest, at folder: URL, receipt: CatalogReceipt?) {
         entries.removeAll { $0.id == manifest.id }
-        entries.append(Entry(manifest: manifest, folder: folder, make: make, config: config))
+        entries.append(Entry(manifest: manifest, folder: folder, receipt: receipt,
+                             make: { ScriptPlugin(manifest: manifest, folder: folder) }, config: nil))
     }
 
     public func manifest(_ id: String) -> PluginManifest? { entries.first { $0.id == id }?.manifest }
     public func configView(_ id: String) -> PluginConfigView? { entries.first { $0.id == id }?.config?() }
+    /// The repository an installed unofficial module came from.
+    public func source(_ id: String) -> CatalogSource? { entries.first { $0.id == id }?.receipt?.catalogSource }
+
+    // MARK: Takedowns
+    /// Set when the installed version was taken down. Folders the user installed by hand are theirs to judge.
+    public func takedown(_ id: String) -> Takedown? {
+        guard !takedowns.isEmpty, let entry = entries.first(where: { $0.id == id }), entry.receipt != nil else { return nil }
+        return takedowns.first { $0.covers(entry.manifest) }
+    }
+
+    /// Stops what the new list names and brings back what it no longer names.
+    func apply(_ list: [Takedown]) {
+        guard list != takedowns else { return }
+        let before = Set(entries.map(\.id).filter { takedown($0) != nil })
+        takedowns = list
+        for entry in entries {
+            if takedown(entry.id) != nil {
+                guard activeIds.contains(entry.id) else { continue }
+                deactivate(entry.id)
+                toast = "「\(entry.manifest.name)」已下架，已停用"
+            } else if before.contains(entry.id), isEnabled(entry.id) {
+                enqueueLifecycle(entry.id) { await self.performActivate(entry.id) }
+            }
+        }
+    }
 
     // MARK: On / off
     private func enabledKey(_ id: String) -> String { "plugin.\(id).enabled" }
 
-    public func isEnabled(_ id: String) -> Bool {
+    /// The user's own switch. A takedown leaves it alone, so the module comes back as it was.
+    func isSwitchedOn(_ id: String) -> Bool {
         _ = settingsVersion
         if let v = UserDefaults.standard.object(forKey: enabledKey(id)) as? Bool { return v }
         return manifest(id)?.enabledByDefault ?? false
     }
 
+    public func isEnabled(_ id: String) -> Bool { isSwitchedOn(id) && takedown(id) == nil }
+
     public func isActive(_ id: String) -> Bool { activeIds.contains(id) }
 
     public func setEnabled(_ id: String, _ on: Bool) {
+        guard !on || takedown(id) == nil else { return }
         UserDefaults.standard.set(on, forKey: enabledKey(id))
         settingsVersion &+= 1
         enqueueLifecycle(id) {
@@ -240,8 +275,26 @@ public final class PluginHost {
         return task
     }
 
+    /// A script that crashes the app or never returns would do it again at every launch, before anyone can reach its
+    /// switch. Its id then stays on disk for `stopFailedStart`. Starting is synchronous, so there is only ever one.
+    private func start(_ script: ScriptPlugin, _ context: PluginContext) {
+        try? Data(script.manifest.id.utf8).write(to: startMarker)
+        script.activate(context)
+        try? FileManager.default.removeItem(at: startMarker)
+    }
+
+    /// Switches off the script the app last went down with. Call before anything is activated.
+    func stopFailedStart() {
+        guard let id = try? String(contentsOf: startMarker, encoding: .utf8) else { return }
+        if let manifest = manifest(id) {
+            setEnabled(id, false)
+            toast = "「\(manifest.name)」上次启动时出错，已停用"
+        }
+        try? FileManager.default.removeItem(at: startMarker)
+    }
+
     private func performActivate(_ id: String) async {
-        guard instances[id] == nil, let entry = entries.first(where: { $0.id == id }) else { return }
+        guard instances[id] == nil, takedown(id) == nil, let entry = entries.first(where: { $0.id == id }) else { return }
         let gen = lifecycleGeneration[id, default: 0] &+ 1
         lifecycleGeneration[id] = gen
         let plugin = entry.make()
@@ -249,7 +302,7 @@ public final class PluginHost {
         instances[id] = plugin
         contexts[id] = ctx
         activeIds.insert(id)
-        await plugin.activate(ctx)
+        if let script = plugin as? ScriptPlugin { start(script, ctx) } else { await plugin.activate(ctx) }
         if lifecycleGeneration[id] != gen || ctx.isInvalidated {
             ctx.tearDown()
             if let current = instances[id], (current as AnyObject) === (plugin as AnyObject) {
@@ -287,15 +340,15 @@ public final class PluginHost {
 
     /// Commit a validated catalog package without yielding between teardown, startup and registration.
     /// The caller rolls back the directory before reactivating the previous factory on failure.
-    func installScript(_ manifest: PluginManifest, at folder: URL, enabled: Bool) throws {
+    func installScript(_ manifest: PluginManifest, at folder: URL, receipt: CatalogReceipt?, enabled: Bool) throws {
         let id = manifest.id
         let old = entries.first { $0.id == id }
         deactivate(id)
-        register(manifest: manifest, folder: folder, make: { ScriptPlugin(manifest: manifest, folder: folder) })
+        registerScript(manifest, at: folder, receipt: receipt)
         if enabled {
             let plugin = ScriptPlugin(manifest: manifest, folder: folder)
             let context = PluginContext(pluginId: id, host: self)
-            plugin.activate(context)
+            start(plugin, context)
             guard plugin.jsContext != nil, plugin.lastError == nil else {
                 context.tearDown()
                 plugin.deactivate()

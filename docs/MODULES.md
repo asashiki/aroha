@@ -1,28 +1,213 @@
-# 在 Aroha 发布模块
+# 发布 Aroha 模块
 
-[模块中心](https://aroha.win/#module-center) 和 Aroha v2.0.6 起的「模块 → 发现」共用[公开目录](../modules/catalog-v2.json)。v2.0.4 和 v2.0.5 读取[兼容目录](../modules/catalog.json)，仅列出适用于旧版的模块。两个目录都使用 `schema: 1`。
+任何人都能发布模块，不用申请。
 
-打开官网的模块链接可以在 Aroha 中定位到对应模块。选择「安装」后，应用下载并核对脚本，直接启用。「已安装」里可随时配置、关闭或卸载。后续有新版时，在「发现」里点「更新」，保留原来的设置和开关。第一次使用也可以从菜单「模块」进入，无需先登录媒体库。
+| | 非官方 | 官方 |
+|---|---|---|
+| 怎么上架 | 给自己的 GitHub 仓库加标签 `aroha-module` | 向主仓库提 Pull Request |
+| 谁来检查 | 程序只检查格式，没有人审核 | 维护者审核每次改动 |
+| 在应用里 | 「模块 → 发现」的「非官方」区，安装前要确认 | 「发现」最上面，点一下就装 |
+| 代码放哪 | 你的仓库 | 主仓库的 `modules/` |
 
-## 写一个模块
+Aroha 2.0.8 和更早的版本看不到「非官方」区。
 
-可以从[最小示例](../Examples/hello.arohaplugin)开始。[AniSkip 片头片尾](../modules/aniskip.arohaplugin) 展示了如何按集查询时间段，[动漫滤镜](../modules/filters.arohaplugin) 展示了如何把 GLSL 滤镜加入播放器的「画面」面板。
+## 发布到非官方区
 
-每个 `.arohaplugin` 目录包含 `manifest.json` 和 `main.js`。给你的模块分配稳定的 ID，例如 `mira.filters`，并填写自己的名字、项目主页和版本。第三方模块请使用自己的命名空间。版本使用点分数字，每次更新都要增大。配置项使用稳定的 key，兼容用户保存的选项。
+### 1. 写模块
 
-- [脚本接口 v1](SCRIPT_API.md) 介绍能力声明、播放事件、设置、片段查询和画面滤镜。
-- 脚本使用 JavaScriptCore。将脚本和依赖打成一个 UTF-8 的 main.js，最大 1 MiB，不能依赖 Node 或浏览器环境。
-- 开发中可在模块页安装本地文件夹。测试完成后先卸载开发副本，再安装同 ID 的目录版。目录版不会覆盖手动安装的模块。
+一个仓库放一个模块，两个文件都放在仓库根目录：
 
-## 提交上架
+```text
+manifest.json    名称、版本、要访问的网站、设置项
+main.js          脚本，UTF-8，最大 1 MiB
+```
 
-1. Fork [Aroha](https://github.com/asashiki/aroha)，把可运行的两个文件放在 `modules/你的英文短名.arohaplugin/`。目录名使用小写字母、数字、下划线或连字符。
-2. 执行 `node Tools/build-catalog.mjs`，连同生成的 `modules/catalog-v2.json` 和 `modules/catalog.json` 的变更一起提交。用 `node Tools/build-catalog.mjs --check` 核对是否同步。
-3. 在 [Pull Request](https://github.com/asashiki/aroha/compare) 说明用途、源码、许可、联网域名、发送的数据及测试方法。若有独立仓库，标明这次发布对应的 tag 或 commit。
-4. 维护者检查变更并合并后，GitHub Pages 分发该版本的脚本。后续更新走相同流程，无需重新发布播放器。
+可以从[最小示例](../Examples/hello.arohaplugin)开始，记得把 `id` 换成自己的。脚本能做什么，看[脚本接口](SCRIPT_API.md)。依赖要打包进 `main.js`，不能用 Node 或浏览器的接口。
 
-应用只从官网目录取包，安装前验证脚本摘要和接口兼容性。摘要用于检测文件与目录是否匹配。脚本能使用播放器暴露的接口，包括网络请求。目录选择人工审核，作者更新自己仓库的内容不会改变已经发布的版本。
+试运行：把两个文件放进名为 `随便起.arohaplugin` 的文件夹，拖到 Aroha 的「模块」页。测试完先卸载，再从「发现」安装正式版，两者不会互相覆盖。
+
+### 2. 本地检查
+
+```bash
+git clone https://github.com/asashiki/aroha.git
+node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
+```
+
+需要 Node 20 或更新版本。这里用的规则和收录时一样，有问题会逐条列出来。
+
+### 3. 加许可证，推送
+
+在仓库根目录放许可证文件，例如 MIT 的 `LICENSE`。仓库首页右侧能看到许可证名称，才算被 GitHub 识别。没有许可证的仓库不会收录，因为 aroha.win 要转发你的代码。
+
+### 4. 加标签
+
+在仓库首页「About」旁的齿轮里，给 Topics 加上 `aroha-module`。
+
+程序每隔几小时收录一次，GitHub 的搜索也可能晚一点才更新。
+
+### 没有出现？
+
+登录 GitHub，打开 [Modules 工作流](https://github.com/asashiki/aroha/actions/workflows/modules.yml)最近一次运行，Summary 里有找到的仓库和跳过的原因。
+
+列表里没有你的仓库，说明搜索没找到它：标签没加对，搜索还没更新，或者仓库是 fork、已归档。这两种仓库不收录。
+
+每个账号最多收录 10 个模块。目录最多 300 个，列表和文件的总大小也有上限。满了以后已收录的模块不受影响，新模块和变大的更新要等有空位。
+
+## 更新
+
+推送新代码，并**调大 `version`**。版本号没变大时，线上保持原来的内容。发布过的版本号不能换成别的内容，也不能退回更小的版本。
+
+- 收录的是默认分支的最新提交，不看 Release。
+- 用户在「发现」里手动点「更新」，原来的设置和开关都会保留。
+- 新版本多了要访问的网站时，用户要再确认一次。
+- 新版本没通过检查，或者 GitHub 暂时出错时，线上保留上一版。
+
+## ID 归谁
+
+- 不能用 `aroha.` 或 `example.` 开头，也不能和官方模块重名。
+- 谁先被收录就归谁，一直有效。仓库删除以后，别人也拿不到这个 ID。
+- 两个新仓库同时用同一个 ID 时，归创建时间更早的仓库。
+- 仓库改名或转移不影响。换到另一个新建的仓库就算另一个作者，要用新 ID。
+- 一个仓库最多登记 5 个 ID。换 ID 等于发布新模块，老用户收不到更新。
+
+## 不想发布了
+
+去掉标签，或者把仓库归档，下次收录时就会从列表移除。删掉许可证或仓库也一样。已经安装的用户可以继续用。
+
+## 下架
+
+有问题的模块会进入[下架名单](../modules/takedowns.json)，官方和非官方都一样。它会从「发现」消失，已经安装的会自动停用，并显示原因。
+
+如果名单写了修复版本，发布达到该版本的更新后会重新收录，用户更新后就能继续用。对下架有疑问，可以[提 issue](https://github.com/asashiki/aroha/issues)。
+
+## manifest.json
+
+```json
+{
+  "id": "mira.subs",
+  "name": "字幕助手",
+  "summary": "按集查找字幕",
+  "symbol": "captions.bubble",
+  "tint": "#5B8DEF",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "工具",
+  "requires": ["settings", "fetch", "tracks"],
+  "hosts": ["api.example.com", "config:server"],
+  "config": [
+    { "key": "server", "title": "服务器地址", "type": "text" }
+  ]
+}
+```
+
+文件最大 16 KiB。表里没有的字段不会发布。
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 稳定的编号，如 `mira.subs`。小写字母开头，至少两段，最多 96 个字符 |
+| `name` | 是 | 名称，最多 80 个字符 |
+| `summary` | 是 | 一句话说明，最多 1000 个字符，卡片上显示两行 |
+| `symbol` | 是 | 图标，填 [SF Symbols](https://developer.apple.com/sf-symbols/) 的名称 |
+| `tint` | 是 | 颜色，`#RRGGBB` |
+| `version` | 是 | 点分数字，如 `1.2.0`，最多 4 段 |
+| `apiVersion` | 是 | 接口版本，目前是 `1` |
+| `kind` | 是 | 固定为 `"script"` |
+| `enabledByDefault` | 是 | 安装本地文件夹后是否直接启用。从「发现」安装总是启用 |
+| `category` | 是 | 分类，最多 32 个字符，如 `画质` `弹幕` `追番` `工具` |
+| `config` | 是 | 设置项，见下文。没有就写 `[]` |
+| `requires` | 否 | 缺了就不能运行的[能力](SCRIPT_API.md)。应用不支持时不让安装 |
+| `hosts` | 否 | 要访问的网站，见下文。不写就不能联网 |
+| `platforms` | 否 | 只支持部分平台时才写：`macos` `ios` `android` `windows` `linux` |
+| `minAppVersion` | 否 | 需要的最低 Aroha 版本，如 `2.1.0` |
+| `author` | 否 | 作者名，最多 100 个字符。非官方区显示仓库所有者 |
+| `homepageURL` | 否 | https 主页。非官方区固定为仓库地址 |
+
+### hosts
+
+最多 16 项，安装前会显示给用户。没列出的网站一律连不上，重定向过去也不行。
+
+| 写法 | 能访问 |
+|---|---|
+| `api.example.com` | 这个域名，仅限 HTTPS 和 443 端口 |
+| `api.example.com:8443` | 同上，换成指定端口 |
+| `config:server` | 用户在 `server` 这一设置项里填的地址，可以是局域网，也可以用 HTTP |
+
+- 域名用小写。子域名要逐个写，不支持通配符和 IP。中文域名写成 `xn--` 形式。
+- 上面的公网域名不能指向本机或局域网。要连用户自己的服务器，只能用 `config:`。
+- `config:` 后面的设置项必须是 `text` 类型，不能带 `defaultValue`。地址由用户填写，脚本改不了。
+
+### config
+
+最多 48 项，应用会自动生成设置界面。
+
+| 字段 | 说明 |
+|---|---|
+| `key` | 编号，只用字母、数字、`_` 和 `-`，不能是 `enabled`。发布后不要改，否则用户存过的设置会丢 |
+| `title` | 显示的名称 |
+| `help` | 可省略，补充说明 |
+| `type` | `toggle` 开关，`text` 文字，`secret` 密钥，`number` 数字，`slider` 滑块，`choice` 单选 |
+| `defaultValue` | 可省略，一律写成文字，如 `"true"`、`"12"`。`secret` 不能有 |
+| `min` `max` `step` | 用于 `number` 和 `slider`。`slider` 不写时是 0 到 1 |
+| `options` | `choice` 必填：`[{ "value": "a", "label": "选项甲" }]` |
+
+## 申请成为官方模块
+
+1. Fork [Aroha](https://github.com/asashiki/aroha)，把两个文件放进 `modules/英文短名.arohaplugin/`。
+2. 执行 `node Tools/build-catalog.mjs`，把两份生成的目录一起提交。
+3. 提 [Pull Request](https://github.com/asashiki/aroha/compare)，写明用途、许可证、访问哪些网站、发送什么数据、怎么测试。
+
+合并后随官网发布，以后每次更新也走这个流程。
+
+Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`platforms` 和 `minAppVersion`。官方模块不能靠这三个字段挡住旧版。
 
 ## 分享
 
-分享[模块中心](https://aroha.win/#module-center)，或在网页把按钮指向 `aroha://modules/aroha.filters`，把最后一段换成模块 ID。链接仅用于打开对应条目，安装由用户在 Aroha 内发起。
+网页按钮可以指向 `aroha://modules/mira.subs`，把最后一段换成你的模块 ID。它只会打开对应的模块，要不要安装由用户决定。
+
+## 维护者
+
+### 下架一个模块
+
+在 `modules/takedowns.json` 的 `modules` 里加一项：
+
+```json
+{ "id": "mira.subs", "reason": "会上传观看记录", "repo": "mira/aroha-subs" }
+```
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 模块 ID |
+| `reason` | 原因，最多 100 个字符，会原样显示给用户 |
+| `fixedIn` | 可省略。低于这个版本的才算下架 |
+| `repo` | 可省略。整个仓库不再收录，换 ID、改名都没用。不能和 `fixedIn` 一起写 |
+
+执行 `node Tools/build-catalog.mjs`，提交并推送到 main。官网发布后，装过目录模块的应用每天最多检查一次，打开「发现」时也会检查。恢复上架就删掉这一项。
+
+手动安装的本地模块不受名单影响。
+
+### 收录工作流
+
+[`modules.yml`](../.github/workflows/modules.yml) 在推送到 main 时、每 3 小时，或手动运行时发布整个官网。生成的文件只在官网上，不进仓库：
+
+- `modules/community.json`：非官方目录
+- `modules/community-ids.json`：登记表，记着每个 ID 归哪个仓库、发布过的最高版本和内容校验值
+- `modules/community/<ID>/<commit>/`：脚本和许可证
+
+**Settings → Pages 的 Source 必须一直是 GitHub Actions。** 改回分支发布会清掉这些文件。
+
+**首次运行**：在 Actions 里手动运行 Modules，勾选「首次运行」。只做这一次。
+
+以后每次运行都先读官网上的结果，读不到就停止发布，官网保持原样。刚发布过时会先等 10 分钟，让缓存过期。
+
+登记表丢了：先确认上面的 Source，再打开 14 天内最近一次成功的运行，重新执行其中的 Publish site。不要勾选「首次运行」，那样 ID 会重新分配。
+
+GitHub 会在仓库 60 天没有动静后停掉定时运行，到 Actions 页面重新启用即可。
+
+改动收录规则后运行：
+
+```bash
+node Tools/build-catalog.mjs --check
+node Examples/check-modules.mjs
+```

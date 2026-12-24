@@ -15,6 +15,9 @@
           "fetch",
           "markers"
         ],
+        "hosts": [
+          "api.aniskip.com"
+        ],
         "author": "Aroha",
         "kind": "script",
         "enabledByDefault": true,

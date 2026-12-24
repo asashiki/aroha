@@ -7,8 +7,13 @@ import JavaScriptCore
 enum CatalogFiles {
     static let site = URL(string: "https://aroha.win/")!
     static let feed = site.appendingPathComponent("modules/catalog-v2.json")
+    static let communityFeed = site.appendingPathComponent("modules/community.json")
+    static let takedowns = site.appendingPathComponent("modules/takedowns.json")
     static let maxCatalogSize = 512 * 1024
+    static let maxCommunitySize = 1024 * 1024
+    static let maxTakedownSize = 64 * 1024
     static let maxScriptSize = 1024 * 1024
+    private static let idPattern = #"[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)+"#
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -19,7 +24,9 @@ enum CatalogFiles {
     }
 
     static func download(_ url: URL, limit: Int) async throws -> Data {
-        guard url == feed || matches(url.absoluteString, #"https://aroha\.win/modules/[a-z0-9][a-z0-9_-]{0,94}\.arohaplugin/main\.js"#) else {
+        guard [feed, communityFeed, takedowns].contains(url)
+                || matches(url.absoluteString, #"https://aroha\.win/modules/[a-z0-9][a-z0-9_-]{0,94}\.arohaplugin/main\.js"#)
+                || matches(url.absoluteString, #"https://aroha\.win/modules/community/"# + idPattern + #"/[a-f0-9]{40}/main\.js"#) else {
             throw CatalogError.source
         }
         let configuration = URLSessionConfiguration.ephemeral
@@ -31,7 +38,9 @@ enum CatalogFiles {
         let session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(from: url)
-        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200 else { throw CatalogError.source }
+        guard response.url == url, let status = (response as? HTTPURLResponse)?.statusCode else { throw CatalogError.source }
+        guard status != 404 else { throw CatalogError.missing }
+        guard status == 200 else { throw CatalogError.source }
         guard response.expectedContentLength <= limit else { throw CatalogError.limit }
         var result = Data()
         for try await byte in bytes {
@@ -49,17 +58,55 @@ enum CatalogFiles {
               catalog.schema == 1, catalog.plugins.count <= 200 else { throw CatalogError.invalid }
         var ids = Set<String>()
         for plugin in catalog.plugins {
-            guard ids.insert(plugin.id).inserted, isPath(plugin.path), valid(plugin.manifest),
+            guard plugin.source == nil, ids.insert(plugin.id).inserted, isPath(plugin.path), valid(plugin.manifest),
                   matches(plugin.sha256, #"[a-f0-9]{64}"#) else { throw CatalogError.invalid }
         }
         return catalog.plugins
     }
 
-    static func version(_ value: String) -> [Int] {
+    private struct CommunityFeed: Decodable {
+        struct Item: Decodable {
+            let plugin: CatalogPlugin?
+            init(from decoder: any Decoder) { plugin = try? CatalogPlugin(from: decoder) }
+        }
+        let schema: Int
+        let plugins: [Item]
+    }
+
+    /// Written by strangers: one bad entry must not hide the others.
+    static func parseCommunity(_ data: Data) throws -> [CatalogPlugin] {
+        guard data.count <= maxCommunitySize,
+              let catalog = try? JSONDecoder().decode(CommunityFeed.self, from: data),
+              catalog.schema == 1, catalog.plugins.count <= 300 else { throw CatalogError.invalid }
+        var ids = Set<String>()
+        return catalog.plugins.compactMap(\.plugin).filter { plugin in
+            guard let source = plugin.source, valid(source), valid(plugin.manifest),
+                  !plugin.id.hasPrefix("aroha."), !plugin.id.hasPrefix("example."),
+                  plugin.path == "modules/community/\(plugin.id)/\(source.commit)",
+                  matches(plugin.sha256, #"[a-f0-9]{64}"#) else { return false }
+            return ids.insert(plugin.id).inserted
+        }
+    }
+
+    static func parseTakedowns(_ data: Data) throws -> [Takedown] {
+        struct List: Decodable { let schema: Int; let modules: [Takedown] }
+        guard data.count <= maxTakedownSize, let list = try? JSONDecoder().decode(List.self, from: data), list.schema == 1,
+              list.modules.allSatisfy({ item in
+                  matches(item.id, idPattern) && !item.reason.isEmpty && item.reason.count <= 100
+                      && item.fixedIn.map(isVersion) != false
+              }) else { throw CatalogError.invalid }
+        return list.modules
+    }
+
+    private static func version(_ value: String) -> [Int] {
         var parts = value.split(separator: ".").compactMap { Int($0) }
         while parts.last == 0 { parts.removeLast() }
         return parts
     }
+
+    static func older(_ a: String, than b: String) -> Bool { version(a).lexicographicallyPrecedes(version(b)) }
+
+    static func isVersion(_ value: String) -> Bool { matches(value, #"[0-9]{1,8}(?:\.[0-9]{1,8}){0,3}"#) }
 
     private static func matches(_ value: String, _ pattern: String) -> Bool {
         value.range(of: "\\A" + pattern + "\\z", options: .regularExpression) != nil
@@ -69,9 +116,13 @@ enum CatalogFiles {
         matches(path, #"modules/[a-z0-9][a-z0-9_-]{0,94}\.arohaplugin"#)
     }
 
+    private static func valid(_ s: CatalogSource) -> Bool {
+        matches(s.repo, #"[A-Za-z0-9_-]{1,64}/[A-Za-z0-9._-]{1,100}"#) && s.repoId > 0 && s.stars >= 0
+            && matches(s.commit, #"[a-f0-9]{40}"#) && matches(s.license, #"[A-Za-z0-9.+-]{1,64}"#)
+    }
+
     static func valid(_ m: PluginManifest) -> Bool {
-        guard m.kind == .script, m.id.count <= 96, matches(m.id, #"[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)+"#),
-              matches(m.version, #"[0-9]{1,8}(?:\.[0-9]{1,8}){0,3}"#),
+        guard m.kind == .script, m.id.count <= 96, matches(m.id, idPattern), isVersion(m.version), HostAccess.valid(m),
               matches(m.symbol, #"[a-zA-Z0-9_.-]{1,100}"#), matches(m.tint, #"#[a-fA-F0-9]{6}"#),
               !m.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, m.name.count <= 80,
               m.summary.count <= 1000, m.category.count <= 32, (m.author?.count ?? 0) <= 100,
@@ -126,11 +177,16 @@ enum CatalogFiles {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         guard isDirectory(root), isDirectory(root.deletingLastPathComponent()) else { throw CatalogError.conflict }
         if let old {
-            guard read(destination) == old else { throw CatalogError.conflict }
+            guard read(destination)?.manifest == old else { throw CatalogError.conflict }
         }
-        let encoded = try JSONEncoder().encode(plugin.manifest)
-        guard var manifest = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else { throw CatalogError.invalid }
-        manifest["catalogSHA256"] = plugin.sha256
+        // The receipt's keys sit beside the manifest's own in one manifest.json.
+        func object(_ value: some Encodable) throws -> [String: Any] {
+            guard let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any] else {
+                throw CatalogError.invalid
+            }
+            return object
+        }
+        let manifest = try object(plugin.manifest).merging(object(plugin.receipt)) { _, receipt in receipt }
         let json = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
         try exchange(into: destination, replacing: old != nil, prepare: { staging in
             try fm.createDirectory(at: staging, withIntermediateDirectories: false)
@@ -160,14 +216,17 @@ enum CatalogFiles {
         }
     }
 
-    private struct Receipt: Decodable { let catalogSHA256: String }
+    static func modules(in root: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "arohaplugin" }
+    }
 
     private static func isDirectory(_ url: URL) -> Bool {
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         return values?.isDirectory == true && values?.isSymbolicLink == false
     }
 
-    static func read(_ folder: URL) -> PluginManifest? {
+    static func read(_ folder: URL) -> (manifest: PluginManifest, receipt: CatalogReceipt)? {
         func readFile(_ name: String, limit: Int) -> Data? {
             let url = folder.appendingPathComponent(name)
             guard let v = try? url.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey]),
@@ -176,10 +235,12 @@ enum CatalogFiles {
         }
         guard isDirectory(folder), isDirectory(folder.deletingLastPathComponent()),
               let json = readFile("manifest.json", limit: maxCatalogSize),
-              let m = try? JSONDecoder().decode(PluginManifest.self, from: json), valid(m),
+              var m = try? JSONDecoder().decode(PluginManifest.self, from: json), valid(m),
               folder.lastPathComponent == m.id + ".arohaplugin",
-              let receipt = try? JSONDecoder().decode(Receipt.self, from: json),
+              let receipt = try? JSONDecoder().decode(CatalogReceipt.self, from: json),
               let script = readFile("main.js", limit: maxScriptSize), hash(script) == receipt.catalogSHA256 else { return nil }
-        return m
+        // Installed before `hosts` existed. Without this, updating the app would cut AniSkip off the network.
+        if m.id == "aroha.aniskip", m.hosts == nil { m.hosts = ["api.aniskip.com"] }
+        return (m, receipt)
     }
 }

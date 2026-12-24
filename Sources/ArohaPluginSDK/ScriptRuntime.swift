@@ -1,7 +1,6 @@
 import Foundation
 @preconcurrency import JavaScriptCore
 import Observation
-import os
 import SwiftUI
 import ArohaCore
 import ArohaPlayer
@@ -12,17 +11,18 @@ import ArohaPlayer
 //
 // JS API (global `aroha`):
 //   aroha.manifest                                  the plugin's manifest.json as an object
-//   aroha.settings.get(key) / .set(key, value)      plugin settings (manifest `config` defaults apply)
+//   aroha.settings.get(key) / .set(key, value)      plugin settings (manifest `config` defaults apply); an address in
+//                                                   `hosts` is typed by the user and read-only here
 //   aroha.toast(message)                            short message on the player OSD / app toast
 //   aroha.log(...)  console.log(...)                to the app log, tagged with the plugin id
-//   aroha.fetch(url, {method, headers, body})       → Promise<{status, text, headers}> (http / https only)
+//   aroha.fetch(url, {method, headers, body})       → Promise<{status, text, headers}>, only to the manifest's `hosts`
 //   aroha.player.position / .duration / .paused / .speed / .title / .playing
 //   aroha.player.seek(s) / .pause() / .play() / .setProperty(name, value) / .command([...])
 //   aroha.onPlayback(fn)                            fn({type: "started", title, position, duration, item, ...})
 //   aroha.menu.add({id, title, placement: "more" | "context" | "both"}, fn)
 //   aroha.overlay.text(id, text | null)             a small text HUD over the video (null removes the line)
-//   aroha.tracks.provide(fn)                        fn(info) → [{kind: "subtitle" | "audio", url, title, language,
-//                                                   select}] or a Promise of it, asked on every load
+//   aroha.tracks.provide(fn)                        fn(info) → [{url, title, language, select}] or a Promise of it, asked
+//                                                   on every load; text subtitles from `hosts`, downloaded by the app
 //   aroha.markers.provide(fn)                       fn({item, duration, missing}) → [{kind, start, end}] in seconds
 //   aroha.filters.add({id, title, note, shader})     register one MAIN-pass filter during startup
 //   setTimeout(fn, ms) / clearTimeout(id)
@@ -73,6 +73,7 @@ struct ScriptOverlayView: View {
 final class ScriptPlugin: ArohaPlugin {
     let manifest: PluginManifest
     let folder: URL
+    private let resolver: HostResolver
 
     private(set) var jsContext: JSContext?
     private var context: PluginContext?
@@ -82,6 +83,8 @@ final class ScriptPlugin: ArohaPlugin {
     private var timers: [Int: Task<Void, Never>] = [:]
     private var fetchTasks: [UUID: Task<Void, Never>] = [:]
     private var fetchSession: URLSession?
+    /// Downloaded subtitles; mpv may still reload them.
+    private(set) var subtitleFiles: [URL] = []
     private var nextTimer = 1
     private var observing = false
     private var overlay: ScriptOverlayModel?
@@ -89,8 +92,7 @@ final class ScriptPlugin: ArohaPlugin {
     private var registeringFilters = false
     /// The last uncaught script error (shown nowhere yet; for the self-check and debugging).
     private(set) var lastError: String?
-
-    nonisolated private static let maxFetchBytes = 10 * 1024 * 1024
+    private var readingError = false
 
     /// Strictly allowlisted safe mpv playback commands (blocks `run`, `subprocess`, `loadfile`, `screenshot-to-file`, etc.).
     private static let allowedCommands: Set<String> = [
@@ -108,7 +110,9 @@ final class ScriptPlugin: ArohaPlugin {
         "video-aspect-override", "video-zoom", "video-rotate",
     ]
 
-    init(manifest: PluginManifest, folder: URL) { self.manifest = manifest; self.folder = folder }
+    init(manifest: PluginManifest, folder: URL, resolver: HostResolver = .system) {
+        self.manifest = manifest; self.folder = folder; self.resolver = resolver
+    }
 
     private var tag: String { "script.\(manifest.id)" }
 
@@ -126,10 +130,13 @@ final class ScriptPlugin: ArohaPlugin {
         guard let js = JSContext() else { Log.error(tag, "JavaScriptCore unavailable"); return }
         js.name = manifest.id
         js.exceptionHandler = { [weak self] _, exception in
-            let text = exception?.toString() ?? "unknown error"
-            let line = exception?.objectForKeyedSubscript("line")?.toString() ?? "?"
             MainActor.assumeIsolated {
-                guard let self else { return }
+                // Reading the error can run the script's own `toString` and getters. If those throw, don't start over.
+                guard let self, !self.readingError else { return }
+                self.readingError = true
+                defer { self.readingError = false }
+                let text = (exception?.toString() ?? "unknown error").prefix(500)
+                let line = (exception?.objectForKeyedSubscript("line")?.toString() ?? "?").prefix(20)
                 self.lastError = "\(text) (line \(line))"
                 Log.warn(self.tag, "script error: \(text) (line \(line))")
             }
@@ -154,6 +161,8 @@ final class ScriptPlugin: ArohaPlugin {
     func deactivate() {
         for filter in filters { try? FileManager.default.removeItem(at: filter.file) }
         filters = []
+        for file in subtitleFiles { try? FileManager.default.removeItem(at: file) }
+        subtitleFiles = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
         fetchTasks.values.forEach { $0.cancel() }
@@ -172,43 +181,46 @@ final class ScriptPlugin: ArohaPlugin {
 
     // MARK: API
 
+    /// Only strings, numbers and functions cross into the app; the prelude turns everything else into JSON. Converting a
+    /// script's object here would run its getters, and a cyclic or very deep one would end the process.
+    private static func text(_ value: JSValue?) -> String? { value?.isString == true ? value?.toString() : nil }
+    private static func number(_ value: JSValue?) -> Double? { value?.isNumber == true ? value?.toDouble() : nil }
+    private static func json(_ text: String?) -> Any? {
+        text.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8), options: .fragmentsAllowed) }
+    }
+
     private func installAPI(_ js: JSContext) {
         let native = JSValue(newObjectIn: js)!
         func def(_ name: String, _ block: Any) { native.setObject(block as AnyObject, forKeyedSubscript: name as NSString) }
 
         let toast: @convention(block) (JSValue) -> Void = { [weak self] v in
-            MainActor.assumeIsolated { self?.context?.toast(v.toString() ?? "") }
+            MainActor.assumeIsolated { if let text = Self.text(v) { self?.context?.toast(String(text.prefix(500))) } }
         }
         def("toast", toast)
 
         let log: @convention(block) (JSValue) -> Void = { [weak self] v in
-            MainActor.assumeIsolated { if let self { Log.info(self.tag, v.toString() ?? "") } }
+            MainActor.assumeIsolated { if let self, let text = Self.text(v) { Log.info(self.tag, String(text.prefix(4000))) } }
         }
         def("log", log)
 
         let settingsGet: @convention(block) (JSValue) -> JSValue = { [weak self] key in
             MainActor.assumeIsolated {
-                guard let self, let js = JSContext.current(), let key = key.toString() else { return JSValue(undefinedIn: JSContext.current()) }
+                guard let self, let js = JSContext.current(), let key = Self.text(key) else { return JSValue(undefinedIn: JSContext.current()) }
                 return self.settingValue(key, in: js)
             }
         }
         def("settingsGet", settingsGet)
 
         let settingsSet: @convention(block) (JSValue, JSValue) -> Void = { [weak self] key, value in
-            MainActor.assumeIsolated {
-                guard let self, let key = key.toString() else { return }
-                let obj: Any? = value.isUndefined || value.isNull ? nil : value.toObject()
-                if let obj, !PropertyListSerialization.propertyList(obj, isValidFor: .binary) {
-                    self.lastError = "settings.set(\(key)): value can't be stored"
-                    return
-                }
-                PluginSettings(pluginId: self.manifest.id).set(key, obj)
-            }
+            MainActor.assumeIsolated { if let self, self.jsContext != nil, let key = Self.text(key) { self.storeSetting(key, value) } }
         }
         def("settingsSet", settingsSet)
 
-        let fetch: @convention(block) (JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] url, opts, resolve, reject in
-            MainActor.assumeIsolated { self?.fetch(url, opts, resolve, reject) }
+        let fetch: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] url, method, headers, body, resolve, reject in
+            MainActor.assumeIsolated {
+                self?.fetch(Self.text(url) ?? "", method: Self.text(method) ?? "", headers: Self.json(Self.text(headers)) as? [[String]] ?? [],
+                            body: Self.text(body), resolve, reject)
+            }
         }
         def("fetch", fetch)
 
@@ -216,7 +228,7 @@ final class ScriptPlugin: ArohaPlugin {
             MainActor.assumeIsolated {
                 let p = PlayerModel.shared
                 let js = JSContext.current()
-                switch name.toString() ?? "" {
+                switch Self.text(name) {
                 case "position": return JSValue(double: p.position, in: js)
                 case "duration": return JSValue(double: p.duration, in: js)
                 case "paused": return JSValue(bool: p.isPaused, in: js)
@@ -233,32 +245,29 @@ final class ScriptPlugin: ArohaPlugin {
             MainActor.assumeIsolated {
                 guard let self, self.jsContext != nil else { return }
                 let p = PlayerModel.shared
-                switch name.toString() ?? "" {
+                switch Self.text(name) {
                 case "seek":
-                    let s = arg.toDouble()
-                    if s.isFinite { p.seek(to: s) }
+                    if let s = Self.number(arg).flatMap(Self.seekTarget) { p.seek(to: s) }
                 case "pause": p.pause()
                 case "play": p.play()
                 case "setProperty":
-                    if let a = arg.toArray(), a.count == 2 {
-                        let prop = "\(a[0])"
-                        guard Self.allowedProperties.contains(prop.lowercased()) else {
-                            self.lastError = "blocked mpv property: \(prop)"
-                            Log.warn(self.tag, "blocked mpv setProperty: \(prop)")
+                    if let a = Self.json(Self.text(arg)) as? [String], a.count == 2 {
+                        guard Self.allowedProperties.contains(a[0].lowercased()), Self.isPlayerValue(a[1]) else {
+                            self.lastError = "blocked mpv property: \(a[0].prefix(100))"
+                            Log.warn(self.tag, "blocked mpv setProperty: \(a[0].prefix(100))")
                             return
                         }
-                        p.setProperty(prop, "\(a[1])")
+                        p.setProperty(a[0], a[1])
                     }
                 case "command":
-                    if let a = arg.toArray() {
-                        let args = a.map { "\($0)" }
-                        guard self.isAllowedCommand(args) else {
-                            let head = args.first ?? ""
+                    if let args = Self.json(Self.text(arg)) as? [String] {
+                        guard Self.isAllowedCommand(args) else {
+                            let head = (args.first ?? "").prefix(100)
                             self.lastError = "blocked mpv command: \(head)"
                             Log.warn(self.tag, "blocked mpv command: \(head)")
                             return
                         }
-                        p.command(args)
+                        if args[0].lowercased() == "sub-add" { self.addSubtitle(args) } else { p.command(args) }
                     }
                 default: break
                 }
@@ -271,16 +280,15 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("onPlayback", onPlayback)
 
-        let menuAdd: @convention(block) (JSValue, JSValue) -> Void = { [weak self] item, fn in
-            MainActor.assumeIsolated { self?.addMenu(item, fn) }
+        let menuAdd: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] id, title, symbol, placement, fn in
+            MainActor.assumeIsolated {
+                self?.addMenu(id: Self.text(id), title: Self.text(title), symbol: Self.text(symbol), placement: Self.text(placement), fn)
+            }
         }
         def("menuAdd", menuAdd)
 
         let overlayText: @convention(block) (JSValue, JSValue) -> Void = { [weak self] id, text in
-            MainActor.assumeIsolated {
-                guard let self, let id = id.toString() else { return }
-                self.overlayModel().set(id, text.isNull || text.isUndefined ? nil : text.toString())
-            }
+            MainActor.assumeIsolated { if let self, let id = Self.text(id) { self.overlayModel().set(id, Self.text(text)) } }
         }
         def("overlayText", overlayText)
 
@@ -299,37 +307,61 @@ final class ScriptPlugin: ArohaPlugin {
         }
         def("provideMarkers", provideMarkers)
 
-        let filterAdd: @convention(block) (JSValue) -> Void = { [weak self] item in
-            MainActor.assumeIsolated { self?.addFilter(item) }
+        let filterAdd: @convention(block) (JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] id, title, note, shader in
+            MainActor.assumeIsolated { self?.addFilter(id: Self.text(id), title: Self.text(title), note: Self.text(note), shader: Self.text(shader)) }
         }
         def("filterAdd", filterAdd)
 
         let setTimeout: @convention(block) (JSValue, JSValue) -> Int = { [weak self] fn, ms in
-            MainActor.assumeIsolated { self?.setTimer(fn, ms: ms.isUndefined ? 0 : ms.toDouble()) ?? 0 }
+            MainActor.assumeIsolated { self?.setTimer(fn, ms: Self.number(ms) ?? 0) ?? 0 }
         }
         def("setTimeout", setTimeout)
 
         let clearTimeout: @convention(block) (JSValue) -> Void = { [weak self] id in
-            MainActor.assumeIsolated { _ = self?.timers.removeValue(forKey: Int(id.toInt32()))?.cancel() }
+            MainActor.assumeIsolated {
+                if let id = Self.number(id).flatMap(Int.init(exactly:)) { self?.timers.removeValue(forKey: id)?.cancel() }
+            }
         }
         def("clearTimeout", clearTimeout)
 
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
+        // The built-ins are kept in constants: a script may replace the globals later.
         let prelude = """
         (function (native, manifest, version, capabilities) {
+          const { String, Number, Array, Object, Promise, Error, TypeError } = globalThis;
+          const { stringify } = JSON;
+          const isFunction = (f) => typeof f === "function";
+          const optional = (v) => v == null ? null : String(v);
+          const show = (x) => {
+            try { if (typeof x === "object" && x !== null && !(x instanceof Error)) return stringify(x); } catch (_) {}
+            try { return String(x); } catch (_) { return "?"; }
+          };
+          const provider = (f) => (info, done) => {
+            new Promise((ok) => ok(f(info)))
+              .then((list) => stringify(Array.isArray(list) ? list.slice(0, 16) : []))
+              .then(done, (e) => { native.log("provider failed: " + show(e)); done(null); });
+          };
           const aroha = {
             manifest: manifest,
             apiVersion: version,
             capabilities: Object.freeze(capabilities),
-            settings: { get: (k) => native.settingsGet(String(k)), set: (k, v) => native.settingsSet(String(k), v) },
+            settings: {
+              get: (k) => native.settingsGet(String(k)),
+              set: (k, v) => {
+                const json = v == null ? null : stringify(v);
+                // NaN, functions and the like have no JSON.
+                native.settingsSet(String(k), v != null && (json === undefined || json === "null") ? false : json);
+              },
+            },
             toast: (m) => native.toast(String(m)),
-            log: (...a) => native.log(a.map((x) => {
-              if (typeof x === "object" && x !== null) {
-                try { return JSON.stringify(x); } catch (_) { return String(x); }
-              }
-              return String(x);
-            }).join(" ")),
-            fetch: (url, opts) => new Promise((resolve, reject) => native.fetch(String(url), opts || {}, resolve, reject)),
+            log: (...a) => native.log(a.map(show).join(" ")),
+            fetch: (url, opts) => new Promise((resolve, reject) => {
+              const { method, headers, body } = opts || {};
+              const text = body == null || typeof body === "string" ? body : stringify(body);
+              if (body != null && text === undefined) throw new TypeError("fetch: body can't be sent");
+              native.fetch(String(url), method == null ? "GET" : String(method),
+                stringify(Object.entries(headers || {}).map(([k, v]) => [k, String(v)])), text, resolve, reject);
+            }),
             player: {
               get position() { return native.playerGet("position"); },
               get duration() { return native.playerGet("duration"); },
@@ -340,44 +372,71 @@ final class ScriptPlugin: ArohaPlugin {
               seek: (s) => native.playerCmd("seek", Number(s)),
               pause: () => native.playerCmd("pause"),
               play: () => native.playerCmd("play"),
-              setProperty: (n, v) => native.playerCmd("setProperty", [String(n), String(v)]),
-              command: (args) => native.playerCmd("command", (args || []).map(String)),
+              setProperty: (n, v) => native.playerCmd("setProperty", stringify([String(n), String(v)])),
+              command: (args) => native.playerCmd("command", stringify(Array.from(args || [], (x) => String(x)))),
             },
-            onPlayback: (fn) => native.onPlayback(fn),
-            menu: { add: (item, fn) => native.menuAdd(item || {}, fn) },
-            overlay: { text: (id, text) => native.overlayText(String(id), text == null ? null : String(text)) },
-            tracks: { provide: (fn) => native.provideTracks(fn) },
-            markers: { provide: (fn) => { if (typeof fn === "function") native.provideMarkers(fn); } },
-            filters: { add: (item) => native.filterAdd(item) },
+            onPlayback: (f) => { if (isFunction(f)) native.onPlayback(f); },
+            menu: {
+              add: (item, f) => {
+                const { id, title, symbol, placement } = item || {};
+                native.menuAdd(optional(id), optional(title), optional(symbol), optional(placement), isFunction(f) ? f : () => {});
+              },
+            },
+            overlay: { text: (id, text) => native.overlayText(String(id), optional(text)) },
+            tracks: { provide: (f) => { if (isFunction(f)) native.provideTracks(provider(f)); } },
+            markers: { provide: (f) => { if (isFunction(f)) native.provideMarkers(provider(f)); } },
+            filters: { add: (item) => { const { id, title, note, shader } = item || {}; native.filterAdd(id, title, note, shader); } },
           };
           Object.freeze(aroha.player);
           globalThis.aroha = aroha;
           globalThis.console = { log: aroha.log, info: aroha.log, warn: aroha.log, error: aroha.log };
-          globalThis.setTimeout = (fn, ms) => native.setTimeout(fn, ms || 0);
+          globalThis.setTimeout = (f, ms) => isFunction(f) ? native.setTimeout(f, Number(ms) || 0) : 0;
           globalThis.clearTimeout = (id) => native.clearTimeout(id);
         })
         """
         js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities])
     }
 
-    private func addFilter(_ item: JSValue) {
-        guard registeringFilters, filters.count < 12, item.isObject,
-              let key = item.forProperty("id")?.toObject() as? String,
-              let title = item.forProperty("title")?.toObject() as? String,
-              let shader = item.forProperty("shader")?.toObject() as? String,
-              !filters.contains(where: { $0.id == manifest.id + "/" + key }) else {
+    private func addFilter(id: String?, title: String?, note: String?, shader: String?) {
+        guard registeringFilters, filters.count < 12, let id, let title, let shader,
+              !filters.contains(where: { $0.id == manifest.id + "/" + id }) else {
             lastError = "Invalid or duplicate filter registration"
             return
         }
         do {
-            let note = item.forProperty("note")?.toObject() as? String ?? ""
-            filters.append(try VideoFilter(pluginId: manifest.id, key: key, title: title, note: note, shader: shader))
+            filters.append(try VideoFilter(pluginId: manifest.id, key: id, title: title, note: note ?? "", shader: shader))
         } catch {
-            lastError = "Cannot register filter \(key): \(error.localizedDescription)"
+            lastError = "Cannot register filter \(id.prefix(100)): \(error.localizedDescription)"
         }
     }
 
+    /// `value`: JSON, null to clear, anything else when the script's value has no JSON.
+    private func storeSetting(_ key: String, _ value: JSValue) {
+        guard HostAccess.isKey(key), !manifest.isAddress(key) else {
+            lastError = "settings.set(\(key.prefix(100))): this key can't be written"
+            return
+        }
+        let settings = PluginSettings(pluginId: manifest.id)
+        if value.isNull { return settings.set(key, nil) }
+        guard let object = Self.json(Self.text(value)), PropertyListSerialization.propertyList(object, isValidFor: .binary) else {
+            lastError = "settings.set(\(key)): value can't be stored"
+            return
+        }
+        // The settings form turns these into whole numbers.
+        if let type = manifest.config.first(where: { $0.key == key })?.type, type == .number || type == .slider {
+            guard let n = object as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), abs(n.doubleValue) < 1e12 else {
+                lastError = "settings.set(\(key)): expected a number"
+                return
+            }
+        }
+        settings.set(key, object)
+    }
+
     private func settingValue(_ key: String, in js: JSContext) -> JSValue {
+        guard HostAccess.isKey(key) else { return JSValue(undefinedIn: js) }
+        if manifest.isAddress(key) {
+            return JSValue(object: HostAccess.address(PluginSettings(pluginId: manifest.id).address(key)) ?? "", in: js)
+        }
         if let v = UserDefaults.standard.object(forKey: "plugin.\(manifest.id).\(key)") { return JSValue(object: v, in: js) }
         guard let field = manifest.config.first(where: { $0.key == key }), let d = field.defaultValue else { return JSValue(undefinedIn: js) }
         switch field.type {
@@ -396,25 +455,24 @@ final class ScriptPlugin: ArohaPlugin {
         return fn.call(withArguments: args)
     }
 
-    private func isAllowedCommand(_ args: [String]) -> Bool {
+    /// Times and amounts beyond this only break the player's labels.
+    private static let maxPlayerNumber = 1e9
+    private static func isPlayerValue(_ text: String) -> Bool { Double(text).map { abs($0) <= maxPlayerNumber } ?? true }
+    static func seekTarget(_ seconds: Double) -> Double? { seconds.isFinite ? min(max(seconds, 0), maxPlayerNumber) : nil }
+
+    private static func isAllowedCommand(_ args: [String]) -> Bool {
         guard let rawCmd = args.first else { return false }
         let cmd = rawCmd.lowercased()
-        guard Self.allowedCommands.contains(cmd) else { return false }
+        guard allowedCommands.contains(cmd) else { return false }
         switch cmd {
         case "seek":
-            guard args.count >= 2, let sec = Double(args[1]), sec.isFinite else { return false }
-            return true
+            return args.count >= 2 && Double(args[1]) != nil && isPlayerValue(args[1])
         case "cycle", "add":
-            guard args.count >= 2 else { return false }
-            return Self.allowedProperties.contains(args[1].lowercased())
+            return args.count >= 2 && allowedProperties.contains(args[1].lowercased()) && args.dropFirst(2).allSatisfy(isPlayerValue)
         case "show-text":
             return args.count >= 2
         case "sub-add":
-            guard args.count >= 2,
-                  let u = URL(string: args[1]),
-                  let scheme = u.scheme?.lowercased(),
-                  scheme == "http" || scheme == "https" else { return false }
-            return true
+            return args.count >= 2 && URL(string: args[1]).flatMap(Origin.init) != nil
         case "sub-reload":
             return args.count == 1 || (args.count == 2 && Int(args[1]) != nil)
         default:
@@ -439,142 +497,98 @@ final class ScriptPlugin: ArohaPlugin {
         return id
     }
 
-    private func fetch(_ url: JSValue, _ opts: JSValue, _ resolve: JSValue, _ reject: JSValue) {
-        guard let s = url.toString(),
-              let u = URL(string: s),
-              let scheme = u.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" else {
+    // MARK: Network
+
+    /// Connection framing, and `Host`, which could name a site other than the one that was checked.
+    private static let reservedHeaders: Set<String> = ["host", "connection", "content-length", "transfer-encoding", "upgrade"]
+
+    private func fetch(_ url: String, method: String, headers: [[String]], body: String?, _ resolve: JSValue, _ reject: JSValue) {
+        guard let u = URL(string: url), Origin(u) != nil else {
             call(reject, ["fetch: only http(s) URLs"])
             return
         }
-        guard let session = fetchSession else {
+        guard fetchSession != nil else {
             call(reject, ["fetch: plugin inactive"])
+            return
+        }
+        // URLSession writes these as they are: a line break would start a second request that nobody checked.
+        let method = method.uppercased()
+        guard HostAccess.isToken(method), !["CONNECT", "TRACE", "TRACK"].contains(method),
+              headers.allSatisfy({ $0.count == 2 && HostAccess.isToken($0[0]) && HostAccess.isHeaderValue($0[1]) }) else {
+            call(reject, ["fetch: invalid method or header"])
             return
         }
         var r = URLRequest(url: u)
         r.timeoutInterval = 30
         r.setValue("Aroha-ScriptPlugin/\(manifest.id)", forHTTPHeaderField: "User-Agent")
-        if let method = opts.forProperty("method"), method.isString { r.httpMethod = method.toString().uppercased() }
-        if let headers = opts.forProperty("headers")?.toDictionary() {
-            for (k, v) in headers { r.setValue("\(v)", forHTTPHeaderField: "\(k)") }
+        r.httpMethod = method
+        for header in headers {
+            let name = header[0].lowercased()
+            if Self.reservedHeaders.contains(name) || name.hasPrefix("proxy-") { continue }
+            r.setValue(header[1], forHTTPHeaderField: header[0])
         }
-        if let body = opts.forProperty("body"), !body.isUndefined, !body.isNull {
-            r.httpBody = Data((body.isString ? body.toString() : body.toObject().flatMap { try? JSONSerialization.data(withJSONObject: $0) }
-                .map { String(decoding: $0, as: UTF8.self) } ?? body.toString()).utf8)
-        }
-        // Create the request on the same actor that invalidates the session on deactivation.
-        let dataTask = session.dataTask(with: r)
-        let token = UUID()
-        let task = Task { @MainActor [weak self] in
-            defer { self?.fetchTasks.removeValue(forKey: token) }
+        r.httpBody = body.map { Data($0.utf8) }
+        whileActive { plugin in
             do {
-                let (data, resp) = try await Self.performFetch(dataTask)
-                guard let self, !Task.isCancelled, self.jsContext != nil else { return }
-                let http = resp as? HTTPURLResponse
+                let (data, http) = try await plugin.load(r)
+                guard !Task.isCancelled, plugin.jsContext != nil else { return }
                 var headers: [String: String] = [:]
-                for (k, v) in http?.allHeaderFields ?? [:] { headers["\(k)".lowercased()] = "\(v)" }
-                self.call(resolve, [["status": http?.statusCode ?? 0, "text": String(decoding: data, as: UTF8.self), "headers": headers]])
+                for (k, v) in http.allHeaderFields { headers["\(k)".lowercased()] = "\(v)" }
+                plugin.call(resolve, [["status": http.statusCode, "text": String(decoding: data, as: UTF8.self), "headers": headers]])
             } catch {
                 // Only plugin shutdown should suppress rejection of the JS promise.
-                guard let self, !Task.isCancelled, self.jsContext != nil else { return }
-                self.call(reject, [error.localizedDescription])
+                guard !Task.isCancelled, plugin.jsContext != nil else { return }
+                plugin.call(reject, ["fetch: " + error.localizedDescription])
             }
         }
-        fetchTasks[token] = task
     }
 
-    nonisolated private static func performFetch(_ task: URLSessionDataTask) async throws -> (Data, URLResponse) {
-        final class Collector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-            let maxBytes: Int
-            let state = OSAllocatedUnfairLock<(
-                task: URLSessionDataTask?,
-                response: URLResponse?,
-                data: Data,
-                continuation: CheckedContinuation<(Data, URLResponse), Error>?,
-                cancelled: Bool
-            )>(initialState: (nil, nil, Data(), nil, false))
-
-            init(maxBytes: Int) { self.maxBytes = maxBytes }
-
-            func finish(_ result: Result<(Data, URLResponse), Error>) {
-                let cont = state.withLock { st -> CheckedContinuation<(Data, URLResponse), Error>? in
-                    let c = st.continuation
-                    st.continuation = nil
-                    st.task = nil
-                    return c
-                }
-                cont?.resume(with: result)
-            }
-
-            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                            completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-                if response.expectedContentLength > Int64(maxBytes) {
-                    finish(.failure(MediaServerError.network("fetch response exceeds 10 MB limit")))
-                    completionHandler(.cancel)
-                    return
-                }
-                state.withLock { st in
-                    st.response = response
-                    if response.expectedContentLength > 0 {
-                        st.data.reserveCapacity(min(Int(response.expectedContentLength), maxBytes))
-                    }
-                }
-                completionHandler(.allow)
-            }
-
-            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
-                let exceeded = state.withLock { st -> Bool in
-                    if st.data.count + chunk.count > maxBytes { return true }
-                    st.data.append(chunk)
-                    return false
-                }
-                if exceeded {
-                    finish(.failure(MediaServerError.network("fetch response exceeds 10 MB limit")))
-                    dataTask.cancel()
-                }
-            }
-
-            func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-                if let error {
-                    finish(.failure(error))
-                    return
-                }
-                let result = state.withLock { st -> (Data, URLResponse)? in
-                    guard let resp = st.response else { return nil }
-                    return (st.data, resp)
-                }
-                if let result {
-                    finish(.success(result))
-                } else {
-                    finish(.failure(MediaServerError.network("fetch completed without response")))
-                }
-            }
+    /// Network work that is cancelled when the plugin is switched off.
+    private func whileActive(_ work: @escaping @MainActor (ScriptPlugin) async -> Void) {
+        let token = UUID()
+        fetchTasks[token] = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await work(self)
+            self.fetchTasks.removeValue(forKey: token)
         }
+    }
 
-        let collector = Collector(maxBytes: maxFetchBytes)
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(Data, URLResponse), Error>) in
-                task.delegate = collector
-                let alreadyCancelled = collector.state.withLock { st -> Bool in
-                    if st.cancelled { return true }
-                    st.task = task
-                    st.continuation = cont
-                    return false
-                }
-                if alreadyCancelled {
-                    task.cancel()
-                    cont.resume(throwing: CancellationError())
-                } else {
-                    task.resume()
-                }
+    /// The only way a script's URL reaches the network.
+    private func load(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let policy = HostPolicy(manifest)
+        try await policy.check(request.url!, resolver)
+        // Switched off during the lookup: an invalidated session must not get a new task.
+        guard !Task.isCancelled, let session = fetchSession else { throw CancellationError() }
+        return try await GuardedFetch(policy, resolver).run(session.dataTask(with: request))
+    }
+
+    /// Downloads a subtitle for mpv, which would follow any redirect and send the media server's headers along.
+    private func subtitle(_ url: URL) async -> URL? {
+        do {
+            // The player gives all providers of a video 12 s together.
+            let (data, http) = try await load(URLRequest(url: url, timeoutInterval: 8))
+            guard !Task.isCancelled, jsContext != nil else { return nil }
+            guard http.statusCode == 200, let type = HostAccess.subtitleType(data) else {
+                Log.warn(tag, "not a text subtitle (HTTP \(http.statusCode))")
+                return nil
             }
-        } onCancel: {
-            let task = collector.state.withLock { st -> URLSessionDataTask? in
-                st.cancelled = true
-                return st.task
-            }
-            task?.cancel()
-            collector.finish(.failure(CancellationError()))
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("aroha-\(UUID().uuidString).\(type)")
+            try data.write(to: file, options: .withoutOverwriting)
+            subtitleFiles.append(file)
+            if subtitleFiles.count > 64 { try? FileManager.default.removeItem(at: subtitleFiles.removeFirst()) }
+            return file
+        } catch {
+            Log.warn(tag, "subtitle: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private func addSubtitle(_ args: [String]) {
+        let video = PlayerModel.shared.request
+        whileActive { plugin in
+            guard let url = URL(string: args[1]), let file = await plugin.subtitle(url),
+                  PlayerModel.shared.request == video else { return }
+            PlayerModel.shared.command(["sub-add", file.path] + args.dropFirst(2))
         }
     }
 
@@ -634,21 +648,18 @@ final class ScriptPlugin: ArohaPlugin {
 
     // MARK: Menus, overlay, tracks
 
-    private func addMenu(_ item: JSValue, _ fn: JSValue) {
+    private func addMenu(id: String?, title: String?, symbol: String?, placement: String?, _ fn: JSValue) {
         guard let context else { return }
-        let localId = item.forProperty("id").flatMap { $0.isUndefined ? nil : $0.toString() } ?? "item\(menuHandlers.count + 1)"
-        let title = item.forProperty("title").flatMap { $0.isUndefined ? nil : $0.toString() } ?? manifest.name
-        let symbol = item.forProperty("symbol").flatMap { $0.isUndefined ? nil : $0.toString() }
-        let placement: MenuPlacement
-        switch item.forProperty("placement").flatMap({ $0.isUndefined ? nil : $0.toString() }) ?? "both" {
-        case "more": placement = .moreMenu
-        case "context": placement = .contextMenu
-        default: placement = .both
+        let title = title ?? manifest.name
+        let slot: MenuPlacement = switch placement {
+        case "more": .moreMenu
+        case "context": .contextMenu
+        default: .both
         }
-        let id = "\(manifest.id).\(localId)"
+        let id = "\(manifest.id).\(id ?? "item\(menuHandlers.count + 1)")"
         guard menuHandlers[id] == nil else { return }
         menuHandlers[id] = fn
-        context.add(PlayerMenuEntry(id: id, placement: placement) { [weak self] _ in
+        context.add(PlayerMenuEntry(id: id, placement: slot) { [weak self] _ in
             PluginMenuItem(id: id, title: title, symbol: symbol, kind: .action { self?.runMenu(id) })
         })
     }
@@ -675,9 +686,21 @@ final class ScriptPlugin: ArohaPlugin {
         }
     }
 
-    /// Asks one provider; accepts an array or a Promise of one. Gives up after 15 s.
+    /// Asks one provider, wrapped by the prelude. Gives up after 15 s.
     func tracks(from fn: JSValue, _ request: PlaybackRequest) async -> [ExternalTrack] {
-        Self.tracks(await invokeProvider(fn, info: Self.itemObject(request), timeout: 15))
+        let offered = tracks(await invokeProvider(fn, info: Self.itemObject(request), timeout: 15))
+        let downloads = offered.map { track in Task { await subtitle(track.url) } }
+        return await withTaskCancellationHandler {
+            var ready: [ExternalTrack] = []
+            for (var track, download) in zip(offered, downloads) {
+                guard let file = await download.value else { continue }
+                track.url = file
+                ready.append(track)
+            }
+            return ready
+        } onCancel: {
+            downloads.forEach { $0.cancel() }
+        }
     }
 
     /// Resolve season-specific provider IDs without giving scripts a server URL, headers or a local path.
@@ -705,74 +728,35 @@ final class ScriptPlugin: ArohaPlugin {
         }
     }
 
+    /// The wrapped provider hands `done` a JSON array, or null when the script failed.
     private func invokeProvider(_ fn: JSValue, info: [String: Any], timeout: Int) async -> [Any] {
-        guard !Task.isCancelled, jsContext != nil, let result = call(fn, [info]), !result.isUndefined, !result.isNull else { return [] }
-        let value: JSValue?
-        if result.hasProperty("then") {
-            let cancelState = OSAllocatedUnfairLock<(box: ContinuationBox?, cancelled: Bool)>(initialState: (nil, false))
-            var timeoutTask: Task<Void, Never>?
-            value = await withTaskCancellationHandler {
-                await withCheckedContinuation { (cont: CheckedContinuation<JSValue?, Never>) in
-                    let box = ContinuationBox(cont)
-                    let alreadyCancelled = cancelState.withLock { st -> Bool in
-                        if st.cancelled { return true }
-                        st.box = box
-                        return false
-                    }
-                    if alreadyCancelled {
-                        box.resume(nil)
-                        return
-                    }
-                    let ok: @convention(block) (JSValue) -> Void = { v in box.resume(v) }
-                    let fail: @convention(block) (JSValue) -> Void = { _ in
-                        MainActor.assumeIsolated { [weak self] in
-                            if let self { Log.warn(self.tag, "script provider failed") }
-                        }
-                        box.resume(nil)
-                    }
-                    result.invokeMethod("then", withArguments: [ok, fail])
-                    timeoutTask = Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(timeout))
-                        box.resume(nil)
-                    }
-                }
-            } onCancel: {
-                let box = cancelState.withLock { st -> ContinuationBox? in
-                    st.cancelled = true
-                    return st.box
-                }
-                box?.resume(nil)
-            }
-            timeoutTask?.cancel()
-        } else {
-            value = result
+        guard !Task.isCancelled, jsContext != nil else { return [] }
+        let (answers, reply) = AsyncStream.makeStream(of: String?.self)
+        let done: @convention(block) (JSValue) -> Void = { value in
+            MainActor.assumeIsolated { _ = reply.yield(Self.text(value)) }
         }
-        guard jsContext != nil, !Task.isCancelled, let value, value.isArray else { return [] }
-        return value.toArray() ?? []
+        call(fn, [info, done])
+        let timer = Task {
+            try? await Task.sleep(for: .seconds(timeout))
+            reply.finish()
+        }
+        defer { timer.cancel() }
+        // Ends early when the player cancels.
+        for await answer in answers { return jsContext == nil ? [] : Self.json(answer) as? [Any] ?? [] }
+        return []
     }
 
-    static func tracks(_ list: [Any]) -> [ExternalTrack] {
-        list.compactMap { any in
-            guard let d = any as? [String: Any],
-                  let s = d["url"] as? String,
-                  let url = URL(string: s),
-                  let scheme = url.scheme?.lowercased(),
-                  scheme == "http" || scheme == "https" else { return nil }
-            let kind: ExternalTrack.Kind = (d["kind"] as? String) == "audio" ? .audio : .subtitle
-            return ExternalTrack(kind: kind, url: url, title: d["title"] as? String ?? url.lastPathComponent,
+    private func tracks(_ list: [Any]) -> [ExternalTrack] {
+        list.prefix(16).compactMap { any in
+            guard let d = any as? [String: Any], let s = d["url"] as? String, let url = URL(string: s) else { return nil }
+            // Too large to download first, and mpv can't be held to `hosts`.
+            if d["kind"] as? String == "audio" {
+                Log.warn(tag, "audio tracks from scripts are not supported")
+                return nil
+            }
+            return ExternalTrack(kind: .subtitle, url: url, title: d["title"] as? String ?? url.lastPathComponent,
                                  language: d["language"] as? String, select: d["select"] as? Bool ?? false)
         }
-    }
-}
-
-/// Resumes a continuation once (a Promise may settle after the timeout, or the other way round).
-private final class ContinuationBox: @unchecked Sendable {
-    private var cont: CheckedContinuation<JSValue?, Never>?
-    private let lock = NSLock()
-    init(_ c: CheckedContinuation<JSValue?, Never>) { cont = c }
-    func resume(_ v: sending JSValue?) {
-        lock.lock(); let c = cont; cont = nil; lock.unlock()
-        c?.resume(returning: v)
     }
 }
 
@@ -801,14 +785,6 @@ public enum ScriptPluginSelfCheck {
         plugin.dispatch(.started(request, VideoInfo()))
         out.append("started event → toast: \(host.toast ?? "nil"), overlay: \(plugin.overlayModel().lines.map(\.text))")
         out.append("overlays registered: \(host.playerOverlays.filter { $0.pluginId == manifest.id }.count)")
-        plugin.jsContext?.evaluateScript("""
-            aroha.tracks.provide((i) => new Promise((ok) => setTimeout(() => ok([
-              { kind: "subtitle", url: "https://example.com/" + encodeURIComponent(i.title) + ".ass", title: "示例字幕", language: "chi" }]), 50)))
-            """)
-        if let fn = plugin.trackProviders.first {
-            let tracks = await plugin.tracks(from: fn, request)
-            out.append("track provider (async Promise): \(tracks.map { "\($0.kind.rawValue) \($0.title) \($0.language ?? "-")" })")
-        }
         // A deliberate script error must be caught, not crash.
         plugin.jsContext?.evaluateScript("aroha.nope.boom()")
         out.append("error caught: \(plugin.lastError ?? "none")")

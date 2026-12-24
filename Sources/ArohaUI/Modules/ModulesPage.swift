@@ -40,9 +40,21 @@ struct ModulesPage: View {
         return host.planned.filter { !names.contains($0.name) }
     }
 
+    // An unofficial module's category is unreviewed text, so it never becomes a chip of its own.
     private var categories: [String] {
         let source = tab == 0 ? host.entries.map(\.manifest) : catalog.plugins.map(\.manifest) + planned
         return ["全部"] + Set(source.map(\.category)).sorted()
+    }
+
+    /// The linked module when it is listed in the lower, unofficial grid.
+    private var featuredCommunityID: String? {
+        tab == 1 ? catalog.community.first { $0.id == featuredID }?.id : nil
+    }
+
+    private func revealCommunity(_ proxy: ScrollViewProxy) {
+        guard featuredCommunityID != nil else { return }
+        // The section may only just have been added; scroll once it is laid out.
+        Task { @MainActor in proxy.scrollTo("modules-community", anchor: .top) }
     }
 
     var body: some View {
@@ -82,7 +94,9 @@ struct ModulesPage: View {
                     category = "全部"
                     if tab == 1 { refresh() } else { tab = 1 }
                     proxy.scrollTo("modules-top", anchor: .top)
+                    revealCommunity(proxy)
                 }
+                .onChange(of: featuredCommunityID) { revealCommunity(proxy) }
             }
 
             if dropTargeted {
@@ -143,8 +157,8 @@ struct ModulesPage: View {
         }
     }
 
-    private var listedPlugins: [CatalogPlugin] {
-        var visible = catalog.plugins.filter { matches($0.manifest) }
+    private func listed(_ plugins: [CatalogPlugin]) -> [CatalogPlugin] {
+        var visible = plugins.filter { matches($0.manifest) }
         if let index = visible.firstIndex(where: { $0.id == featuredID }) {
             let featured = visible.remove(at: index)
             visible.insert(featured, at: 0)
@@ -153,29 +167,58 @@ struct ModulesPage: View {
     }
 
     @ViewBuilder private var discover: some View {
-        let visible = listedPlugins
+        let official = listed(catalog.plugins)
+        let community = listed(catalog.community)
         let upcoming = planned.filter { matches($0) }
-        if catalog.isLoading && catalog.plugins.isEmpty {
+        // Offline fails both feeds; one message is enough.
+        let communityFailed = catalog.communityError != nil && catalog.error == nil
+        if catalog.isLoading && catalog.plugins.isEmpty && catalog.community.isEmpty {
             ProgressView("正在获取插件…")
                 .controlSize(.small)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 28)
         } else if let error = catalog.error {
             retryRow("未能刷新插件目录", detail: error)
-        } else if let featuredID, !catalog.isLoading, !visible.contains(where: { $0.id == featuredID }) {
+        } else if let featuredID, !catalog.isLoading, !(official + community).contains(where: { $0.id == featuredID }) {
             retryRow("目录里没有找到这个插件", detail: featuredID)
-        } else if visible.isEmpty && upcoming.isEmpty && !catalog.isLoading {
+        } else if official.isEmpty && upcoming.isEmpty && community.isEmpty && !communityFailed && !catalog.isLoading {
             emptyState(query.isEmpty && category == "全部")
         }
-        LazyVGrid(columns: Self.columns, spacing: 12) {
-            ForEach(visible) { plugin in
-                CatalogCard(plugin: plugin, featured: plugin.id == featuredID, catalog: catalog) {
-                    configuring = plugin.id
+        if !official.isEmpty || !upcoming.isEmpty {
+            LazyVGrid(columns: Self.columns, spacing: 12) {
+                ForEach(official) { card($0) }
+                ForEach(upcoming) { manifest in
+                    PlannedCard(manifest: manifest) { inspecting = manifest }
                 }
             }
-            ForEach(upcoming) { manifest in
-                PlannedCard(manifest: manifest) { inspecting = manifest }
+        }
+        if !community.isEmpty || communityFailed {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("非官方")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.onBackground)
+                    .accessibilityAddTraits(.isHeader)
+                Text("作者自行发布，Aroha 没有审核")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.tertiaryText)
             }
+            .padding(.top, 6)
+            .id("modules-community")
+            if communityFailed {
+                HStack(spacing: 10) {
+                    Text("未能刷新非官方模块").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                    ArohaPill("重试", action: refresh).disabled(catalog.isLoading)
+                }
+            }
+            LazyVGrid(columns: Self.columns, spacing: 12) {
+                ForEach(community) { card($0) }
+            }
+        }
+    }
+
+    private func card(_ plugin: CatalogPlugin) -> some View {
+        CatalogCard(plugin: plugin, featured: plugin.id == featuredID, catalog: catalog) {
+            configuring = plugin.id
         }
     }
 
@@ -323,6 +366,7 @@ struct ModuleCard: View {
         let isOn = host.isEnabled(manifest.id)
         let active = host.isActive(manifest.id)
         let busy = catalog.installing.contains(manifest.id)
+        let takedown = host.takedown(manifest.id)
         let homepage = moduleHomepageURL(manifest.homepageURL)
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {
@@ -356,19 +400,23 @@ struct ModuleCard: View {
                     .controlSize(.mini)
                     .labelsHidden()
                     .accessibilityLabel("启用\(manifest.name)")
-                    .disabled(busy)
+                    .disabled(busy || takedown != nil)
             }
-            Text(manifest.summary)
+            Text(takedown?.reason ?? manifest.summary)
                 .font(.system(size: 12))
                 .lineSpacing(2)
                 .foregroundStyle(Theme.tertiaryText)
                 .lineLimit(2, reservesSpace: true)
+                .help(takedown?.reason ?? "")
             HStack {
-                Text(busy ? "正在更新…" : (isOn ? (active ? "已启用" : "正在启用…") : "未启用"))
+                Text(busy ? "正在更新…" : takedown != nil ? "已下架" : (isOn ? (active ? "已启用" : "正在启用…") : "未启用"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(isOn ? Theme.secondaryText : Theme.tertiaryText)
                 if manifest.kind == .script {
                     Text("v\(manifest.version)").font(.caption.monospacedDigit()).foregroundStyle(Theme.tertiaryText)
+                }
+                if host.source(manifest.id) != nil {
+                    Text("非官方").font(.caption).foregroundStyle(Theme.tertiaryText)
                 }
                 Spacer()
                 ArohaPill("配置", action: onConfigure)

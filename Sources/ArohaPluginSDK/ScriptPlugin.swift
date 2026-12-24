@@ -1,6 +1,39 @@
 import Foundation
 import ArohaCore
 
+/// What `platforms` and `minAppVersion` are compared with.
+struct AppInfo: Sendable {
+    var platform: String
+    /// nil on the command line: no limit.
+    var version: String?
+
+    #if os(iOS)
+    private static let platform = "ios"
+    #else
+    private static let platform = "macos"
+    #endif
+    static let current = AppInfo(platform: platform,
+                                 version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+
+    func runs(_ m: PluginManifest) -> Bool { m.platforms?.contains(platform) != false }
+
+    /// nil when this app can run the module.
+    func unsupportedReason(_ m: PluginManifest) -> String? {
+        guard runs(m) else { return "不支持此平台" }
+        // A beta already has what its release will have: 2.1.0-beta.1 counts as 2.1.0.
+        if let least = m.minAppVersion, let release = version?.split(separator: "-").first,
+           CatalogFiles.older(String(release), than: least) { return "需要 Aroha \(least)" }
+        guard (m.apiVersion ?? 1) == ScriptPlugins.apiVersion,
+              (m.requires ?? []).allSatisfy(ScriptPlugins.capabilities.contains) else { return "需要更新 Aroha" }
+        return nil
+    }
+}
+
+private struct PackageError: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
 /// `.arohaplugin` packages: a folder (or zip) with `manifest.json` (a `PluginManifest`, kind "script") and `main.js`,
 /// run in JavaScriptCore. Installed under `~/Library/Application Support/Aroha/Plugins/<id>.arohaplugin`.
 /// The JS runtime and API live in `ScriptRuntime.swift`.
@@ -10,21 +43,9 @@ public enum ScriptPlugins {
     public static let capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters"]
 
     /// Finds installed script plugins and registers them with the host (not activated).
-    @MainActor public static func discover(host: PluginHost = .shared) {
-        let fm = FileManager.default
-        guard let folders = try? fm.contentsOfDirectory(at: ArohaPaths.plugins, includingPropertiesForKeys: nil) else { return }
-        for folder in folders where folder.pathExtension == "arohaplugin" {
-            registerFolder(folder, host: host)
-        }
-        discoverCatalog(in: catalogRoot, host: host)
-    }
-
-    @MainActor static func discoverCatalog(in root: URL, host: PluginHost) {
-        guard let folders = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
-        for folder in folders where folder.pathExtension == "arohaplugin" {
-            guard let m = CatalogFiles.read(folder), host.manifest(m.id) == nil else { continue }
-            registerFolder(folder, host: host)
-        }
+    @MainActor public static func discover() {
+        for folder in CatalogFiles.modules(in: ArohaPaths.plugins) { registerFolder(folder, host: .shared) }
+        PluginCatalog.shared.discoverInstalled()
     }
 
     @MainActor private static func readManifest(_ folder: URL, host: PluginHost) throws -> PluginManifest {
@@ -32,14 +53,14 @@ public enum ScriptPlugins {
               var manifest = try? JSONDecoder().decode(PluginManifest.self, from: data),
               !manifest.id.isEmpty,
               FileManager.default.isReadableFile(atPath: folder.appendingPathComponent("main.js").path) else {
-            throw MediaServerError.decoding("manifest.json / main.js")
+            throw PackageError("manifest.json 或 main.js 无法读取")
         }
-        guard (manifest.apiVersion ?? 1) == apiVersion,
-              (manifest.requires ?? []).allSatisfy(capabilities.contains) else {
-            throw MediaServerError.unsupported("插件要求的接口版本或能力不可用")
+        guard HostAccess.valid(manifest) else {
+            throw PackageError("manifest.json 里的 hosts、platforms 或 minAppVersion 写法不对")
         }
+        if let reason = AppInfo.current.unsupportedReason(manifest) { throw PackageError(reason) }
         if host.manifest(manifest.id) != nil && !host.canUninstall(manifest.id) {
-            throw MediaServerError.unsupported("不能替换内置模块")
+            throw PackageError("不能替换内置模块")
         }
         manifest.kind = .script
         return manifest
@@ -47,31 +68,33 @@ public enum ScriptPlugins {
 
     @MainActor @discardableResult
     static func registerFolder(_ folder: URL, host: PluginHost) -> PluginManifest? {
-        guard let m = try? readManifest(folder, host: host) else {
-            Log.warn("plugins", "bad or incompatible plugin package \(folder.lastPathComponent)")
+        do {
+            let m = try readManifest(folder, host: host)
+            host.registerScript(m, at: folder, receipt: nil)
+            return m
+        } catch {
+            Log.warn("plugins", "skipped \(folder.lastPathComponent): \(error.localizedDescription)")
             return nil
         }
-        host.register(manifest: m, folder: folder, make: { ScriptPlugin(manifest: m, folder: folder) })
-        return m
     }
 
     /// Keep the previous local package until the replacement starts successfully.
     @MainActor public static func install(from source: URL, host: PluginHost = .shared) throws -> PluginManifest {
         let values = try source.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard source.pathExtension == "arohaplugin", values.isDirectory == true, values.isSymbolicLink != true else {
-            throw MediaServerError.unsupported("请选择 .arohaplugin 插件文件夹")
+            throw PackageError("请选择 .arohaplugin 插件文件夹")
         }
         let candidate = try readManifest(source, host: host)
         let old = host.entries.first { $0.id == candidate.id }
         let dest = ArohaPaths.plugins.appendingPathComponent(source.lastPathComponent, isDirectory: true)
         guard source.resolvingSymlinksInPath() != dest.resolvingSymlinksInPath() else {
-            throw MediaServerError.unsupported("此插件已安装")
+            throw PackageError("此插件已安装")
         }
         if let old {
             guard old.folder?.standardizedFileURL == dest.standardizedFileURL,
                   try dest.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
                   try readManifest(dest, host: host) == old.manifest else {
-                throw MediaServerError.unsupported("已有相同 ID 的模块，请先卸载原版本")
+                throw PackageError("已有相同 ID 的模块，请先卸载原版本")
             }
         }
         let enabled = old == nil ? candidate.enabledByDefault : host.isEnabled(candidate.id)
@@ -80,10 +103,10 @@ public enum ScriptPlugins {
                 try FileManager.default.copyItem(at: source, to: staging)
                 guard try readManifest(staging, host: host) == candidate else { throw CatalogError.conflict }
             }) {
-                try host.installScript(candidate, at: dest, enabled: enabled)
+                try host.installScript(candidate, at: dest, receipt: nil, enabled: enabled)
             }
         } catch CatalogError.activation {
-            if let old, enabled { try host.installScript(old.manifest, at: dest, enabled: true) }
+            if let old, enabled { try host.installScript(old.manifest, at: dest, receipt: nil, enabled: true) }
             throw CatalogError.activation
         }
         return candidate
