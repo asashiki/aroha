@@ -24,6 +24,14 @@ jobs:
       - run: node Examples/check-modules.mjs
       - run: node Examples/check-schedule.mjs
 
+  server:
+    name: Room server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm test
+        working-directory: Server/watch
+
   app:
     name: Build and test
     # The macOS 15 image can't compile the app icon.
