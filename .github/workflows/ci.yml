@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: node Tools/build-catalog.mjs --check
       - run: node Examples/check-markers.mjs
+      - run: node Examples/check-modules.mjs
 
   app:
     name: Build and test

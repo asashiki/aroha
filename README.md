@@ -98,7 +98,7 @@
 
 </details>
 
-有自己的想法？可以从 [一个最小脚本](Examples/hello.arohaplugin) 开始，写好后按[上架指南](docs/MODULES.md)提交到公共目录。也欢迎在 [Issues](https://github.com/asashiki/aroha/issues) 里聊聊你最想用的模块。
+有自己的想法？可以从[一个最小脚本](Examples/hello.arohaplugin)开始。写好 `manifest.json` 和 `main.js`，加上许可证，给 GitHub 仓库加标签 `aroha-module`，就会出现在「发现」的非官方区，详见[上架指南](docs/MODULES.md)。非官方模块没有人审核，安装前会列出它要访问的网站。也欢迎在 [Issues](https://github.com/asashiki/aroha/issues) 里聊聊你最想用的模块。
 
 ## 截图和本地观看记录
 
@@ -107,9 +107,11 @@
 
 播放时按 **S** 截图，按 **⇧S** 切换字幕。「设置 → 截图」可更换单键、停用单键或恢复默认，原有的 **⇧⌘S** 始终可用。开启水印后，右下角显示片名、可用的季集信息和截图时的影片时间。
 
-播放器会在本机保存影片名称（本地视频使用文件名）、季集和题材（如有）、观看时段、倍速、进度及完播情况，供个人统计使用。观看记录库不保存播放地址、完整文件路径或登录凭据，也不会上传到 Aroha 服务器。连接媒体库后，播放器仍会向对应服务器同步续播进度。启用 Bangumi 自动标记、在线弹幕或 AniSkip 时，相应模块会访问各自的服务。
+播放器会在本机保存片名（本地视频用文件名）、季集、题材、年份、观看时段、倍速、进度和是否看完，供个人统计使用。来自媒体库的影片还会保存服务器、条目和剧集的编号，以及 TMDB、Bangumi 等外部编号，重建媒体库或更换服务器后仍能认出同一部作品。记录里没有播放地址、完整文件路径和登录凭据，也不会上传到 Aroha 服务器。
 
-数据库位于 `~/Library/Application Support/Aroha/viewing-history.sqlite`，独立于缓存。更换应用和清理缓存均保留记录。不同设备的记录各自独立。
+播放到 90% 后再正常播放几秒，或者播到片尾后跳过，就算看过，直接拖过去不算。续播进度和看过标记会同步到对应的媒体服务器，启用 Bangumi 后看过标记也会同步过去。断网时先存在本机，恢复后再发。在线弹幕和 AniSkip 会访问各自的服务。
+
+观看记录在 `~/Library/Application Support/Aroha/viewing-history.sqlite`，作品和看过标记在同一文件夹的 `works.sqlite`，都独立于缓存，更换应用和清理缓存时会保留。第一次补写旧记录前会留一份备份。不同设备的记录各自独立。
 
 </details>
 
@@ -143,7 +145,7 @@ App/ (Aroha.app)
 - 播放器底栏控件（`PlayerControl`）、更多菜单与右键菜单（`PluginMenuItem`）
 - 视频浮层（`PlayerOverlay`）、外挂轨道注入、条目右键动作及播放生命周期钩子
 
-外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂轨道、片段查询和画面滤镜。参见[最小示例](Examples/hello.arohaplugin)、[AniSkip](modules/aniskip.arohaplugin) 和[动漫滤镜](modules/filters.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
+外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力和要访问的网站，没声明的网站访问不到。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂字幕、片段查询和画面滤镜。参见[最小示例](Examples/hello.arohaplugin)、[AniSkip](modules/aniskip.arohaplugin) 和[动漫滤镜](modules/filters.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
 
 </details>
 
