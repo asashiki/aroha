@@ -131,7 +131,8 @@ public actor EmbyClient: MediaServerClient {
         if q.unplayedOnly { filters.append("IsUnplayed") }
         if q.favoritesOnly { filters.append("IsFavorite") }
         let types = q.kinds.flatMap(EmbyMapper.typeName)
-        return [
+        // Xcode 26.3 gives up on this as one expression without a type.
+        let items: [(String, String?)] = [
             ("ParentId", q.parentId),
             ("IncludeItemTypes", types.isEmpty ? nil : types.joined(separator: ",")),
             ("Recursive", q.recursive ? "true" : "false"),
@@ -145,7 +146,8 @@ public actor EmbyClient: MediaServerClient {
             ("Limit", String(q.limit)),
             ("Fields", Self.listFields),
             ("EnableTotalRecordCount", "true"),
-        ] + Self.imageQuery
+        ]
+        return items + Self.imageQuery
     }
 
     public func items(_ query: ItemQuery) async throws -> ItemPage {
