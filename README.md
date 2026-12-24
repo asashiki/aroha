@@ -64,8 +64,12 @@
 
 | 模块 | 安装后怎么用 |
 | --- | --- |
+| [番剧时间表](modules/schedule.arohaplugin) | 侧边栏多一页，从今天往下列出每天更新的番，突出你在追的。点一部打开媒体库里的这部作品，没有就打开它的 Bangumi 网页。 |
+| [观看统计](modules/stats.arohaplugin) | 侧边栏多一页，按周、月、年查看看了多久、看得最多的作品和常看的时段，可以生成分享图。 |
 | [AniSkip 片头片尾](modules/aniskip.arohaplugin) | 在播放器「更多」里开启自动跳过片头或片尾。片源和媒体库缺少相应标记时，AniSkip 会按本季的 MAL 编号和集号查找时间段。从旧版升级后，安装即可沿用原来的编号。 |
 | [动漫滤镜](modules/filters.arohaplugin) | 启用「Aroha 超分与补帧」后，在「画面 → 滤镜」选择赛璐璐或油画，随时切回原画对比。鲜明、暖调、冷调和黑白仍然内置。 |
+
+「番剧时间表」和「观看统计」需要比 2.0.8 更新的版本。
 
 同一帧海景在 Aroha 里的三种效果。点开大图，可以对比云层的明暗和远处的灯光。
 
@@ -73,12 +77,12 @@
 | :---: | :---: | :---: |
 | [![原画](docs/screenshots/original.png)](docs/screenshots/original.png) | [![赛璐璐](docs/screenshots/cel.png)](docs/screenshots/cel.png) | [![油画](docs/screenshots/oil.png)](docs/screenshots/oil.png) |
 
-下图是 v2.0.6 的「发现」页。前两项可直接安装，其余 13 项还在计划中。
+下图是 v2.0.6 的「发现」页，之后又上架了新模块。
 
-![发现页可安装 AniSkip 片头片尾和动漫滤镜，其余 13 个计划中模块涵盖字幕、追番、工具和社交](docs/screenshots/discover.png)
+![v2.0.6 的发现页，可以安装 AniSkip 片头片尾和动漫滤镜](docs/screenshots/discover.png)
 
 <details>
-<summary>展开 13 个计划中模块的完整说明</summary>
+<summary>展开 12 个计划中模块的完整说明</summary>
 
 | 模块 | 分类 | 说明 |
 | --- | --- | --- |
@@ -86,7 +90,6 @@
 | **双字幕与查词** | 字幕 | 同时显示双语外挂字幕，暂停或悬停即可点词查词典并导出 Anki 生词卡 |
 | **AI 实时双语字幕翻译** | 字幕 | 接入自定义模型接口，将日语或外语字幕实时翻译为目标语言 |
 | **全球评分聚合** | 追番 | 聚合 Bangumi、MAL、AniList、Filmarks 与 TMDB 多平台评分与榜单，详情页横向对比全球口碑 |
-| **番剧放送时间表** | 追番 | 在侧边栏新增每日新番更新日历与开播追更视图 |
 | **一键追番洗版** | 追番 | 一键订阅新番，自动多源检索去重、按偏好字幕组智能洗版并重命名入库 |
 | **ANI-RSS 自动追更** | 追番 | 对接 RSS 番剧订阅源与自动入库联动 |
 | **名场面台词卡** | 追番 | 把喜欢的画面和台词做成可以收藏、分享的卡片 |
@@ -145,7 +148,7 @@ App/ (Aroha.app)
 - 播放器底栏控件（`PlayerControl`）、更多菜单与右键菜单（`PluginMenuItem`）
 - 视频浮层（`PlayerOverlay`）、外挂轨道注入、条目右键动作及播放生命周期钩子
 
-外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力和要访问的网站，没声明的网站访问不到。当前版本用 JavaScriptCore 执行 `main.js`，可注册菜单、播放事件、文字浮层、外挂字幕、片段查询和画面滤镜。参见[最小示例](Examples/hello.arohaplugin)、[AniSkip](modules/aniskip.arohaplugin) 和[动漫滤镜](modules/filters.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
+外部脚本通过 [脚本接口 v1](docs/SCRIPT_API.md) 声明所需能力、要访问的网站和要读取的记录，没声明的都用不了。当前版本用 JavaScriptCore 执行 `main.js`，可注册侧边栏页面、菜单、播放事件、文字浮层、外挂字幕、片段查询和画面滤镜。参见[最小示例](Examples/hello.arohaplugin)、[番剧时间表](modules/schedule.arohaplugin)、[AniSkip](modules/aniskip.arohaplugin) 和[动漫滤镜](modules/filters.arohaplugin)。AniSkip 查询只发送 MAL 编号、集号和查询参数，不发送片名或播放地址。可在模块页停用或按季补充编号。
 
 </details>
 
