@@ -62,6 +62,8 @@ public struct RootView: View {
                 reviews.sheet = nil
                 // The join window would wait unseen behind this sheet.
                 app.addingServer = false
+                // Whoever follows an invitation came for the film, not to sign in.
+                app.isInside = true
             } else {
                 app.openCatalog(url)
                 if app.pendingCatalogPluginID != nil { reviews.sheet = nil }
