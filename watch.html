@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Whoever has the link is in the room, so this page loads nothing from elsewhere and tells nobody about it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>一起看 — Aroha</title>
+  <meta name="theme-color" content="#0F0F12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F6F6F7" media="(prefers-color-scheme: light)">
+  <meta property="og:title" content="朋友邀请你一起看">
+  <meta property="og:description" content="用 Aroha 打开，和朋友同步看同一集。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://aroha.win/App/Assets.xcassets/AppIcon.appiconset/icon_512x512.png">
+  <link rel="icon" type="image/svg+xml" href="/docs/screenshots/aroha.svg">
+  <style>
+    :root {
+      --bg: #F6F6F7;
+      --glow: rgba(0, 0, 0, 0.035);
+      --text: #141417;
+      --text-secondary: #52525B;
+      --text-tertiary: #71717A;
+      --accent-hover: #27272C;
+      --on-accent: #FFFFFF;
+      --icon-shadow: 0 22px 44px -12px rgba(0, 0, 0, 0.24), 0 4px 12px -2px rgba(0, 0, 0, 0.12);
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0F0F12;
+        --glow: rgba(255, 255, 255, 0.045);
+        --text: #F5F5F7;
+        --text-secondary: rgba(245, 245, 247, 0.72);
+        --text-tertiary: #8E8E98;
+        --accent-hover: #E4E4E8;
+        --on-accent: #111114;
+        --icon-shadow: 0 26px 56px -12px rgba(0, 0, 0, 0.72), 0 6px 18px -4px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 40px 24px 9vh;
+      background: radial-gradient(circle at 50% 38%, var(--glow) 0%, transparent 60%) var(--bg);
+      color: var(--text);
+      font: 15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      text-align: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .icon {
+      display: block;
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 28px;
+      border-radius: 21.5px;
+      box-shadow: var(--icon-shadow);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 6vw, 34px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    p { margin: 0; }
+    #text { max-width: 26em; margin: 0 auto; font-size: 16px; color: var(--text-secondary); text-wrap: balance; }
+
+    #open {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      margin-top: 30px;
+      padding: 0 26px;
+      border-radius: 10px;
+      background: var(--text);
+      color: var(--on-accent);
+      font-size: 15px;
+      font-weight: 550;
+      text-decoration: none;
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    #open:hover { background: var(--accent-hover); }
+    #open:active { transform: scale(0.985); }
+    :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+    #more { margin-top: 20px; font-size: 13.5px; color: var(--text-tertiary); }
+    #more a { color: var(--text-secondary); text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="icon" src="/docs/screenshots/aroha.svg" alt="">
+    <h1 id="title">朋友邀请你一起看</h1>
+    <p id="text">Aroha 会在你的媒体库里找到同一集，和朋友同步播放。</p>
+    <a id="open" hidden>在 Aroha 里打开</a>
+    <p id="more"><span id="hint">还没有 Aroha？</span><a href="https://github.com/asashiki/aroha/releases/latest">下载 Mac 版</a></p>
+  </main>
+  <script>
+    // The invitation comes after the #, which browsers never send. Rules: docs/WATCH_PROTOCOL.md, part 1.
+    const byId = (id) => document.getElementById(id);
+
+    /** The host of a self-hosted room server, "" for the default one, null when it is no valid host. */
+    function server(rest) {
+      const parts = rest.replaceAll("&amp;", "&").split(/[?&]/);
+      // `&` in some other spelling: a server is meant, but which one is not clear.
+      if (parts.some((part) => part.includes(";s="))) return null;
+      const given = parts.find((part) => part.startsWith("s="));
+      if (given === undefined) return "";
+      let host;
+      try { host = decodeURIComponent(given.slice(2)).replace(/[.,;!?)"']+$/, "").toLowerCase(); } catch { return null; }
+      const address = /^(?:\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::(\d{1,5}))?$/.exec(host);
+      return address && (address[1] === undefined || (address[1] >= 1 && address[1] <= 65535)) ? host : null;
+    }
+
+    const invite = /^#([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])(.*)$/s.exec(location.hash);
+    const host = invite && server(invite[2]);
+    // An iPad says it is a Mac, but no Mac has a touch screen.
+    const isMac = /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+
+    if (host === null) {
+      byId("title").textContent = "链接不完整";
+      byId("text").textContent = "请让朋友重新复制一次邀请链接。";
+      byId("more").hidden = true;
+    } else if (!isMac) {
+      byId("text").textContent = "Aroha 目前只有 Mac 版，请在 Mac 上打开这个链接。";
+      byId("more").hidden = true;
+    } else {
+      const open = byId("open");
+      open.href = `aroha://watch/${invite[1]}${host && `?s=${encodeURIComponent(host)}`}`;
+      open.hidden = false;
+      open.addEventListener("click", () => setTimeout(() => { byId("hint").textContent = "没有反应？先装好 Aroha，再点一次。"; }, 2000));
+    }
+    addEventListener("hashchange", () => location.reload());
+  </script>
+</body>
+</html>
