@@ -286,7 +286,8 @@ private struct PagePartView: View {
         content
             .frame(width: part.width.map { $0.within(8...1600) }, alignment: .topLeading)
             .frame(maxWidth: part.grow == true ? .infinity : nil, alignment: .topLeading)
-            .opacity(part.dim == true ? 0.45 : 1)
+            // A poster dims its picture alone, so that the badge stays readable.
+            .opacity(part.dim == true && part.type != "poster" ? 0.45 : 1)
     }
 
     @ViewBuilder private var content: some View {
@@ -362,6 +363,7 @@ private struct PagePartView: View {
     private var poster: some View {
         let width = (part.width ?? 138).within(16...480)
         return PagePicture(image: part.image, width: width, height: (width * 1.5).rounded(), radius: min(14, width * 0.18))
+            .opacity(part.dim == true ? 0.45 : 1)
             .overlay(alignment: .bottomLeading) {
                 if let badge = part.badge {
                     Text(badge)

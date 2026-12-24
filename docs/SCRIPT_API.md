@@ -302,7 +302,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 | `id` | 给 `page.scrollTo` 用的名字，同一层里不能重复 |
 | `width` | 固定宽度，8–1600 |
 | `grow` | 占满这一行剩下的宽度 |
-| `dim` | 变淡 |
+| `dim` | 变淡。海报的 `badge` 不变淡 |
 | `label` | 朗读用的说明。图表、图片、只有图标的按钮和整块可点的零件要写 |
 | `onTap` | 点击时调用，整块都能点 |
 
