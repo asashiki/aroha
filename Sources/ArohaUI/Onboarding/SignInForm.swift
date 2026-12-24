@@ -49,6 +49,7 @@ struct SignInForm: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .frame(maxWidth: .infinity)
 
             VStack(spacing: 0) {
                 field("显示名称", "可选，留空使用服务器默认名称", text: $displayName, .displayName, next: .url)
