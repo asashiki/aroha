@@ -121,7 +121,13 @@ public extension PlayerModel {
 
     private func applyEffectiveSubtitlePosition() {
         engine?.setProperty("sub-pos", double: effectiveSubtitlePosition)
-        if isPaused { engine?.redrawPausedFrame() }
+        if isPaused { redrawPausedFrame() }
+    }
+
+    /// Redrawing seeks in place, which takes mpv out of its end: the film would stand there paused and nothing would
+    /// follow. So a finished film is left alone.
+    private func redrawPausedFrame() {
+        if phase != .ended { engine?.redrawPausedFrame() }
     }
 
     /// Select the secondary subtitle track (`secondary-sid`), or nil to turn off dual subtitles.
@@ -130,7 +136,7 @@ public extension PlayerModel {
         secondarySubtitleId = id
         session.subtitleSelection.remember(primary: selectedSubtitle, secondary: secondarySubtitle, editingPrimary: false)
         engine?.setProperty("secondary-sid", string: id.map(String.init) ?? "no")
-        if isPaused { engine?.redrawPausedFrame() }
+        if isPaused { redrawPausedFrame() }
     }
 
     /// Drop both per-show overrides and return to the selection mpv made for this file.
@@ -144,7 +150,7 @@ public extension PlayerModel {
         engine?.setProperty("sid", string: desired.primary.map(String.init) ?? "no")
         if let upper = desired.secondary { engine?.setProperty("secondary-sid", string: String(upper)) }
         secondarySubtitleId = desired.secondary
-        if isPaused { engine?.redrawPausedFrame() }
+        if isPaused { redrawPausedFrame() }
     }
 
     /// Load a local external subtitle file via `sub-add` and select it.
@@ -158,7 +164,7 @@ public extension PlayerModel {
         )
         session.subtitleSelection.addingFile(title: track.title)
         addExternal(track)
-        if isPaused { engine?.redrawPausedFrame() }
+        if isPaused { redrawPausedFrame() }
         osdMessage = "已加载字幕：\(url.lastPathComponent)"
     }
 
@@ -766,7 +772,7 @@ extension PlayerModel {
             session.subtitleSelection.remember(primary: selectedSubtitle, secondary: secondarySubtitle, editingPrimary: true)
         }
         // A paused frame keeps the old subtitles until it is decoded again.
-        if kind == .subtitle, isPaused { engine?.redrawPausedFrame() }
+        if kind == .subtitle, isPaused { redrawPausedFrame() }
     }
 
     func _addExternal(_ track: ExternalTrack) { engine?.addExternal(track) }
