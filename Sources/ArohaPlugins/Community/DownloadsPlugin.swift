@@ -25,6 +25,7 @@ final class DownloadsPlugin: BuiltinPlugin {
             return AnyView(DownloadsBadge(ref: item.ref))
         })
         context.add(ItemAction(id: "aroha.downloads.action") { item in
+            guard !item.isLocalShow else { return nil }
             switch item.kind {
             case .movie, .episode, .video, .musicVideo:
                 if let r = store.record(item.ref), r.state != .failed {

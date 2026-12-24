@@ -40,13 +40,14 @@ final class CastPlugin: BuiltinPlugin {
         })
 
         context.add(PlayerMenuEntry(id: "cast.player", placement: .both, order: 60) { player in
-            guard let item = player.request?.item else { return nil }
+            // The other Mac opens the item on its own; a download is only on this one.
+            guard let item = player.request?.item, !item.isLocalShow else { return nil }
             return controller.castMenu(title: "投屏到…") { receiver in
                 controller.cast(item: item, position: player.position, to: receiver, stopLocal: true)
             }
         })
         context.add(ItemAction(id: "cast.item") { item in
-            guard item.kind.isPlayable else { return nil }
+            guard item.kind.isPlayable, !item.isLocalShow else { return nil }
             return controller.castMenu(title: "投屏到…") { receiver in
                 let position = WorkStore.shared.state(of: item, server: item.user).position
                 controller.cast(item: item, position: position, to: receiver, stopLocal: false)

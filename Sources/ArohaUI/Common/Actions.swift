@@ -238,8 +238,10 @@ struct ItemContextMenu: View {
             Button { Task { await Actions.setPlayed(item, !state.played) } } label: {
                 Label(state.played ? "标记为未看" : "标记为看过", systemImage: state.played ? "eye.slash" : "eye")
             }
-            Button { Task { await Actions.setFavorite(item, !state.favorite) } } label: {
-                Label(state.favorite ? "取消收藏" : "收藏", systemImage: state.favorite ? "heart.slash" : "heart")
+            if !item.isLocalShow {
+                Button { Task { await Actions.setFavorite(item, !state.favorite) } } label: {
+                    Label(state.favorite ? "取消收藏" : "收藏", systemImage: state.favorite ? "heart.slash" : "heart")
+                }
             }
         }
         let plugin = PluginHost.shared.itemActions.compactMap { $0.make(item) }

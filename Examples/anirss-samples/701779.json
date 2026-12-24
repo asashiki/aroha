@@ -1,0 +1,171 @@
+{
+ "show": {
+  "id": 701779,
+  "title": "マゼンチュ",
+  "image": "https://lain.bgm.tv/r/400/pic/cover/l/78/a0/701779_0phov.jpg",
+  "region": "ja",
+  "watchers": 3,
+  "airings": [
+   {
+    "at": "2026-12-22T16:00Z",
+    "episode": 12
+   },
+   {
+    "at": "2026-12-29T16:00Z"
+   }
+  ]
+ },
+ "chapters": {
+  "total": 12,
+  "data": [
+   {
+    "ep": 1,
+    "sort": 1,
+    "airdate": "2026-10-07"
+   },
+   {
+    "ep": 2,
+    "sort": 2,
+    "airdate": "2026-10-14"
+   },
+   {
+    "ep": 3,
+    "sort": 3,
+    "airdate": "2026-10-21"
+   },
+   {
+    "ep": 4,
+    "sort": 4,
+    "airdate": "2026-10-28"
+   },
+   {
+    "ep": 5,
+    "sort": 5,
+    "airdate": "2026-11-04"
+   },
+   {
+    "ep": 6,
+    "sort": 6,
+    "airdate": "2026-11-11"
+   },
+   {
+    "ep": 7,
+    "sort": 7,
+    "airdate": "2026-11-18"
+   },
+   {
+    "ep": 8,
+    "sort": 8,
+    "airdate": "2026-11-25"
+   },
+   {
+    "ep": 9,
+    "sort": 9,
+    "airdate": "2026-12-02"
+   },
+   {
+    "ep": 10,
+    "sort": 10,
+    "airdate": "2026-12-09"
+   },
+   {
+    "ep": 11,
+    "sort": 11,
+    "airdate": "2026-12-16"
+   },
+   {
+    "ep": 12,
+    "sort": 12,
+    "airdate": "2026-12-23"
+   }
+  ]
+ },
+ "groups": {
+  "anibt": [
+   {
+    "name": "geckyzz",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=701779&groupSlug=geckyzz",
+    "bgmId": "701779",
+    "lastUpdatedAt": "2026-12-23 10:21:59",
+    "items": [ { "title": "[Gecko] Mazenchu - S01E01 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][B0D9919B]", "publishedAt": "2026-12-23 10:21:59" }, { "title": "[Gecko] Mazenchu - S01E11 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][0F4194C9]", "publishedAt": "2026-12-16 10:26:09" }, { "title": "[Gecko] Mazenchu - S01E09 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][618D89F1]", "publishedAt": "2026-12-02 10:22:53" }, { "title": "[Gecko] Mazenchu - S01E08 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][332C4017]", "publishedAt": "2026-11-25 10:21:23" }, { "title": "[Gecko] Mazenchu - S01E07 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][64CFB4B3]", "publishedAt": "2026-11-18 10:39:18" }, { "title": "[Gecko] Mazenchu - S01E06 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][E45337B8]", "publishedAt": "2026-11-11 10:21:31" }, { "title": "[Gecko] Mazenchu - S01E05 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][D1EA1D5A]", "publishedAt": "2026-11-04 10:21:40" }, { "title": "[Gecko] Mazenchu - S01E04 (マゼンチュ) [TVER.WEB-DL 1080P AVC, AAC][0E869790]", "publishedAt": "2026-10-28 10:21:40" }
+    ]
+   },
+   {
+    "name": "ToonsHub",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=701779&groupSlug=toonshub",
+    "bgmId": "701779",
+    "lastUpdatedAt": "2026-12-17 23:02:07",
+    "items": [ { "title": "[ToonsHub] マゼンチュ / Mazenchu - 11 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-12-17 23:02:07" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 10 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-12-10 23:01:48" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 09 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-12-03 23:01:41" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 08 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-11-26 23:01:38" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 07 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-11-19 23:01:41" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 06 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-11-12 23:01:49" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 05 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-11-05 23:01:43" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 03 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-10-22 23:01:43" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 02 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-10-21 18:05:37" }, { "title": "[ToonsHub] マゼンチュ / Mazenchu - 01 [AMZN][1080P][RAW][MKV]", "publishedAt": "2026-10-21 18:05:11" }
+    ]
+   }
+  ],
+  "ag": [],
+  "mikan": []
+ },
+ "search": {
+  "weeks": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "draft": {
+  "id": "e748ee7d-3dbe-4683-b1d5-7e12f95515c1",
+  "mikanTitle": "",
+  "url": "https://anibt.net/rss/anime.xml?bgmId=701779&groupSlug=geckyzz",
+  "standbyRssList": [],
+  "title": "マゼンチュ (2026)",
+  "jpTitle": "マゼンチュ",
+  "offset": 0,
+  "releaseDate": "2026-10-07",
+  "season": 1,
+  "cover": "2/2a5dae183ed3e3cedf1592618210983b.jpg",
+  "image": "https://lain.bgm.tv/r/800/pic/cover/l/78/a0/701779_0phov.jpg",
+  "subgroup": "geckyzz",
+  "match": [],
+  "exclude": [
+   "720[Pp]",
+   "\\d-\\d",
+   "合集",
+   "特别篇"
+  ],
+  "globalExclude": false,
+  "ova": false,
+  "enable": false,
+  "currentEpisodeNumber": 0,
+  "totalEpisodeNumber": 0,
+  "themoviedbName": "マゼンチュ (2026)",
+  "type": "ani-bt",
+  "bgmUrl": "https://bgm.tv/subject/701779",
+  "customDownloadPath": false,
+  "customDownloadPathTemplate": "/Movies/anime/マゼンチュ (2026)/Season 1",
+  "score": 0,
+  "customEpisode": false,
+  "customEpisodeStr": "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)",
+  "customEpisodeGroupIndex": 2,
+  "omit": true,
+  "downloadNew": false,
+  "notDownload": [],
+  "upload": true,
+  "procrastinating": true,
+  "customRenameTemplateEnable": false,
+  "customRenameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
+  "customPriorityKeywordsEnable": false,
+  "customPriorityKeywords": [],
+  "lastDownloadTime": 0,
+  "customUploadEnable": false,
+  "customUploadPathTarget": "",
+  "message": true,
+  "completed": true,
+  "customCompleted": false,
+  "customCompletedPathTemplate": "/Movies/completed/${title}/Season ${season}",
+  "customTagsEnable": false,
+  "customTags": [],
+  "tmdb": {
+   "id": "339181",
+   "name": "マゼンチュ",
+   "originalName": "マゼンチュ",
+   "date": "2026-10-07"
+  }
+ }
+}

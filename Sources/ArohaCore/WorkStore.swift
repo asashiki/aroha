@@ -81,6 +81,8 @@ public final class WorkStore: @unchecked Sendable {
     }
 
     public func places(subject: Int) -> [WorkPlace] { read { $0.index.places(subject: subject) } }
+    /// Seasons on media servers that may be a subject of this title, but aren't linked to any.
+    public func unlinked(title: String, season: Int) -> [WorkPlace] { read { $0.index.unlinked(title: title, season: season) } }
 
     /// Names to store a setting of this show under: write the first, read them in order, a reset removes all of them.
     /// `legacy`: the name earlier versions used. It comes last, or not at all where other seasons still depend on it.
@@ -243,6 +245,19 @@ public final class WorkStore: @unchecked Sendable {
             state.refreshUnits()
             let unit = state.unit(state.index.query(place, episode: episode))
             return WorkState.decision(state.facts(unit))?.watched
+        }
+    }
+
+    /// The main episodes of these subjects that were watched, by `ep`, wherever that was.
+    public func watchedEpisodes(subjects: Set<Int>) -> [Int: Set<Int>] { read { $0.watchedEpisodes(subjects) } }
+    public func watchedEpisodes(subject: Int) -> Set<Int> { watchedEpisodes(subjects: [subject])[subject] ?? [] }
+
+    /// How long an episode is, from the last time any copy of it was played.
+    func duration(of item: MediaItem) -> Double? {
+        read { state in
+            state.refreshUnits()
+            guard let unit = state.unit(item)?.unit else { return nil }
+            return state.facts(unit).compactMap(\.fact.progress).filter { $0.duration > 0 }.max { $0.date < $1.date }?.duration
         }
     }
 

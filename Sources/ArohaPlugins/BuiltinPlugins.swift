@@ -59,14 +59,6 @@ public enum BuiltinPlugins {
             category: "追番"
         ),
         PluginManifest(
-            id: "aroha.planned.ani-rss",
-            name: "ANI-RSS 自动追更",
-            summary: "对接 RSS 番剧订阅源与自动入库联动",
-            symbol: "dot.radiowaves.up.forward",
-            tint: "#8E8E93",
-            category: "追番"
-        ),
-        PluginManifest(
             id: "aroha.planned.cli-mcp",
             name: "CLI 与 MCP 控制面",
             summary: "命令行与 AI Agent 控制播放与媒体库检索",

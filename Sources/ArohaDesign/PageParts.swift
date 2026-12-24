@@ -60,6 +60,8 @@ public struct PagePart: Decodable, Sendable {
     // duration, progress, poster
     public var minutes: Double?
     public var value: Double?
+    /// Also draws what is still missing, for something under way.
+    public var track: Bool?
     public var image: PageImage?
     public var badge: String?
     // button, empty
@@ -302,7 +304,14 @@ private struct PagePartView: View {
         case "clock": PageClock(hours: part.hours ?? [], text: part.text ?? "", caption: part.caption)
         case "progress": progress
         case "empty":
-            EmptyStateView(symbol: part.symbol ?? "tray", title: part.title ?? "", detail: part.text).frame(minHeight: 280)
+            // What the user can do about it goes right under the words.
+            VStack(spacing: 10) {
+                EmptyStateView(symbol: part.symbol ?? "tray", title: part.title ?? "", detail: part.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, part.children == nil ? 0 : -14)
+                children
+            }
+            .frame(maxWidth: .infinity, minHeight: 280)
         default: EmptyView()
         }
     }
@@ -387,6 +396,7 @@ private struct PagePartView: View {
             Capsule().fill(Theme.onBackground.opacity(0.8)).frame(width: space.size.width * (part.value ?? 0).within(0...1))
         }
         .frame(height: 4)
+        .background { if part.track == true { Capsule().fill(Theme.surfaceHighest) } }
     }
 }
 

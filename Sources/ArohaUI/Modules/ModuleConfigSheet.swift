@@ -51,11 +51,13 @@ struct ModuleConfigSheet: View {
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.outline))
 
+                        let usesService = host.usesService(pluginId), folder = usesService && host.service.status.own
+                        if folder { DownloadFolderRow(service: host.service) }
                         if let custom = host.configView(pluginId) {
                             custom.content()
                         } else if !m.config.isEmpty {
                             ConfigForm(manifest: m)
-                        } else if m.requires?.contains("video.filters") != true {
+                        } else if !folder, m.requires?.contains("video.filters") != true {
                             Text("此模块没有可配置的选项。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.tertiaryText)
@@ -107,10 +109,54 @@ struct ModuleConfigSheet: View {
                     host.toast = "已卸载「\(m.name)」"
                     close()
                 }
-            } message: { Text("插件文件会从磁盘删除。") }
+            } message: { Text(host.usesService(pluginId) ? "下载的程序会一起删除，订阅和已经下载的番剧会保留。" : "插件文件会从磁盘删除。") }
         } else {
             VStack { Text("模块不存在"); Button("关闭", action: close) }.frame(width: 300, height: 160).tint(Theme.accent)
         }
+    }
+}
+
+/// Where the module's program puts the shows.
+private struct DownloadFolderRow: View {
+    let service: AniRssService
+    @State private var folder: URL
+
+    init(service: AniRssService) {
+        self.service = service
+        _folder = State(initialValue: service.folder)
+    }
+
+    var body: some View {
+        ArohaListBox {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("下载到").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onBackground)
+                    Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(folder.path)
+                }
+                Spacer(minLength: 8)
+                ArohaPill("更改…", action: choose)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = folder
+        panel.message = "选择放番剧的文件夹，已经下载的会留在原处"
+        panel.prompt = "选择"
+        guard panel.runModal() == .OK, let url = panel.url, url != folder else { return }
+        service.setFolder(url)
+        folder = service.folder
     }
 }
 

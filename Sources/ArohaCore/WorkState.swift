@@ -157,10 +157,8 @@ struct WorkState: Sendable {
             state.played = true
         } else if let decision {
             // Taken back by hand. Only something that happened after that may set it again.
-            let since = max(decision.date, progress?.date ?? .distantPast).addingTimeInterval(120)
-            func counts(_ seen: WatchSeen) -> Bool {
-                seen.watched && (seen.cleared.map { $0 > decision.date } == true || seen.lastPlayed.map { $0 > since } == true)
-            }
+            let since = Self.reopens(decision, progress?.date)
+            func counts(_ seen: WatchSeen) -> Bool { Self.outlives(seen, decision, since: since) }
             let noted = known.first { $0.spot == own }?.fact.seen
             // A page can still hold a copy from before. Its old date gives it away; what was noted since decides then.
             let now = WatchSeen(watched: server.played, lastPlayed: server.lastPlayed,
@@ -173,6 +171,36 @@ struct WorkState: Sendable {
         }
         if state.played, length > 0, state.position >= length * WatchGate.fraction { state.position = 0 }
         return state
+    }
+
+    /// When a play has to be later than, to count after a mark was taken back.
+    private static func reopens(_ decision: WatchMark, _ progress: Date?) -> Date {
+        max(decision.date, progress ?? .distantPast).addingTimeInterval(120)
+    }
+
+    /// A source says watched, and not just because it hasn't heard that the mark was taken back.
+    private static func outlives(_ seen: WatchSeen, _ decision: WatchMark, since: Date) -> Bool {
+        seen.watched && (seen.cleared.map { $0 > decision.date } == true || seen.lastPlayed.map { $0 > since } == true)
+    }
+
+    /// The same rule as in `merged`, without an item of a server at hand.
+    static func isWatched(_ known: [(spot: WatchSpot, fact: WatchFact)]) -> Bool {
+        guard let decision = decision(known) else { return known.contains { $0.fact.seen?.watched == true } }
+        if decision.watched { return true }
+        let since = reopens(decision, known.compactMap(\.fact.progress?.date).max())
+        return known.contains { $0.fact.seen.map { outlives($0, decision, since: since) } == true }
+    }
+
+    /// Main episodes that count as watched, by `ep`, for each of the subjects.
+    mutating func watchedEpisodes(_ subjects: Set<Int>) -> [Int: Set<Int>] {
+        refreshUnits()
+        let wanted = Dictionary(subjects.map { (unit(WatchSpot(subject: $0, episode: 1)).work, $0) }) { first, _ in first }
+        var found: [Int: Set<Int>] = [:]
+        for unit in units.keys where unit.season == nil {
+            guard let subject = wanted[unit.work], let episode = unit.episode, episode > 0, Self.isWatched(facts(unit)) else { continue }
+            found[subject, default: []].insert(episode)
+        }
+        return found
     }
 }
 
@@ -550,7 +578,9 @@ struct WorkDraft {
 
     // MARK: Server writes
 
+    /// `LocalShows` has no server that could be told: a row for it would wait for ever.
     mutating func enqueue(_ ref: ItemRef, _ watched: Bool, isContainer: Bool = false, at date: Date) {
+        guard ref.serverId != LocalShows.serverId else { return }
         state.lastPending += 1
         set(PendingWatch(ref: ref, watched: watched, isContainer: isContainer, date: date, attempts: 0, revision: state.lastPending))
     }

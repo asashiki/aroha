@@ -17,7 +17,10 @@ public final class ServerManager {
 
     private var file: URL { ArohaPaths.appSupport.appendingPathComponent("servers.json") }
 
-    public init() {}
+    @ObservationIgnored private let downloads: @MainActor () -> any MediaServerClient
+
+    /// `downloads`: the source without a server, another one in a test.
+    public init(downloads: @escaping @MainActor () -> any MediaServerClient = { LocalShows.shared }) { self.downloads = downloads }
 
     /// Registered by each client implementation (see `ServerKinds.registerAll`).
     public func register(kind: ServerKind, authenticator: any MediaServerAuthenticator,
@@ -44,7 +47,9 @@ public final class ServerManager {
         }
     }
 
+    /// Also answers for `LocalShows`, which isn't an account and so appears in no list.
     public func client(_ serverId: String) -> (any MediaServerClient)? {
+        if serverId == LocalShows.serverId { return downloads() }
         if let c = clients[serverId] { return c }
         guard let account = accounts.first(where: { $0.id == serverId }),
               let factory = factories[account.kind] else { return nil }

@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.defaultsObserver = nil
         }
         PlayerScreen.stopPlayback()
+        // Programs that a module runs need no goodbye: they stop by themselves once this process is gone.
         let host = PluginHost.shared
         for entry in host.entries where entry.manifest.kind == .script {
             host.deactivate(entry.id)

@@ -35,23 +35,22 @@ import Testing
     #expect(Credentials.safeFileName("...") == "_empty")
 }
 
+/// Settings in memory. A suite of its own would leave a file in ~/Library/Preferences, also when it is removed again.
+private final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+}
+
 @MainActor
 @Test func settingsBackupRoundTrip() throws {
-    let suiteA = "win.aroha.test.backup.a.\(UUID().uuidString)"
-    let suiteB = "win.aroha.test.backup.b.\(UUID().uuidString)"
-    let srcDefaults = UserDefaults(suiteName: suiteA)!
-    let dstDefaults = UserDefaults(suiteName: suiteB)!
-    defer {
-        srcDefaults.removePersistentDomain(forName: suiteA)
-        dstDefaults.removePersistentDomain(forName: suiteB)
-    }
+    let srcDefaults = MemoryDefaults(suiteName: nil)!
+    let dstDefaults = MemoryDefaults(suiteName: nil)!
 
-    srcDefaults.set("dark", forKey: SettingKey.appearanceMode.rawValue)
-    srcDefaults.set("original", forKey: SettingKey.artworkQuality.rawValue)
-    srcDefaults.set(2048, forKey: SettingKey.artworkCacheMB.rawValue)
-    srcDefaults.set(true, forKey: SettingKey.autoSkipIntro.rawValue)
-    srcDefaults.set(1.25, forKey: SettingKey.subtitleScale.rawValue)
-    srcDefaults.set("ignored", forKey: "unrecognized.random.key")
+    let settings: [(SettingKey, Any)] = [(.appearanceMode, "dark"), (.artworkQuality, "original"), (.artworkCacheMB, 2048),
+                                         (.autoSkipIntro, true), (.subtitleScale, 1.25)]
+    for (key, value) in settings { srcDefaults.set(value, forKey: key.rawValue) }
+    srcDefaults.set("ignored" as Any?, forKey: "unrecognized.random.key")
 
     let accounts = [
         ServerAccount(id: "s1", kind: .emby, name: "Home", url: "https://home.example", userId: "u1", userName: "me", tokenRef: "secret_ref_1", displayName: "客厅"),
@@ -69,11 +68,11 @@ import Testing
 
     #expect(summary.settingsCount == 5)
     #expect(summary.serversImported == 1)
-    #expect(dstDefaults.string(forKey: SettingKey.appearanceMode.rawValue) == "dark")
-    #expect(dstDefaults.string(forKey: SettingKey.artworkQuality.rawValue) == "original")
-    #expect(dstDefaults.integer(forKey: SettingKey.artworkCacheMB.rawValue) == 2048)
-    #expect(dstDefaults.bool(forKey: SettingKey.autoSkipIntro.rawValue) == true)
-    #expect(dstDefaults.double(forKey: SettingKey.subtitleScale.rawValue) == 1.25)
+    #expect(dstDefaults.object(forKey: SettingKey.appearanceMode.rawValue) as? String == "dark")
+    #expect(dstDefaults.object(forKey: SettingKey.artworkQuality.rawValue) as? String == "original")
+    #expect(dstDefaults.object(forKey: SettingKey.artworkCacheMB.rawValue) as? Int == 2048)
+    #expect(dstDefaults.object(forKey: SettingKey.autoSkipIntro.rawValue) as? Bool == true)
+    #expect(dstDefaults.object(forKey: SettingKey.subtitleScale.rawValue) as? Double == 1.25)
     #expect(dstDefaults.object(forKey: "unrecognized.random.key") == nil)
 
     #expect(importedAccounts.count == 1)

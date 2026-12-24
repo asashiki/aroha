@@ -69,8 +69,9 @@
 | [观看统计](modules/stats.arohaplugin) | 侧边栏多一页，按周、月、年查看看了多久、看得最多的作品和常看的时段，可以生成分享图。 |
 | [AniSkip 片头片尾](modules/aniskip.arohaplugin) | 在播放器「更多」里开启自动跳过片头或片尾。片源和媒体库缺少相应标记时，AniSkip 会按本季的 MAL 编号和集号查找时间段。从旧版升级后，安装即可沿用原来的编号。 |
 | [动漫滤镜](modules/filters.arohaplugin) | 启用「Aroha 超分与补帧」后，在「画面 → 滤镜」选择赛璐璐或油画，随时切回原画对比。鲜明、暖调、冷调和黑白仍然内置。 |
+| [自动追番](modules/anirss.arohaplugin) | 选一部番，新一集出来就自动下载，下载好直接在 Aroha 里看。第一次使用要下载约 115 MB，装好约占 240 MB。下载时会同时上传给别人，退出 Aroha 就停。 |
 
-「番剧时间表」和「观看统计」需要比 2.0.8 更新的版本。
+「番剧时间表」和「观看统计」需要比 2.0.8 更新的版本，「自动追番」需要比 2.1.0 更新的版本。
 
 同一帧海景在 Aroha 里的三种效果。点开大图，可以对比云层的明暗和远处的灯光。
 
@@ -83,7 +84,7 @@
 ![v2.0.6 的发现页，可以安装 AniSkip 片头片尾和动漫滤镜](docs/screenshots/discover.png)
 
 <details>
-<summary>展开 11 个计划中模块的完整说明</summary>
+<summary>展开 10 个计划中模块的完整说明</summary>
 
 | 模块 | 分类 | 说明 |
 | --- | --- | --- |
@@ -92,7 +93,6 @@
 | **AI 实时双语字幕翻译** | 字幕 | 接入自定义模型接口，将日语或外语字幕实时翻译为目标语言 |
 | **全球评分聚合** | 追番 | 聚合 Bangumi、MAL、AniList、Filmarks 与 TMDB 多平台评分与榜单，详情页横向对比全球口碑 |
 | **一键追番洗版** | 追番 | 一键订阅新番，自动多源检索去重、按偏好字幕组智能洗版并重命名入库 |
-| **ANI-RSS 自动追更** | 追番 | 对接 RSS 番剧订阅源与自动入库联动 |
 | **名场面台词卡** | 追番 | 把喜欢的画面和台词做成可以收藏、分享的卡片 |
 | **观影手记与评论** | 追番 | 记录每部作品的观影笔记、短评与个人评分 |
 | **收藏与片单追踪** | 追番 | 自定义片单、想看清单与跨服务器收藏追踪 |
@@ -194,7 +194,7 @@ swift run aroha-probe
 官方安装包使用带补丁的 libmpv，需要在同级目录准备 [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) 和 mpv 源树 `aroha-mpv-build`。参考[引擎集成说明](https://github.com/asashiki/aroha-anime-engine/blob/a6a1ed5/plugin/README.md)。基于 [mpv-build 101582a](https://github.com/edde746/mpv-build/tree/101582ab6a0d162e57e8eac29dd00eadf42a18c3)，将两份补丁放入 `patches/mpv/pool/` 并依序追加到 `series.apple`，构建 macOS libmpv。MPVKit 需链接 CoreML，Libmpv 二进制目标应指向 `dist/release/xcframework/Libmpv.xcframework`。升级引擎时，核对双架构构建产物后更新 [Tools/verify-release-engine.sh](Tools/verify-release-engine.sh) 的引擎版本与库摘要。
 
 1. 在 `CHANGELOG.md` 写好新版本的内容和日期，在 `project.yml` 递增版本号和构建号，然后提交。
-2. 执行 `Tools/package-release.sh`。脚本要求代码已全部提交，会编译 Release，检查引擎、模型、着色器、字体和包签名，生成 DMG、签名的 `appcast.xml` 和校验文件，并验证更新签名。需要本机钥匙串里的 Sparkle 签名密钥，私钥不随代码或安装包分发。
+2. 执行 `Tools/package-release.sh`。脚本要求代码已全部提交，会编译 Release，检查引擎、模型、着色器、字体和包签名，生成 DMG、签名的 `appcast.xml` 和校验文件，附上内置 `transmission-daemon` 的官方源码包、补丁和编译脚本，并验证更新签名。需要本机钥匙串里的 Sparkle 签名密钥，私钥不随代码或安装包分发。
 3. 挂载 DMG，用带音轨、持续运动的 SDR 样片检查实际渲染后端、补帧和丢帧。下面是 M5 Mac 的 24 fps 片源示例。工具只运行隔离副本，音频输出到空设备；音画时钟差不能代替听感验收。
 
    ```bash

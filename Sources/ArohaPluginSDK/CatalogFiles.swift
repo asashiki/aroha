@@ -80,7 +80,9 @@ enum CatalogFiles {
               catalog.schema == 1, catalog.plugins.count <= 300 else { throw CatalogError.invalid }
         var ids = Set<String>()
         return catalog.plugins.compactMap(\.plugin).filter { plugin in
+            // Nobody reviews these, so none of them gets a program that runs beside the app.
             guard let source = plugin.source, valid(source), valid(plugin.manifest),
+                  plugin.manifest.service == nil, plugin.manifest.requires?.contains("service") != true,
                   !plugin.id.hasPrefix("aroha."), !plugin.id.hasPrefix("example."),
                   plugin.path == "modules/community/\(plugin.id)/\(source.commit)",
                   matches(plugin.sha256, #"[a-f0-9]{64}"#) else { return false }
@@ -188,7 +190,8 @@ enum CatalogFiles {
         }
         let manifest = try object(plugin.manifest).merging(object(plugin.receipt)) { _, receipt in receipt }
         let json = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
-        try exchange(into: destination, replacing: old != nil, prepare: { staging in
+        // Without an `old` one there can still be a package here: a local module with its id stood in for it at launch.
+        try exchange(into: destination, replacing: old != nil || isDirectory(destination), prepare: { staging in
             try fm.createDirectory(at: staging, withIntermediateDirectories: false)
             try json.write(to: staging.appendingPathComponent("manifest.json"))
             try data.write(to: staging.appendingPathComponent("main.js"))

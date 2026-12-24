@@ -22,6 +22,8 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     public var hosts: [String]?
     /// What a script may read of the user's data: `library`, `history`. None = nothing.
     public var access: [String]?
+    /// A program the app installs and runs for the module: `ani-rss`. Who gets it: `PluginHost.allowsService`.
+    public var service: String?
     /// Platforms and lowest app version the module runs on. Missing means any.
     public var platforms: [String]?
     public var minAppVersion: String?
@@ -59,6 +61,9 @@ public struct PluginManifest: Codable, Sendable, Hashable, Identifiable {
     public func accessLabels(_ access: [String]) -> [String] {
         access.map { ["library": "能看到你在追的作品", "history": "能看到你的观看记录"][$0] ?? $0 }
     }
+
+    /// `service` in the words shown to the user.
+    public func serviceLabel(_ service: String) -> String { ["ani-rss": "下载番剧的程序"][service] ?? service }
 }
 
 /// One setting of a plugin's auto-generated config form.

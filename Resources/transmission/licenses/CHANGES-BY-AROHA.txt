@@ -1,0 +1,41 @@
+Changes to Transmission 4.1.5 for the transmission-daemon that comes with Aroha.
+Made by the Aroha project (https://github.com/asashiki/aroha) on 2026-12-25.
+Same licence as the files it changes: GPL-2.0-only or GPL-3.0-only.
+
+Aroha downloads into folders that also hold files of the user and of other
+programs. Transmission takes a file for its own when the name fits, and renaming
+replaces what is in the way. With this patch it never touches such a file:
+
+- Every torrent has a folder of its own in the incomplete dir, named after its
+  info hash, whether or not that dir is switched on. Its files stay there until
+  all of them are complete. Until then the torrent doesn't count as done or
+  finished, and torrent_set_location only changes where it goes at the end.
+- Before the files are moved, they are always read back from the disk and checked.
+- Moving and renaming never replace anything. If the name is taken, finished or
+  as a ".part", the torrent gets the next free one: "Name (2).mkv", on the disk
+  and in the torrent at once. torrent_rename_path accepts the name from before
+  once more. The files are moved in one step, or to another filesystem one by one;
+  if that fails half way, those already moved are put back.
+- At a start, what is on the disk counts, not what the .resume file says. A
+  torrent whose files haven't been moved is checked and then goes on, also if an
+  error had stopped it. If the program was killed during a move, it looks where
+  the files are.
+- Files that have been moved are only read, never written to. They are recognised
+  by size and date, give or take 2 seconds. If someone replaces or changes one, it
+  is left alone, and the torrent reports the usual error. Deleting a torrent's
+  files leaves it too.
+- A new torrent doesn't take over the .resume file of an earlier one.
+- The name in a magnet link isn't used. Until the metainfo is there, the name is
+  the info hash.
+- Empty parts in the names in a torrent are left out: "/a//b" is "a/b".
+
+Only macOS is covered. The new function for renaming has no Windows version, and
+the upstream tests were not adapted.
+
+Apply with: patch -p1 -F0 < transmission-4.1.5-aroha.patch
+
+The complete source is the official transmission-4.1.5.tar.xz, the patch and the build
+script. All three come with every release: https://github.com/asashiki/aroha/releases
+Patch and script are also in the repository, as Resources/transmission/transmission-4.1.5-aroha.patch
+and Tools/build-transmission-daemon.sh.
+sha256 of the patch: 9d94af2918fe6bed1ef7b007680385bbc405560cdcc16650fc1d94b21e14d26f

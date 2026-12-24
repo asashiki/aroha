@@ -2,6 +2,7 @@ import Foundation
 import ImageIO
 import os
 import UniformTypeIdentifiers
+import ArohaCore
 @testable import ArohaPluginSDK
 
 // Shared by the page checks: made-up sites, pictures, and a host that runs one script.
@@ -50,33 +51,41 @@ func picture(_ width: Int, _ height: Int) -> Data {
     return data as Data
 }
 
+/// Writes a `.arohaplugin` into a folder of its own.
+func writeModule(_ script: String, id: String, _ manifest: [String: Any] = [:]) throws -> (manifest: PluginManifest, folder: URL) {
+    let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("rig-\(UUID().uuidString)/\(id).arohaplugin", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let base: [String: Any] = ["id": id, "name": "检查页面", "summary": "", "symbol": "star", "tint": "#112233", "version": "1.0",
+                               "kind": "script", "enabledByDefault": true, "config": [Any](), "category": "工具",
+                               "requires": ["pages", "settings", "fetch"]]
+    let data = try JSONSerialization.data(withJSONObject: base.merging(manifest) { $1 })
+    try data.write(to: folder.appendingPathComponent("manifest.json"))
+    try Data(script.utf8).write(to: folder.appendingPathComponent("main.js"))
+    return (try JSONDecoder().decode(PluginManifest.self, from: data), folder)
+}
+
 /// One `PluginHost` whose scripts reach only `StubSite` and whose browser is a list.
 @MainActor final class PageRig {
     let host: PluginHost
     private(set) var opened: [URL] = []
     private let resolver = HostResolver(addresses: { _ in [[1, 1, 1, 1]] }, proxied: { _ in false })
 
-    init() {
+    /// `service`: the program its modules share.
+    init(service: @escaping @MainActor () -> AniRssService = { .shared }) {
         final class Browser { var open: (URL) -> Void = { _ in } }
         let browser = Browser()
         host = PluginHost(startMarker: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("starting-\(UUID().uuidString)"),
-                          resolver: resolver, protocols: [StubSite.self], openURL: { browser.open($0) })
+                          resolver: resolver, protocols: [StubSite.self], openURL: { browser.open($0) }, service: service,
+                          allowsLocalServices: true)
         browser.open = { [weak self] in self?.opened.append($0) }
     }
 
     /// Writes a `.arohaplugin` and activates it on `host`. The host does not track the instance: switch it off with
     /// `plugin.deactivate()`. A script error is left in `plugin.lastError`.
     func start(_ script: String, id: String, _ manifest: [String: Any] = [:]) throws -> ScriptPlugin {
-        let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("rig-\(UUID().uuidString)/\(id).arohaplugin", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let base: [String: Any] = ["id": id, "name": "检查页面", "summary": "", "symbol": "star", "tint": "#112233", "version": "1.0",
-                                   "kind": "script", "enabledByDefault": true, "config": [Any](), "category": "工具",
-                                   "requires": ["pages", "settings", "fetch"]]
-        let data = try JSONSerialization.data(withJSONObject: base.merging(manifest) { $1 })
-        try data.write(to: folder.appendingPathComponent("manifest.json"))
-        try Data(script.utf8).write(to: folder.appendingPathComponent("main.js"))
-        let plugin = ScriptPlugin(manifest: try JSONDecoder().decode(PluginManifest.self, from: data), folder: folder,
-                                  resolver: resolver, protocols: [StubSite.self])
+        let module = try writeModule(script, id: id, manifest)
+        let plugin = ScriptPlugin(manifest: module.manifest, folder: module.folder, resolver: resolver, protocols: [StubSite.self],
+                                  usesService: host.allowsService(module.manifest, nil))
         plugin.activate(PluginContext(pluginId: id, host: host))
         return plugin
     }

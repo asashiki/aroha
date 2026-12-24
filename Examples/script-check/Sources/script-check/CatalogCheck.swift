@@ -139,10 +139,13 @@ private extension Site {
         var broken = manifest(b); broken["name"] = nil
         var elsewhere = Listing.community(manifest(prefix + "c")).entry
         elsewhere["path"] = "modules/community/\(a)/\(String(repeating: "a", count: 40))"
+        let served = prefix + "f", asking = prefix + "g"
         let parsed = try? CatalogFiles.parseCommunity(feed([
             Listing.community(broken).entry, elsewhere, Listing.official(manifest(prefix + "d")).entry,
             Listing.community(manifest("aroha.fake")).entry, Listing.community(manifest("example.fake")).entry,
             Listing.community(manifest(prefix + "e", "1.0", ["hosts": ["192.168.1.1"]])).entry,
+            Listing.community(manifest(served, "1.0", ["service": "ani-rss"])).entry,
+            Listing.community(manifest(asking, "1.0", ["requires": ["service"]])).entry,
             good, Listing.community(manifest(a, "2.0"), repoId: 8).entry,
         ]))
         expect(parsed?.map(\.id) == [a] && parsed?.first?.manifest.version == "1.0", "bad community entries are skipped, the first of an id stays")
@@ -254,6 +257,27 @@ private extension Site {
         site.publish(officialPath, [wrong])
         let checksum = await failure { try await bench.install(prefix + "sha") }
         expect(checksum == .checksum && !fm.fileExists(atPath: bench.folder(prefix + "sha").path), "a wrong SHA-256 writes nothing")
+
+        // A program is asked for like a site, but only when an update brings it.
+        let four = prefix + "service"
+        site.publish(officialPath, [.official(manifest(four))])
+        let before = await failure { try await bench.install(four) }
+        let runs = ["requires": ["service"], "service": "ani-rss"] as [String: Any]
+        site.publish(officialPath, [.official(manifest(four, "1.1", runs)), .official(manifest(prefix + "fresh", "1.0", runs))])
+        await catalog.refresh()
+        if let next = catalog.plugins.first(where: { $0.id == four }), let fresh = catalog.plugins.first(where: { $0.id == prefix + "fresh" }) {
+            let asked = catalog.consent(for: next)
+            expect(before == nil && asked?.isUpdate == true && asked?.service == "ani-rss" && asked?.hosts == [] && asked?.access == [],
+                   "an update that runs a program asks for it")
+            let silent = await failure { try await catalog.install(next) }
+            let partial = await failure {
+                try await catalog.install(next, consent: InstallConsent(plugin: next, isUpdate: true, hosts: [], access: []))
+            }
+            expect(silent == .consent && partial == .consent && host.manifest(four)?.version == "1.0", "and is not installed without a yes to it")
+            expect(catalog.consent(for: fresh) == nil, "a new official module with a program asks nothing")
+        } else {
+            expect(false, "official modules with a program are listed")
+        }
     }
 
     // MARK: Packages written by apps that did not know `hosts`
@@ -295,12 +319,15 @@ private extension Site {
         let local = base.appendingPathComponent("local.arohaplugin", isDirectory: true)
         try! fm.createDirectory(at: local, withIntermediateDirectories: true)
         try! Data("1;".utf8).write(to: local.appendingPathComponent("main.js"))
+        let development = PluginHost(startMarker: bench.marker, allowsLocalServices: true)
         func registers(_ extra: [String: Any]) -> Bool {
             try! json(manifest(prefix + "local", "1.0", extra)).write(to: local.appendingPathComponent("manifest.json"))
-            return ScriptPlugins.registerFolder(local, host: bench.host) != nil
+            return ScriptPlugins.registerFolder(local, host: development) != nil
         }
         expect(registers([:]) && !registers(["platforms": ["windows"]]) && !registers(["hosts": ["*.example.com"]]),
                "a local folder obeys the same fields")
+        expect(registers(["service": "ani-rss", "requires": ["service"]]) && !registers(["service": "other"]) && !registers(["service": "Ani RSS"])
+               && !registers(["service": ["ani-rss"]]), "in development a local folder may use a program this app knows")
     }
 
     // MARK: Takedowns

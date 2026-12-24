@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: node Tools/build-catalog.mjs --check
+      - run: node Examples/check-anirss.mjs
       - run: node Examples/check-markers.mjs
       - run: node Examples/check-modules.mjs
       - run: node Examples/check-schedule.mjs
@@ -48,6 +49,6 @@ jobs:
           path: ~/Library/Caches/org.swift.swiftpm/artifacts
           key: swiftpm-artifacts-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: swiftpm-artifacts-
-      - run: swift test
+      - run: bash Tools/test.sh
       - run: bash Tools/build.sh Debug
       - run: bash Tools/check-bundle.sh .dd/Build/Products/Debug/Aroha.app

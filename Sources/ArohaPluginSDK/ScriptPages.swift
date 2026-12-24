@@ -62,6 +62,9 @@ final class ScriptPage: Identifiable {
     @ObservationIgnored private var drawnWidth = 0.0
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var refresh: Task<Void, Never>?
+    @ObservationIgnored private var update: Task<Void, Never>?
+    /// When the next call for news of the service may start.
+    @ObservationIgnored private var nextUpdate = ContinuousClock.now
     /// When the next redraw for a new width may start.
     @ObservationIgnored private var nextDraw = ContinuousClock.now
 
@@ -109,6 +112,8 @@ final class ScriptPage: Identifiable {
         redraw = nil
         refresh?.cancel()
         refresh = nil
+        update?.cancel()
+        update = nil
         shared = nil
         // Coming back must not scroll again.
         scroll = nil
@@ -132,6 +137,20 @@ final class ScriptPage: Identifiable {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self else { return }
             refresh = nil
+            start()
+        }
+    }
+
+    /// The program behind the module has news, during a download many times a second. One call a second at most, and the
+    /// last state always gets one.
+    func serviceChanged() {
+        guard isOpen, update == nil else { return }
+        let wait = ContinuousClock.now.duration(to: nextUpdate)
+        update = Task { [weak self] in
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            guard !Task.isCancelled, let self else { return }
+            update = nil
+            nextUpdate = .now + .seconds(1)
             start()
         }
     }
@@ -227,6 +246,7 @@ struct ScriptPageView: View {
     let manifest: PluginManifest
     let artwork: ScriptArtwork
     let host: PluginHost
+    let usesService: Bool
 
     @Environment(\.pageRefresh) private var refresh
     @Environment(\.pageCovered) private var isCovered
@@ -246,7 +266,10 @@ struct ScriptPageView: View {
         .environment(\.pageArtwork, artwork)
         .environment(\.pageAttempt, page.attempt)
         .onChange(of: refresh) { page.reload() }
-        .background { if manifest.access?.isEmpty == false { changes } }
+        .background {
+            if manifest.access?.isEmpty == false { changes }
+            if usesService { ServiceConnect(service: host.service) }
+        }
         .sheet(isPresented: Binding(get: { page.shared != nil }, set: { if !$0 { page.shared = nil } })) {
             if let card = page.shared { ShareSheet(card: card, artwork: artwork) { page.shared = nil } }
         }

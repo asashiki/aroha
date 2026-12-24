@@ -25,6 +25,14 @@ notes="$changes
 printf '%s\n\n%s\n\n' "$title" "$notes"
 
 (cd "$stage" && shasum -a 256 -c SHA256SUMS.txt > /dev/null) || fail "the files changed after packaging"
+source_name=transmission-4.1.5.tar.xz
+source_sha=187b86e72850fad36d0cc29ec8a7e7983668c497c674c09247be881efe386105
+(cd "$stage" && echo "$source_sha  $source_name" | shasum -a 256 -c - > /dev/null 2>&1) ||
+  fail "$stage lacks the official source of the bundled transmission-daemon ($source_name), package it again"
+patch_name=transmission-4.1.5-aroha.patch
+script_name=build-transmission-daemon.sh
+cmp -s "$stage/$patch_name" "Resources/transmission/$patch_name" && cmp -s "$stage/$script_name" "Tools/$script_name" ||
+  fail "$stage lacks our patch for transmission-daemon or the script that builds it, package it again"
 [[ -s "$stage/COMMIT" ]] || fail "$stage does not say which commit it was built from, package it again"
 commit=$(<"$stage/COMMIT")
 [[ "$commit" == "$(git rev-parse HEAD)" ]] || fail "the build comes from $commit, not from the current commit"
@@ -39,4 +47,4 @@ if [[ "${2:-}" != --publish ]]; then
   exit 0
 fi
 gh release create "v$version" -R "$repo" --target "$commit" --title "$title" --notes "$notes" \
-  "$stage/$dmg" "$stage/appcast.xml" "$stage/SHA256SUMS.txt"
+  "$stage/$dmg" "$stage/$source_name" "$stage/$patch_name" "$stage/$script_name" "$stage/appcast.xml" "$stage/SHA256SUMS.txt"

@@ -15,9 +15,11 @@ import assert from "node:assert/strict";
 
 const root = new URL("../modules/", import.meta.url);
 const platforms = ["macos", "ios", "android", "windows", "linux"];
-const capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages"];
+const capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages", "service"];
 // What a module may read, as the person installing it is told.
 const accessLabels = { library: "能看到你在追的作品", history: "能看到你的观看记录" };
+// Programs the app installs and runs, each for one official module.
+const services = { "ani-rss": { module: "aroha.anirss", label: "下载番剧的程序" } };
 const idPattern = /^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$/;
 const versionPattern = /^\d{1,8}(\.\d{1,8}){0,3}$/;
 const domainPattern = /^(?=.{1,253}(:|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])(:[1-9]\d{0,4})?$/;
@@ -29,7 +31,7 @@ export const maxScript = 1048576;
 export const maxManifest = 16384;
 
 const manifestKeys = ["id", "name", "summary", "symbol", "tint", "version", "apiVersion", "requires", "author", "kind",
-  "enabledByDefault", "config", "category", "homepageURL", "hosts", "platforms", "minAppVersion", "access"];
+  "enabledByDefault", "config", "category", "homepageURL", "hosts", "platforms", "minAppVersion", "access", "service"];
 const fieldKeys = ["key", "title", "help", "type", "defaultValue", "options", "min", "max", "step"];
 
 const isObject = value => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -155,6 +157,13 @@ export function manifestErrors(m) {
     need(list(m.access, 2) && m.access.every(key => Object.hasOwn(accessLabels, key)),
       "access 只能从这些里选：" + Object.keys(accessLabels).join("、") + "，不能重复");
   }
+  if (m.service !== undefined) {
+    const service = typeof m.service === "string" && Object.hasOwn(services, m.service) && services[m.service];
+    need(service, "service 只能从这些里选：" + Object.keys(services).join("、"));
+    need(!service || m.id === service.module, `service 只给官方模块 ${service.module} 用`);
+  }
+  // Apps that don't know the field go by `requires`: without it there they would install the module and it could do nothing.
+  need((m.service !== undefined) === (Array.isArray(m.requires) && m.requires.includes("service")), 'service 要和 requires 里的 "service" 一起写');
   if (m.platforms !== undefined) {
     need(list(m.platforms, platforms.length) && m.platforms.length && m.platforms.every(key => platforms.includes(key)),
       "platforms 只能从这些里选：" + platforms.join("、") + "。不限平台就不写");
@@ -165,8 +174,11 @@ export function manifestErrors(m) {
 
 /** Extra rules for modules that nobody reviews. */
 export function communityErrors(manifest) {
+  const errors = [];
   // `example.` belongs to the template, which would otherwise be published by whoever copies it first.
-  return /^(aroha|example)\./.test(manifest.id) ? ["id 不能用 aroha. 或 example. 开头，请换成自己的名字"] : [];
+  if (/^(aroha|example)\./.test(manifest.id)) errors.push("id 不能用 aroha. 或 example. 开头，请换成自己的名字");
+  if (manifest.service !== undefined || manifest.requires?.includes("service")) errors.push("service 只给官方模块用");
+  return errors;
 }
 
 /** Unknown keys stay out of the published files: a broken or deeply nested one makes apps refuse the whole list. */
@@ -299,6 +311,7 @@ async function checkModule(path) {
   console.log(`通过：${manifest.name} ${manifest.id} v${manifest.version}`);
   console.log("可访问：" + (manifest.hosts?.length ? manifest.hosts.join("、") : "不联网"));
   console.log("可读取：" + (manifest.access?.length ? manifest.access.map(key => accessLabels[key]).join("、") : "不读取"));
+  if (manifest.service) console.log("会运行：" + services[manifest.service].label);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

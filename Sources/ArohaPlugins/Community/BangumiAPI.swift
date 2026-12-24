@@ -68,11 +68,13 @@ struct BangumiAPI: Sendable {
     static let ua = "aroha/0.2 (https://aroha.win)"
     var token: String?
 
-    func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, timeout: TimeInterval = 15) async throws -> (Data, Int) {
+    /// `fresh`: skip the URL cache for this one request.
+    func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, timeout: TimeInterval = 15,
+                 fresh: Bool = false) async throws -> (Data, Int) {
         var r = URLRequest(url: URL(string: Self.base + path)!)
         r.httpMethod = method
         // Progress reads following a successful mark must not reuse a cached GET.
-        if path.contains("/collections") { r.cachePolicy = .reloadIgnoringLocalCacheData }
+        if fresh || path.contains("/collections") { r.cachePolicy = .reloadIgnoringLocalCacheData }
         r.timeoutInterval = timeout
         r.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
         r.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -172,6 +174,13 @@ struct BangumiAPI: Sendable {
             out.status = [1: "想看", 2: "看过", 3: "在看", 4: "搁置", 5: "抛弃"][c["type"] as? Int ?? 0]
         }
         return out
+    }
+
+    /// The subject's number of episodes as Bangumi has it now (0: unknown); nil when it couldn't be read.
+    func freshEpisodeTotal(subject sid: Int) async -> Int? {
+        guard let (d, code) = try? await request("/v0/subjects/\(sid)", fresh: true), code == 200,
+              let s = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return nil }
+        return s["eps"] as? Int ?? s["total_episodes"] as? Int ?? 0
     }
 
     /// The Chinese name, else the original one.

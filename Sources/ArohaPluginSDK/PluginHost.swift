@@ -184,9 +184,51 @@ public final class PluginHost {
     @ObservationIgnored private let protocols: [AnyClass]
     @ObservationIgnored let openURL: @MainActor (URL) -> Void
 
+    /// The program that modules with a `service` share. Made when the first of them starts.
+    @ObservationIgnored public private(set) lazy var service = makeService()
+    @ObservationIgnored private let makeService: @MainActor () -> AniRssService
+    @ObservationIgnored private var serviceUsers: Set<String> = []
+    /// Sites besides `hosts` that the service may be sent to. Only a check has any, for a feed on this Mac.
+    @ObservationIgnored let feeds: Set<Origin>
+    @ObservationIgnored private let allowsLocalServices: Bool
+
+    /// For developing a module with a `service` from a local folder. A release does so only when it was started with this
+    /// argument. Read from the process itself: `UserDefaults` sees arguments too, but scripts and settings can write there.
+    nonisolated static let isDevelopment: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return CommandLine.arguments.contains("--allow-local-services")
+        #endif
+    }()
+
     init(startMarker: URL = ArohaPaths.plugins.appendingPathComponent("starting"), resolver: HostResolver = .system,
-         protocols: [AnyClass] = [], openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+         protocols: [AnyClass] = [], openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
+         service: @escaping @MainActor () -> AniRssService = { .shared }, feeds: Set<Origin> = [],
+         allowsLocalServices: Bool = PluginHost.isDevelopment) {
         self.startMarker = startMarker; self.resolver = resolver; self.protocols = protocols; self.openURL = openURL
+        makeService = service; self.feeds = feeds; self.allowsLocalServices = allowsLocalServices
+    }
+
+    /// The one place that decides whether a module gets the `service` it names: only the official one, as it came from the
+    /// catalog. An id proves nothing, any folder can claim it. `receipt` nil: a folder of the user's.
+    func allowsService(_ manifest: PluginManifest, _ receipt: CatalogReceipt?) -> Bool {
+        guard let service = manifest.service, let owner = ScriptPlugins.services[service] else { return false }
+        guard let receipt else { return allowsLocalServices }
+        return receipt.catalogSource == nil && manifest.id == owner
+    }
+
+    /// Does this installed module get its `service`?
+    public func usesService(_ id: String) -> Bool {
+        entries.first { $0.id == id }.map { allowsService($0.manifest, $0.receipt) } ?? false
+    }
+
+    /// Called by the modules that get it. It runs while any of them is on.
+    func useService(_ id: String, _ on: Bool) {
+        let wasUsed = !serviceUsers.isEmpty
+        if on { serviceUsers.insert(id) } else { serviceUsers.remove(id) }
+        guard wasUsed == serviceUsers.isEmpty else { return }
+        if on { service.attach() } else { service.detach() }
     }
 
     // MARK: Registration
@@ -198,8 +240,9 @@ public final class PluginHost {
     /// A script plugin: a folder the user installed (no receipt) or a catalog package.
     func registerScript(_ manifest: PluginManifest, at folder: URL, receipt: CatalogReceipt?) {
         entries.removeAll { $0.id == manifest.id }
-        entries.append(Entry(manifest: manifest, folder: folder, receipt: receipt, make: { [resolver, protocols] in
-            ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols)
+        entries.append(Entry(manifest: manifest, folder: folder, receipt: receipt, make: { [resolver, protocols, unowned self] in
+            ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols,
+                         usesService: allowsService(manifest, receipt))
         }, config: nil))
     }
 
@@ -347,8 +390,11 @@ public final class PluginHost {
         guard canUninstall(id), let folder = entries.first(where: { $0.id == id })?.folder else { return false }
         do { try FileManager.default.removeItem(at: folder) }
         catch { return false }
+        let usedService = usesService(id)
         deactivate(id)
         entries.removeAll { $0.id == id && $0.manifest.kind == .script }
+        // The program goes with the last module that gets it. One that only claims to need it doesn't count.
+        if usedService, !entries.contains(where: { usesService($0.id) }) { Task { await service.uninstall() } }
         return true
     }
 
@@ -360,7 +406,8 @@ public final class PluginHost {
         deactivate(id)
         registerScript(manifest, at: folder, receipt: receipt)
         if enabled {
-            let plugin = ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols)
+            let plugin = ScriptPlugin(manifest: manifest, folder: folder, resolver: resolver, protocols: protocols,
+                                      usesService: allowsService(manifest, receipt))
             let context = PluginContext(pluginId: id, host: self)
             start(plugin, context)
             guard plugin.jsContext != nil, plugin.lastError == nil else {

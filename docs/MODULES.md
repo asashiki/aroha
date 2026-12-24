@@ -63,7 +63,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 - 收录的是默认分支的最新提交，不看 Release。
 - 用户在「发现」里手动点「更新」，原来的设置和开关都会保留。
-- 新版本多了要访问的网站或要读取的记录时，用户要再确认一次，只列出新增的部分。
+- 新版本多了要访问的网站、要读取的记录或要运行的程序时，用户要再确认一次，只列出新增的部分。
 - 新版本没通过检查，或者 GitHub 暂时出错时，线上保留上一版。
 
 ## ID 归谁
@@ -124,6 +124,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 | `requires` | 否 | 缺了就不能运行的[能力](SCRIPT_API.md)。应用不支持时不让安装 |
 | `hosts` | 否 | 要访问的网站，见下文。不写就不能联网 |
 | `access` | 否 | 要读取的记录，见下文。不写就读不到 |
+| `service` | 否 | 要用到的程序，见下文。只给官方模块 `aroha.anirss` 用 |
 | `platforms` | 否 | 只支持部分平台时才写：`macos` `ios` `android` `windows` `linux` |
 | `minAppVersion` | 否 | 需要的最低 Aroha 版本，如 `2.1.0` |
 | `author` | 否 | 作者名，最多 100 个字符。非官方区显示仓库所有者 |
@@ -159,6 +160,20 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 要在侧边栏显示页面，在 `requires` 里写 `"pages"`。不支持的 Aroha 装不了这个模块：2.0.4 到 2.0.8 显示「版本不兼容」，以后的版本缺少某项能力时显示「需要更新 Aroha」。
 
+### service
+
+让 Aroha 替模块安装并运行一个程序。目前只有 `"ani-rss"`，用来下载番剧，用法见[脚本接口](SCRIPT_API.md#下载番剧的程序)。要同时在 `requires` 里写 `"service"`，只写一处通不过检查。
+
+**只有从「发现」安装的 `aroha.anirss` 能用。** 这个程序会一直下载和上传，所以别的模块写了不收录，拖进来的文件夹也装不上，编号相同也一样。
+
+联调时用 Debug 编译的 Aroha，可以直接拖进来。用正式版要先退出，再带参数打开，只对这一次有效：
+
+```bash
+open -a Aroha --args --allow-local-services
+```
+
+卸载联调用的模块，会把装好的程序一起删掉，订阅和番剧留下。
+
 ### config
 
 最多 48 项，应用会自动生成设置界面。
@@ -181,7 +196,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 合并后随官网发布，以后每次更新也走这个流程。
 
-Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`access`、`platforms` 和 `minAppVersion`。官方模块不能靠这四个字段挡住旧版。`requires` 可以：写上旧版没有的能力，如 `pages`，旧版就装不了。
+Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`access`、`service`、`platforms` 和 `minAppVersion`。官方模块不能靠这五个字段挡住旧版。`requires` 可以：写上旧版没有的能力，如 `pages`，旧版就装不了。
 
 ## 分享
 

@@ -48,13 +48,32 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/volume" "$tmp/assets"
 ditto "$app" "$tmp/volume/Aroha.app"
 ln -s /Applications "$tmp/volume/Applications"
+# The installer carries transmission-daemon (GPL), so its complete source is released beside it: the official
+# archive, our patch and the script that builds it.
+source_name=transmission-4.1.5.tar.xz
+source_sha=187b86e72850fad36d0cc29ec8a7e7983668c497c674c09247be881efe386105
+source_url="https://github.com/transmission/transmission/releases/download/4.1.5/$source_name"
+source_file="build/$source_name"
+if ! echo "$source_sha  $source_file" | shasum -a 256 -c - > /dev/null 2>&1; then
+  curl -fsSL -o "$tmp/$source_name" "$source_url"
+  if ! echo "$source_sha  $tmp/$source_name" | shasum -a 256 -c - > /dev/null; then
+    echo "$source_url does not have sha256 $source_sha" >&2
+    exit 1
+  fi
+  mv "$tmp/$source_name" "$source_file"
+fi
 name="Aroha-$version-macOS-arm64.dmg"
 hdiutil create -quiet -volname Aroha -format UDZO -srcfolder "$tmp/volume" "$tmp/assets/$name"
 "$sparkle/generate_appcast" --account "$account" --maximum-deltas 0 \
   --download-url-prefix "https://github.com/asashiki/aroha/releases/download/v$version/" "$tmp/assets"
+# Copied only now: generate_appcast would take the source archive for an update.
+cp "$source_file" "$tmp/assets/$source_name"
+patch_name=transmission-4.1.5-aroha.patch
+script_name=build-transmission-daemon.sh
+cp "Resources/transmission/$patch_name" "Tools/$script_name" "$tmp/assets/"
 (
   cd "$tmp/assets"
-  shasum -a 256 "$name" appcast.xml > SHA256SUMS.txt
+  shasum -a 256 "$name" appcast.xml "$source_name" "$patch_name" "$script_name" > SHA256SUMS.txt
 )
 "$sparkle/sign_update" --account "$account" --verify "$tmp/assets/appcast.xml"
 signature=$(xmllint --xpath 'string(//item[1]/enclosure/@*[local-name()="edSignature"])' "$tmp/assets/appcast.xml")

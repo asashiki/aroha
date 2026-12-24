@@ -14,11 +14,11 @@
 | `platforms` | 适用平台：`macos` `ios` `android` `windows` `linux`，省略表示不限 |
 | `minAppVersion` | 最低 Aroha 版本，省略表示不限 |
 
-能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages`。
+能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages` `service`。
 
 可有可无的能力在脚本里判断：`aroha.capabilities.includes("markers")`。接口版本是 `aroha.apiVersion`，清单内容是 `aroha.manifest`。
 
-`requires` 只说明兼容性，不授予权限。能访问哪些网站只看 `hosts`，能读到哪些记录只看 `access`。
+`requires` 只说明兼容性，不授予权限。能访问哪些网站只看 `hosts`，能读到哪些记录只看 `access`，能用哪个程序只看 `service`。
 
 ## 联网
 
@@ -104,6 +104,16 @@ const list = await aroha.library.following();   // [{ subject: 554779, title: "�
 2. 最近 60 天在 Aroha 看过、还没看完、已对上 Bangumi 条目的剧集，最近看的排前面。电影和特典不算。
 
 「看完」是指总集数已知，并且最后一集已经看过，中间漏看几集也算看完。总集数未知时一律算没看完，60 天没再看才会消失。总集数由「Bangumi 追番」模块提供，它关着、连不上 Bangumi，或 2 秒内没有答复，就是未知。
+
+### 看过哪些集
+
+需要 `history`。
+
+```js
+const seen = await aroha.library.watched([554779, 568244]);   // { "554779": [1, 2, 3], "568244": [] }
+```
+
+参数是 Bangumi 条目编号的数组，最多 200 个，写错时 Promise 失败。返回的集号是条目里的第几集，从 1 数，由小到大。在哪里看过都算：任何一台媒体服务器、下载好的文件，或 Bangumi 上标记过。后来手动改成没看过的不算。
 
 ### 观看统计
 
@@ -206,6 +216,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 - 第二个参数是页面函数，可以返回 Promise。用户打开页面、按 ⌘R 或点「重试」时调用。从播放器或详情页回到这一页，也算重新打开。
 - 页面函数的第二个参数是 `{ refresh }`。用户按 ⌘R 或点「重试」时是 `true`：这次不要用存着的旧数据，取不到就抛错，让用户看到。
 - 声明了 `access` 的模块，应用里的记录变化时也会调用。只在页面正在显示时调用，最多每 2 秒一次。
+- 声明了 `service` 的模块，`aroha.service.status()` 的内容变化时也会调用。只在页面正在显示时调用，最多每秒一次。
 
 ### page
 
@@ -262,8 +273,8 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 | `week` | 一排日期 | `days`，每天是 `{ weekday, day, dots, today, past, onTap }` |
 | `bars` | 柱状图，占满宽度，最高的一根突出显示 | `values`，`null` 表示还没到。`labels` 每根下面的字。`height` 默认 132，范围 40–320 |
 | `clock` | 一圈 24 小时，0 点在上，看得多的时段突出显示 | `hours` 24 个数。`text` 中间的字。`caption` 它下面的小字 |
-| `progress` | 细进度条，占满宽度 | `value`，0–1 |
-| `empty` | 没有内容时的提示，居中 | `symbol` `title` `text` |
+| `progress` | 细进度条，占满宽度 | `value`，0–1。`track` 画出还没完成的部分 |
+| `empty` | 没有内容时的提示，居中 | `symbol` `title` `text`。`children` 排在文字下面，如按钮 |
 
 `text` 的样式：
 
@@ -364,12 +375,12 @@ aroha.share({
 
 ### 只能由点击触发
 
-`aroha.open` 和 `aroha.share` 只在用户点了本模块页面后的 1 秒内有效：
+`aroha.open`、`aroha.share` 和 `aroha.service` 的[五个操作](#操作)只在用户点了本模块页面后的 1 秒内有效：
 
 - 从点下去的那一刻算起，中间 `await` 花掉的时间也算。需要的数据请提前准备好。
 - 点一次只能用一次。
 - 用户离开这一页，或者它被播放器、详情页盖住，这次点击就作废。还在查找的作品不再打开，分享预览也会关掉。
-- 两者都没有返回值。没生效时只记日志，脚本不会知道。
+- 都没有返回值。没生效时只记日志，脚本不会知道。
 
 ### 完整例子
 
@@ -439,13 +450,84 @@ aroha.pages.add({ id: "recent", title: "最近", symbol: "clock" }, async (page)
 5. `page.width` 只由窗口留给页面的空间决定，内容再宽也不能影响它，否则会来回重画。
 6. 取整后的宽度变了才重画。连续拖动时至少隔 50 毫秒，并且不短于上次重画用时的两倍，最后一次一定用最终的宽度。隐藏期间宽度变了，下次打开时先重画。
 7. 页面函数可能还没结束又被调用。成功或失败只看最近一次调用，较早那次的结果忽略。
-8. 点击时刻由宿主用单调时钟记录，只记当前画面上的有效点击。`aroha.open` 和 `aroha.share` 到达宿主时再核对是否在 1 秒内，用过就作废，离开或盖住页面时也作废。
+8. 点击时刻由宿主用单调时钟记录，只记当前画面上的有效点击。[只能由点击触发](#只能由点击触发)的调用到达宿主时再核对是否在 1 秒内，用过就作废，离开或盖住页面时也作废。
 9. `access` 每次调用都核对。没声明就让 Promise 失败，不返回任何数据。
 10. 不告诉脚本这些事：`aroha.open` 和 `aroha.share` 的结果，图片有没有取到，海报的地址。`works` 里的 `work` 也不能含有服务器的编号或地址。
 11. 网址图片遵守[联网](#联网)一节的全部要求。先看类型和像素数再解码，不在主线程解码，内存占用要有上限。
 12. 分享图底部的图标、名称和二维码由宿主画，不接受脚本的内容。
 13. 停用、更新或卸载时立即移除页面，正停在这一页就回首页，并清掉内容、处理函数、等待中的任务和图片。脚本手里剩下的 `page` 和 `aroha` 再怎么调用都不起作用。
 14. 更新正在显示的模块后，要调用新版本的页面函数，不能留着旧画面。
+
+## 下载番剧的程序
+
+需要能力 `service`，只给从「发现」安装的官方模块 `aroha.anirss` 用。联调时怎样打开，见[模块说明](MODULES.md#service)。
+
+```json
+"requires": ["pages", "service"],
+"service": "ani-rss"
+```
+
+`service` 目前只能写 `ani-rss`，一个按订阅自动下载番剧的程序。安装、启动、停止和看护都由宿主做，模块启用时运行，停用或退出 Aroha 就停。没声明或不许用时，`status()` 会抛错，`call()` 和 `files()` 的 Promise 失败，其他调用没有作用。
+
+### 状态
+
+```js
+const { state, own, done, total, message, notice } = aroha.service.status();
+```
+
+直接返回，不是 Promise，可以在 `draw` 里用。
+
+| 字段 | 含义 |
+|---|---|
+| `state` | `none` 没装，`installing` 正在下载，`starting` 正在启动，`running` 可用，`failed` 出错 |
+| `own` | `true` 是 Aroha 装的，`false` 是用户自己的 ani-rss |
+| `done` `total` | 已下载和一共多少 MB |
+| `message` | 出错的原因，没有就是 `null` |
+| `notice` | 要提醒用户的一句话，没有就是 `null` |
+
+### 调用接口
+
+```js
+const { weekList } = await aroha.service.call("listAni");
+await aroha.service.call("deleteAni", { body: [id], timeout: 20 });
+```
+
+- 能调用：`listAni` `torrentsInfos` `rssSource/list` `rssSource/groups` `rssToAni` `previewAni` `addAni` `setAni` `deleteAni` `batchEnable` `refreshAni` `refreshAll` `rssStatus`。
+- 成功时得到 ani-rss 返回的 `data`，没有就是 `null`。失败时 Promise 失败，错误是它给的 `message`，最多 300 字。
+- `query` 和 `body` 可省略。`body` 按 JSON 发送，最大 1 MB。`timeout` 是秒，1–180，默认 30。
+- 番剧文件不会被删除、移动或替换，`deleteFiles`、`move` 和 `override` 写什么都按 `false` 发送。也不能改保存位置。
+- `own` 为 `true` 时，`body` 里要由 ani-rss 去下载的地址，域名必须写在 `hosts` 里：`url`、`image`、`standbyRssList` 每一项的 `url`，以及 `rssSource/groups` 的 `id`。只有 `source` 是 `anibt` 或 `ag` 时，`id` 可以写 Bangumi 条目编号。
+
+### 下载好的文件
+
+```js
+const files = await aroha.service.files();   // [{ path: "番名/Season 1/[字幕组] 番名 S01E05.mkv", size: 471000000, date: 1798115961969 }]
+```
+
+`path` 从下载文件夹算起，`size` 是字节，`date` 是下载完成的时间，用毫秒表示。还没下完的不列。`own` 为 `false` 时文件在别处，返回空数组。
+
+### 操作
+
+[只能由点击触发](#只能由点击触发)。
+
+| 用法 | 作用 |
+|---|---|
+| `aroha.service.install()` | 下载并安装，中断过就接着下 |
+| `aroha.service.connect()` | 连接用户自己的 ani-rss。先在本机找，找不到就弹出窗口让用户填。已经由 Aroha 装好时没有作用 |
+| `aroha.service.restart()` | 出错后再试一次：接着安装、重新启动，或者让用户重填密钥 |
+| `aroha.service.openFolder()` | 打开下载文件夹 |
+| `aroha.service.play({ path, subject, title, season, episode })` | 播放一个下载好的文件 |
+
+`play` 的五项都要写。`path` 取自 `files()`，`subject` 是 Bangumi 条目编号，`episode` 是条目里的第几集，从 1 数。写错集号会记错用户的观看进度，文件名里有 `S01E05` 这样的标记时，宿主会核对，对不上就不播放。播放后弹幕、续播、看过标记和统计都和媒体库里一样。不能播放时，由宿主告诉用户原因。
+
+### 宿主必须做到
+
+1. 不把程序的地址、密钥和密码交给脚本，错误里也不能有，也不写进日志。
+2. 接口名、参数和内容在宿主一侧核对，不在名单里的不发出。
+3. 只播放下载文件夹里已经下完的视频。拒绝 `..`、绝对路径和指向外面的符号链接，开始播放时再核对一次。
+4. 模块停用后，还没回来的结果直接丢弃。更新模块不重启程序。
+5. 程序和模块一起卸载，用户的订阅和番剧留下。
+6. 能不能用只看安装时宿主自己记下的来源。文件夹里写的编号和来源都不算数，不许用的模块被停用或卸载时，也不能动到程序。
 
 ## 外挂字幕
 
@@ -534,4 +616,4 @@ vec4 hook() {
 - 用 JavaScriptCore 运行，脚本在主线程执行，长循环会卡住界面。
 - 滤镜在「画面 → 滤镜」里选择，需要先启用「Aroha 超分与补帧」。
 - 用户填的地址是 IP、`localhost` 或 `.local` 名字时，可以用 HTTP。普通域名必须用 HTTPS，否则系统会拒绝（错误 -1022）。
-- 运行 `swift run --package-path Examples/script-check` 检查脚本运行时、访问限制、页面和字幕，不需要联网。
+- 运行 `swift run --package-path Examples/script-check` 检查脚本运行时、访问限制、页面、字幕和 `aroha.service`，不需要联网。

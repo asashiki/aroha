@@ -32,7 +32,7 @@ public enum ArohaClientInfo {
         let key = "aroha.deviceId"
         if let v = UserDefaults.standard.string(forKey: key), !v.isEmpty { return v }
         let v = UUID().uuidString.lowercased()
-        UserDefaults.standard.set(v, forKey: key)
+        if !Log.isUnitTest { UserDefaults.standard.set(v, forKey: key) }
         return v
     }
 

@@ -59,10 +59,17 @@ public struct Watchlist: Identifiable {
     public var episodes: @MainActor (Int) async -> Int?
     /// Where the libraries have a subject. Has to stop when it is cancelled.
     public var locate: @MainActor (Int) async -> LibraryLocation?
+    /// Brings what the site says about the episodes of these subjects into `WorkStore`.
+    public var noteWatched: @MainActor ([Int]) async -> Void
+    /// Links the seasons on media servers that are these subjects beyond doubt, so that both count as one work.
+    public var linkCopies: @MainActor ([Int]) async -> Void
     public init(id: String, works: @escaping @MainActor () -> [FollowedWork],
                 episodes: @escaping @MainActor (Int) async -> Int? = { _ in nil },
-                locate: @escaping @MainActor (Int) async -> LibraryLocation? = { _ in nil }) {
-        self.id = id; self.works = works; self.episodes = episodes; self.locate = locate
+                locate: @escaping @MainActor (Int) async -> LibraryLocation? = { _ in nil },
+                noteWatched: @escaping @MainActor ([Int]) async -> Void = { _ in },
+                linkCopies: @escaping @MainActor ([Int]) async -> Void = { _ in }) {
+        self.id = id; self.works = works; self.episodes = episodes; self.locate = locate; self.noteWatched = noteWatched
+        self.linkCopies = linkCopies
     }
 }
 

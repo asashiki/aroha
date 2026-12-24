@@ -286,12 +286,14 @@ struct DetailView: View {
                     Task { await Actions.setPlayed(item, !item.user.played) }
                 }
 
-                DetailIconButton(
-                    item.user.favorite ? "heart.fill" : "heart",
-                    help: item.user.favorite ? "取消收藏" : "收藏",
-                    active: item.user.favorite
-                ) {
-                    Task { await Actions.setFavorite(item, !item.user.favorite) }
+                if !item.isLocalShow {
+                    DetailIconButton(
+                        item.user.favorite ? "heart.fill" : "heart",
+                        help: item.user.favorite ? "取消收藏" : "收藏",
+                        active: item.user.favorite
+                    ) {
+                        Task { await Actions.setFavorite(item, !item.user.favorite) }
+                    }
                 }
             }
 

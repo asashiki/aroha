@@ -156,6 +156,34 @@ enum ScriptLibrary {
         return counts
     }
 
+    // MARK: Watched
+
+    /// The episodes that were watched, by the subject's own numbers, wherever that was. The site the user keeps track on
+    /// is asked first; what it answers after 2 s still arrives, and an open page is then refreshed. `linksCopies`: also
+    /// find out which seasons on media servers these are. Only for a module that plays downloads: others just read.
+    @MainActor static func watched(_ subjects: [Int], _ host: PluginHost, linksCopies: Bool = false) async throws -> [Int: [Int]] {
+        guard subjects.count <= 200, subjects.allSatisfy({ $0 > 0 }) else { throw Failure("watched 要一组 Bangumi 条目编号，最多 200 个") }
+        let wanted = Set(subjects), lists = host.watchlists
+        if !wanted.isEmpty, !lists.isEmpty {
+            let (answers, reply) = AsyncStream.makeStream(of: Void.self)
+            Task {
+                for list in lists {
+                    await list.noteWatched(wanted.sorted())
+                    if linksCopies { await list.linkCopies(wanted.sorted()) }
+                }
+                reply.finish()
+            }
+            let timer = Task {
+                try? await Task.sleep(for: .seconds(2))
+                reply.finish()
+            }
+            defer { timer.cancel() }
+            for await _ in answers {}
+        }
+        let found = WorkStore.shared.watchedEpisodes(subjects: wanted)
+        return Dictionary(uniqueKeysWithValues: wanted.map { ($0, found[$0]?.sorted() ?? []) })
+    }
+
     // MARK: Opening
 
     /// Where a Bangumi subject is in the libraries, as far as that can be found out within 4 s.

@@ -1,0 +1,388 @@
+{
+ "chapters": {
+  "total": 12,
+  "data": [
+   {
+    "ep": 1,
+    "sort": 49,
+    "airdate": "2026-10-02"
+   },
+   {
+    "ep": 2,
+    "sort": 50,
+    "airdate": "2026-10-09"
+   },
+   {
+    "ep": 3,
+    "sort": 51,
+    "airdate": "2026-10-16"
+   },
+   {
+    "ep": 4,
+    "sort": 52,
+    "airdate": "2026-10-23"
+   },
+   {
+    "ep": 5,
+    "sort": 53,
+    "airdate": "2026-10-30"
+   },
+   {
+    "ep": 6,
+    "sort": 54,
+    "airdate": "2026-11-06"
+   },
+   {
+    "ep": 7,
+    "sort": 55,
+    "airdate": "2026-11-13"
+   },
+   {
+    "ep": 8,
+    "sort": 56,
+    "airdate": "2026-11-20"
+   },
+   {
+    "ep": 9,
+    "sort": 57,
+    "airdate": "2026-11-27"
+   },
+   {
+    "ep": 10,
+    "sort": 58,
+    "airdate": "2026-12-04"
+   },
+   {
+    "ep": 11,
+    "sort": 59,
+    "airdate": "2026-12-11"
+   },
+   {
+    "ep": 12,
+    "sort": 60,
+    "airdate": "2026-12-18"
+   }
+  ]
+ },
+ "groups": {
+  "anibt": [
+   {
+    "name": "豌豆字幕组",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=beansub",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-19 02:37:24",
+    "items": [ { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][12(60)][简体][1080P][MP4] （第三季后半2027年4月）", "publishedAt": "2026-12-19 02:37:24" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][12(60)][繁體][1080P][MP4] （第三季後半2027年4月）", "publishedAt": "2026-12-19 02:37:22" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][11(59)][简体][1080P][MP4]", "publishedAt": "2026-12-12 02:17:06" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][11(59)][繁體][1080P][MP4]", "publishedAt": "2026-12-12 02:17:04" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][10(58)][简体][1080P][MP4]", "publishedAt": "2026-12-05 15:26:35" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][10(58)][繁體][1080P][MP4]", "publishedAt": "2026-12-05 15:26:33" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][09(57)][简体][1080P][MP4]", "publishedAt": "2026-11-28 02:21:59" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][09(57)][繁體][1080P][MP4]", "publishedAt": "2026-11-28 02:21:58" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][08(56)][简体][1080P][MP4]", "publishedAt": "2026-11-21 03:02:52" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][08(56)][繁體][1080P][MP4]", "publishedAt": "2026-11-21 03:02:43" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][07(55)][简体][1080P][MP4]", "publishedAt": "2026-11-14 02:18:21" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][07(55)][繁體][1080P][MP4]", "publishedAt": "2026-11-14 02:18:19" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][06(54)][简体][1080P][MP4]", "publishedAt": "2026-11-07 15:56:03" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][06(54)][繁體][1080P][MP4]", "publishedAt": "2026-11-07 15:56:02" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][05(53)][简体][1080P][MP4]", "publishedAt": "2026-10-31 13:23:10" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][05(53)][繁體][1080P][MP4]", "publishedAt": "2026-10-31 13:23:08" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][04(52)][简体][1080P][MP4]", "publishedAt": "2026-10-24 02:07:23" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][04(52)][繁體][1080P][MP4]", "publishedAt": "2026-10-24 02:07:21" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][03(51)][简体][1080P][MP4]", "publishedAt": "2026-10-17 02:18:57" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][03(51)][繁體][1080P][MP4]", "publishedAt": "2026-10-17 02:18:55" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][02(50)][简体][1080P][MP4]", "publishedAt": "2026-10-10 02:24:02" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][02(50)][繁體][1080P][MP4]", "publishedAt": "2026-10-10 02:24:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][01(49)][简体][1080P][MP4]", "publishedAt": "2026-10-03 02:59:17" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][01(49)][繁體][1080P][MP4]", "publishedAt": "2026-10-03 02:59:13" }
+    ]
+   },
+   {
+    "name": "Kirara Fantasia",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=kirara-fantasia",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:51:44",
+    "items": [ { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 60 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-18 23:51:44" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-12 00:40:52" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-11 23:00:43" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:44:37" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:42:31" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-28 00:40:43" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-27 23:15:51" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-21 00:07:46" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-20 23:10:52" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:30:52" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:00:49" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:12" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:03" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-31 00:40:48" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-30 23:40:51" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 52 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-23 23:31:03" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 52 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-23 23:00:50" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 51 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-16 23:30:54" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 51 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-16 23:00:56" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 50 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-10 01:44:42" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 50 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-09 23:09:02" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 49 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:55:33" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 49 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:45:47" }
+    ]
+   },
+   {
+    "name": "Nix-Raws",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=nix-raws",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:06:51",
+    "items": [ { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E60 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-18 23:06:51" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E59 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-11 23:05:16" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E58 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-04 23:04:26" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E57 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-27 23:18:45" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E56 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-20 23:15:06" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E55 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-13 23:05:56" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E53 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-30 23:43:50" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E51 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-16 23:03:24" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E50 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:42" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 藥師少女的獨語 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E49 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:29" }
+    ]
+   },
+   {
+    "name": "ToonsHub",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=toonshub",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:01:53",
+    "items": [ { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 12 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-18 23:01:53" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 12 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-18 23:01:21" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 11 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-11 23:01:22" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 11 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-11 23:01:20" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 10 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-04 23:02:38" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 10 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-04 23:01:23" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 09 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-27 23:20:21" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 09 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-27 23:01:21" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 08 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-20 23:14:36" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 08 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-20 23:01:21" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 07 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-13 23:03:45" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 07 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-13 23:01:20" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 06 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-06 23:31:35" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 06 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-06 23:01:15" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 05 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-30 23:42:40" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 05 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-30 23:31:30" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 04 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-23 23:01:37" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 03 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-16 23:01:28" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 02 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-09 23:01:11" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 01v2 [CR][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-04 03:07:20" }, { "title": "[ToonsHub] 药屋少女的呢喃 第三季 / The Apothecary Diaries Season 3 - 01 [NF][1080P][CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-02 23:01:35" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=lolihouse",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-15 18:43:29",
+    "items": [ { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 58 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-15 18:43:29" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 56 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:40:21" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 57 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:40:16" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 55 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-20 21:43:26" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 54 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-10 21:03:47" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 53 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-06 20:39:33" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 52 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-28 19:47:46" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 51 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-21 22:36:13" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 49 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 23:30:19" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 50 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 22:55:17" }
+    ]
+   },
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=568244&groupSlug=studio-greentea",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-11 19:15:01",
+    "items": [ { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-11 19:15:01" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-11 19:14:56" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:50:53" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:50:49" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:50:59" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-18 22:50:53" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-18 22:50:50" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:50:47" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 20:47:15" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-01 00:15:28" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-01 00:15:22" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-31 09:27:34" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-22 04:51:21" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-22 04:51:18" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [49][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:09:51" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [50][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:09:48" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [02(50)][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-10 10:08:33" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [02(50)][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-10 10:08:30" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [01(49)][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-05 11:47:54" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [01(49)][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-05 11:47:51" }
+    ]
+   }
+  ],
+  "ag": [
+   {
+    "name": "豌豆字幕组",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=豌豆字幕组",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-19 02:36:00",
+    "items": [ { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][12(60)][简体][1080P][MP4] （第三季后半2027年4月）", "publishedAt": "2026-12-19 02:36:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][12(60)][繁體][1080P][MP4] （第三季後半2027年4月）", "publishedAt": "2026-12-19 02:36:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][11(59)][简体][1080P][MP4]", "publishedAt": "2026-12-12 02:16:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][11(59)][繁體][1080P][MP4]", "publishedAt": "2026-12-12 02:16:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][10(58)][简体][1080P][MP4]", "publishedAt": "2026-12-05 15:25:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][10(58)][繁體][1080P][MP4]", "publishedAt": "2026-12-05 15:25:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][09(57)][繁體][1080P][MP4]", "publishedAt": "2026-11-28 02:21:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][09(57)][简体][1080P][MP4]", "publishedAt": "2026-11-28 02:20:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][08(56)][繁體][1080P][MP4]", "publishedAt": "2026-11-21 03:00:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][08(56)][简体][1080P][MP4]", "publishedAt": "2026-11-21 02:59:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][07(55)][繁體][1080P][MP4]", "publishedAt": "2026-11-14 02:17:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][07(55)][简体][1080P][MP4]", "publishedAt": "2026-11-14 02:16:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][06(54)][简体][1080P][MP4]", "publishedAt": "2026-11-07 15:55:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][06(54)][繁體][1080P][MP4]", "publishedAt": "2026-11-07 15:55:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][05(53)][简体][1080P][MP4]", "publishedAt": "2026-10-31 13:22:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][05(53)][繁體][1080P][MP4]", "publishedAt": "2026-10-31 13:22:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][04(52)][简体][1080P][MP4]", "publishedAt": "2026-10-24 02:06:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][04(52)][繁體][1080P][MP4]", "publishedAt": "2026-10-24 02:06:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][03(51)][简体][1080P][MP4]", "publishedAt": "2026-10-17 02:17:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][03(51)][繁體][1080P][MP4]", "publishedAt": "2026-10-17 02:17:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][02(50)][简体][1080P][MP4]", "publishedAt": "2026-10-10 02:22:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][02(50)][繁體][1080P][MP4]", "publishedAt": "2026-10-10 02:22:00" }, { "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][01(49)][繁體][1080P][MP4]", "publishedAt": "2026-10-03 02:56:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][01(49)][简体][1080P][MP4]", "publishedAt": "2026-10-03 02:55:00" }
+    ]
+   },
+   {
+    "name": "天月動漫發佈組",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=天月動漫發佈組",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-19 01:19:00",
+    "items": [ { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 60 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-19 01:19:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 59 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-12 01:32:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 58 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-04 23:25:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 57 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-28 01:25:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 56 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-21 01:17:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 55 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-14 01:40:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 54 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-07 00:41:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 53 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-31 00:40:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 52 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-24 00:54:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 51 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-17 02:08:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 50 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-10 05:37:00" }, { "title": "[天月搬運組] 藥師少女的獨語 (藥屋少女的呢喃) / Kusuriya no Hitorigoto - 49 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:21:00" }
+    ]
+   },
+   {
+    "name": "Kirara Fantasia",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=Kirara Fantasia",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:51:48",
+    "items": [ { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 60 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-18 23:51:48" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-12 00:40:49" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-11 23:00:43" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:44:38" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:42:31" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-28 00:40:43" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-27 23:15:51" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-21 00:07:47" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-20 23:10:52" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:30:53" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:00:49" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:12" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:02" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-31 00:40:46" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-30 23:40:47" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 52 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-23 23:31:02" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 52 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-23 23:00:50" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 51 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-16 23:30:53" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 51 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-16 23:00:51" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 50 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-10 01:44:41" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 50 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-09 23:09:01" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 49 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:55:32" }, { "title": "[黒ネズミたち] 藥師少女的獨語 第三季 / Kusuriya no Hitorigoto 3rd Season - 49 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:45:46" }
+    ]
+   },
+   {
+    "name": "Nix-Raws",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=Nix-Raws",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:07:00",
+    "items": [ { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E60 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-18 23:07:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E59 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-11 23:05:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E58 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-04 23:04:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E57 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-27 23:18:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E56 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-20 23:15:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E55 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-13 23:06:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E53 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-30 23:43:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E51 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-16 23:03:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E49 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E50 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:00" }
+    ]
+   },
+   {
+    "name": "喵萌奶茶屋",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=喵萌奶茶屋",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-16 08:42:00",
+    "items": [ { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][59][1080p][繁日雙語]", "publishedAt": "2026-12-16 08:42:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][59][1080p][简日双语]", "publishedAt": "2026-12-15 22:14:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][58][1080p][繁日雙語]", "publishedAt": "2026-12-12 08:43:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][58][1080p][简日双语]", "publishedAt": "2026-12-10 10:15:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][56][1080p][繁日雙語]", "publishedAt": "2026-12-02 21:26:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][57][1080p][繁日雙語]", "publishedAt": "2026-12-02 21:26:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][56][1080p][简日双语]", "publishedAt": "2026-12-01 16:31:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][57][1080p][简日双语]", "publishedAt": "2026-12-01 16:31:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][55][1080p][繁日雙語]", "publishedAt": "2026-11-19 01:30:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][55][1080p][简日双语]", "publishedAt": "2026-11-18 17:27:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][54][1080p][繁日雙語]", "publishedAt": "2026-11-09 23:22:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][54][1080p][简日双语]", "publishedAt": "2026-11-09 19:03:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][53][1080p][繁日雙語]", "publishedAt": "2026-11-03 20:38:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][53][1080p][简日双语]", "publishedAt": "2026-11-02 23:56:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][52][1080p][简日双语]", "publishedAt": "2026-10-26 22:36:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][52][1080p][繁日雙語]", "publishedAt": "2026-10-26 22:36:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][51][1080p][繁日雙語]", "publishedAt": "2026-10-19 22:03:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][51][1080p][简日双语]", "publishedAt": "2026-10-19 00:08:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][50][1080p][繁日雙語]", "publishedAt": "2026-10-12 22:22:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][50][1080p][简日双语]", "publishedAt": "2026-10-12 17:13:00" }, { "title": "【喵萌奶茶屋】★10月新番★[藥師少女的獨語 / 藥屋少女的呢喃 / Kusuriya no Hitorigoto][49][1080p][繁日雙語]", "publishedAt": "2026-10-05 16:53:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][49][1080p][简日双语]", "publishedAt": "2026-10-05 10:53:00" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=LoliHouse",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-15 18:39:00",
+    "items": [ { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 58 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-15 18:39:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 56 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:35:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 57 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:35:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 55 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-20 21:38:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 54 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-10 20:27:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 53 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-06 20:34:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 52 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-28 19:43:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 51 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-21 22:34:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 50 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 22:53:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 49 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 22:52:00" }
+    ]
+   },
+   {
+    "name": "天使动漫论坛",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=天使动漫论坛",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-14 12:48:00",
+    "items": [ { "title": "[Hi-Res][261214]劇場版『薬屋のひとりごと 亡妃の秘宝』主題歌「春が灯り」／米津玄師[48kHz/24bit][FLAC]药屋少女的呢喃 亡妃的秘宝", "publishedAt": "2026-12-14 12:48:00" }, { "title": "[Hi-Res][261002]TVアニメ『薬屋のひとりごと 第3期』ED「AIYOU」／Eve[96kHz/24bit][FLAC]药屋少女的呢喃 第三季", "publishedAt": "2026-10-14 13:11:00" }, { "title": "[Hi-Res][261014]TVアニメ『薬屋のひとりごと 第3期』OP主題歌「雲を抜け風下へ私だけ」／ヨルシカ[96kHz/24bit][FLAC]药屋少女的呢喃 第三季", "publishedAt": "2026-10-14 11:18:00" }
+    ]
+   },
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=绿茶字幕组",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-11 19:15:00",
+    "items": [ { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-11 19:15:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-11 19:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 20:48:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-01 00:15:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-01 00:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-31 09:28:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-22 04:51:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-22 04:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [50][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:10:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [49][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:10:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [50][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-10 10:08:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [50][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-10 10:08:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [49][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-05 11:48:00" }, { "title": "[綠茶字幕組] 藥屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [49][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-05 11:47:00" }
+    ]
+   },
+   {
+    "name": "沸班亚马制作组",
+    "rss": "https://api.animes.garden/feed.xml?subject=568244&fansub=沸班亚马制作组",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-10-24 15:35:00",
+    "items": [ { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 04 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-24 15:35:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 04 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-24 13:53:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 03 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-18 09:22:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 03 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-18 04:57:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 02 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-17 21:23:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 02 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-17 04:31:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 01 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-03 02:56:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 01 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-03 01:17:00" }
+    ]
+   }
+  ],
+  "mikan": [
+   {
+    "name": "豌豆字幕组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=92",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-19 02:36:00",
+    "items": [ { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][12(60)][繁体][1080P][MP4] （第三季后半2027年4月）", "publishedAt": "2026-12-19 02:36:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][12(60)][简体][1080P][MP4] （第三季后半2027年4月）", "publishedAt": "2026-12-19 02:36:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][11(59)][繁体][1080P][MP4]", "publishedAt": "2026-12-12 02:16:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][11(59)][简体][1080P][MP4]", "publishedAt": "2026-12-12 02:16:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][10(58)][繁体][1080P][MP4]", "publishedAt": "2026-12-05 15:25:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][10(58)][简体][1080P][MP4]", "publishedAt": "2026-12-05 15:25:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][09(57)][繁体][1080P][MP4]", "publishedAt": "2026-11-28 02:21:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][09(57)][简体][1080P][MP4]", "publishedAt": "2026-11-28 02:20:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][08(56)][繁体][1080P][MP4]", "publishedAt": "2026-11-21 03:00:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][08(56)][简体][1080P][MP4]", "publishedAt": "2026-11-21 02:59:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][07(55)][繁体][1080P][MP4]", "publishedAt": "2026-11-14 02:17:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][07(55)][简体][1080P][MP4]", "publishedAt": "2026-11-14 02:16:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][06(54)][繁体][1080P][MP4]", "publishedAt": "2026-11-07 15:55:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][06(54)][简体][1080P][MP4]", "publishedAt": "2026-11-07 15:54:00" }, { "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][05(53)][繁体][1080P][MP4]", "publishedAt": "2026-10-31 13:22:00" }
+    ]
+   },
+   {
+    "name": "天月动漫&发布组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=534",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-19 01:19:00",
+    "items": [ { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 60 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-19 01:19:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 59 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-12 01:32:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 58 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-04 23:25:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 57 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-28 01:25:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 56 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-21 01:17:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 55 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-14 01:40:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 54 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-07 00:41:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 53 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-31 00:40:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 52 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-24 00:54:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 51 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-17 02:08:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 50 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-10 05:37:00" }, { "title": "[天月搬运组] 药师少女的独语 (药屋少女的呢喃) / Kusuriya no Hitorigoto - 49 (NetFlix 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-03 02:21:00" }
+    ]
+   },
+   {
+    "name": "Kirara Fantasia",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=615",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:51:00",
+    "items": [ { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 60 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-18 23:51:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-12 00:40:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 59 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-11 23:00:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:44:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 58 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-05 04:42:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-28 00:40:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 57 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-27 23:15:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-21 00:07:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 56 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-20 23:10:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:31:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 55 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-13 23:00:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 54 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-06 23:31:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-31 00:40:00" }, { "title": "[黒ネズミたち] 药师少女的独语 第三季 / Kusuriya no Hitorigoto 3rd Season - 53 (CR 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-30 23:40:00" }
+    ]
+   },
+   {
+    "name": "Nix-Raws",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=1256",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-18 23:07:00",
+    "items": [ { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E60 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-18 23:07:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E59 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-11 23:05:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E58 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-12-04 23:04:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E57 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-27 23:18:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E56 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-20 23:15:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E55 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-11-13 23:06:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E53 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-30 23:43:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E51 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-16 23:03:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E50 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:00" }, { "title": "[Nix-Raws] 药屋少女的呢喃 第三季 / 药师少女的独语 第三季 / 薬屋のひとりごと 第3期 / Kusuriya no Hitorigoto S01E49 [CR WEB-DL 1080p AVC AAC][简繁内封]", "publishedAt": "2026-10-12 01:26:00" }
+    ]
+   },
+   {
+    "name": "喵萌奶茶屋",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=382",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-16 08:42:00",
+    "items": [ { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][59][1080p][繁日双语]", "publishedAt": "2026-12-16 08:42:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][59][1080p][简日双语]", "publishedAt": "2026-12-15 22:14:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][58][1080p][繁日双语]", "publishedAt": "2026-12-12 08:43:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][58][1080p][简日双语]", "publishedAt": "2026-12-10 10:15:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][57][1080p][繁日双语]", "publishedAt": "2026-12-02 21:26:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][56][1080p][繁日双语]", "publishedAt": "2026-12-02 21:26:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][57][1080p][简日双语]", "publishedAt": "2026-12-01 16:31:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][56][1080p][简日双语]", "publishedAt": "2026-12-01 16:31:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][55][1080p][繁日双语]", "publishedAt": "2026-11-19 01:30:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][55][1080p][简日双语]", "publishedAt": "2026-11-18 17:27:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][54][1080p][繁日双语]", "publishedAt": "2026-11-09 23:22:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][54][1080p][简日双语]", "publishedAt": "2026-11-09 19:03:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][53][1080p][繁日双语]", "publishedAt": "2026-11-03 20:38:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][53][1080p][简日双语]", "publishedAt": "2026-11-02 23:56:00" }, { "title": "【喵萌奶茶屋】★10月新番★[药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto][52][1080p][繁日双语]", "publishedAt": "2026-10-26 22:36:00" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=370",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-15 18:39:00",
+    "items": [ { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 58 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-15 18:39:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 57 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:35:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 56 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-04 22:35:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 55 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-20 21:38:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 54 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-10 20:27:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 53 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-06 20:34:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 52 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-28 19:43:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 51 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-21 22:34:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 50 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 22:53:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 药师少女的独语 / 药屋少女的呢喃 / Kusuriya no Hitorigoto - 49 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-14 22:52:00" }
+    ]
+   },
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=1236",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-12-11 19:15:00",
+    "items": [ { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-12-11 19:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [55][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-11 19:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-27 18:50:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [54][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-11-18 22:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [53][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-18 22:50:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 20:48:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-11-01 00:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [52][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-01 00:15:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-31 09:28:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-10-22 04:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [51][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-22 04:51:00" }, { "title": "[绿茶字幕组] 药屋少女的呢喃 第三季 / Kusuriya no Hitorigoto [49][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:10:00" }
+    ]
+   },
+   {
+    "name": "沸班亚马制作组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4106&subgroupid=1231",
+    "bgmId": "568244",
+    "lastUpdatedAt": "2026-10-24 15:35:00",
+    "items": [ { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 04 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-24 15:35:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 04 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-24 13:53:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 03 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-18 09:22:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 03 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-18 04:57:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 02 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-17 21:23:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 02 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-17 04:31:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 01 [CR WebRip AI2160p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-03 02:56:00" }, { "title": "[沸班亚马制作组] 药屋少女的呢喃 第三季 - 01 [CR WebRip 1080p H265 Veryslow AAC][简繁内封字幕]", "publishedAt": "2026-10-03 01:17:00" }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "weeks": [
+   {
+    "items": [ { "id": "https://mikanani.me/Home/Bangumi/3530", "title": "药屋少女的呢喃 第二季" }, { "id": "https://mikanani.me/Home/Bangumi/3203", "title": "药屋少女的呢喃" }, { "id": "https://mikanani.me/Home/Bangumi/4106", "title": "药屋少女的呢喃 第三季" }
+    ]
+   }
+  ]
+ },
+ "draft": {
+  "id": "0242cd1a-46fc-4898-8019-d5eaa67cd618",
+  "mikanTitle": "",
+  "url": "https://api.animes.garden/feed.xml?subject=568244&fansub=豌豆字幕组",
+  "standbyRssList": [],
+  "title": "药屋少女的呢喃 (2023)",
+  "jpTitle": "薬屋のひとりごと 第3期",
+  "offset": 0,
+  "releaseDate": "2026-10-02",
+  "season": 3,
+  "cover": "3/3baa41b4c98f44b89631e6ac0b9859b6.jpg",
+  "image": "https://lain.bgm.tv/r/800/pic/cover/l/55/e2/568244_e64dA.jpg",
+  "subgroup": "豌豆字幕组",
+  "match": [],
+  "exclude": [
+   "720[Pp]",
+   "\\d-\\d",
+   "合集",
+   "特别篇"
+  ],
+  "globalExclude": false,
+  "ova": false,
+  "enable": false,
+  "currentEpisodeNumber": 0,
+  "totalEpisodeNumber": 12,
+  "themoviedbName": "药屋少女的呢喃 (2023)",
+  "type": "anime-garden",
+  "bgmUrl": "https://bgm.tv/subject/568244",
+  "customDownloadPath": false,
+  "customDownloadPathTemplate": "/Movies/anime/药屋少女的呢喃 (2023)/Season 3",
+  "score": 7,
+  "customEpisode": false,
+  "customEpisodeStr": "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)",
+  "customEpisodeGroupIndex": 2,
+  "omit": true,
+  "downloadNew": false,
+  "notDownload": [],
+  "upload": true,
+  "procrastinating": true,
+  "customRenameTemplateEnable": false,
+  "customRenameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
+  "customPriorityKeywordsEnable": false,
+  "customPriorityKeywords": [],
+  "lastDownloadTime": 0,
+  "customUploadEnable": false,
+  "customUploadPathTarget": "",
+  "message": true,
+  "completed": true,
+  "customCompleted": false,
+  "customCompletedPathTemplate": "/Movies/completed/${title}/Season ${season}",
+  "customTagsEnable": false,
+  "customTags": [],
+  "tmdb": {
+   "id": "220542",
+   "name": "药屋少女的呢喃",
+   "originalName": "薬屋のひとりごと",
+   "date": "2023-10-22"
+  }
+ },
+ "preview": [
+  {
+   "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][01(49)][繁體][1080P][MP4]",
+   "episode": 1,
+   "pubDate": "2026-10-03 02:56:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][02(50)][简体][1080P][MP4]",
+   "episode": 2,
+   "pubDate": "2026-10-10 02:22:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][03(51)][简体][1080P][MP4]",
+   "episode": 3,
+   "pubDate": "2026-10-17 02:17:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][04(52)][简体][1080P][MP4]",
+   "episode": 4,
+   "pubDate": "2026-10-24 02:06:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][05(53)][简体][1080P][MP4]",
+   "episode": 5,
+   "pubDate": "2026-10-31 13:22:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][06(54)][简体][1080P][MP4]",
+   "episode": 6,
+   "pubDate": "2026-11-07 15:55:00"
+  },
+  {
+   "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][07(55)][繁體][1080P][MP4]",
+   "episode": 7,
+   "pubDate": "2026-11-14 02:17:00"
+  },
+  {
+   "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][08(56)][繁體][1080P][MP4]",
+   "episode": 8,
+   "pubDate": "2026-11-21 03:00:00"
+  },
+  {
+   "title": "【豌豆字幕組】[藥屋少女的呢喃（藥師少女的獨語）/ Kusuriya no Hitorigoto S3][09(57)][繁體][1080P][MP4]",
+   "episode": 9,
+   "pubDate": "2026-11-28 02:21:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][10(58)][简体][1080P][MP4]",
+   "episode": 10,
+   "pubDate": "2026-12-05 15:25:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][11(59)][简体][1080P][MP4]",
+   "episode": 11,
+   "pubDate": "2026-12-12 02:16:00"
+  },
+  {
+   "title": "【豌豆字幕组】[药屋少女的呢喃（药师少女的独语）/ Kusuriya no Hitorigoto S3][12(60)][简体][1080P][MP4] （第三季后半2027年4月）",
+   "episode": 12,
+   "pubDate": "2026-12-19 02:36:00"
+  }
+ ]
+}

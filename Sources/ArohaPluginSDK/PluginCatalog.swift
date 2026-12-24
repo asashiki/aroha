@@ -43,9 +43,10 @@ struct CatalogReceipt: Codable, Hashable, Sendable {
 public struct InstallConsent: Identifiable, Hashable, Sendable {
     public let plugin: CatalogPlugin
     public let isUpdate: Bool
-    /// Everything it can reach and read; for an update only what is new.
+    /// Everything it can reach, read and run; for an update only what is new.
     public let hosts: [String]
     public let access: [String]
+    public var service: String?
     public var id: String { plugin.id }
 }
 
@@ -212,7 +213,9 @@ public final class PluginCatalog {
             return plugin.source == nil ? nil : InstallConsent(plugin: plugin, isUpdate: false, hosts: hosts, access: access)
         }
         let newHosts = hosts.filter { local.hosts?.contains($0) != true }, newAccess = access.filter { local.access?.contains($0) != true }
-        return newHosts.isEmpty && newAccess.isEmpty ? nil : InstallConsent(plugin: plugin, isUpdate: true, hosts: newHosts, access: newAccess)
+        let service = plugin.manifest.service, newService = service == local.service ? nil : service
+        return newHosts.isEmpty && newAccess.isEmpty && newService == nil ? nil
+            : InstallConsent(plugin: plugin, isUpdate: true, hosts: newHosts, access: newAccess, service: newService)
     }
 
     private func destination(_ plugin: CatalogPlugin) -> URL {
@@ -228,7 +231,8 @@ public final class PluginCatalog {
         guard action == .available || action == .update, lists(plugin) else { throw CatalogError.conflict }
         if let needed = self.consent(for: plugin) {
             guard let consent, consent.plugin.isSame(plugin), consent.isUpdate == needed.isUpdate,
-                  Set(needed.hosts).isSubset(of: consent.hosts), Set(needed.access).isSubset(of: consent.access) else { throw CatalogError.consent }
+                  Set(needed.hosts).isSubset(of: consent.hosts), Set(needed.access).isSubset(of: consent.access),
+                  needed.service == nil || needed.service == consent.service else { throw CatalogError.consent }
         }
         guard installing.insert(plugin.id).inserted else { throw CatalogError.conflict }
         defer { installing.remove(plugin.id) }

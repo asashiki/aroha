@@ -25,7 +25,8 @@ struct AppInfo: Sendable {
            CatalogFiles.older(String(release), than: least) { return "需要 Aroha \(least)" }
         guard (m.apiVersion ?? 1) == ScriptPlugins.apiVersion,
               (m.requires ?? []).allSatisfy(ScriptPlugins.capabilities.contains),
-              (m.access ?? []).allSatisfy(ScriptPlugins.access.contains) else { return "需要更新 Aroha" }
+              (m.access ?? []).allSatisfy(ScriptPlugins.access.contains),
+              m.service.map({ ScriptPlugins.services[$0] != nil }) != false else { return "需要更新 Aroha" }
         return nil
     }
 }
@@ -41,9 +42,11 @@ private struct PackageError: LocalizedError {
 public enum ScriptPlugins {
     static var catalogRoot: URL { ArohaPaths.plugins.appendingPathComponent("Catalog", isDirectory: true) }
     public static let apiVersion = 1
-    public static let capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages"]
+    public static let capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages", "service"]
     /// What a manifest's `access` may name.
     static let access = ["library", "history"]
+    /// What a manifest's `service` may name, and the official module it is for.
+    static let services = ["ani-rss": "aroha.anirss"]
 
     /// Finds installed script plugins and registers them with the host (not activated).
     @MainActor public static func discover() {
@@ -59,12 +62,14 @@ public enum ScriptPlugins {
             throw PackageError("manifest.json 或 main.js 无法读取")
         }
         guard HostAccess.valid(manifest) else {
-            throw PackageError("manifest.json 里的 hosts、access、platforms 或 minAppVersion 写法不对")
+            throw PackageError("manifest.json 里的 hosts、access、service、platforms 或 minAppVersion 写法不对")
         }
         if let reason = AppInfo.current.unsupportedReason(manifest) { throw PackageError(reason) }
         if host.manifest(manifest.id) != nil && !host.canUninstall(manifest.id) {
             throw PackageError("不能替换内置模块")
         }
+        // Never by the files in the folder: whatever receipt they carry was not written by this app.
+        guard manifest.service == nil || host.allowsService(manifest, nil) else { throw PackageError("这个模块只能从「发现」里安装") }
         manifest.kind = .script
         return manifest
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import ArohaDesign
 import ArohaPluginSDK
 
-/// Asked before an unofficial module is installed, and before any update that reaches new sites or reads more.
+/// Asked before an unofficial module is installed, and before any update that reaches new sites, reads more or runs a program.
 struct InstallConsentSheet: View {
     let consent: InstallConsent
     let confirm: () -> Void
@@ -38,6 +38,10 @@ struct InstallConsentSheet: View {
                 if !consent.access.isEmpty {
                     if !consent.hosts.isEmpty || !consent.isUpdate { ArohaHairline() }
                     row(consent.isUpdate ? "新增读取" : "可读取") { list(manifest.accessLabels(consent.access)) }
+                }
+                if let service = consent.service {
+                    if !consent.hosts.isEmpty || !consent.access.isEmpty || !consent.isUpdate { ArohaHairline() }
+                    row(consent.isUpdate ? "新增运行" : "会运行") { list([manifest.serviceLabel(service)]) }
                 }
             }
             if let warning {

@@ -2,9 +2,14 @@ import Foundation
 import ArohaCore
 import ArohaPluginSDK
 
-// Keep the user's app data and logs out of this. Must run before Foundation looks up the home folder.
+// Keep the user's app data and logs out of this. Parts of the system look the home folder up before the first line here
+// runs, so start once more with a new one. `UserDefaults` ignores it and stays in ~/Library/Preferences/script-check.plist.
 let home = "/tmp/aroha-script-check-home-\(getpid())"
-setenv("CFFIXED_USER_HOME", home, 1)
+if getenv("CFFIXED_USER_HOME").map({ String(cString: $0) }) != home {
+    setenv("CFFIXED_USER_HOME", home, 1)
+    execv(Bundle.main.executablePath!, CommandLine.unsafeArgv)
+    fatalError("could not start again: \(errno)")
+}
 precondition(ArohaPaths.appSupport.path.hasPrefix(home), "home folder not isolated")
 
 let here = URL(fileURLWithPath: #filePath)
@@ -26,6 +31,7 @@ report(try await hostileCheck())
 report(try await pageModulesCheck())
 report(try await pageRulesCheck())
 report(try await pageHostileCheck())
+report(try await serviceCheck())
 try? FileManager.default.removeItem(atPath: home)
 print(failed ? "SELF-CHECK FAILED" : "SELF-CHECK OK")
 exit(failed ? 1 : 0)

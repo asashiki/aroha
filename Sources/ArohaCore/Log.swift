@@ -6,7 +6,9 @@ import os
 public enum Log {
     public enum Level: String, Sendable { case debug, info, warn, error }
 
-    private static let file = FileSink()
+    /// Unit tests provoke errors. Those don't belong in the log, or the settings, of whoever runs them.
+    static let isUnitTest = ["swiftpm-testing-helper", "xctest"].contains(ProcessInfo.processInfo.processName)
+    private static let file = isUnitTest ? nil : FileSink()
 
     public static func debug(_ tag: String, _ message: @autoclosure () -> String) { write(.debug, tag, message()) }
     public static func info(_ tag: String, _ message: @autoclosure () -> String) { write(.info, tag, message()) }
@@ -22,7 +24,7 @@ public enum Log {
         case .warn: logger.warning("\(text, privacy: .public)")
         case .error: logger.error("\(text, privacy: .public)")
         }
-        if level != .debug { file.append("\(Date().formatted(.iso8601)) [\(level.rawValue)] [\(tag)] \(text)\n") }
+        if level != .debug { file?.append("\(Date().formatted(.iso8601)) [\(level.rawValue)] [\(tag)] \(text)\n") }
     }
 
     private static let secretPattern = try! NSRegularExpression(

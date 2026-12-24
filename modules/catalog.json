@@ -3,6 +3,44 @@
   "plugins": [
     {
       "manifest": {
+        "id": "aroha.anirss",
+        "name": "自动追番",
+        "summary": "新一集出来就自动下载",
+        "symbol": "arrow.down.circle",
+        "tint": "#4FB39A",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "requires": [
+          "settings",
+          "fetch",
+          "pages",
+          "service"
+        ],
+        "service": "ani-rss",
+        "access": [
+          "library",
+          "history"
+        ],
+        "hosts": [
+          "aroha.win",
+          "api.bgm.tv",
+          "lain.bgm.tv",
+          "anibt.net",
+          "api.animes.garden",
+          "mikanani.me"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "追番",
+        "homepageURL": "https://aroha.win/",
+        "config": []
+      },
+      "path": "modules/anirss.arohaplugin",
+      "sha256": "021f23629f29e79c20a0ce5ca7313af1f21e596bfce6e4a5606fce8b5bdc24ae"
+    },
+    {
+      "manifest": {
         "id": "aroha.schedule",
         "name": "番剧时间表",
         "summary": "一周番剧播出时间，在追的排在前面",

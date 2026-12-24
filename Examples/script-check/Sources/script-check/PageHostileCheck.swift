@@ -88,7 +88,7 @@ import ArohaDesign
         ("{ type: 'text', onTap: 'x' }", ".onTap"), ("{ type: 'row', gap: 'a' }", ".gap"), ("{ type: 'row', align: 1 }", ".align"),
         ("{ type: 'text', text: {} }", ".text"), ("{ type: 'text', style: 1 }", ".style"), ("{ type: 'text', tone: 1 }", ".tone"),
         ("{ type: 'text', bold: 'yes' }", ".bold"), ("{ type: 'text', lines: 1.5 }", ".lines"), ("{ type: 'duration', minutes: '3' }", ".minutes"),
-        ("{ type: 'progress', value: 'a' }", ".value"), ("{ type: 'poster', image: 5 }", ".image"),
+        ("{ type: 'progress', value: 'a' }", ".value"), ("{ type: 'progress', track: 1 }", ".track"), ("{ type: 'poster', image: 5 }", ".image"),
         ("{ type: 'poster', image: { work: 5 } }", ".image"), ("{ type: 'poster', badge: 5 }", ".badge"),
         ("{ type: 'button', title: 5 }", ".title"), ("{ type: 'button', symbol: 5 }", ".symbol"),
         ("{ type: 'button', disabled: 0 }", ".disabled"), ("{ type: 'button', busy: 0 }", ".busy"),
@@ -98,6 +98,7 @@ import ArohaDesign
         ("{ type: 'bars', values: ['a'] }", ".values[0]"), ("{ type: 'bars', labels: [1] }", ".labels[0]"),
         ("{ type: 'bars', height: 'x' }", ".height"), ("{ type: 'clock', hours: [null] }", ".hours[0]"),
         ("{ type: 'clock', caption: 0 }", ".caption"), ("{ type: 'row', children: [{ type: 'text', text: 1 }] }", ".children[0].text"),
+        ("{ type: 'empty', children: [{ type: 'button', title: 1 }] }", ".children[0].title"),
     ]
     for (part, place) in wrong { await refused("wrong type at \(place) in \(part)", show(part), [place]) }
     for (part, field) in [("{ type: 'row', width: 1e300 }", "width"), ("{ type: 'row', gap: -1e300 }", "gap"),

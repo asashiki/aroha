@@ -29,7 +29,8 @@ final class BangumiPlugin: BuiltinPlugin {
             }
         })
         context.add(Watchlist(id: "aroha.bangumi.watching", works: { bgm.followed }, episodes: { await bgm.episodeCount($0) },
-                              locate: { await bgm.locate($0) }))
+                              locate: { await bgm.locate($0) }, noteWatched: { await bgm.noteWatched($0) },
+                              linkCopies: { await bgm.linkCopies(of: $0) }))
 
         // Finished in Aroha, or marked by hand. On disk first; sending must not hold up the next one.
         let changes = WorkStore.shared.watchChanges()

@@ -59,6 +59,7 @@ targets:
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         # The default ad hoc signer has no Team ID. Developer ID builds use App/Aroha.entitlements.
         CODE_SIGN_ENTITLEMENTS: App/ArohaLocal.entitlements
+    # Script phases run before the app itself is signed, so what they put in or change is signed here, with the app's identity.
     postBuildScripts:
       # The app is Apple silicon only; the voice framework comes with an Intel half.
       - name: Thin WebRTC to arm64
@@ -72,6 +73,37 @@ targets:
             lipo "$binary" -thin arm64 -output "$binary"
             codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime --generate-entitlement-der ${OTHER_CODE_SIGN_FLAGS:-} "$framework"
           fi
+      # The downloader of 自动追番 goes into Contents/Helpers.
+      - name: Embed transmission-daemon
+        shell: /bin/bash
+        inputFiles:
+          - "$(SRCROOT)/Resources/transmission/transmission-daemon-4.1.5-macos-arm64.tar.gz"
+          - "$(SRCROOT)/Resources/transmission/licenses"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/transmission-daemon"
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/transmission-licenses"
+        script: |
+          set -euo pipefail
+          source="$SRCROOT/Resources/transmission"
+          archive="$source/transmission-daemon-4.1.5-macos-arm64.tar.gz"
+          expected=3e589958f2adb6235d957454e20e4b6c8134b54b7dfd57f23231c20765e90ad8
+          actual=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "error: $archive has sha256 $actual, expected $expected" >&2
+            exit 1
+          fi
+          helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/transmission-daemon"
+          licenses="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/transmission-licenses"
+          mkdir -p "$(dirname "$helper")" "$(dirname "$licenses")"
+          # Replace, never overwrite: macOS caches signatures per file.
+          rm -rf "$helper" "$licenses"
+          tar -xzOf "$archive" bin/transmission-daemon > "$helper"
+          chmod 755 "$helper"
+          cp -R "$source/licenses" "$licenses"
+          options=()
+          if [[ "${ENABLE_HARDENED_RUNTIME:-NO}" == YES ]]; then options=(--options runtime); fi
+          # No identity (signing switched off) means ad hoc.
+          codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" ${options[@]+"${options[@]}"} "$helper"
     dependencies:
       - package: Sparkle
       - package: Aroha

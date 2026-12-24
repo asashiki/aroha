@@ -27,11 +27,16 @@ import ArohaPlayer
 //   aroha.markers.provide(fn)                       fn({item, duration, missing}) → [{kind, start, end}] in seconds
 //   aroha.filters.add({id, title, note, shader})     register one MAIN-pass filter during startup
 //   aroha.pages.add({id, title, symbol}, fn)        a page in the sidebar, during startup, at most 3; fn(page) runs when
-//                                                   it opens, on ⌘R and, with `access`, when records change
+//                                                   it opens, on ⌘R, with `access` when records change and with `service`
+//                                                   when that has news
 //     page.show(() => parts) / .redraw() / .width / .isOpen / .scrollTo(id)      parts: `PagePart` in ArohaDesign
 //   aroha.library.following()                       → Promise<[{subject, title}]>, `access`: library
+//   aroha.library.watched([subject])                → Promise<{subject: [episode]}>, `access`: history
 //   aroha.history.summary({from, to})               → Promise<{minutes, episodes, days, …}>, `access`: history
-//   aroha.open({subject, url}) / aroha.share(card)  once per click on the page, within 1 s; the script learns nothing
+//   aroha.service.status() / .call(name, {query, body, timeout}) / .files()      the program in the manifest's `service`
+//   aroha.service.install() / .connect() / .restart() / .openFolder() / .play({path, subject, title, season, episode})
+//   aroha.open({subject, url}) / aroha.share(card)  like the line above: once per click on the page, within 1 s; the
+//                                                   script learns nothing
 //   setTimeout(fn, ms) / clearTimeout(id)
 
 /// Lines a script plugin shows over the video (`aroha.overlay.text`).
@@ -85,7 +90,7 @@ final class ScriptPlugin: ArohaPlugin {
     private let protocols: [AnyClass]
 
     private(set) var jsContext: JSContext?
-    private var context: PluginContext?
+    private(set) var context: PluginContext?
     private var playbackHandlers: [JSValue] = []
     private var menuHandlers: [String: JSValue] = [:]
     private(set) var trackProviders: [JSValue] = []
@@ -105,7 +110,10 @@ final class ScriptPlugin: ArohaPlugin {
     /// The last click on a page that hasn't been used by `aroha.open` or `aroha.share`, and the page.
     var lastClick: ContinuousClock.Instant?
     private var clickedPage: String?
-    private var opening: Task<Void, Never>?
+    var opening: Task<Void, Never>?
+    /// `PluginHost.allowsService`, as it was when this instance was made.
+    let usesService: Bool
+    private var isUsingService = false
     /// Where the works of the last summaries are.
     private var workPlaces: [String: [WorkPlace]] = [:]
     private(set) lazy var artwork = ScriptArtwork(site: { [weak self] in await self?.picture($0) },
@@ -130,8 +138,9 @@ final class ScriptPlugin: ArohaPlugin {
         "video-aspect-override", "video-zoom", "video-rotate",
     ]
 
-    init(manifest: PluginManifest, folder: URL, resolver: HostResolver = .system, protocols: [AnyClass] = []) {
+    init(manifest: PluginManifest, folder: URL, resolver: HostResolver = .system, protocols: [AnyClass] = [], usesService: Bool = false) {
         self.manifest = manifest; self.folder = folder; self.resolver = resolver; self.protocols = protocols
+        self.usesService = usesService
     }
 
     private var tag: String { "script.\(manifest.id)" }
@@ -178,10 +187,19 @@ final class ScriptPlugin: ArohaPlugin {
         if lastError == nil, !filters.isEmpty {
             context.host.videoFilters.append(contentsOf: filters)
         }
+        if usesService {
+            isUsingService = true
+            context.host.useService(manifest.id, true)
+            watchService(context.host.service)
+        }
         Log.info(tag, "script loaded")
     }
 
     func deactivate() {
+        if isUsingService {
+            isUsingService = false
+            context?.host.useService(manifest.id, false)
+        }
         pages.forEach { $0.close() }
         pages = []
         artwork.close()
@@ -215,9 +233,9 @@ final class ScriptPlugin: ArohaPlugin {
 
     /// Only strings, numbers and functions cross into the app; the prelude turns everything else into JSON. Converting a
     /// script's object here would run its getters, and a cyclic or very deep one would end the process.
-    private static func text(_ value: JSValue?) -> String? { value?.isString == true ? value?.toString() : nil }
-    private static func number(_ value: JSValue?) -> Double? { value?.isNumber == true ? value?.toDouble() : nil }
-    private static func json(_ text: String?) -> Any? {
+    static func text(_ value: JSValue?) -> String? { value?.isString == true ? value?.toString() : nil }
+    static func number(_ value: JSValue?) -> Double? { value?.isNumber == true ? value?.toDouble() : nil }
+    static func json(_ text: String?) -> Any? {
         text.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8), options: .fragmentsAllowed) }
     }
 
@@ -424,11 +442,12 @@ final class ScriptPlugin: ArohaPlugin {
             MainActor.assumeIsolated { self?.share(Self.text(card) ?? "") }
         }
         def("share", share)
+        installService(def)
 
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
         // The built-ins are kept in constants: a script may replace the globals later.
         let prelude = """
-        (function (native, manifest, version, capabilities, partTypes) {
+        (function (native, manifest, version, capabilities, partTypes, noService) {
           const { String, Number, Array, Object, Promise, Error, TypeError, Set } = globalThis;
           const { stringify, parse } = JSON;
           const isFunction = (f) => typeof f === "function";
@@ -538,12 +557,40 @@ final class ScriptPlugin: ArohaPlugin {
             markers: { provide: (f) => { if (isFunction(f)) native.provideMarkers(provider(f)); } },
             filters: { add: (item) => { const { id, title, note, shader } = item || {}; native.filterAdd(id, title, note, shader); } },
             pages: { add: addPage },
-            library: { following: () => asked((ok, no) => native.following(ok, no)) },
+            library: {
+              following: () => asked((ok, no) => native.following(ok, no)),
+              watched: (subjects) => asked((ok, no) => native.watched(stringify(Array.from(subjects || [], Number)), ok, no)),
+            },
             history: {
               summary: (range) => asked((ok, no) => {
                 const { from, to } = range || {};
                 native.summary(optional(from), optional(to), ok, no);
               }),
+            },
+            service: {
+              status: () => {
+                const status = native.serviceStatus();
+                if (status == null) throw new Error(noService);
+                return parse(status);
+              },
+              call: (name, options) => asked((ok, no) => {
+                const { query, body, timeout } = options || {};
+                const json = body == null ? null : stringify(body);
+                if (json === undefined) throw new TypeError("service.call: body can't be sent");
+                const pairs = Object.entries(query || {}).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]);
+                native.serviceCall(String(name), stringify(pairs), json, timeout == null ? null : Number(timeout), ok, no);
+              }),
+              files: () => asked((ok, no) => native.serviceFiles(ok, no)),
+              // Like the two below.
+              install: () => native.serviceAct("install"),
+              connect: () => native.serviceAct("connect"),
+              restart: () => native.serviceAct("restart"),
+              openFolder: () => native.serviceAct("openFolder"),
+              play: (file) => {
+                let json = "";
+                try { json = stringify(file); } catch (e) { native.log("service.play: " + reason(e)); }
+                native.servicePlay(json);
+              },
             },
             // The script learns nothing from these two, not even that they failed.
             open: (target) => {
@@ -564,7 +611,8 @@ final class ScriptPlugin: ArohaPlugin {
           globalThis.clearTimeout = (id) => native.clearTimeout(id);
         })
         """
-        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities, PagePart.types])
+        js.evaluateScript(prelude)?.call(withArguments: [native, manifestObject, ScriptPlugins.apiVersion, ScriptPlugins.capabilities, PagePart.types,
+                                                         noService])
     }
 
     private func addFilter(id: String?, title: String?, note: String?, shader: String?) {
@@ -588,7 +636,7 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     /// Tells the author in the log. The script itself learns nothing.
-    private func refuse(_ message: String) {
+    func refuse(_ message: String) {
         lastError = message
         Log.warn(tag, message)
     }
@@ -610,20 +658,25 @@ final class ScriptPlugin: ArohaPlugin {
         })
         pages.append(page)
         let known = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 }
-        let manifest = manifest, artwork = artwork, host = context.host
+        let manifest = manifest, artwork = artwork, host = context.host, usesService = usesService
         context.add(SidebarPage(id: "\(manifest.id).\(id)", title: title, symbol: known ?? manifest.symbol, order: 200) {
             // An update keeps the id of the page but not the page. Without its own identity the new one would never be opened.
-            ScriptPageView(page: page, manifest: manifest, artwork: artwork, host: host).id(ObjectIdentifier(page))
+            ScriptPageView(page: page, manifest: manifest, artwork: artwork, host: host, usesService: usesService).id(ObjectIdentifier(page))
         })
     }
 
     /// Answers a script's question about the user's data, if its manifest says that it asks.
-    private func answer(_ access: String, _ consequence: String, _ resolve: JSValue, _ reject: JSValue,
-                        _ work: @escaping @MainActor (ScriptPlugin) async throws -> String) {
+    func answer(_ access: String, _ consequence: String, _ resolve: JSValue, _ reject: JSValue,
+                _ work: @escaping @MainActor (ScriptPlugin) async throws -> String) {
         guard manifest.access?.contains(access) == true else {
             call(reject, ["manifest.json 的 access 里没有 \"\(access)\"，\(consequence)"])
             return
         }
+        answer(resolve, reject, work)
+    }
+
+    /// Runs `work` and hands its JSON to the script, unless that was switched off meanwhile.
+    func answer(_ resolve: JSValue, _ reject: JSValue, _ work: @escaping @MainActor (ScriptPlugin) async throws -> String) {
         guard jsContext != nil else { return }
         whileActive { plugin in
             do {
@@ -638,7 +691,7 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     /// By the time of the click, so waiting before the call doesn't help. One click pays for one call.
-    private func useClick(_ name: String) -> Bool {
+    func useClick(_ name: String) -> Bool {
         guard jsContext != nil, let click = lastClick, click.duration(to: .now) <= .seconds(1) else {
             refuse("\(name): only within 1 s of a click on the page, once per click")
             return false
@@ -737,7 +790,7 @@ final class ScriptPlugin: ArohaPlugin {
 
     /// Calls a JS function; errors land in the exception handler, never in the app.
     @discardableResult
-    private func call(_ fn: JSValue, _ args: [Any]) -> JSValue? {
+    func call(_ fn: JSValue, _ args: [Any]) -> JSValue? {
         guard jsContext != nil, !fn.isUndefined, !fn.isNull else { return nil }
         return fn.call(withArguments: args)
     }

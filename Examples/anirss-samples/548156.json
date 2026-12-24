@@ -1,0 +1,336 @@
+{
+ "show": {
+  "id": 548156,
+  "title": "青之箱 第二季",
+  "image": "https://lain.bgm.tv/r/400/pic/cover/l/f1/6c/548156_L3fC6.jpg",
+  "region": "ja",
+  "watchers": 2580,
+  "eps": 12,
+  "airings": [
+   {
+    "at": "2026-12-27T07:30Z",
+    "episode": 12
+   }
+  ]
+ },
+ "chapters": {
+  "total": 12,
+  "data": [
+   {
+    "ep": 1,
+    "sort": 26,
+    "airdate": "2026-10-04"
+   },
+   {
+    "ep": 2,
+    "sort": 27,
+    "airdate": "2026-10-11"
+   },
+   {
+    "ep": 3,
+    "sort": 28,
+    "airdate": "2026-10-18"
+   },
+   {
+    "ep": 4,
+    "sort": 29,
+    "airdate": "2026-10-25"
+   },
+   {
+    "ep": 5,
+    "sort": 30,
+    "airdate": "2026-11-08"
+   },
+   {
+    "ep": 6,
+    "sort": 31,
+    "airdate": "2026-11-15"
+   },
+   {
+    "ep": 7,
+    "sort": 32,
+    "airdate": "2026-11-22"
+   },
+   {
+    "ep": 8,
+    "sort": 33,
+    "airdate": "2026-11-29"
+   },
+   {
+    "ep": 9,
+    "sort": 34,
+    "airdate": "2026-12-06"
+   },
+   {
+    "ep": 10,
+    "sort": 35,
+    "airdate": "2026-12-13"
+   },
+   {
+    "ep": 11,
+    "sort": 36,
+    "airdate": "2026-12-20"
+   },
+   {
+    "ep": 12,
+    "sort": 37,
+    "airdate": "2026-12-27"
+   }
+  ]
+ },
+ "groups": {
+  "anibt": [
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=studio-greentea",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-23 22:51:10",
+    "items": [ { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 22:51:10" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-23 22:51:06" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-23 00:37:31" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 00:37:27" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:15:50" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:15:45" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-01 14:09:33" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-01 14:09:30" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-30 19:46:17" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-30 19:46:12" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-26 23:01:35" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-24 02:46:37" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-17 19:42:22" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-17 19:42:18" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 02:41:25" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-11 02:41:22" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-11 02:41:19" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-31 09:27:27" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-31 09:27:24" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-30 03:31:37" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-23 00:38:01" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-23 00:37:58" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:09:42" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-16 15:44:10" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-14 20:57:12" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-14 20:57:09" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-08 01:44:28" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-08 01:44:26" }
+    ]
+   },
+   {
+    "name": "拨雪寻春",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=haruhana",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-21 01:09:36",
+    "items": [ { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-21 01:09:36" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-21 01:09:35" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-19 17:42:05" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-12 01:59:35" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-12 01:59:34" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-12 01:59:33" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-09 13:38:34" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-09 13:38:33" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-09 13:38:31" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-30 15:39:44" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-30 15:39:42" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-29 09:55:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-27 21:44:17" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-27 21:44:15" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-26 11:53:44" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-23 19:49:55" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-23 19:49:53" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-23 19:49:52" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-18 19:28:08" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-18 19:27:58" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-18 19:27:54" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-12 18:40:30" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-12 18:40:28" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-12 18:40:27" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-12 18:40:25" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-12 18:40:23" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-12 18:40:22" }
+    ]
+   },
+   {
+    "name": "今晚月色真美",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=tsukigakirei",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 23:28:21",
+    "items": [ { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][11][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-12-20 23:28:21" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][11][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-20 23:28:19" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][10][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-12-13 22:51:58" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][10][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-13 22:51:56" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][09][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-12-07 00:03:05" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][09][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-07 00:03:03" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][08][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-11-29 20:40:22" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][08][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-29 20:40:20" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][07][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-11-22 23:50:47" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][07][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-22 23:50:45" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][06][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-11-15 21:57:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][06][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-15 21:56:58" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][05][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-11-08 22:23:38" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][05][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-08 22:23:35" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][04][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-10-25 23:03:28" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][04][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-10-25 23:03:25" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][03][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-10-19 02:33:54" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][03][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-10-19 02:33:52" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][02][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-10-11 22:21:24" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][02][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-10-11 22:21:22" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][01][WebRip][1080P][AVC-8bit][AAC][繁日內嵌]", "publishedAt": "2026-10-08 17:15:05" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][01][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-10-05 02:49:15" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=lolihouse",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 20:43:18",
+    "items": [ { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 36 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-20 20:43:18" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 35 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-13 21:06:23" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 34 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-06 21:12:27" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 33 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-29 22:24:40" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 32 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-22 21:52:02" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 31 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-15 22:04:17" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 30 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-08 21:43:46" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 29 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-25 22:50:35" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 28 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 18:43:19" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 26 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:53:23" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 27 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:53:19" }
+    ]
+   },
+   {
+    "name": "ToonsHub",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=toonshub",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 16:16:27",
+    "items": [ { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 11 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-20 16:16:27" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 11 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-20 16:02:54" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 10 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-13 16:12:39" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 10 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-13 16:01:24" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 09 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-06 16:12:38" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 09 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-06 16:01:21" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 08 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-29 16:12:56" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 08 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-29 16:01:15" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 07 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-22 18:20:25" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 07 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-22 18:19:55" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 06 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-15 16:54:30" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 06 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-15 16:53:41" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 05 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-08 16:12:41" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 05 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-08 16:01:11" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 04 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-25 16:12:29" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 04 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-25 16:01:18" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 03 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-18 16:12:53" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 03 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-18 16:01:27" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 02 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-11 16:14:58" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 02 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-11 16:01:23" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 01 [AMZN][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-06 23:38:20" }, { "title": "[ToonsHub] 青之箱 第二季 / Blue Box Season 2 - 01 [1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-04 16:06:35" }
+    ]
+   }
+  ],
+  "ag": [
+   {
+    "name": "沸班亚马制作组",
+    "rss": "https://api.animes.garden/feed.xml?subject=548156&fansub=沸班亚马制作组",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-24 20:00:00",
+    "items": [ { "title": "[沸班亚马制作组] 青之箱 第二季 - 09 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-24 20:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-19 10:43:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-19 06:33:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-18 10:16:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 22:11:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 10:22:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 08:29:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-05 21:24:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-05 00:33:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-28 00:08:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-28 00:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-26 18:36:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 20:39:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 19:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 01:18:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 03 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-21 15:38:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 02 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-20 05:18:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 03 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-19 08:29:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 02 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-13 09:15:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 01 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-12 18:10:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 01 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-12 03:34:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-26 15:32:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [NF WebRip AI2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-26 12:43:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [NF WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-26 12:14:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 03 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-22 03:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 03 [NF WebRip AI2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-22 01:59:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 03 [NF WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-22 00:33:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 02 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-16 01:26:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 01 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-16 00:19:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 02 [NF WebRip AI2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-15 18:55:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 02 [NF WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-15 18:18:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 01 [NF WebRip AI2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-14 02:34:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 01 [NF WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-10-14 02:24:00" }
+    ]
+   },
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://api.animes.garden/feed.xml?subject=548156&fansub=绿茶字幕组",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-23 22:51:00",
+    "items": [ { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-23 22:51:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 22:51:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 00:37:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-23 00:37:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:16:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:16:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-01 14:09:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-12-01 14:09:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-30 19:46:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-30 19:46:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-26 23:02:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-24 02:47:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-17 19:42:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-17 19:42:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-11-11 02:41:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-11 02:41:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 02:41:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-31 09:27:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-31 09:27:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-30 03:32:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-23 00:38:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-23 00:38:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-22 04:10:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][简繁日内封]", "publishedAt": "2026-10-16 15:44:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-14 20:57:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-14 20:57:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][简日内嵌]", "publishedAt": "2026-10-08 01:44:00" }, { "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][繁日內嵌]", "publishedAt": "2026-10-08 01:44:00" }
+    ]
+   },
+   {
+    "name": "拨雪寻春",
+    "rss": "https://api.animes.garden/feed.xml?subject=548156&fansub=拨雪寻春",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-21 01:08:00",
+    "items": [ { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-21 01:08:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-21 01:08:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-19 17:40:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-12 01:59:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-12 01:58:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-12 01:58:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-09 13:37:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-09 13:37:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-09 13:37:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-30 15:39:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-30 15:39:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-29 09:54:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-27 21:44:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-27 21:43:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-26 11:53:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-23 19:49:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-23 19:48:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 04 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-23 19:48:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-18 19:27:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-18 19:27:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 03 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-18 19:26:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-12 18:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-12 18:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-12 18:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 02 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-12 18:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-12 18:37:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 01 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-12 18:37:00" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://api.animes.garden/feed.xml?subject=548156&fansub=LoliHouse",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 20:42:00",
+    "items": [ { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 36 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-20 20:42:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 35 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-13 21:03:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 34 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-06 21:09:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 33 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-29 22:21:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 32 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-22 21:47:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 31 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-15 22:03:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 30 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-08 21:40:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 29 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-25 22:46:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 28 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 18:39:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 27 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:50:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 26 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:48:00" }
+    ]
+   },
+   {
+    "name": "Kirara Fantasia",
+    "rss": "https://api.animes.garden/feed.xml?subject=548156&fansub=Kirara Fantasia",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 17:44:04",
+    "items": [ { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 36 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-20 17:44:04" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 35 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-13 16:01:03" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 34 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-06 16:01:09" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 33 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-29 17:22:56" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 32 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-22 16:01:01" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 31 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-15 17:22:41" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 30 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-08 17:20:44" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 29 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-25 17:14:44" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 28 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-18 16:00:59" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 27 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-11 16:01:06" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 26 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-04 16:56:47" }
+    ]
+   }
+  ],
+  "mikan": [
+   {
+    "name": "沸班亚马制作组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=1231",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-24 20:01:00",
+    "items": [ { "title": "[沸班亚马制作组] 青之箱 第二季 - 09 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-24 20:01:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-19 10:43:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-19 06:33:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 08 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-18 10:16:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 22:11:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 10:22:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [BILIBILI WebRip 2160p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-14 08:29:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-05 21:26:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 07 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-12-05 00:33:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-28 00:08:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 06 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-28 00:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-26 18:37:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 05 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 20:40:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [AMZN WebRip 1080p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 19:00:00" }, { "title": "[沸班亚马制作组] 青之箱 第二季 - 04 [BILIBILI WebRip 8K_4320p H265 Veryslow EAC3][简繁内封字幕]", "publishedAt": "2026-11-24 01:19:00" }
+    ]
+   },
+   {
+    "name": "绿茶字幕组",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=1236",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-23 22:51:00",
+    "items": [ { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 22:51:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-12-23 22:51:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-12-23 00:37:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-23 00:37:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:16:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简繁日内封]", "publishedAt": "2026-12-10 01:16:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-12-01 14:09:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简日内嵌]", "publishedAt": "2026-12-01 14:09:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-11-30 19:46:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-30 19:46:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-26 23:01:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-24 02:46:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][繁日内嵌]", "publishedAt": "2026-11-17 19:42:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简日内嵌]", "publishedAt": "2026-11-17 19:42:00" }, { "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简繁日内封]", "publishedAt": "2026-11-11 02:41:00" }
+    ]
+   },
+   {
+    "name": "拨雪寻春",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=578",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-21 01:09:00",
+    "items": [ { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-21 01:09:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-21 01:08:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 09 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-19 17:42:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-12 01:59:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-12 01:59:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 08 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-12 01:59:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-12-09 13:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-12-09 13:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 07 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-12-09 13:38:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-30 15:39:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-30 15:39:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 06 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-29 09:55:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简繁日内封]", "publishedAt": "2026-11-27 21:44:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][繁日内嵌]", "publishedAt": "2026-11-27 21:43:00" }, { "title": "[❀拨雪寻春❀] 青之箱 第二季 / アオのハコ Season 2 / Ao no Hako (2026) - 05 [WebRip][HEVC-10bit 1080p][简日内嵌]", "publishedAt": "2026-11-26 11:53:00" }
+    ]
+   },
+   {
+    "name": "今晚月色真美",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=1258",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 23:28:00",
+    "items": [ { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][11][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-12-20 23:28:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][11][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-20 23:28:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][10][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-12-13 22:52:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][10][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-13 22:52:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][09][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-12-07 00:03:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][09][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-12-07 00:03:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][08][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-11-29 20:40:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][08][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-29 20:40:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][07][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-11-22 23:51:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][07][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-22 23:50:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][06][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-11-15 21:57:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][06][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-15 21:57:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][05][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-11-08 22:23:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][05][WebRip][1080P][AVC-8bit][AAC][简日内嵌]", "publishedAt": "2026-11-08 22:23:00" }, { "title": "【今晚月色真美】[青之箱 第二季 / アオのハコ Season 2 / Ao no Hako Season 2][04][WebRip][1080P][AVC-8bit][AAC][繁日内嵌]", "publishedAt": "2026-10-25 23:03:00" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=370",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 20:42:00",
+    "items": [ { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 36 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-20 20:42:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 35 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-13 21:03:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 34 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-12-06 21:09:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 33 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-29 22:21:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 32 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-22 21:47:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 31 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-15 22:03:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 30 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-11-08 21:40:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 29 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-25 22:46:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 28 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 18:39:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 27 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:50:00" }, { "title": "[LoliHouse] 青箱 第二季 / Ao no Hako S2 / Blue Box S2 - 26 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]", "publishedAt": "2026-10-18 15:48:00" }
+    ]
+   },
+   {
+    "name": "Kirara Fantasia",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4097&subgroupid=615",
+    "bgmId": "548156",
+    "lastUpdatedAt": "2026-12-20 17:44:00",
+    "items": [ { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 36 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-20 17:44:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 35 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-13 16:01:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 34 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-12-06 16:01:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 33 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-29 17:23:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 32 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-22 16:01:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 31 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-15 17:22:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 30 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-11-08 17:20:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 29 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-25 17:14:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 28 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-18 16:01:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 27 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-11 16:01:00" }, { "title": "[黒ネズミたち] 青春之箱 第二季 / Ao no Hako Season 2 - 26 (ABEMA 1920x1080 AVC AAC MKV)", "publishedAt": "2026-10-04 16:56:00" }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "weeks": [
+   {
+    "items": [ { "id": "https://mikanani.me/Home/Bangumi/3443", "title": "青之箱" }, { "id": "https://mikanani.me/Home/Bangumi/4097", "title": "青之箱 第二季" }
+    ]
+   }
+  ]
+ },
+ "draft": {
+  "id": "f5f9ecb9-2c87-4326-980f-6073ce11fd0c",
+  "mikanTitle": "",
+  "url": "https://anibt.net/rss/anime.xml?bgmId=548156&groupSlug=studio-greentea",
+  "standbyRssList": [],
+  "title": "青之箱 (2024)",
+  "jpTitle": "アオのハコ Season 2",
+  "offset": 0,
+  "releaseDate": "2026-10-04",
+  "season": 2,
+  "cover": "e/e8ffb4d4e060eea0742de520e70a9b8f.jpg",
+  "image": "https://lain.bgm.tv/r/800/pic/cover/l/f1/6c/548156_L3fC6.jpg",
+  "subgroup": "绿茶字幕组",
+  "match": [],
+  "exclude": [
+   "720[Pp]",
+   "\\d-\\d",
+   "合集",
+   "特别篇"
+  ],
+  "globalExclude": false,
+  "ova": false,
+  "enable": false,
+  "currentEpisodeNumber": 0,
+  "totalEpisodeNumber": 12,
+  "themoviedbName": "青之箱 (2024)",
+  "type": "ani-bt",
+  "bgmUrl": "https://bgm.tv/subject/548156",
+  "customDownloadPath": false,
+  "customDownloadPathTemplate": "/Movies/anime/青之箱 (2024)/Season 2",
+  "score": 6.3,
+  "customEpisode": false,
+  "customEpisodeStr": "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)",
+  "customEpisodeGroupIndex": 2,
+  "omit": true,
+  "downloadNew": false,
+  "notDownload": [],
+  "upload": true,
+  "procrastinating": true,
+  "customRenameTemplateEnable": false,
+  "customRenameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
+  "customPriorityKeywordsEnable": false,
+  "customPriorityKeywords": [],
+  "lastDownloadTime": 0,
+  "customUploadEnable": false,
+  "customUploadPathTarget": "",
+  "message": true,
+  "completed": true,
+  "customCompleted": false,
+  "customCompletedPathTemplate": "/Movies/completed/${title}/Season ${season}",
+  "customTagsEnable": false,
+  "customTags": [],
+  "tmdb": {
+   "id": "207347",
+   "name": "青之箱",
+   "originalName": "アオのハコ",
+   "date": "2024-10-03"
+  }
+ },
+ "preview": [
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [01][WebRip][1080p][简繁日内封]",
+   "episode": 1,
+   "pubDate": "2026-10-16 15:44:10"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [02][WebRip][1080p][简繁日内封]",
+   "episode": 2,
+   "pubDate": "2026-10-22 04:09:42"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [03][WebRip][1080p][简繁日内封]",
+   "episode": 3,
+   "pubDate": "2026-10-30 03:31:37"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [04][WebRip][1080p][简繁日内封]",
+   "episode": 4,
+   "pubDate": "2026-11-11 02:41:25"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [05][WebRip][1080p][简繁日内封]",
+   "episode": 5,
+   "pubDate": "2026-11-24 02:46:37"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [06][WebRip][1080p][简繁日内封]",
+   "episode": 6,
+   "pubDate": "2026-11-26 23:01:35"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [07][WebRip][1080p][简繁日内封]",
+   "episode": 7,
+   "pubDate": "2026-12-10 01:15:50"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [08][WebRip][1080p][简繁日内封]",
+   "episode": 8,
+   "pubDate": "2026-12-10 01:15:45"
+  },
+  {
+   "title": "[綠茶字幕組] 青之箱 第二季 / Ao no Hako S2 [09][WebRip][1080p][繁日內嵌]",
+   "episode": 9,
+   "pubDate": "2026-12-23 00:37:31"
+  },
+  {
+   "title": "[绿茶字幕组] 青之箱 第二季 / Ao no Hako S2 [10][WebRip][1080p][简日内嵌]",
+   "episode": 10,
+   "pubDate": "2026-12-23 22:51:10"
+  }
+ ]
+}

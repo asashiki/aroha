@@ -1,0 +1,174 @@
+{
+ "chapters": {
+  "total": 12,
+  "data": [
+   {
+    "ep": 1,
+    "sort": 1,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 2,
+    "sort": 2,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 3,
+    "sort": 3,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 4,
+    "sort": 4,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 5,
+    "sort": 5,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 6,
+    "sort": 6,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 7,
+    "sort": 7,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 8,
+    "sort": 8,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 9,
+    "sort": 9,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 10,
+    "sort": 10,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 11,
+    "sort": 11,
+    "airdate": "2026-11-26"
+   },
+   {
+    "ep": 12,
+    "sort": 12,
+    "airdate": "2026-11-26"
+   }
+  ]
+ },
+ "groups": {
+  "anibt": [
+   {
+    "name": "NEST",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=661692&groupSlug=nest",
+    "bgmId": "661692",
+    "lastUpdatedAt": "2026-11-29 16:31:31",
+    "items": [ { "title": "[NEST] 愚者之夜 / フールナイト / Fool Night [01-12Fin][NF WEB-DL 1080p AVC AAC][简繁日内封]", "publishedAt": "2026-11-29 16:31:31" }
+    ]
+   }
+  ],
+  "ag": [
+   {
+    "name": "Nesuto个人发布",
+    "rss": "https://api.animes.garden/feed.xml?subject=661692&fansub=Nesuto个人发布",
+    "bgmId": "661692",
+    "lastUpdatedAt": "2026-11-29 16:31:00",
+    "items": [ { "title": "[NEST] 愚者之夜 / フールナイト / Fool Night [01-12Fin][NF WEB-DL 1080p AVC AAC][简繁日内封]", "publishedAt": "2026-11-29 16:31:00" }
+    ]
+   }
+  ],
+  "mikan": [
+   {
+    "name": "生肉/不明字幕",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4132&subgroupid=202",
+    "bgmId": "661692",
+    "lastUpdatedAt": "2026-12-15 04:17:00",
+    "items": [ { "title": "愚者之夜.英语+意大利语+日语+日语评论.意大利文+英文+日文.Fool Night (2026) [S01] [1080p x264] [E-AC-3 ENG ITA JPN] [Sub ENG ITA JPN] [7.9 GiB] [tt43613803] [WIKIRIP]", "publishedAt": "2026-12-15 04:17:00" }, { "title": "愚者之夜「フールナイト」Fool Night S01E01~12 1080p 日英双语-多国字幕", "publishedAt": "2026-11-26 17:56:00" }
+    ]
+   },
+   {
+    "name": "Nesuto个人发布",
+    "rss": "https://mikanani.me/RSS/Bangumi?bangumiId=4132&subgroupid=1252",
+    "bgmId": "661692",
+    "lastUpdatedAt": "2026-11-29 16:31:00",
+    "items": [ { "title": "[NEST] 愚者之夜 / フールナイト / Fool Night [01-12Fin][NF WEB-DL 1080p AVC AAC][简繁日内封]", "publishedAt": "2026-11-29 16:31:00" }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "weeks": [
+   {
+    "items": [ { "id": "https://mikanani.me/Home/Bangumi/4132", "title": "愚者之夜" }
+    ]
+   }
+  ]
+ },
+ "draft": {
+  "id": "1879d0e2-4741-4a12-9560-e1bb45968f8d",
+  "mikanTitle": "",
+  "url": "https://anibt.net/rss/anime.xml?bgmId=661692&groupSlug=nest",
+  "standbyRssList": [],
+  "title": "愚者之夜 (2026)",
+  "jpTitle": "フールナイト",
+  "offset": 0,
+  "releaseDate": "2026-11-26",
+  "season": 1,
+  "cover": "d/df249dabf48a1ef63145f8f18260aca2.jpg",
+  "image": "https://lain.bgm.tv/r/800/pic/cover/l/98/2b/661692_pb2g9.jpg",
+  "subgroup": "NEST",
+  "match": [],
+  "exclude": [
+   "720[Pp]",
+   "\\d-\\d",
+   "合集",
+   "特别篇"
+  ],
+  "globalExclude": false,
+  "ova": false,
+  "enable": false,
+  "currentEpisodeNumber": 0,
+  "totalEpisodeNumber": 12,
+  "themoviedbName": "愚者之夜 (2026)",
+  "type": "ani-bt",
+  "bgmUrl": "https://bgm.tv/subject/661692",
+  "customDownloadPath": false,
+  "customDownloadPathTemplate": "/Movies/anime/愚者之夜 (2026)/Season 1",
+  "score": 7,
+  "customEpisode": false,
+  "customEpisodeStr": "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)",
+  "customEpisodeGroupIndex": 2,
+  "omit": true,
+  "downloadNew": false,
+  "notDownload": [],
+  "upload": true,
+  "procrastinating": true,
+  "customRenameTemplateEnable": false,
+  "customRenameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
+  "customPriorityKeywordsEnable": false,
+  "customPriorityKeywords": [],
+  "lastDownloadTime": 0,
+  "customUploadEnable": false,
+  "customUploadPathTarget": "",
+  "message": true,
+  "completed": true,
+  "customCompleted": false,
+  "customCompletedPathTemplate": "/Movies/completed/${title}/Season ${season}",
+  "customTagsEnable": false,
+  "customTags": [],
+  "tmdb": {
+   "id": "326247",
+   "name": "愚者之夜",
+   "originalName": "フールナイト",
+   "date": "2026-11-26"
+  }
+ }
+}

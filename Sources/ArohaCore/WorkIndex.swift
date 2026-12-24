@@ -284,18 +284,27 @@ public struct WorkIndex: Sendable {
         return identity(query.place.key).flatMap { conflicts($0, keys) ? nil : $0 }
     }
 
-    /// Only when the title means one work here. Two shows of one name stay apart.
+    /// Only when the title means one work here. Two shows of one name stay apart. A download has its subject and is never
+    /// what such a record is about; with one season of a show it would make two works of the others.
     private func sameTitle(_ media: ViewingMedia) -> WorkMatch? {
         let film = media.kind == ItemKind.movie.rawValue
         guard film || media.kind == ItemKind.episode.rawValue, let title = film ? media.title : media.seriesTitle,
               let candidates = titles[Self.fold(title)] else { return nil }
-        let found = candidates.filter { places[$0]?.isFilm == film }.map { place in
+        let found = candidates.filter { $0.server != LocalShows.serverId && places[$0]?.isFilm == film }.map { place in
             match(query(WorkPlace(server: place.server, series: place.series, season: film ? nil : media.season),
                         episode: film ? nil : media.episode))
         }
         guard Set(found.map(\.work)).count == 1, let match = found.first else { return nil }
         return WorkMatch(work: match.work, season: match.season, episode: match.episode, origin: .sameTitle,
                          subject: match.subject, isStored: match.isStored)
+    }
+
+    /// This season of the shows of that title on media servers, where it has no subject so far. What the user corrected
+    /// or split off is settled.
+    func unlinked(title: String, season: Int) -> [WorkPlace] {
+        (titles[Self.fold(title)] ?? []).filter { $0.server != LocalShows.serverId && places[$0]?.isFilm == false }
+            .map { WorkPlace(server: $0.server, series: $0.series, season: season) }
+            .filter { correction($0) == nil && match(query($0, episode: nil)).subject == nil }
     }
 
     private static func fold(_ title: String) -> String {

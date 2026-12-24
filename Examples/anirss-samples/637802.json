@@ -1,0 +1,168 @@
+{
+ "chapters": {
+  "total": 12,
+  "data": [
+   {
+    "ep": 1,
+    "sort": 25,
+    "airdate": "2026-10-03"
+   },
+   {
+    "ep": 2,
+    "sort": 26,
+    "airdate": "2026-10-10"
+   },
+   {
+    "ep": 3,
+    "sort": 27,
+    "airdate": "2026-10-17"
+   },
+   {
+    "ep": 4,
+    "sort": 28,
+    "airdate": "2026-10-24"
+   },
+   {
+    "ep": 5,
+    "sort": 29,
+    "airdate": "2026-10-31"
+   },
+   {
+    "ep": 6,
+    "sort": 30,
+    "airdate": "2026-11-07"
+   },
+   {
+    "ep": 7,
+    "sort": 31,
+    "airdate": "2026-11-14"
+   },
+   {
+    "ep": 8,
+    "sort": 32,
+    "airdate": "2026-11-21"
+   },
+   {
+    "ep": 9,
+    "sort": 33,
+    "airdate": "2026-11-28"
+   },
+   {
+    "ep": 10,
+    "sort": 34,
+    "airdate": "2026-12-05"
+   },
+   {
+    "ep": 11,
+    "sort": 35,
+    "airdate": "2026-12-12"
+   },
+   {
+    "ep": 12,
+    "sort": 36,
+    "airdate": "2026-12-19"
+   }
+  ]
+ },
+ "groups": {
+  "anibt": [
+   {
+    "name": "ToonsHub",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=637802&groupSlug=toonshub",
+    "bgmId": "637802",
+    "lastUpdatedAt": "2026-12-20 01:01:53",
+    "items": [ { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 12 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-20 01:01:53" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 11 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-13 01:01:23" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 10 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-12-06 01:01:31" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 09 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-29 01:24:16" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 08 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-22 01:01:09" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 07 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-15 01:01:17" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 06 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-08 01:01:10" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 05 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-11-01 01:01:31" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 04 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-25 01:01:21" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 03v2 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-18 02:54:53" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 03 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-18 01:01:20" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 02 [NF][1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-11 01:01:35" }, { "title": "[ToonsHub] 乱马1/2 第三季 / Ranma 1-2 (2024) Season 3 - 01 [1080P][DUAL][CHS&CHT&JP&EN&KO][MKV]", "publishedAt": "2026-10-04 01:01:32" }
+    ]
+   },
+   {
+    "name": "LoliHouse",
+    "rss": "https://anibt.net/rss/anime.xml?bgmId=637802&groupSlug=lolihouse",
+    "bgmId": "637802",
+    "lastUpdatedAt": "2026-11-22 20:59:54",
+    "items": [ { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 29 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-22 20:59:54" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 30 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-22 20:59:42" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 31 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-22 20:59:02" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 27 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-01 10:43:53" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 28 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-01 10:43:50" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 26 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-15 12:34:44" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 25 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-10 13:13:05" }
+    ]
+   }
+  ],
+  "ag": [
+   {
+    "name": "LoliHouse",
+    "rss": "https://api.animes.garden/feed.xml?subject=637802&fansub=LoliHouse",
+    "bgmId": "637802",
+    "lastUpdatedAt": "2026-12-23 20:37:00",
+    "items": [ { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 36 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-23 20:37:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 35 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-13 21:46:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 34 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-09 18:59:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 33 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-01 23:47:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 32 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-12-01 23:46:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 31 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-17 07:07:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 30 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-09 00:25:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 29 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-11-02 07:08:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 28 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-27 06:59:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 27 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-18 19:23:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 26 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-12 21:19:00" }, { "title": "[喵萌奶茶屋&LoliHouse] 乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024) - 25 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕]", "publishedAt": "2026-10-06 13:52:00" }
+    ]
+   },
+   {
+    "name": "喵萌奶茶屋",
+    "rss": "https://api.animes.garden/feed.xml?subject=637802&fansub=喵萌奶茶屋",
+    "bgmId": "637802",
+    "lastUpdatedAt": "2026-12-22 15:01:00",
+    "items": [ { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][36][1080p][简日双语]", "publishedAt": "2026-12-22 15:01:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][36][1080p][繁日雙語]", "publishedAt": "2026-12-22 15:01:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][35][1080p][简日双语]", "publishedAt": "2026-12-13 21:39:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][35][1080p][繁日雙語]", "publishedAt": "2026-12-13 21:39:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][34][1080p][简日双语]", "publishedAt": "2026-12-09 16:23:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][34][1080p][繁日雙語]", "publishedAt": "2026-12-09 16:23:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][33][1080p][简日双语]", "publishedAt": "2026-12-01 11:29:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][33][1080p][繁日雙語]", "publishedAt": "2026-12-01 11:29:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][32][1080p][繁日雙語]", "publishedAt": "2026-12-01 08:22:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][32][1080p][简日双语]", "publishedAt": "2026-12-01 08:21:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][31][1080p][简日双语]", "publishedAt": "2026-11-17 03:53:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][31][1080p][繁日雙語]", "publishedAt": "2026-11-17 03:53:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][30][1080p][简日双语]", "publishedAt": "2026-11-09 00:17:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][30][1080p][繁日雙語]", "publishedAt": "2026-11-09 00:17:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][29][1080p][简日双语]", "publishedAt": "2026-11-02 00:37:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][29][1080p][繁日雙語]", "publishedAt": "2026-11-02 00:37:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][28][1080p][简日双语]", "publishedAt": "2026-10-27 02:07:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][28][1080p][繁日雙語]", "publishedAt": "2026-10-27 02:07:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][27][1080p][繁日雙語]", "publishedAt": "2026-10-18 19:18:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][27][1080p][简日双语]", "publishedAt": "2026-10-18 19:17:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][26][1080p][简日双语]", "publishedAt": "2026-10-12 21:15:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][26][1080p][繁日雙語]", "publishedAt": "2026-10-12 21:15:00" }, { "title": "【喵萌奶茶屋】★10月新番★[亂馬 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][25][1080p][繁日雙語][招募翻譯]", "publishedAt": "2026-10-05 20:47:00" }, { "title": "【喵萌奶茶屋】★10月新番★[乱马 1/2 2024年版 / Ranma ½ / Ranma 1/2 (2024)][25][1080p][简日双语][招募翻译]", "publishedAt": "2026-10-05 20:45:00" }
+    ]
+   }
+  ],
+  "mikan": []
+ },
+ "search": {
+  "weeks": []
+ },
+ "draft": {
+  "id": "8bbf86d1-0906-4c7f-9146-82852c344134",
+  "mikanTitle": "",
+  "url": "https://anibt.net/rss/anime.xml?bgmId=637802&groupSlug=toonshub",
+  "standbyRssList": [],
+  "title": "乱马½ (2024)",
+  "jpTitle": "らんま½ 第3期",
+  "offset": 0,
+  "releaseDate": "2026-10-03",
+  "season": 3,
+  "cover": "0/0083d755e629ac8ea711a62c07e03966.jpg",
+  "image": "https://lain.bgm.tv/r/800/pic/cover/l/7a/49/637802_YVTam.jpg",
+  "subgroup": "ToonsHub",
+  "match": [],
+  "exclude": [
+   "720[Pp]",
+   "\\d-\\d",
+   "合集",
+   "特别篇"
+  ],
+  "globalExclude": false,
+  "ova": false,
+  "enable": false,
+  "currentEpisodeNumber": 0,
+  "totalEpisodeNumber": 12,
+  "themoviedbName": "乱马½ (2024)",
+  "type": "ani-bt",
+  "bgmUrl": "https://bgm.tv/subject/637802",
+  "customDownloadPath": false,
+  "customDownloadPathTemplate": "/Movies/anime/乱马½ (2024)/Season 3",
+  "score": 7.5,
+  "customEpisode": false,
+  "customEpisodeStr": "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)",
+  "customEpisodeGroupIndex": 2,
+  "omit": true,
+  "downloadNew": false,
+  "notDownload": [],
+  "upload": true,
+  "procrastinating": true,
+  "customRenameTemplateEnable": false,
+  "customRenameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
+  "customPriorityKeywordsEnable": false,
+  "customPriorityKeywords": [],
+  "lastDownloadTime": 0,
+  "customUploadEnable": false,
+  "customUploadPathTarget": "",
+  "message": true,
+  "completed": true,
+  "customCompleted": false,
+  "customCompletedPathTemplate": "/Movies/completed/${title}/Season ${season}",
+  "customTagsEnable": false,
+  "customTags": [],
+  "tmdb": {
+   "id": "259140",
+   "name": "乱马½",
+   "originalName": "らんま1/2",
+   "date": "2024-10-06"
+  }
+ }
+}

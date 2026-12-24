@@ -166,6 +166,7 @@ final class BangumiStore {
         loadingWatching = false
         lastWatchingFetch = .distantPast
         detailRevision &+= 1
+        noted = [:]
         WorkStore.shared.forgetBangumi()
         watching = []
         lastSync = nil
@@ -479,6 +480,65 @@ final class BangumiStore {
         }
     }
 
+    /// When a subject's marks were last asked for.
+    @ObservationIgnored private var noted: [Int: Date] = [:]
+
+    /// Feeds the account's 看过 marks of these subjects into the shared watched state. An open page asks again and again,
+    /// so each is only read every five minutes, and after a failure a minute later.
+    func noteWatched(_ subjects: [Int]) async {
+        guard connected, let session = token else { return }
+        let due = subjects.filter { noted[$0].map { $0.timeIntervalSinceNow < -300 } ?? true }
+        for subject in due { noted[subject] = Date() }
+        await fourAtATime(due) { [self] subject in
+            guard session == token else { return }
+            let read = await listing(subject, Pass(session: session))
+            if read.episodes == nil, session == token { noted[subject] = Date(timeIntervalSinceNow: -240) }
+        }
+    }
+
+    private func fourAtATime(_ subjects: [Int], _ work: @escaping @MainActor (Int) async -> Void) async {
+        let workers = (0..<min(4, subjects.count)).map { first in
+            Task { for i in stride(from: first, to: subjects.count, by: 4) { await work(subjects[i]) } }
+        }
+        for worker in workers { await worker.value }
+    }
+
+    /// When the copies of a subject were last looked for, and what Bangumi says it is.
+    @ObservationIgnored private var looked: [Int: Date] = [:]
+    @ObservationIgnored private var named: [Int: BangumiSubject] = [:]
+
+    /// A season on a media server gets its subject when its page is opened or a mark is sent, and without an account no
+    /// mark ever is. Until then what was watched there is another show than the download. Needs no account.
+    func linkCopies(of subjects: [Int]) async {
+        guard !ServerManager.shared.accounts.isEmpty else { return }
+        let due = subjects.filter { looked[$0].map { $0.timeIntervalSinceNow < -300 } ?? true }
+        for subject in due { looked[subject] = Date() }
+        await fourAtATime(due) { [self] subject in
+            if named[subject] == nil { named[subject] = await api.subject(subject) }
+            guard let known = named[subject] else { return looked[subject] = Date(timeIntervalSinceNow: -240) }
+            let places = Set([known.nameCN, known.name].filter { !$0.isEmpty }.flatMap { name in
+                let (title, season) = BangumiAPI.splitSeason(name)
+                return WorkStore.shared.unlinked(title: title, season: season)
+            })
+            guard !places.isEmpty else { return }
+            guard let chapters = await api.publicEpisodes(subject: subject)?.map(\.chapter) else {
+                return looked[subject] = Date(timeIntervalSinceNow: -240)
+            }
+            for place in places { await link(place, to: known, chapters) }
+        }
+    }
+
+    /// Two works are better than a wrong one: anything less than the whole season, episode by episode, stays unlinked.
+    private func link(_ place: WorkPlace, to known: BangumiSubject, _ chapters: [BangumiChapter]) async {
+        guard let client = ServerManager.shared.client(place.server),
+              let season = try? await client.seasons(seriesId: place.series).first(where: { $0.index == place.season }),
+              let all = try? await client.episodes(seriesId: place.series, seasonId: season.ref.itemId),
+              BangumiChapters.isSame(season: all.filter { $0.parentIndex == place.season }.map { ($0.index ?? 0, $0.premiereDate) }, in: chapters),
+              let ref = await BangumiRefs.ref(for: season) else { return }
+        // The server has an id of its own, which may be another one.
+        if let id = ref.bangumiId { if id == String(known.id) { link(ref, subject: known.id, origin: .server) } } else { _ = adopt(ref, subject: known) }
+    }
+
     /// Empty when the library can't be asked; that is not asked again in the same round either.
     private func library(_ ref: BangumiSeriesRef, _ pass: Pass) async -> Season {
         if let known = pass.seasons[ref.place] { return known }
@@ -488,12 +548,18 @@ final class BangumiStore {
         return found
     }
 
-    private enum Found { case chapter(Int, BangumiEpisode, isUser: Bool), unsure, failed(Int?) }
+    /// `absent`: the number is certain, but the subject has only these.
+    private enum Found { case chapter(Int, BangumiEpisode, isUser: Bool), unsure, absent([Int]), failed(Int?) }
 
     /// The chapter a library episode is. Unsure is an answer: nothing gets written then.
     private func chapter(_ ref: BangumiSeriesRef, number: Int, hint: Int?, subject: Int, _ pass: Pass) async -> Found {
         let read = await listing(subject, pass)
         guard let list = read.episodes else { return .failed(read.code) }
+        // A download is counted by `ep` from the start. Which files its folder holds says nothing about that.
+        if ref.serverId == LocalShows.serverId {
+            guard let episode = list.first(where: { $0.ep == number }) else { return list.isEmpty ? .unsure : .absent(list.map(\.ep)) }
+            return .chapter(subject, episode, isUser: read.isUser)
+        }
         let linked = match(ref, episode: number)
         // The link already says which chapter this number is, unless it comes from a library that counts differently.
         if linked?.subject == subject, let ep = linked?.episode, ep != number {
@@ -759,6 +825,14 @@ final class BangumiStore {
         switch await chapter(ref, number: episode, hint: mark.chapter, subject: sid, pass) {
         case .unsure:
             return .settled(.retry, "待同步，暂时无法确认对应剧集")
+        case .absent(let known):
+            // There is nothing the user could correct, so it must not wait for ever. Asked anew: a show can get longer,
+            // and a mark that is dropped is lost.
+            guard let total = await api.freshEpisodeTotal(subject: sid) else { return .settled(.retry, "待同步，连上 Bangumi 后自动重试") }
+            if BangumiChapters.isOutOfReach(ep: episode, known: known, total: total, waited: -mark.added.timeIntervalSinceNow) {
+                return .settled(.drop, nil)
+            }
+            return .settled(.retry, "待同步，Bangumi 还没有这一集")
         case .failed(let code):
             return .settled(.retry, code.map { "待同步（HTTP \($0)）" } ?? "待同步，连上 Bangumi 后自动重试")
         case .chapter(let subject, let found, let isUser):

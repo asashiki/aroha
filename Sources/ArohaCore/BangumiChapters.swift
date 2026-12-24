@@ -63,6 +63,31 @@ public enum BangumiChapters {
         return abs(premiere.timeIntervalSince(aired)) <= 14 * 86_400
     }
 
+    /// Whether a season on a server is this subject, episode by episode: each number is that `ep`, and no other chapter
+    /// is nearer to its date. Not so for a season with both halves of what Bangumi has as two subjects, or without a
+    /// chapter 1 that the server keeps with its specials. More than half have to prove it, by a date of their own.
+    public static func isSame(season: [(number: Int, premiere: Date?)], in chapters: [BangumiChapter]) -> Bool {
+        let main = chapters.filter(\.isMain)
+        var proven = 0
+        for (number, premiere) in season {
+            guard number > 0, let own = main.first(where: { $0.ep == number }) else { return false }
+            guard let premiere, let aired = own.aired else { continue }
+            let distance = abs(premiere.timeIntervalSince(aired))
+            let next = main.filter { $0.id != own.id }.compactMap { $0.aired.map { abs(premiere.timeIntervalSince($0)) } }.min() ?? .infinity
+            guard datesAgree(premiere, aired) == true, distance <= next else { return false }
+            if distance < next { proven += 1 }
+        }
+        return proven * 2 > season.count
+    }
+
+    /// Whether to stop waiting for the chapter `ep` of a subject that only has `known`. `total`: how many episodes it is
+    /// said to have, nil or 0 when unknown. The newest chapters of a running show may be missing for some days, so a
+    /// number that can still come gets a month.
+    public static func isOutOfReach(ep: Int, known: [Int], total: Int?, waited: TimeInterval) -> Bool {
+        if let total, total > 0, ep > max(total, known.max() ?? 0) { return true }
+        return waited > 30 * 86_400
+    }
+
     /// `ep` and `sort` are the same count, as in a first season.
     private static func countsAlike(_ chapters: [BangumiChapter]) -> Bool {
         let main = chapters.filter(\.isMain)

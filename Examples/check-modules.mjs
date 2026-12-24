@@ -26,6 +26,9 @@ assert.deepEqual(manifestErrors(good), []);
 const { hosts, platforms, minAppVersion, access, author, requires, homepageURL, ...minimal } = good;
 assert.deepEqual(manifestErrors({ ...minimal, config: [] }), []);
 for (const access of [[], ["library"], ["history"]]) assert.deepEqual(manifestErrors({ ...good, access }), []);
+const serviced = { ...good, id: "aroha.anirss", requires: ["pages", "service"], service: "ani-rss" };
+assert.deepEqual(manifestErrors(serviced), []);
+assert.equal(cleanManifest(serviced).service, "ani-rss");
 
 const field = extra => ({ config: [{ key: "x", title: "X", type: "text", ...extra }], hosts: [] });
 const bad = {
@@ -37,6 +40,9 @@ const bad = {
     { requires: "fetch" }, { requires: "pages" }, { requires: ["shell"] }, { requires: ["page"] }, { requires: ["pages", "pages"] }, { summary: 1 }],
   "access": ["library", null, {}, [1], ["files"], ["Library"], ["toString"], ["library", "library"], ["library", "history", "library"]]
     .map(access => ({ access })),
+  "service": [...["ANI-RSS", "", null, 1, ["ani-rss"], {}, "toString", "sh"].map(service => ({ service, requires: ["service"] })),
+    { service: "ani-rss" }, { service: "ani-rss", requires: undefined }, { requires: ["pages", "service"] }]
+    .map(change => ({ id: "aroha.anirss", ...change })).concat({ service: "ani-rss", requires: ["pages", "service"] }),
   "text": [{ name: "  " }, { name: "名".repeat(81) }, { name: "a\u202eb" }, { name: "a\nb" }, { name: "\ud800" }, { summary: "s".repeat(1001) },
     { category: "c".repeat(33) }, { author: "a".repeat(101) }],
   "look": [{ symbol: "a b" }, { tint: "red" }],
@@ -79,6 +85,7 @@ assert.equal(JSON.stringify(cleanManifest(odd)), JSON.stringify(good));
 
 assert.equal(communityErrors({ id: "aroha.x" }).length + communityErrors({ id: "example.x" }).length, 2);
 assert.deepEqual(communityErrors({ id: "arohafan.x" }), []);
+for (const part of [{ service: "ani-rss" }, { requires: ["service"] }]) assert.match(communityErrors({ id: "mira.subs", ...part }).join(), /官方/);
 
 assert.deepEqual(scriptErrors(Buffer.from("throw new Error('must not run')")), []);
 for (const source of ["", " \n", "let = ;", "a\0b", "x".repeat(1048577)]) assert.equal(scriptErrors(Buffer.from(source)).length, 1);
@@ -111,7 +118,9 @@ for (const name of ["catalog-v2.json", "catalog.json"]) {
     assert.equal(sha256(await readFile(new URL("../" + path + "/main.js", import.meta.url))), hash);
   }
   // 2.0.4–2.0.8 show a module with pages as incompatible, so it is in their lists too.
-  for (const id of ["aroha.schedule", "aroha.stats"]) assert(feed.plugins.some(({ manifest }) => manifest.id === id), `${id} in ${name}`);
+  for (const id of ["aroha.anirss", "aroha.schedule", "aroha.stats"]) {
+    assert(feed.plugins.some(({ manifest }) => manifest.id === id), `${id} in ${name}`);
+  }
 }
 
 // MARK: Fake GitHub
@@ -235,6 +244,7 @@ const checks = {
     repo(12, "b/official", { manifest: { id: "studio.official" } });
     repo(13, "b/empty", { files: {} });
     repo(14, "b/host", { manifest: { hosts: ["127.0.0.1"] } });
+    repo(16, "c/service", { manifest: { service: "ani-rss", requires: ["pages", "service"] } });
     repo(15, "b/good");
     const { ids, reason } = await run();
     assert.deepEqual(ids, ["b.good"]);
@@ -244,6 +254,7 @@ const checks = {
     for (const [name, text] of Object.entries({ bigscript: "1024 KiB", bigmanifest: "16 KiB", reserved: "aroha", template: "example", official: "官方", empty: "没有", host: "域名" })) {
       assert.match(reason("b/" + name), new RegExp(text), name);
     }
+    assert.match(reason("c/service"), /service 只给官方模块/);
   },
 
   async "takedowns remove a module, a repository, or everything before the fix"() {

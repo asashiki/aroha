@@ -1,0 +1,23 @@
+{
+  "originHash" : "4db58723236a996129205382a292e60766a196e3ba9ace3cc0ccd793db72c2d3",
+  "pins" : [
+    {
+      "identity" : "mpv-build",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/edde746/mpv-build",
+      "state" : {
+        "revision" : "101582ab6a0d162e57e8eac29dd00eadf42a18c3"
+      }
+    },
+    {
+      "identity" : "nuke",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kean/Nuke",
+      "state" : {
+        "revision" : "30f7a7e72e0607d304fbf69c799474bd5fb6d1ce",
+        "version" : "13.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}
