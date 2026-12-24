@@ -92,6 +92,8 @@ final class ScriptPlugin: ArohaPlugin {
     private var timers: [Int: Task<Void, Never>] = [:]
     private var fetchTasks: [UUID: Task<Void, Never>] = [:]
     private var fetchSession: URLSession?
+    /// For what the host draws. The script never sees it, so a cache shared by all modules tells it nothing.
+    private var pictureSession: URLSession?
     /// Downloaded subtitles; mpv may still reload them.
     private(set) var subtitleFiles: [URL] = []
     private var nextTimer = 1
@@ -146,6 +148,8 @@ final class ScriptPlugin: ArohaPlugin {
         cfg.timeoutIntervalForResource = 60
         cfg.protocolClasses = protocols + (cfg.protocolClasses ?? [])
         fetchSession = URLSession(configuration: cfg)
+        cfg.urlCache = ArtworkPipeline.modulePictures
+        pictureSession = URLSession(configuration: cfg)
         guard let js = JSContext() else { Log.error(tag, "JavaScriptCore unavailable"); return }
         js.name = manifest.id
         js.exceptionHandler = { [weak self] _, exception in
@@ -194,6 +198,8 @@ final class ScriptPlugin: ArohaPlugin {
         fetchTasks = [:]
         fetchSession?.invalidateAndCancel()
         fetchSession = nil
+        pictureSession?.invalidateAndCancel()
+        pictureSession = nil
         playbackHandlers = []
         menuHandlers = [:]
         trackProviders = []
@@ -438,7 +444,7 @@ final class ScriptPlugin: ArohaPlugin {
           };
           const asked = (start) => new Promise((ok, no) => start((text) => ok(parse(text)), (text) => no(new Error(text))));
 
-          // Pages. native.pageAdd(id, title, symbol, event)   event("open", run) · event("draw") · event("call", revision, index, value)
+          // Pages. native.pageAdd(id, title, symbol, event)   event("open", run, refresh) · event("draw") · event("call", revision, index, value)
           // native.pageShow(id, revision, json, isNew)   parts, functions replaced by their index → what is wrong with them, or ""
           // native.pageDone(id, error | null, run)   the page's function has settled; a failed click has no `run`, a failed redraw 0
           // native.pageGet(id, "width" | "isOpen") · native.pageScroll(id, target)
@@ -478,7 +484,7 @@ final class ScriptPlugin: ArohaPlugin {
               new Promise((ok) => ok(work())).then(() => { if (run) native.pageDone(id, null, run); }, (e) => native.pageDone(id, reason(e), run));
             };
             native.pageAdd(id, optional(title), optional(symbol), (event, from, index, value) => {
-              if (event === "open") settle(() => open(page), from);
+              if (event === "open") settle(() => open(page, { refresh: index === true }), from);
               else if (event === "draw") { try { page.redraw(); } catch (e) { native.pageDone(id, reason(e), 0); } }
               else if (from === revision && isFunction(handlers[index])) {
                 const handler = handlers[index];
@@ -672,7 +678,7 @@ final class ScriptPlugin: ArohaPlugin {
     /// A picture from one of the plugin's sites.
     private func picture(_ url: URL) async -> Data? {
         do {
-            let (data, http) = try await load(URLRequest(url: url, timeoutInterval: 30), limit: 5 << 20)
+            let (data, http) = try await load(URLRequest(url: url, timeoutInterval: 30), limit: 5 << 20, isPicture: true)
             if http.statusCode == 200 { return data }
             Log.warn(tag, "picture: HTTP \(http.statusCode)")
         } catch {
@@ -835,11 +841,11 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     /// The only way a script's URL reaches the network.
-    private func load(_ request: URLRequest, limit: Int = GuardedFetch.maxBytes) async throws -> (Data, HTTPURLResponse) {
+    private func load(_ request: URLRequest, limit: Int = GuardedFetch.maxBytes, isPicture: Bool = false) async throws -> (Data, HTTPURLResponse) {
         let policy = HostPolicy(manifest)
         try await policy.check(request.url!, resolver)
         // Switched off during the lookup: an invalidated session must not get a new task.
-        guard !Task.isCancelled, let session = fetchSession else { throw CancellationError() }
+        guard !Task.isCancelled, let session = isPicture ? pictureSession : fetchSession else { throw CancellationError() }
         return try await GuardedFetch(policy, resolver, limit: limit).run(session.dataTask(with: request))
     }
 

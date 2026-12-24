@@ -16,15 +16,16 @@ const clock = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMin
 const byTime = (a, b) => (a.at?.getTime() ?? 8e15) - (b.at?.getTime() ?? 8e15) || b.show.watchers - a.show.watchers;
 const popular = (list, count) => [...list].sort((a, b) => b.show.watchers - a.show.watchers).slice(0, count).sort(byTime);
 
-async function load() {
-  if (loaded && Date.now() - loaded.at < 3600000) return;
+/** 一小时内用手上的。用户自己按了刷新就一定重取，取不到要告诉他。 */
+async function load(refresh) {
+  if (loaded && !refresh && Date.now() - loaded.at < 3600000) return;
   try {
     const r = await aroha.fetch(SOURCE);
-    if (r.status !== 200) throw new Error("时间表暂时打不开，请稍后再试");
+    if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
     loaded = { at: Date.now(), shows: JSON.parse(r.text).shows };
   } catch (e) {
-    if (!loaded) throw e;
-    aroha.log("沿用上次的时间表", e);
+    aroha.log("取不到时间表", e);
+    if (!loaded || refresh) throw new Error("时间表暂时打不开，请稍后再试");
   }
 }
 
@@ -99,7 +100,7 @@ function band(page, { date, offset, list }, following) {
 
   const left = space - (big.length ? big.length * (POSTER + GAP) - GAP + 36 : 0);
   const beside = big.length > 0 && left >= COLUMN;
-  const columns = Math.min(beside ? 2 : 3, Math.max(1, Math.floor(((beside ? left : space) + GUTTER) / (COLUMN + GUTTER))));
+  const columns = Math.max(1, Math.floor(((beside ? left : space) + GUTTER) / (COLUMN + GUTTER)));
   const limit = columns * (big.length && !beside ? 2 : 4);
 
   const key = dayKey(date), all = expanded.has(key);
@@ -110,9 +111,13 @@ function band(page, { date, offset, list }, following) {
       page.redraw();
     } });
   }
+  // 栏宽固定，靠右排，空的也占位；没有海报时第一栏占满剩下的宽度。这样每天的栏上下对得齐。
+  // 旁边有海报时先往下排，和海报一样高；没有海报时各栏一样长。
+  const lists = chunks(cells, Math.max(beside ? 4 : 1, Math.ceil(cells.length / columns)));
   const rest = cells.length > 0 && {
-    type: "row", gap: GUTTER, align: "top", ...(beside ? { width: columns * (COLUMN + GUTTER) - GUTTER } : { grow: true }),
-    children: chunks(cells, Math.ceil(cells.length / columns)).map((part) => ({ type: "column", gap: 14, grow: true, children: part })),
+    type: "row", gap: GUTTER, align: "top", grow: !beside,
+    children: Array.from({ length: columns }, (_, i) =>
+      ({ type: "column", gap: 14, ...(beside || i > 0 ? { width: COLUMN } : { grow: true }), children: lists[i] ?? [] })),
   };
   const posters = big.length > 0 && {
     type: "column", gap: 22, children: chunks(big, perRow).map((row) => ({ type: "row", gap: GAP, align: "top", children: row.map((e) => card(e, next)) })),
@@ -167,8 +172,8 @@ function tick(page) {
   }, 60000);
 }
 
-aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (page) => {
-  const [followed] = await Promise.all([aroha.library.following(), load()]);
+aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (page, { refresh }) => {
+  const [followed] = await Promise.all([aroha.library.following(), load(refresh)]);
   mine = new Set(followed.map((work) => work.subject));
   page.show(() => view(page));
   tick(page);

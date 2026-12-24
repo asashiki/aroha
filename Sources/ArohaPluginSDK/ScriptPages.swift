@@ -122,7 +122,7 @@ final class ScriptPage: Identifiable {
         clickError = nil
         pageError = nil
         attempt += 1
-        start()
+        start(isRefresh: true)
     }
 
     /// Something in the app changed that the script may read. Several changes lead to one call, 2 s later.
@@ -163,11 +163,12 @@ final class ScriptPage: Identifiable {
         return true
     }
 
-    private func start() {
+    /// `isRefresh`: the user asked for it, so the script should not answer from what it has kept.
+    private func start(isRefresh: Bool = false) {
         guard isOpen, width > 0 else { return }
         run += 1
         isLoading = true
-        event?(["open", run])
+        event?(["open", run, isRefresh])
     }
 
     private func draw() {

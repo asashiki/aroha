@@ -3,6 +3,7 @@ import JavaScriptCore
 import Network
 import os
 import Security
+import ArohaDesign
 import ArohaPlayer
 @testable import ArohaPluginSDK
 
@@ -295,12 +296,16 @@ private final class TrustAnything: NSObject, URLSessionDelegate {
     // The address the user typed.
     let second = try await LoopbackServer { _ in LoopbackServer.reply("second") }
     let secondPort = second.port
+    let poster = picture(8, 12)
     let first = try await LoopbackServer { path in
         switch path {
         case "/port": LoopbackServer.redirect("http://127.0.0.1:\(secondPort)/x")
         case "/away": LoopbackServer.redirect("https://undeclared.example.org/")
         case "/name": LoopbackServer.redirect("http://localhost:\(secondPort)/x")
         case "/moved": LoopbackServer.redirect("/hello")
+        case "/poster.png":
+            Data("HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nContent-Length: \(poster.count)\r\nConnection: close\r\n\r\n".utf8) + poster
+        case "/gone.png": Data("HTTP/1.1 404 Not Found\r\nCache-Control: max-age=600\r\nContent-Length: 4\r\nConnection: close\r\n\r\ngone".utf8)
         case "/a.srt": LoopbackServer.reply(srt)
         case "/a.m3u": LoopbackServer.reply("#EXTM3U\nhttp://127.0.0.1:\(secondPort)/x")
         case "/a.edl": LoopbackServer.reply("# mpv EDL v0\nhttp://127.0.0.1:\(secondPort)/x")
@@ -386,6 +391,21 @@ private final class TrustAnything: NSObject, URLSessionDelegate {
     late.evaluateScript("aroha.settings.set('note', 'late')")
     expect("no settings written once switched off", UserDefaults.standard.object(forKey: "plugin.check.access.note") == nil)
     expect("subtitle files removed", home.plugin.subtitleFiles.isEmpty && file.map { !FileManager.default.fileExists(atPath: $0.path) } == true)
+
+    // Pictures for pages. Each script here is a new instance with nothing in memory, as after a launch.
+    for (path, exists) in [("/poster.png", true), ("/gone.png", false)] {
+        let url = URL(string: base + path)!, before = first.connections
+        var shown: [Bool] = []
+        for _ in 0..<2 {
+            let script = try Script(hosts: ["config:server"])
+            script.context.settings.setAddress("server", base)
+            shown.append(await script.plugin.artwork.load(.site(url), width: 100) != nil)
+            if exists { await settle { ArtworkPipeline.modulePictures.cachedResponse(for: URLRequest(url: url)) != nil } }
+            script.close()
+        }
+        expect(exists ? "a picture is downloaded once" : "a missing picture is asked for again",
+               shown == [exists, exists] && first.connections - before == (exists ? 1 : 2), "\(shown), \(first.connections - before) downloads")
+    }
     first.stop()
     second.stop()
     return out

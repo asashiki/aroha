@@ -199,6 +199,8 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
     expect("the picker offers 全部 and 在追", picker()?.options?.map(\.label) == ["全部", "在追"] && picker()?.selected == "all")
     expect("an unfollowed Chinese show is left out", !labels().contains("国产路人"))
     expect("a crowded day is cut", labels().count(where: { $0.hasPrefix("热门") }) == 7 && button("还有")?.title == "还有 13 部", "\(labels()) \(button("还有")?.title ?? "")")
+    let lists = parts(week).filter { $0.type == "row" && $0.gap == 24 }.map { $0.children?.count ?? 0 }
+    expect("a short day keeps its empty columns, in line with the others", lists == [2, 3, 3], "\(lists)")
 
     await redrawn(week) { click(week, button("还有")?.onTap) }
     expect("还有 N 部 expands", labels().count(where: { $0.hasPrefix("热门") }) == 20 && button("收起") != nil, "\(labels())")
@@ -219,17 +221,29 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
     try await Task.sleep(for: .milliseconds(300))
     expect("a card opens bgm.tv once", rig.opened.map(\.absoluteString) == ["https://bgm.tv/subject/501"], "\(rig.opened) \(problem())")
 
-    // The module keeps a download for an hour; age it.
+    // The module keeps a download for an hour.
+    func reopen() {
+        week.disappear()
+        week.appear(width: 1180)
+    }
+    var downloads = StubSite.requests(scheduleURL)
+    await redrawn(week) { reopen() }
+    expect("coming back soon downloads nothing", StubSite.requests(scheduleURL) == downloads, "\(StubSite.requests(scheduleURL) - downloads)")
     host.instance(ScriptPlugin.self, id: "aroha.schedule")?.jsContext?.evaluateScript("loaded.at = 0")
     StubSite.answer(scheduleURL, status: 500, Data())
-    let downloads = StubSite.requests(scheduleURL)
-    await redrawn(week) { week.reload() }
-    expect("a later failed download keeps the page", StubSite.requests(scheduleURL) == downloads + 1 && labels().contains("明天的番") && week.error == nil,
-           "\(StubSite.requests(scheduleURL)) \(problem())")
+    await redrawn(week) { reopen() }
+    expect("coming back later keeps the page while the site is down", StubSite.requests(scheduleURL) == downloads + 1 && labels().contains("明天的番")
+            && week.error == nil, "\(StubSite.requests(scheduleURL) - downloads) \(problem())")
 
+    downloads = StubSite.requests(scheduleURL)
     let calls = asked
+    week.reload()
+    await settle(3) { week.error != nil }
+    expect("⌘R always downloads and says when that fails", StubSite.requests(scheduleURL) == downloads + 1 && asked == calls + 1
+            && labels().contains("明天的番") && week.error == "时间表暂时打不开，请稍后再试", "\(StubSite.requests(scheduleURL) - downloads) \(asked - calls) \(problem())")
+    StubSite.answer(scheduleURL, try schedule())
     await redrawn(week) { week.reload() }
-    expect("reload calls the script again", asked == calls + 1, "\(asked - calls)")
+    expect("and the error goes once it works", StubSite.requests(scheduleURL) == downloads + 2 && week.error == nil, problem())
 
     await redrawn(week) { week.resize(500) }
     await settle { strip().count == 7 }

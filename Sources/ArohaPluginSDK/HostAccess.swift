@@ -352,6 +352,12 @@ final class GuardedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         if !fits { fail(HostError.tooLarge(limit)) }
     }
 
+    /// Only the session for pictures has a cache. A missing one may turn up later, so it is asked for again.
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, willCacheResponse proposed: CachedURLResponse,
+                    completionHandler: @escaping (CachedURLResponse?) -> Void) {
+        completionHandler((proposed.response as? HTTPURLResponse)?.statusCode == 200 ? proposed : nil)
+    }
+
     /// Arrives before `didCompleteWithError`: drop an answer that did come from a local address.
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
         for hop in metrics.transactionMetrics where !hop.isProxyConnection {

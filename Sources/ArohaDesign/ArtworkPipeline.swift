@@ -85,10 +85,13 @@ public enum ArtworkPipeline {
         }
     }
 
-    nonisolated public static var cacheFolder: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Aroha/artwork", isDirectory: true)
-    }
+    nonisolated public static var cacheFolder: URL { caches.appendingPathComponent("Aroha/artwork", isDirectory: true) }
+
+    /// Pictures on the pages of modules, kept as long as their sites allow. One file may take up to 5% of the capacity.
+    nonisolated public static let modulePictures = URLCache(
+        memoryCapacity: 0, diskCapacity: 128 << 20, directory: caches.appendingPathComponent("Aroha/module-pictures", isDirectory: true))
+
+    nonisolated private static var caches: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
 
     /// Bytes of artwork on disk.
     nonisolated public static func diskSize() -> Int64 {
@@ -98,11 +101,12 @@ public enum ArtworkPipeline {
         for case let url as URL in e {
             total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
-        return total
+        return total + Int64(modulePictures.currentDiskUsage)
     }
 
     public static func clear() {
         ImagePipeline.shared.cache.removeAll()
+        modulePictures.removeAllCachedResponses()
     }
 
     /// Pixel width to ask the server for when drawing `points` wide (respects cached `currentQuality`).
