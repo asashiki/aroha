@@ -15,11 +15,14 @@ for model in {M5,ArtCNN}_{720,1080}.mlmodelc; do
 done
 
 checked=0
-for folder in Neural shaders subtitle-fonts; do
+for folder in Neural shaders subtitle-fonts licenses; do
   while IFS= read -r -d '' file; do
     cmp -s "$file" "$app/Contents/$file" || fail "missing or different in the app: $file"
     checked=$((checked + 1))
   done < <(find "Resources/$folder" -type f ! -name .DS_Store -print0)
 done
 [[ -d "$app/Contents/Frameworks/Sparkle.framework" ]] || fail "Sparkle.framework is missing, the app could not update itself"
+rtc="$app/Contents/Frameworks/LiveKitWebRTC.framework"
+[[ -d "$rtc" && "$(lipo -archs "$rtc/LiveKitWebRTC")" == arm64 ]] || fail "LiveKitWebRTC.framework is missing or not thinned to arm64"
+plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist" >/dev/null 2>&1 || fail "NSMicrophoneUsageDescription is missing, the app would stop when a room is made or joined"
 echo "Bundle resources match the sources ($checked files)"

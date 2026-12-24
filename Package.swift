@@ -7,6 +7,7 @@
 //   ArohaPluginSDK plugin protocol, manifest, host, contribution slots, JavaScriptCore script plugins
 //   ArohaUI        app shell, browsing, detail, search, settings, modules centre, player screen
 //   ArohaPlugins   built-in plugins (quality, filters, danmaku, Bangumi, pre-interpolation, watch together, ...)
+//   ArohaVoice     voice between friends who watch together (LiveKit's build of WebRTC); imports nothing of Aroha
 //
 // The app target (App/, project.yml) only wires ArohaUI + ArohaPlugins together.
 import PackageDescription
@@ -30,11 +31,13 @@ let package = Package(
         .library(name: "ArohaPluginSDK", targets: ["ArohaPluginSDK"]),
         .library(name: "ArohaUI", targets: ["ArohaUI"]),
         .library(name: "ArohaPlugins", targets: ["ArohaPlugins"]),
+        .library(name: "ArohaVoice", targets: ["ArohaVoice"]),
         .executable(name: "aroha-probe", targets: ["aroha-probe"]),
     ],
     dependencies: [
         mpv,
         .package(url: "https://github.com/kean/Nuke", exact: "13.2.0"),
+        .package(url: "https://github.com/livekit/webrtc-xcframework", exact: "150.7871.10"),
     ],
     targets: [
         .target(name: "ArohaCore", linkerSettings: [.linkedLibrary("sqlite3")]),
@@ -49,11 +52,15 @@ let package = Package(
         ]),
         .target(name: "ArohaPluginSDK", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
         .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK"]),
-        .target(name: "ArohaPlugins", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK"]),
+        .target(name: "ArohaPlugins", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice"]),
+        .target(name: "ArohaVoice", dependencies: [.product(name: "LiveKitWebRTC", package: "webrtc-xcframework")]),
         // Headless checks against a real server / mpv (no UI): `swift run aroha-probe <command>`.
         .executableTarget(name: "aroha-probe", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .testTarget(name: "ArohaCoreTests", dependencies: ["ArohaCore"]),
         .testTarget(name: "ArohaUITests", dependencies: ["ArohaUI", "ArohaPluginSDK"]),
+        .testTarget(name: "ArohaPluginsTests",
+                    dependencies: ["ArohaPlugins", "ArohaPlayer", "ArohaPluginSDK", "ArohaCore", "ArohaVoice"]),
+        .testTarget(name: "ArohaVoiceTests", dependencies: ["ArohaVoice"]),
     ],
     swiftLanguageModes: [.v6]
 )

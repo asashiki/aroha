@@ -111,7 +111,7 @@ struct PlayerTopBar: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, chrome.isFullscreen ? 16 : 86)
-        .padding(.trailing, 16)
+        .padding(.trailing, 16 + model.titleTrailingReserve)
         .padding(.top, chrome.isFullscreen ? 14 : 4)
         .padding(.bottom, 6)
         .onHover { chrome.setHovering("topBar", $0) }
@@ -334,7 +334,7 @@ struct PlayerPlayButton: View {
     let model: PlayerModel
     @State private var hovering = false
 
-    private var showsPlay: Bool { model.isPaused || model.phase == .ended }
+    private var showsPlay: Bool { model.showsPlay }
 
     var body: some View {
         Button { model.togglePause() } label: {
@@ -352,7 +352,7 @@ struct PlayerPlayButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .playerHoverTooltip(model.isPaused ? "播放" : "暂停", shortcut: "Space", hovering: hovering)
+        .playerHoverTooltip(model.showsPlay ? "播放" : "暂停", shortcut: "Space", hovering: hovering)
     }
 }
 

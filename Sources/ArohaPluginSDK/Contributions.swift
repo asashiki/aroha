@@ -213,6 +213,16 @@ public struct PlayerOverlay: Identifiable {
     }
 }
 
+/// Something drawn over the main window, player or not, whether its module is on or off. Must be empty when it has nothing to show.
+public struct WindowOverlay: Identifiable {
+    public var id: String
+    public var content: @MainActor () -> AnyView
+    public init<V: View>(id: String, @ViewBuilder content: @escaping @MainActor () -> V) {
+        self.id = id
+        self.content = { AnyView(content()) }
+    }
+}
+
 /// Context-menu actions on a poster / item anywhere in the library.
 public struct ItemAction: Identifiable {
     public var id: String

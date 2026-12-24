@@ -40,6 +40,7 @@ final class PlaybackSystemIntegration {
     private var artwork: MPMediaItemArtwork?
 
     func update(_ model: PlayerModel) {
+        guard !PlayerModel.isRehearsal else { return }
         installCommands()
         let playing = model.request != nil && !model.isPaused && model.phase != .ended && !isFailed(model.phase)
         displayAssertion.set(playing && model.video.width > 0)
@@ -74,7 +75,7 @@ final class PlaybackSystemIntegration {
         if let album = request.item?.album { info[MPMediaItemPropertyAlbumTitle] = album }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         center.nowPlayingInfo = info
-        center.playbackState = playing ? .playing : .paused
+        center.playbackState = model.showsPlay || isFailed(model.phase) ? .paused : .playing
         loadArtwork(for: request, model: model)
     }
 

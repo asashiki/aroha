@@ -132,6 +132,8 @@ public struct PluginSettings {
     public func bool(_ key: String, default value: Bool = false) -> Bool {
         _ = PluginHost.shared.settingsVersion
         if let v = UserDefaults.standard.object(forKey: k(key)) as? Bool { return v }
+        // A launch argument (`-plugin.<id>.<key> NO`) arrives as text.
+        if UserDefaults.standard.string(forKey: k(key)) != nil { return UserDefaults.standard.bool(forKey: k(key)) }
         if let d = default_(key) { return d == "true" }
         return value
     }

@@ -21,10 +21,10 @@ Aroha 是通用的影音播放器，以追番为主。目前提供 macOS 版，�
 | ArohaPlayer | libmpv 封装、视频画面、播放状态、进度回报。libmpv 只在自己的串行队列上调用，不占用主线程 |
 | ArohaPluginSDK | 模块协议、模块清单、扩展位置、脚本运行环境 |
 | ArohaUI | 主窗口、首页、媒体库、详情、搜索、设置、模块页、播放界面 |
-| ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载 |
+| ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载、一起看 |
 | App/ | 装配以上模块，接入应用内更新 |
 
-一起看和投屏的代码在 ArohaPlugins 里，还没有启用。
+一起看在 Sources/ArohaPlugins/Together，房间在 Sources/ArohaCore/Watch，观众的操作经 Sources/ArohaPlayer 里的 `RoomPlayer` 传给房间。投屏的代码在 ArohaPlugins 里，还没有启用。
 
 ## 跨平台
 

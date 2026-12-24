@@ -94,6 +94,7 @@ public struct PlayerScreen: View {
             if new == .paused || (old == .paused && new == .playing) { chrome.activity() }
             if case .failed = new { chrome.activity() }
         }
+        .onChange(of: chrome.controlsVisible, initial: true) { _, visible in model.controlsVisible = visible }
         .onChange(of: model.controlHolds) { old, new in
             if !new.isSubset(of: old) { chrome.activity() }
         }
@@ -340,8 +341,15 @@ final class PlayerChrome {
         case 126: changeVolume(+5); return true
         case 125: changeVolume(-5); return true
         case 53:
+            // The repeat of an escape that just closed a text field must not close the film too.
+            if event.isARepeat { return true }
             if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { close() }
             return true
+        case 36, 76:
+            // The error card's default button gets return.
+            if case .failed = model.phase { return false }
+            guard mods.isEmpty, let returnKey = model.returnKey else { return false }
+            return event.isARepeat || returnKey()
         default: break
         }
         switch chars {

@@ -40,6 +40,9 @@ targets:
       - path: Resources/subtitle-fonts
         type: folder
         buildPhase: resources
+      - path: Resources/licenses
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Aroha
@@ -56,6 +59,19 @@ targets:
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         # The default ad hoc signer has no Team ID. Developer ID builds use App/Aroha.entitlements.
         CODE_SIGN_ENTITLEMENTS: App/ArohaLocal.entitlements
+    postBuildScripts:
+      # The app is Apple silicon only; the voice framework comes with an Intel half.
+      - name: Thin WebRTC to arm64
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          framework="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/LiveKitWebRTC.framework"
+          binary="$framework/Versions/A/LiveKitWebRTC"
+          [[ -f "$binary" ]] || exit 0
+          if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
+            lipo "$binary" -thin arm64 -output "$binary"
+            codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime --generate-entitlement-der ${OTHER_CODE_SIGN_FLAGS:-} "$framework"
+          fi
     dependencies:
       - package: Sparkle
       - package: Aroha

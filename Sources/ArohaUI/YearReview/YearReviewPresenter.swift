@@ -43,6 +43,7 @@ final class YearReviewPresenter {
 
     var busy: Bool {
         PlayerModel.shared.isActive || PlaybackLauncher.shared.isResolving || AppState.shared.addingServer
+            || PlayerModel.shared.room != nil
     }
 
     private var foreground: Bool {

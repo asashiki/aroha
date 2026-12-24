@@ -12,6 +12,8 @@ struct ArohaApp: App {
     var body: some Scene {
         WindowGroup("Aroha", id: "main") {
             RootView()
+                // A link or file goes to the window that is there; SwiftUI would open another one for it.
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         }
         .windowToolbarStyle(.unified)
         .commands {
@@ -48,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ServerKinds.registerAll()
         ServerManager.shared.load()
         BuiltinPlugins.registerAll()
+        BuiltinPlugins.leaveWithLastMainWindow()
         ScriptPlugins.discover()
         applyAppearanceIfNeeded()
     }
@@ -67,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         RootView.prepareForTermination()
+        BuiltinPlugins.prepareForTermination()
         if PlayerScreen.isPlaybackActive { PlayerScreen.stopPlayback() }
         Task { @MainActor in
             await PlayerScreen.flushPlaybackReports(timeout: .seconds(2))

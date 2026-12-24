@@ -84,7 +84,14 @@ public extension PlayerModel {
     var episodeAction: EpisodeAction? { session.actions.action }
     var episodeActionProgress: Double { session.actions.progress }
 
+    /// The viewer's ✕. In a room, cancelling the next episode pauses everyone: it would open all the same otherwise.
     func cancelEpisodeAction() {
+        if case .next = episodeAction { steering?.act(.pause) }
+        dropEpisodeAction()
+    }
+
+    /// Takes the pill away without a word to anybody.
+    internal func dropEpisodeAction() {
         if let marker = activeMarker { session.actions.dismissed.insert(marker.kind) }
         activeMarker = nil
         session.actions.clear()
@@ -99,7 +106,7 @@ public extension PlayerModel {
                   markerEnabled(marker.kind) else { return }
             // Before the seek, so the position it reports already belongs to a watched item.
             if marker.kind == .credits { session.viewing.skipCredits(from: marker.start, at: position) }
-            cancelEpisodeAction()
+            dropEpisodeAction()
             seek(to: marker.end)
             state.skippedToEnd = marker.kind == .credits && marker.end >= duration - 0.5
         case .next:
@@ -113,7 +120,7 @@ public extension PlayerModel {
     /// Called by the visible controls when a setting changes, even while paused.
     func refreshEpisodeActions() {
         if case .next = episodeAction {
-            if !Settings.bool(.autoPlayNext, default: true) { cancelEpisodeAction() }
+            if !Settings.bool(.autoPlayNext, default: true) { dropEpisodeAction() }
         } else if session.started {
             updateMarker()
         }
@@ -201,9 +208,12 @@ extension PlayerModel {
                           self.session.seekTarget == nil else { continue }
                 case .next:
                     guard self.phase == .ended, Settings.bool(.autoPlayNext, default: true) else {
-                        self.cancelEpisodeAction()
+                        self.dropEpisodeAction()
                         return
                     }
+                    // The room stands still, paused or waiting for somebody: so does this.
+                    if let party = self.steering, party.position != nil, let state = party.state,
+                       state.paused || !state.wait.isEmpty { continue }
                 }
                 elapsed += min(last.duration(to: now), .milliseconds(100))
                 self.session.actions.progress = min(elapsed / .seconds(4), 1)

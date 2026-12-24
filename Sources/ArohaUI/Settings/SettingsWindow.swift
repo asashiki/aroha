@@ -1265,13 +1265,20 @@ public extension EnvironmentValues {
 
 struct AboutSettings: View {
     @Environment(\.arohaUpdates) private var updates
-    private struct Component: Identifiable { var id: String { name }; let name: String; let licence: String; let note: String }
+    private struct Component: Identifiable {
+        var id: String { name }
+        let name: String; let licence: String; let note: String
+        /// Full licence text in the app's resources.
+        var text: String? = nil
+    }
     private let components: [Component] = [
         .init(name: "libmpv", licence: "GPL-2.0+", note: "播放内核"),
         .init(name: "FFmpeg", licence: "GPL-3.0+", note: "解码与封装"),
         .init(name: "libass", licence: "ISC", note: "ASS/SSA 字幕渲染"),
         .init(name: "Nuke", licence: "MIT", note: "图片加载与缓存"),
         .init(name: "Sparkle", licence: "MIT", note: "应用更新"),
+        .init(name: "WebRTC (LiveKitWebRTC)", licence: "BSD-3-Clause / Apache-2.0", note: "语音通话",
+              text: "licenses/WebRTC.txt"),
         .init(name: "Anime4K", licence: "MIT", note: "动画画质增强着色器"),
         .init(name: "ArtCNN", licence: "MIT", note: "画质增强着色器"),
         .init(name: "NVIDIA Image Scaling (NVScaler)", licence: "MIT", note: "缩放着色器"),
@@ -1311,9 +1318,15 @@ struct AboutSettings: View {
                 ForEach(Array(components.enumerated()), id: \.element.id) { idx, c in
                     if idx > 0 { ArohaHairline() }
                     SettingsRow(c.name, subtitle: c.note) {
-                        Text(c.licence)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.tertiaryText)
+                        HStack(spacing: 10) {
+                            if let text = c.text, let url = Bundle.main.resourceURL?.appendingPathComponent(text) {
+                                Button("许可证全文") { NSWorkspace.shared.open(url) }
+                                    .buttonStyle(.link)
+                            }
+                            Text(c.licence)
+                                .foregroundStyle(Theme.tertiaryText)
+                        }
+                        .font(.system(size: 12))
                     }
                 }
             }

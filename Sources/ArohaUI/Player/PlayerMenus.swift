@@ -929,7 +929,7 @@ struct PlayerContextMenu: View {
     @AppStorage(SettingKey.screenshotShortcut.rawValue) private var screenshotKey = ScreenshotShortcut.defaultKey
 
     var body: some View {
-        Button(model.isPaused ? "播放" : "暂停") { model.togglePause() }
+        Button(model.showsPlay ? "播放" : "暂停") { model.togglePause() }
         if let key = ScreenshotShortcut.effective(screenshotKey) {
             Button("截图") { chrome.takeScreenshot() }
                 .keyboardShortcut(KeyEquivalent(Character(key.lowercased())), modifiers: [])

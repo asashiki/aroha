@@ -1,4 +1,5 @@
 import Foundation
+import os
 import CoreGraphics
 import ImageIO
 import Libmpv
@@ -78,7 +79,17 @@ final class MpvEngine: @unchecked Sendable {
     // Only accept events between the matching START_FILE and END_FILE.
     private var requestedEntry: Int64?
     private var activeEntry: Int64?
-    private var acceptedSeek: Int?
+    private var acceptedSeek: (token: Int, target: Double)?
+
+    /// The last frame's position and when it was shown.
+    private struct Clock { var position = 0.0, at = 0.0, rate = 1.0, isRunning = false }
+    private let clock = OSAllocatedUnfairLock(initialState: Clock())
+    private var isStalled = false
+    private var isSeeking = false
+    /// Where a seek goes, until a frame from there has come.
+    private var aimed: Double?
+    private var wantsTempo = false
+    private var hasTempo = false
 
     /// Properties that change with every frame: batched at most every `throttle`.
     private static let noisy: Set<String> = [
@@ -145,6 +156,17 @@ final class MpvEngine: @unchecked Sendable {
             hwdecCurrent = nil
             presentedFormat = nil
             lastPosition = load.startPosition
+            isStalled = false
+            isSeeking = false
+            aimed = nil
+            // Set below; the event can get lost between the two files.
+            isPausedState = true
+            keepTime(at: load.startPosition)
+            // Taking it out of a running film would drop a tenth of a second of sound.
+            if !wantsTempo, hasTempo {
+                hasTempo = false
+                command(["af", "remove", "@aroha-room"], description: nil)
+            }
             lastErrorLine = nil
             pendingExternal = load.external
             setProperty("pause", "yes")
@@ -186,10 +208,16 @@ final class MpvEngine: @unchecked Sendable {
         queue.async { [self] in
             let load = loadToken
             let seconds = String(format: "%.3f", target)
+            isSeeking = true
+            aimed = target
+            keepTime(at: target)
             command(["seek", seconds, "absolute+exact"], description: "seek") { [weak self] status, _ in
                 guard let self, self.loadToken == load else { return }
-                if status < 0 { self.post(.seekFailed(token)) }
-                else { self.acceptedSeek = token }
+                if status < 0 {
+                    self.aimed = nil
+                    self.landed()
+                    self.post(.seekFailed(token))
+                } else { self.acceptedSeek = (token, target) }
             }
         }
     }
@@ -214,6 +242,54 @@ final class MpvEngine: @unchecked Sendable {
             let pos = max(lastPosition, 0)
             command(["seek", String(format: "%.3f", pos), "absolute+exact"], description: "speed-flush")
         }
+    }
+
+    /// A small correction while a room catches up: without the seek in place, which would be seen and heard every time.
+    /// The avfoundation output has seconds of sound ready, which follows late, so there it stays small; the room asks
+    /// again until that was enough.
+    func setRate(_ rate: Double, around speed: Double) {
+        queue.async { [self] in
+            let rate = audioOutputDriver == "avfoundation" ? min(max(rate, speed * 0.95), speed * 1.05) : rate
+            currentSpeed = rate
+            setDouble("speed", rate)
+        }
+    }
+
+    /// mpv puts its tempo filter in when the speed leaves 1 and takes it out on the way back, and that is heard as a
+    /// click. A room changes the rate all the time, so there the filter stays, until the next load after the room.
+    func keepTempo(_ keep: Bool) {
+        queue.async { [self] in
+            wantsTempo = keep
+            guard keep, !hasTempo else { return }
+            hasTempo = true
+            command(["af", "add", "@aroha-room:scaletempo2"], description: nil)
+        }
+    }
+
+    /// Where the film is now, to about a frame. From any thread.
+    var livePosition: Double {
+        let now = Self.uptime
+        return clock.withLock { $0.position + ($0.isRunning ? min(max(now - $0.at, 0), 0.1) * $0.rate : 0) }
+    }
+
+    private static var uptime: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+
+    /// On `queue`, whenever a frame came or the film started, stopped or changed its speed.
+    private func keepTime(at position: Double? = nil) {
+        let now = Self.uptime, rate = currentSpeed
+        let isRunning = gate == nil && fileLoaded && !isPausedState && !isStalled && !isSeeking
+        clock.withLock {
+            if let position { $0.position = position }
+            if position != nil || isRunning != $0.isRunning { $0.at = now }
+            $0.rate = rate
+            $0.isRunning = isRunning
+        }
+    }
+
+    /// A seek is over. The place it aimed at counts until a frame says better: the last one may still be from before it.
+    private func landed() {
+        isSeeking = false
+        keepTime(at: aimed ?? lastPosition)
     }
 
     /// Re-decodes the current frame while paused (after display-layer wake/flush or subtitle changes).
@@ -547,8 +623,9 @@ final class MpvEngine: @unchecked Sendable {
         case MPV_EVENT_PLAYBACK_RESTART:
             guard activeEntry != nil else { return }
             if gate != nil { gateCheck() } else {
+                landed()
                 flush()
-                post(.seeked(acceptedSeek))
+                post(.seeked(acceptedSeek?.token))
                 acceptedSeek = nil
             }
         case MPV_EVENT_END_FILE:
@@ -595,12 +672,29 @@ final class MpvEngine: @unchecked Sendable {
         switch name {
         case "pause":
             if let flag = value.flag { isPausedState = flag }
+            keepTime()
             // Behind the gate mpv is paused by the engine; the caller's wish is what's reported.
             if gate != nil { pending[name] = MpvValue(flag: wantPaused); return }
         case "time-pos":
-            if let v = value.double { lastPosition = v }
+            guard let v = value.double else { break }
+            lastPosition = v
+            // While a seek is under way the old place may still be reported.
+            if isSeeking {
+                if let aimed, abs(v - aimed) < 1 { self.aimed = nil }
+            } else {
+                aimed = nil
+                keepTime(at: v)
+            }
+        case "paused-for-cache":
+            isStalled = value.flag ?? false
+            keepTime()
+        case "seeking":
+            if value.flag == true {
+                isSeeking = true
+                keepTime()
+            } else { landed() }
         case "speed":
-            if let v = value.double { currentSpeed = v }
+            if let v = value.double { currentSpeed = v; keepTime() }
         case "hwdec-current":
             hwdecCurrent = value.string
         case "video-params":

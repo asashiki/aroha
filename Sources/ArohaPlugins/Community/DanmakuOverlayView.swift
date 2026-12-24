@@ -38,7 +38,7 @@ struct DanmakuClock {
         wasPlaying = playing
         guard playing else { return (anchorPosition, live) }
         // The engine reports a few times a second; never run further ahead than that.
-        let ahead = min(max(0, t - anchorTime), 1.2) * max(player.speed, 0.01)
+        let ahead = min(max(0, t - anchorTime), 1.2) * max(player.playbackRate, 0.01)
         return (anchorPosition + ahead, live)
     }
 }

@@ -27,6 +27,11 @@ final class PlayerSession {
     var stallTask: Task<Void, Never>?
     var stallTimeout: Duration = .seconds(30)
     var system: PlaybackSystemIntegration?
+    /// Until then, speeds other than the viewer's are what a room left behind.
+    var speedSettles = 0.0
+    /// Decibels the film is pressed down by while friends talk, and what the user's mpv.conf sets.
+    var duck = 0.0
+    var ownGain = 0.0
 }
 
 struct PropertyObservation {
@@ -61,6 +66,9 @@ public extension PlayerModel {
     /// Extra mpv options applied when the engine is created, after the engine's own (e.g. `["vo": "null"]` for headless
     /// checks, or debugging). Set before the first `load`.
     nonisolated(unsafe) static var engineOptionOverrides: [String: String] = [:]
+    /// For checks: plays without becoming what the media keys control, and without reading or writing what the user has
+    /// watched and chosen.
+    nonisolated(unsafe) static var isRehearsal = false
 
     /// Seconds the short / long seek keys move (settings, defaults 10 / 60).
     var seekShortSeconds: Double { Settings.double(.seekShort, default: 10) }
@@ -86,6 +94,10 @@ public extension PlayerModel {
     /// Retry the current request after an error.
     func retry() {
         guard var request else { return }
+        if let place = room?.place {
+            request.startPosition = place
+            return _load(request, paused: true)
+        }
         if session.started, duration > 0, position < duration { request.startPosition = position }
         _load(request)
     }
@@ -128,6 +140,15 @@ public extension PlayerModel {
     /// follow. So a finished film is left alone.
     private func redrawPausedFrame() {
         if phase != .ended { engine?.redrawPausedFrame() }
+    }
+
+    /// The surface lost its picture. At the end that matters less than the state while something is about to follow.
+    private func restoreLostPicture() {
+        if phase == .ended {
+            if case .next = episodeAction { return }
+            if room?.isOver == false || PlaybackLauncher.shared.isResolving { return }
+        }
+        engine?.redrawPausedFrame()
     }
 
     /// Select the secondary subtitle track (`secondary-sid`), or nil to turn off dual subtitles.
@@ -263,7 +284,8 @@ public extension PlayerModel {
 extension PlayerModel {
     // MARK: Load / stop
 
-    func _load(_ request: PlaybackRequest) {
+    /// `paused`: a room starts it when everyone is there.
+    func _load(_ request: PlaybackRequest, paused: Bool = false) {
         session.viewing.begin(.playback(request))
         if let previous = self.request, session.started, !session.endedSent {
             emit(.ended(previous, position: position, completed: false))
@@ -283,7 +305,7 @@ extension PlayerModel {
         session.seeking = false
         self.request = request
         phase = .loading
-        isPaused = false
+        isPaused = paused
         watchForStall()
         position = request.startPosition
         duration = request.source?.duration ?? 0
@@ -325,12 +347,14 @@ extension PlayerModel {
             ))
             Log.info("player", "load \(request.title) at \(Int(request.startPosition)) s, \(provided.count) provided tracks")
         }
+        room?.playerChanged()
     }
 
     func _stop() {
+        let keepsRoomsEpisode = room?.closed() ?? false
         session.viewing.finish()
         session.actions.reset()
-        if self === PlayerModel.shared { PlaybackLauncher.shared.cancelPendingStart() }
+        if self === PlayerModel.shared { PlaybackLauncher.shared.cancelPendingStart(keepingRoom: keepsRoomsEpisode) }
         guard request != nil || engine != nil else { return }
         if let request, session.started, !session.endedSent {
             session.endedSent = true
@@ -364,7 +388,9 @@ extension PlayerModel {
         activeMarker = nil
         canPictureInPicture = false
         isPictureInPicture = false
+        playbackRate = 1
         systemIntegration.update(self)
+        room?.playerChanged()
     }
 
     /// A missing first frame or a stalled demuxer must eventually give the user a retry/close action.
@@ -439,9 +465,9 @@ extension PlayerModel {
         let surface = VideoSurface()
         surface.pictureInPicture.onPlay = { [weak self] in self?.play() }
         surface.pictureInPicture.onPause = { [weak self] in self?.pause() }
-        surface.pictureInPicture.isPlaying = { [weak self] in !(self?.isPaused ?? true) }
+        surface.pictureInPicture.isPlaying = { [weak self] in !(self?.showsPlay ?? true) }
         surface.pictureInPicture.onActiveChange = { [weak self] in self?.isPictureInPicture = $0 }
-        surface.onNeedsRedrawPausedFrame = { [weak self] in self?.engine?.redrawPausedFrame() }
+        surface.onNeedsRedrawPausedFrame = { [weak self] in self?.restoreLostPicture() }
         surface.applyZoomMode(videoZoomMode)
         session.engineToken += 1
         let token = session.engineToken
@@ -463,6 +489,12 @@ extension PlayerModel {
         for observation in propertyObservers.values { engine.observe(id: observation.id, name: observation.name) }
         for (name, value) in session.pendingProperties { engine.setProperty(name, string: value) }
         session.pendingProperties = []
+        if room != nil {
+            engine.keepTempo(true)
+            engine.setRate(playbackRate, around: speed)
+        }
+        session.ownGain = MpvUserConfig.parse(Settings.string(.mpvConf, default: "")).last { $0.0 == "volume-gain" }.flatMap { Double($0.1) } ?? 0
+        if session.duck != 0 { duck(by: session.duck) }
         _ = systemIntegration
         return engine
     }
@@ -510,7 +542,21 @@ extension PlayerModel {
 
     // MARK: Events from the engine
 
+    /// A change in one of these makes the room look at the player right away.
+    private static let roomProperties: Set<String> = ["pause", "speed", "paused-for-cache", "seeking", "eof-reached", "duration"]
+
+    private func tellRoom(about event: MpvEngine.Event) {
+        guard let room else { return }
+        switch event {
+        case .properties(let values): if !Self.roomProperties.isDisjoint(with: values.keys) { room.playerChanged() }
+        case .started, .seeked, .seekFailed: room.playerChanged()
+        case .endFile, .startupFailed: room.loadFailed()
+        case .observed, .fileLoaded: break
+        }
+    }
+
     func handle(_ event: MpvEngine.Event) {
+        defer { tellRoom(about: event) }
         switch event {
         case .properties(let values):
             apply(values)
@@ -584,7 +630,11 @@ extension PlayerModel {
                 break
             case "demuxer-cache-duration": buffered = value.double ?? 0
             case "speed":
-                if let v = value.double, v != speed { speed = v; emit(.speedChanged(v)); systemIntegration.update(self) }
+                // What a room orders is known already, and what it does to catch up is nobody's choice.
+                guard let v = value.double, room?.steers != true else { break }
+                if v != playbackRate { playbackRate = v }
+                if v != speed, ProcessInfo.processInfo.systemUptime < session.speedSettles { break }
+                show(speed: v)
             case "volume": if let v = value.double { volume = v }
             case "mute": if let v = value.flag { isMuted = v }
             case "track-list": tracks = Self.parseTracks(value.string)
@@ -650,7 +700,7 @@ extension PlayerModel {
         if values["time-pos"] != nil, session.seekTarget == nil { positionChanged() }
     }
 
-    private var isFailed: Bool { if case .failed = phase { return true }; return false }
+    var isFailed: Bool { if case .failed = phase { return true }; return false }
 
     private func applyVideoParams(_ json: String?) {
         guard let json, let data = json.data(using: .utf8),
@@ -687,7 +737,9 @@ extension PlayerModel {
         isBuffering = false
         guard let request, !session.endedSent else { return }
         session.endedSent = true
-        emit(.ended(request, position: duration > 0 ? duration : position, completed: true))
+        // Opened behind its end, by a room long past it, and never played: nobody watched this to the end.
+        let played = request.startPosition < duration - 0.5 || duration <= 0 || session.lastTickSecond >= 0
+        emit(.ended(request, position: duration > 0 ? duration : position, completed: played))
         systemIntegration.update(self)
     }
 
@@ -698,12 +750,63 @@ extension PlayerModel {
             isPaused = paused
             if session.loadTask != nil { return }
         }
-        if phase == .ended, !paused {
+        if phase == .ended, !paused, session.seekTarget == nil {
             // Play again from the start.
-            seek(to: 0)
+            _seek(to: 0, relative: false)
         }
         guard let engine else { return }
         engine.setPaused(paused)
+    }
+
+    // MARK: In a room
+
+    /// Better than `position`, which comes only a few times a second. While a seek is under way, where it goes.
+    var livePosition: Double {
+        if let target = session.seekTarget { return target }
+        return session.started ? engine?.livePosition ?? position : position
+    }
+
+    /// The speed the viewers chose.
+    func show(speed value: Double) {
+        guard value != speed else { return }
+        speed = value
+        emit(.speedChanged(value))
+        systemIntegration.update(self)
+    }
+
+    /// The rate the film runs at. `settle`: a new speed, not a correction.
+    func setRate(_ rate: Double, settle: Bool) {
+        playbackRate = rate
+        if settle { engine?.setSpeed(rate) } else { engine?.setRate(rate, around: speed) }
+    }
+
+    /// Back to the viewer's speed, whatever the room was doing.
+    func endCorrection() {
+        session.speedSettles = ProcessInfo.processInfo.systemUptime + 1
+        setRate(speed, settle: false)
+        engine?.keepTempo(false)
+    }
+
+    /// The play buttons outside the window show what a press would do, and the room has just changed that.
+    func roomPaused() {
+        systemIntegration.update(self)
+        surface?.pictureInPicture.playingChanged()
+    }
+
+    /// Somebody else skipped the credits this film was in: it counts as seen here as well. True when they reach to the
+    /// end of the file.
+    func creditsSkipped(to target: Double) -> Bool {
+        guard let request, session.started, let marker = EpisodeActions
+            .resolve(request.markers + session.chapterMarkers, fallback: [], duration: duration)
+            .first(where: { $0.kind == .credits && livePosition >= $0.start && livePosition < $0.end && target >= $0.end - 0.6 }) else { return false }
+        session.viewing.skipCredits(from: marker.start, at: livePosition)
+        return marker.end >= duration - 0.5
+    }
+
+    /// Presses the film down while friends talk: 0 or negative. The viewer's volume stays as it is.
+    public func duck(by decibels: Double) {
+        session.duck = decibels
+        engine?.setProperty("volume-gain", double: session.ownGain + decibels)
     }
 
     func _seek(to seconds: Double, relative: Bool) {
@@ -743,6 +846,7 @@ extension PlayerModel {
                 engine?.setProperty(name, double: v)
             case "speed":
                 let v = min(max(v, 0.25), 4)
+                session.speedSettles = 0
                 engine?.setSpeed(v)
             default:
                 engine?.setProperty(name, double: v)

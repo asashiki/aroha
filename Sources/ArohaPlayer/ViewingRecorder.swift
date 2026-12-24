@@ -45,6 +45,7 @@ final class ViewingRecorder {
 
     func begin(_ media: ViewingMedia) {
         finish()
+        guard !PlayerModel.isRehearsal else { return }
         self.media = media
         sessionID = UUID()
         gate = WatchGate()

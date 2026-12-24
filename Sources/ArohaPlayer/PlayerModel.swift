@@ -19,6 +19,8 @@ public final class PlayerModel {
     public internal(set) var buffered: Double = 0
     public internal(set) var isPaused: Bool = true
     public internal(set) var speed: Double = 1
+    /// How fast the film really runs. Differs from `speed`, the viewer's choice, only while a room catches up.
+    public internal(set) var playbackRate: Double = 1
     public internal(set) var volume: Double = 100
     public internal(set) var isMuted: Bool = false
     public internal(set) var tracks: [Track] = []
@@ -76,6 +78,14 @@ public final class PlayerModel {
     @ObservationIgnored public var danmakuSnapshotProvider: (@MainActor () -> CGImage?)?
     /// Ids holding the control bar visible (an open plugin popover …); see `holdControls`.
     public internal(set) var controlHolds: Set<String> = []
+    /// The control bar is on screen (set by the player screen), so overlays can come and go with it.
+    public var controlsVisible = true
+    /// Room the title has to leave for what an overlay shows at the top right.
+    public var titleTrailingReserve: CGFloat = 0
+    /// Asked about return and enter while no text is being edited; true = used.
+    @ObservationIgnored public var returnKey: (@MainActor () -> Bool)?
+    /// The room that decides about playback; nil when watching alone.
+    public weak var room: RoomPlayer?
     /// Bumped when a new surface appears, so `PlayerVideoView` swaps it in.
     var surfaceGeneration = 0
 

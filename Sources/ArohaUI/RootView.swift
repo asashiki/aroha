@@ -45,6 +45,7 @@ public struct RootView: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+            ForEach(PluginHost.shared.windowOverlays) { $0.content().zIndex(15) }
             ToastHost().zIndex(20)
         }
         .background(Theme.background.ignoresSafeArea())
@@ -57,6 +58,10 @@ public struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL {
                 PlaybackLauncher.shared.playFile(url)
+            } else if PluginHost.shared.urlHandlers.contains(where: { $0(url) }) {
+                reviews.sheet = nil
+                // The join window would wait unseen behind this sheet.
+                app.addingServer = false
             } else {
                 app.openCatalog(url)
                 if app.pendingCatalogPluginID != nil { reviews.sheet = nil }

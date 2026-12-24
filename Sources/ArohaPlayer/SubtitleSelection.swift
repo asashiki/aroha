@@ -92,7 +92,7 @@ struct SubtitleSelection {
     private var originalPrimary: Int?
 
     init(request: PlaybackRequest? = nil) {
-        guard let request else { return }
+        guard let request, !PlayerModel.isRehearsal else { return }
         if let item = request.item {
             let series = item.seriesId.flatMap { $0.isEmpty ? nil : $0 }
             keys = WorkStore.shared.settingKeys(for: item, perSeason: false,

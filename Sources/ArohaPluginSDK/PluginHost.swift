@@ -161,6 +161,9 @@ public final class PluginHost {
             for context in contexts.values { context.filtersChanged?() }
         }
     }
+    public var windowOverlays: [WindowOverlay] = []
+    /// Asked in turn about every `aroha://` link; the first that answers true has taken it.
+    @ObservationIgnored public var urlHandlers: [@MainActor (URL) -> Bool] = []
     /// Placeholder cards for modules not built yet ("发现" page).
     public var planned: [PluginManifest] = []
 

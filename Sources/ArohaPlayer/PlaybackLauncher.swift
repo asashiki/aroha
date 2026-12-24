@@ -65,13 +65,28 @@ public final class PlaybackLauncher {
     @ObservationIgnored private var observer: UUID?
     @ObservationIgnored private var queueIsExplicit = false
     @ObservationIgnored private var startToken = 0
+    /// The same for what a room asked for. Apart, so that it does not cancel what the viewer has just picked.
+    @ObservationIgnored private var roomToken = 0
     @ObservationIgnored private var servers: [String: ServerQueue] = [:]
+
+    /// For checks: servers and records that are not the user's.
+    struct StandIn {
+        var client: any MediaServerClient
+        var works: WorkStore
+    }
+    @ObservationIgnored var standIn: StandIn? { didSet { (queue, queueIndex) = ([], nil) } }
+    private var works: WorkStore { standIn?.works ?? .shared }
+    private func signedIn(_ server: String) -> (any MediaServerClient)? {
+        if let standIn { standIn.client } else { ServerManager.shared.client(server) }
+    }
 
     public init() {}
 
-    /// Closing the player cancels a pending auto-advance even while the server is resolving its URL.
-    func cancelPendingStart() {
+    /// Closing the player cancels a pending auto-advance even while the server is resolving its URL. `keepingRoom`: what
+    /// was closed is private, and the room's episode still opens.
+    func cancelPendingStart(keepingRoom: Bool = false) {
         startToken += 1
+        if !keepingRoom { roomToken += 1 }
         isResolving = false
     }
 
@@ -117,35 +132,75 @@ public final class PlaybackLauncher {
     }
 
     /// Play a server item. `resume`: nil = follow the user's setting, true/false = force. `position` overrides both.
+    /// In a room this and every other way of opening something is for everyone, see `open`.
     public func play(_ item: MediaItem, resume: Bool? = nil, at position: Double? = nil) async throws {
-        queueIsExplicit = false
-        if !queue.contains(where: { $0.id == item.id }) { queue = [item]; queueIndex = 0 } else {
-            queueIndex = queue.firstIndex { $0.id == item.id }
+        try await play(item, resume: resume, position: position, as: nil)
+    }
+
+    /// Plays this copy as the episode the room asked for. False when something else was opened meanwhile.
+    func play(_ item: MediaItem, as media: WatchMedia) async throws -> Bool {
+        try await play(item, resume: false, position: 0, as: media)
+    }
+
+    @discardableResult
+    private func play(_ item: MediaItem, resume: Bool?, position: Double?, as media: WatchMedia?) async throws -> Bool {
+        try await start(item, resume: resume, position: position, as: media, findsEpisodes: item.kind == .episode) { [self] in
+            let index = queue.firstIndex { $0.id == item.id }
+            // The room moving through a list the viewer started leaves it that list.
+            if media == nil || index == nil { queueIsExplicit = false }
+            if index == nil { queue = [item] }
+            queueIndex = index ?? 0
         }
-        try await start(item, resume: resume, position: position)
-        if item.kind == .episode { Task { await self.loadEpisodes(around: item) } }
     }
 
     /// Play a local file (drag-and-drop / Open…).
-    public func playFile(_ url: URL) {
-        takeOver(queue: [])
-        var request = PlaybackRequest(url: url, title: url.deletingPathExtension().lastPathComponent)
-        request.subtitle = url.deletingLastPathComponent().lastPathComponent
-        PlayerModel.shared.load(request)
+    public func playFile(_ url: URL) { playFile(url, as: nil) }
+
+    /// `media`: what the room calls the episode this file was picked for.
+    func playFile(_ url: URL, as media: WatchMedia?) {
+        cancelPendingStart()
+        open(.file(url, of: nil), RoomPlayer.concerns(url), at: 0, as: media, describe: { $0.describeFile(url) }) { [self] position, paused in
+            takeOver(queue: [])
+            var request = PlaybackRequest(url: url, title: url.deletingPathExtension().lastPathComponent)
+            request.subtitle = url.deletingLastPathComponent().lastPathComponent
+            request.startPosition = position
+            PlayerModel.shared._load(request, paused: paused)
+        }
     }
 
     /// Play the finished download of a server item. Works without the server; its state is as old as the download, so
     /// it is not taken for news.
-    public func playFile(_ url: URL, of item: MediaItem) {
-        takeOver(queue: [item])
-        var source = PlaybackSource(item: item, url: url)
-        source.duration = item.runtime
-        self.source = source
-        current = item
-        let startAt = resumePosition(item, resume: nil)
-        // Its started report still reaches the server, which may clear the played flag there.
-        WorkStore.shared.recordStarted(item, isFresh: false)
-        PlayerModel.shared.load(Self.request(for: source, startAt: startAt))
+    public func playFile(_ url: URL, of item: MediaItem) { playFile(url, of: item, as: nil) }
+
+    func playFile(_ url: URL, of item: MediaItem, as media: WatchMedia?) {
+        cancelPendingStart()
+        open(.file(url, of: item), RoomPlayer.concerns(item), at: resumePosition(item, resume: nil), as: media,
+             describe: { $0.describe(item) }) { [self] position, paused in
+            takeOver(queue: [item])
+            var source = PlaybackSource(item: item, url: url)
+            source.duration = item.runtime
+            self.source = source
+            current = item
+            // Its started report still reaches the server, which may clear the played flag there.
+            works.recordStarted(item, isFresh: false)
+            PlayerModel.shared._load(Self.request(for: source, startAt: position), paused: paused)
+        }
+    }
+
+    /// The one way to the player. Alone it loads right away. In a room the viewer's choice is told to everyone, and loads
+    /// when the room asks for it; `media` is set when the room has asked already. False when that is over.
+    @discardableResult
+    private func open(_ copy: RoomPlayer.Copy, _ concernsRoom: Bool, at position: Double, as media: WatchMedia?,
+                      describe: (RoomPlayer) -> WatchMedia, _ load: @escaping RoomPlayer.Load) -> Bool {
+        guard let room = PlayerModel.shared.room, concernsRoom else {
+            guard media == nil else { return false }
+            PlayerModel.shared.room?.turnedAway()
+            load(position, false)
+            return true
+        }
+        if let media { return room.answer(media, copy, load) }
+        room.choose(describe(room), copy, at: position, load)
+        return true
     }
 
     /// Drops whatever was playing or still being resolved.
@@ -163,21 +218,29 @@ public final class PlaybackLauncher {
     /// Play a list in order (album, playlist, season) starting at `index`.
     public func play(queue items: [MediaItem], startAt index: Int) async throws {
         guard items.indices.contains(index) else { return }
-        queue = items
-        queueIndex = index
-        queueIsExplicit = true
-        try await start(items[index], resume: nil)
+        try await start(items[index], resume: nil) { [self] in
+            queue = items
+            queueIndex = index
+            queueIsExplicit = true
+        }
     }
 
     /// Jump to `index` of the current queue (queue lists, Now Playing).
-    public func jump(to index: Int) async throws {
+    public func jump(to index: Int) async throws { try await jump(to: index, if: { true }) }
+
+    private func jump(to index: Int, if stillWanted: @escaping @MainActor () -> Bool) async throws {
         guard queue.indices.contains(index) else { return }
-        try await start(queue[index], resume: nil, targetIndex: index)
+        // In a room from the start: everyone has another place to resume at.
+        try await start(queue[index], resume: nil, position: PlayerModel.shared.steering == nil ? nil : 0, targetIndex: index,
+                        if: stillWanted) {}
     }
 
-    public func next() async throws {
+    public func next() async throws { try await next(if: { true }) }
+
+    /// `stillWanted` is asked again when the server has answered: the automatic next opens nothing that is off by then.
+    private func next(if stillWanted: @escaping @MainActor () -> Bool) async throws {
         guard let i = queueIndex, i + 1 < queue.count else { return }
-        try await jump(to: i + 1)
+        try await jump(to: i + 1, if: stillWanted)
     }
 
     public func previous() async throws {
@@ -187,32 +250,47 @@ public final class PlaybackLauncher {
 
     // MARK: Internals
 
-    private func start(_ item: MediaItem, resume: Bool?, position: Double? = nil, targetIndex: Int? = nil) async throws {
+    /// `arrange` puts the item into the queue: at once, but in a room only when it loads, because the room can decide
+    /// otherwise until then. `findsEpisodes`: the queue becomes the series.
+    @discardableResult
+    private func start(_ item: MediaItem, resume: Bool?, position: Double? = nil, targetIndex: Int? = nil,
+                       as media: WatchMedia? = nil, findsEpisodes: Bool = false,
+                       if stillWanted: @escaping @MainActor () -> Bool = { true },
+                       arrange: @escaping @MainActor () -> Void) async throws -> Bool {
         installObserver()
-        guard let client = ServerManager.shared.client(item.ref.serverId) else { throw MediaServerError.notSignedIn }
-        startToken += 1
-        let token = startToken
+        let inRoom = PlayerModel.shared.room != nil
+        if !inRoom { arrange() }
+        guard let client = signedIn(item.ref.serverId) else { throw MediaServerError.notSignedIn }
+        let token: ReferenceWritableKeyPath<PlaybackLauncher, Int> = media == nil ? \.startToken : \.roomToken
+        self[keyPath: token] += 1
+        let mine = self[keyPath: token]
         isResolving = true
-        defer { if startToken == token { isResolving = false } }
+        defer { if self[keyPath: token] == mine { isResolving = false } }
         let source = try await client.playbackSource(for: item, startPosition: position ?? resumePosition(item, resume: resume),
                                                      audioStream: nil, subtitleStream: nil)
-        guard startToken == token else { return }
-        // A failed "next" must not advance the cursor and skip an episode on retry.
-        if let targetIndex { queueIndex = targetIndex }
-        self.source = source
-        current = item
-        lastProgressReport = .distantPast
+        guard self[keyPath: token] == mine, stillWanted() else { return false }
         // The source carries the server's newest position; the list the item came from can be old.
         let startAt = position ?? resumePosition(source.item, resume: resume)
-        // Before the first report: some servers clear their played flag when playback starts.
-        WorkStore.shared.recordStarted(source.item)
-        PlayerModel.shared.load(Self.request(for: source, startAt: startAt))
+        return open(.item(item), RoomPlayer.concerns(item), at: startAt, as: media, describe: { $0.describe(item) }) { [self] position, paused in
+            if inRoom { arrange() }
+            // A failed "next" must not advance the cursor and skip an episode on retry.
+            if let targetIndex { queueIndex = targetIndex }
+            self.source = source
+            current = item
+            lastProgressReport = .distantPast
+            if findsEpisodes { Task { await loadEpisodes(around: item) } }
+            // Before the first report: some servers clear their played flag when playback starts.
+            works.recordStarted(source.item)
+            // The room may be further than this copy goes, and starting at its very end would count as having seen it.
+            let end = paused ? source.duration ?? item.runtime ?? 0 : 0
+            PlayerModel.shared._load(Self.request(for: source, startAt: end > 1 ? min(position, end - 1) : position), paused: paused)
+        }
     }
 
     /// The newer of the server's and this Mac's positions; 0 starts over.
     private func resumePosition(_ item: MediaItem, resume: Bool?) -> Double {
         guard resume ?? (Settings.string(.resumeBehaviour, default: "ask") != "start") else { return 0 }
-        let state = WorkStore.shared.state(of: item, server: item.user)
+        let state = works.state(of: item, server: item.user)
         // Watched, or in the last 5%: start over.
         if let runtime = item.runtime, runtime > 0,
            state.position >= runtime * (state.played ? WatchGate.fraction : 0.95) { return 0 }
@@ -251,7 +329,7 @@ public final class PlaybackLauncher {
     /// The series' episodes (specials only around a special), so "next" can follow.
     private func loadEpisodes(around item: MediaItem) async {
         guard !queueIsExplicit, let seriesId = item.seriesId,
-              let client = ServerManager.shared.client(item.ref.serverId),
+              let client = signedIn(item.ref.serverId),
               var episodes = try? await client.episodes(seriesId: seriesId, seasonId: nil), !episodes.isEmpty else { return }
         let special = (item.parentIndex ?? 1) == 0
         episodes = episodes.filter { ((($0.parentIndex ?? 1) == 0) == special) || $0.id == item.id }
@@ -274,7 +352,7 @@ public final class PlaybackLauncher {
         case .nearlyFinished(let request):
             guard let source = request.source else { return }
             watched = source
-            WorkStore.shared.recordFinished(source.item)
+            works.recordFinished(source.item)
         case .paused(let paused):
             // Reaching the end also pauses the file, after its stopped report. Nothing may follow that one.
             if let request = model.request, model.phase != .ended {
@@ -291,6 +369,9 @@ public final class PlaybackLauncher {
         case .ended(let request, let position, let completed):
             reportStopped(request: request, position: position, completed: completed)
             guard completed, let source = request.source, source == self.source else { return }
+            // Watching something else than the room: that must not pull everyone along when it ends.
+            let mayFollow = { model.room?.followsOn != false || !RoomPlayer.concerns(source.item) }
+            guard mayFollow() else { return }
             let item = source.item
             let autoplay = item.kind == .track || (queueIsExplicit && item.kind != .episode)
                 || Settings.bool(.autoPlayNext, default: true)
@@ -298,15 +379,22 @@ public final class PlaybackLauncher {
                 let token = startToken
                 let advance: () -> Void = {
                     Task { @MainActor in
-                        guard token == self.startToken, model.phase == .ended, model.request == request else { return }
-                        do { try await self.next() } catch {
+                        // Asked again when the server has answered. Not the token: `next` raises it itself.
+                        let stillWanted: @MainActor () -> Bool = {
+                            model.phase == .ended && model.request == request && mayFollow()
+                                && (model.steering == nil || model.room?.isOver != false)
+                        }
+                        guard token == self.startToken, stillWanted() else { return }
+                        do { try await self.next(if: stillWanted) } catch {
                             guard model.request == request, model.phase == .ended, !self.isResolving else { return }
                             model.osdMessage = "下一集播放失败：\(error.localizedDescription)"
                         }
                     }
                 }
-                if item.kind == .episode { model.scheduleNext(nextItem?.episodeLabel, advance: advance) }
-                else { advance() }
+                let follow = {
+                    if item.kind == .episode { model.scheduleNext(self.nextItem?.episodeLabel, advance: advance) } else { advance() }
+                }
+                if model.steering != nil, let room = model.room { room.whenOver(follow) } else { follow() }
             }
         default:
             break
@@ -317,7 +405,7 @@ public final class PlaybackLauncher {
         guard let source = request.source else { return }
         lastProgressReport = Date()
         let position = record(position, of: source)
-        guard let client = ServerManager.shared.client(source.item.ref.serverId) else { return }
+        guard let client = signedIn(source.item.ref.serverId) else { return }
         queue(for: source.item.ref.serverId).enqueue(isProgress: kind == .progress) {
             await client.report(kind, source: source, position: position, paused: paused)
         }
@@ -330,7 +418,7 @@ public final class PlaybackLauncher {
         guard WorkQuery(item) != nil else { return position }
         let played = PlayerModel.shared.duration
         let runtime = [source.duration, item.runtime].compactMap { $0 }.first { $0 > 0 } ?? played
-        WorkStore.shared.recordProgress(item, position: position, duration: played > 0 ? played : runtime)
+        works.recordProgress(item, position: position, duration: played > 0 ? played : runtime)
         return WatchGate.reportable(position, duration: runtime, passed: source == watched)
     }
 
@@ -346,14 +434,14 @@ public final class PlaybackLauncher {
         watched = nil
         // Music has no watch rule: a track played to its end counts.
         let trackPlayed = completed && source == self.source && item.kind != .liveChannel && WorkQuery(item) == nil
-        let client = ServerManager.shared.client(item.ref.serverId)
+        let client = signedIn(item.ref.serverId), isReal = standIn == nil
         queue(for: item.ref.serverId).enqueue {
             if let client {
                 await client.report(.stopped, source: source, position: position, paused: true)
                 if trackPlayed { try? await client.setPlayed(item.ref.itemId, true) }
             }
             // The stopped report may have marked the item already, so this comes after it.
-            await WatchSync.shared.flush(server: item.ref.serverId)
+            if isReal { await WatchSync.shared.flush(server: item.ref.serverId) }
             await MainActor.run {
                 NotificationCenter.default.post(name: .arohaPlaybackDidStop, object: nil)
             }

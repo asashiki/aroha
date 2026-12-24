@@ -12,8 +12,18 @@ public enum BuiltinPlugins {
         // 4-5. Optional video & utility modules
         host.register(PreInterpPlugin.self, config: { PluginConfigView { PreInterpConfigView() } })
         host.register(DownloadsPlugin.self, config: { PluginConfigView { DownloadsConfigView() } })
+        // 6. Watching together. Its links and its window work while it is off, so they are not the plugin's own.
+        host.register(TogetherPlugin.self, config: { PluginConfigView { TogetherSettingsView() } })
+        host.urlHandlers = [{ TogetherRoom.shared.open($0) }]
+        host.windowOverlays = [WindowOverlay(id: "aroha.together.window") { TogetherWindow() }]
         host.planned = plannedModules
     }
+
+    /// Before the app waits for its last reports: nobody should go on hearing this Mac's microphone meanwhile.
+    @MainActor public static func prepareForTermination() { TogetherRoom.shared.leave() }
+
+    /// Closing the last main window leaves the room too: the app stays while Settings is open.
+    @MainActor public static func leaveWithLastMainWindow() { TogetherWindows.shared.watch() }
 
     private static let plannedModules: [PluginManifest] = [
         PluginManifest(
@@ -63,14 +73,6 @@ public enum BuiltinPlugins {
             symbol: "terminal",
             tint: "#8E8E93",
             category: "工具"
-        ),
-        PluginManifest(
-            id: "aroha.planned.watch-together",
-            name: "一起看",
-            summary: "和朋友局域网或中继同步观看同一部影片",
-            symbol: "person.2",
-            tint: "#8E8E93",
-            category: "社交"
         ),
         PluginManifest(
             id: "aroha.planned.global-ratings",
