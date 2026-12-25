@@ -95,6 +95,16 @@ func episode(_ number: Int) -> WatchMedia { WatchMedia(title: "Show", episode: n
         return (stage, server)
     }
 
+    /// A film that has played out, without a room.
+    static func over() async -> Stage {
+        let stage = Stage(), model = stage.model
+        PlaybackLauncher.shared.playFile(TestFilms.file(1))
+        #expect(await TestRoom.until(20) { model.session.started })
+        model.seek(to: 59)
+        #expect(await TestRoom.until(10) { model.phase == .ended && model.isPaused })
+        return stage
+    }
+
     /// The room plays the last moment of this copy, which then ends.
     func end() async {
         party.act(.play)
@@ -120,6 +130,14 @@ func episode(_ number: Int) -> WatchMedia { WatchMedia(title: "Show", episode: n
         party.join()
         player.share()
         #expect(await TestRoom.until { self.party.state?.wait == [] && self.server.operations.count == 1 })
+    }
+
+    /// For the message of an expectation that fails.
+    var now: String {
+        let session = model.session, state = party.state
+        return "phase \(model.phase), paused \(model.isPaused), ended \(session.eof), at \(model.livePosition) of \(model.duration), "
+            + "seeking \(session.seekTarget.map { "\($0)" } ?? "no"), next \(model.episodeAction != nil) \(model.episodeActionProgress); "
+            + "room at \(party.position.map { "\($0)" } ?? "?"), paused \(state?.paused == true), waits for \(state?.wait ?? [])"
     }
 
     func close() {
@@ -505,24 +523,51 @@ extension SharedPlayerTests {
 
         // MARK: The end of the film
 
-        @Test func aPulledBackEndIsFollowedOnce() async throws {
+        /// mpv pauses at its end by itself, but only once the last sound has been heard. `paused`: after that.
+        @Test(arguments: [false, true]) func aPulledBackEndIsFollowedOnce(paused: Bool) async throws {
             let (stage, server) = try await Stage.serving(), model = stage.model
             defer { stage.close() }
             let friend = TestFriend("friend", in: stage.server, duration: 60)
             #expect(await TestRoom.until(10) { friend.media == episode(1) && !friend.isPaused })
             model.seek(to: 59)
-            #expect(await TestRoom.until(10) { model.episodeActionProgress > 0 })
+            #expect(await TestRoom.until(10) { model.episodeActionProgress > 0 && (model.isPaused || !paused) })
             // Not to before the last second: no way back.
             stage.player.perform(.seek(model.duration - 0.8))
             #expect(model.phase == .ended)
             // Pulled back all the same, the end comes a second time.
-            model._seek(to: 59, relative: false)
+            model._seek(to: 59.5, relative: false)
             model._setPaused(false)
-            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started })
+            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started }, "\(stage.now)")
             try? await Task.sleep(for: .seconds(5))
             #expect(PlaybackLauncher.shared.queueIndex == 1)
             #expect(stage.server.operations.filter { $0.change.contains(.media) }.map(\.media) == [episode(1), episode(2)])
             friend.party.leave()
+        }
+
+        /// Resuming at the end is no use, mpv pauses there again at once: it has to hear of the way back first.
+        @Test func playStartsAFinishedFilmOver() async {
+            let stage = await Stage.over(), model = stage.model
+            defer { stage.close() }
+            model.play()
+            #expect(await TestRoom.until { model.phase == .playing && model.position > 0.2 && model.position < 30 }, "\(stage.now)")
+        }
+
+        /// mpv leaves its end and is back there before anyone reads its reports, which then say nothing but that it has ended.
+        @Test func anEndReachedAgainUnseenIsAnEnd() async throws {
+            let stage = await Stage.over(), model = stage.model
+            defer { stage.close() }
+            var ends = 0
+            let observer = model.addObserver { if case .ended(_, _, true) = $0 { ends += 1 } }
+            defer { model.removeObserver(observer) }
+            // A command mpv does not know is answered on the queue that reads the reports, so these two hold it up.
+            let engine = try #require(model.engine), hold = DispatchSemaphore(value: 0)
+            engine.command(["hold"]) { _ in hold.wait() }
+            model._seek(to: 59.5, relative: false)
+            model._setPaused(false)
+            engine.command(["hold"]) { _ in Thread.sleep(forTimeInterval: 1.5) }
+            hold.signal()
+            #expect(await TestRoom.until(10) { ends == 1 }, "\(stage.now)")
+            #expect(model.phase == .ended)
         }
 
         @Test func aCopyLeftStandingJustBeforeItsEndPlaysOut() async throws {
@@ -535,9 +580,9 @@ extension SharedPlayerTests {
             model._setPaused(true)
             model.engine?.seek(to: model.duration - 0.03, token: model.session.seekToken)
             try? await Task.sleep(for: .milliseconds(200))
-            let stood = "phase \(model.phase), at \(model.livePosition) of \(model.duration), room \(String(describing: stage.party.position))"
+            let stood = stage.now
             #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started },
-                    "stood: \(stood); now: phase \(model.phase), at \(model.livePosition), room \(String(describing: stage.party.position)), wait \(String(describing: stage.party.state?.wait)), paused \(String(describing: stage.party.state?.paused))")
+                    "stood: \(stood); now: \(stage.now)")
             #expect(stage.server.operations.filter { $0.change.contains(.media) }.map(\.media) == [episode(1), episode(2)])
             friend.party.leave()
         }
@@ -551,7 +596,7 @@ extension SharedPlayerTests {
             #expect(await TestRoom.until(10) { model.episodeActionProgress > 0 })
             friend.party.act(.seek(56))
             #expect(await TestRoom.until(10) { model.phase != .ended && model.episodeAction == nil })
-            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started })
+            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started }, "\(stage.now)")
             friend.party.leave()
         }
 
@@ -561,8 +606,7 @@ extension SharedPlayerTests {
             let friend = TestFriend("friend", in: stage.server, duration: 60)
             #expect(await TestRoom.until(10) { friend.media == episode(1) && !friend.isPaused })
             model.seek(to: model.duration - 0.7)
-            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started },
-                    "phase \(model.phase), at \(model.livePosition) of \(model.duration), room \(String(describing: stage.party.position))")
+            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started }, "\(stage.now)")
             friend.party.leave()
         }
 
@@ -579,8 +623,7 @@ extension SharedPlayerTests {
             try? await Task.sleep(for: .seconds(3))
             #expect(model.request?.item == server.shelf[0])
             model.play()
-            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started },
-                    "phase \(model.phase), at \(model.livePosition) of \(model.duration), room \(String(describing: stage.party.position))")
+            #expect(await TestRoom.until(20) { model.request?.item == server.shelf[1] && model.session.started }, "\(stage.now)")
             friend.party.leave()
         }
 

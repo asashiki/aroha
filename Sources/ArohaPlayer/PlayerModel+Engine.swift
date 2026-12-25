@@ -19,6 +19,8 @@ final class PlayerSession {
     var nextObserveId: UInt64 = 1000
     var engineToken = 0
     var seekTarget: Double?
+    /// Where a seek goes that mpv has not heard of yet.
+    var unsentSeek: Double?
     var seekToken = 0
     var seekTargetTask: Task<Void, Never>?
     var pausedForCache = false
@@ -413,6 +415,7 @@ extension PlayerModel {
 
     private func clearSeekTarget() {
         session.seekTarget = nil
+        session.unsentSeek = nil
         session.seekTargetTask?.cancel()
         session.seekTargetTask = nil
     }
@@ -670,9 +673,10 @@ extension PlayerModel {
         // A single batch can contain both EOF and the final time-pos. Resolve them
         // after reading all fields so dictionary order cannot drop the last segment.
         let ending = values["eof-reached"]?.flag == true && !session.eof
-        if let eof = values["eof-reached"]?.flag, eof != session.eof {
+        if let eof = values["eof-reached"]?.flag {
             session.eof = eof
-            if !eof, phase == .ended, let request {
+            // It has left its end, and may be back there already: of two changes in a row only the last is reported.
+            if phase == .ended, !eof || ending, let request {
                 session.viewing.begin(.playback(request))
                 session.endedSent = false
                 phase = isPaused ? .paused : .playing
@@ -755,6 +759,8 @@ extension PlayerModel {
             _seek(to: 0, relative: false)
         }
         guard let engine else { return }
+        // At its end mpv pauses again as soon as it resumes, so a seek away from there has to come first.
+        if !paused { sendSeek() }
         engine.setPaused(paused)
     }
 
@@ -810,29 +816,39 @@ extension PlayerModel {
     }
 
     func _seek(to seconds: Double, relative: Bool) {
-        guard let engine, session.started, !isFailed, seconds.isFinite else { return }
+        guard engine != nil, session.started, !isFailed, seconds.isFinite else { return }
         session.viewing.interrupt()
-        if phase == .ended { session.actions.clear() }
+        if phase == .ended {
+            session.actions.clear()
+            // Whatever mpv says about its end from here on is news.
+            session.eof = false
+        }
         session.actions.skippedToEnd = false
         var target = relative ? position + seconds : seconds
         if duration > 0 { target = min(target, max(duration - 0.5, 0)) }
         target = max(target, 0)
         position = target
         session.seekTarget = target
+        session.unsentSeek = target
         session.seekToken += 1
-        let token = session.seekToken
         session.seekTargetTask?.cancel()
         session.seekTargetTask = Task { @MainActor [weak self] in
             // Reflect every key press immediately, but only decode the final target of a burst.
             try? await Task.sleep(for: .milliseconds(45))
             guard !Task.isCancelled else { return }
-            engine.seek(to: target, token: token)
+            self?.sendSeek()
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled, let self else { return }
             self.session.seekTarget = nil
             self.session.seekTargetTask = nil
         }
         updateMarker()
+    }
+
+    private func sendSeek() {
+        guard let target = session.unsentSeek else { return }
+        session.unsentSeek = nil
+        engine?.seek(to: target, token: session.seekToken)
     }
 
     func _setProperty(_ name: String, _ value: Any) {
