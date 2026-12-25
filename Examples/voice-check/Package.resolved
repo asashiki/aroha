@@ -1,0 +1,32 @@
+{
+  "originHash" : "f869ae737487bc9f0e95c58934e1e5c736ccd1fc34b8fa0ae5e1297a3af066b9",
+  "pins" : [
+    {
+      "identity" : "mpv-build",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/edde746/mpv-build",
+      "state" : {
+        "revision" : "101582ab6a0d162e57e8eac29dd00eadf42a18c3"
+      }
+    },
+    {
+      "identity" : "nuke",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kean/Nuke",
+      "state" : {
+        "revision" : "30f7a7e72e0607d304fbf69c799474bd5fb6d1ce",
+        "version" : "13.2.0"
+      }
+    },
+    {
+      "identity" : "webrtc-xcframework",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/livekit/webrtc-xcframework",
+      "state" : {
+        "revision" : "0aeab84526aa1ab982ecf67378a3b4ef967b8fbe",
+        "version" : "150.7871.10"
+      }
+    }
+  ],
+  "version" : 3
+}
