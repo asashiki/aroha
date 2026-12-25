@@ -43,7 +43,7 @@
 
 在「模块 → 已安装」里，六个内置模块都可以单独开关。比如只开 Bangumi 记录追番进度，或者给喜欢的番单独选一套超分和补帧配置。
 
-![五个内置模块及独立开关，包括超分与补帧、弹幕、Bangumi、离线预补帧和离线下载](docs/screenshots/installed.png)
+![六个内置模块及独立开关，包括超分与补帧、弹幕、Bangumi、离线预补帧、离线下载和一起看](docs/screenshots/installed.png)
 
 <details>
 <summary>查看六个内置模块的用途和默认开关</summary>
