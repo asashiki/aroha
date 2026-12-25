@@ -352,8 +352,11 @@ export function cloudflare(env, fetch) {
 
     async usage(now, ms) {
       const day = (time) => new Date(time).toISOString().slice(0, 10);
+      // To the second, so that it never asks the same twice: a range that Cloudflare knows already keeps its old figures,
+      // for minutes at least, and the limits would go by those.
+      const until = `${new Date(now).toISOString().slice(0, 19)}Z`;
       const groups = (name, from, limit, more = "") =>
-        `${name}: callsTurnUsageAdaptiveGroups(limit: ${limit}, filter: { date_geq: "${day(from)}", date_leq: "${day(now)}" }`
+        `${name}: callsTurnUsageAdaptiveGroups(limit: ${limit}, filter: { datetime_geq: "${day(from)}T00:00:00Z", datetime_leq: "${until}" }`
         + `${more && ", orderBy: [sum_egressBytes_DESC]"}) { ${more} sum { egressBytes } }`;
       // 31 dates with today, as long as any month: the day on which the free month starts is not documented.
       const query = `{ viewer { accounts(filter: { accountTag: "${account}" }) { ${groups("month", now - 30 * DAY, 1)} `

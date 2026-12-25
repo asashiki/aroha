@@ -689,10 +689,18 @@ test("what is sent to Cloudflare, and where the secrets go", async () => {
   assert.deepEqual(sent.map(([, { redirect }]) => redirect), ["manual", "manual", "manual"], "a redirect must not carry a secret away");
   assert.equal(sent[0][1].body, '{"ttl":1800}');
   const { query } = JSON.parse(sent[2][1].body);
-  assert.match(query, /month: callsTurnUsageAdaptiveGroups\(limit: 1, filter: \{ date_geq: "2026-11-24", date_leq: "2026-12-24" \}\)/);
-  assert.match(query, /day: callsTurnUsageAdaptiveGroups\(limit: 1, filter: \{ date_geq: "2026-12-24", date_leq: "2026-12-24" \}\)/);
-  assert.match(query, /users: callsTurnUsageAdaptiveGroups\(limit: 10000, filter: \{ date_geq: "2026-12-23", date_leq: "2026-12-24" \}, orderBy/);
+  const until = 'datetime_leq: "2026-12-24T01:00:00Z"';
+  assert.ok(query.includes(`month: callsTurnUsageAdaptiveGroups(limit: 1, filter: { datetime_geq: "2026-11-24T00:00:00Z", ${until} })`));
+  assert.ok(query.includes(`day: callsTurnUsageAdaptiveGroups(limit: 1, filter: { datetime_geq: "2026-12-24T00:00:00Z", ${until} })`));
+  assert.ok(query.includes(`users: callsTurnUsageAdaptiveGroups(limit: 10000, filter: { datetime_geq: "2026-12-23T00:00:00Z", ${until} }, orderBy`));
   assert.equal(query.split("{").length, query.split("}").length);
+  // Cloudflare answers what it was asked before with the figures of then.
+  await api.usage(Date.UTC(2026, 11, 24, 1, 0, 1), 1000);
+  const later = JSON.parse(sent[3][1].body).query;
+  for (const name of ["month", "day", "users"]) {
+    const part = (text) => text.match(new RegExp(`${name}: \\w+\\([^)]*\\)`))[0];
+    assert.notEqual(part(later), part(query), name);
+  }
 });
 
 test("usage: nothing yet is zero, anything odd is unknown", async () => {
