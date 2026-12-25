@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // Offline download source for ani-rss: videos, torrents (web seed), RSS and the site APIs, all on 127.0.0.1.
-//   node source.mjs [--dir DIR] [--rate BYTES_PER_S] [--mb N] [--episodes N] [--tls-cert PEM --tls-key PEM] [--cache DIR]
+//   node source.mjs [--dir DIR] [--rate BYTES_PER_S] [--mb N] [--episodes N] [--cache DIR]
 // Prints one JSON line {"port","url","video"} once it listens. Exits on SIGTERM/SIGINT.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
-import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -17,8 +16,6 @@ const { values: opt } = parseArgs({
     rate: { type: "string", default: "0" },
     mb: { type: "string", default: "6" },
     episodes: { type: "string", default: "2" },
-    "tls-cert": { type: "string" },
-    "tls-key": { type: "string" },
     port: { type: "string", default: "0" }, // to come back to the subscriptions of an earlier run
     cache: { type: "string" }, // ani-rss.jar and jre.tar.gz, served under /dl/
   },
@@ -441,11 +438,11 @@ function control(req, res, url) {
 }
 const describe = ({ torrent, published, ...rest }) => ({ ...rest, published: published.toISOString() });
 
-function handle(req, res, scheme) {
-  // Proxy-form requests carry an absolute URL; TLS-intercepted ones only the Host header.
-  const url = new URL(req.url, `${scheme}://${req.headers.host}`);
+function handle(req, res) {
+  // Proxy-form requests carry an absolute URL.
+  const url = new URL(req.url, `http://${req.headers.host}`);
   const proxied = url.hostname !== "127.0.0.1";
-  const entry = { method: req.method, host: proxied ? url.host : "", scheme, path: url.pathname + url.search, range: req.headers.range };
+  const entry = { method: req.method, host: proxied ? url.host : "", path: url.pathname + url.search, range: req.headers.range };
   if (!url.pathname.startsWith("/control/")) note(entry);
   res.on("finish", () => (entry.status = res.statusCode));
   req.resume();
@@ -470,19 +467,13 @@ function handle(req, res, scheme) {
   return json(res, body);
 }
 
-const server = http.createServer((req, res) => handle(req, res, "http"));
-const tls = opt["tls-cert"] &&
-  https.createServer({ cert: fs.readFileSync(opt["tls-cert"]), key: fs.readFileSync(opt["tls-key"]) }, (req, res) => handle(req, res, "https"));
-if (tls) tls.on("tlsClientError", (error) => note({ method: "TLS", error: error.message }));
+const server = http.createServer(handle);
 
-// HTTPS through the proxy: terminate it here if a certificate was given, else refuse. Nothing is forwarded.
-server.on("connect", (req, socket, head) => {
-  note({ method: "CONNECT", host: req.url, status: tls ? 200 : 403 });
+// HTTPS through the proxy is refused, so nothing is forwarded.
+server.on("connect", (req, socket) => {
+  note({ method: "CONNECT", host: req.url, status: 403 });
   socket.on("error", () => {});
-  if (!tls) return socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
-  socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-  if (head.length) socket.unshift(head);
-  tls.emit("connection", socket);
+  socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
 });
 
 function quit() {

@@ -1,18 +1,18 @@
 #!/bin/bash
 # The whole feature, offline: Aroha's own code installs ani-rss, subscribes, downloads from source.mjs and plays.
 # Exits 0 only if everything asked for passed. Everything it writes is below /tmp, and it deletes nothing.
-# A heavy command may take about 10 minutes, so a run is made of parts. Each goes through the shared lock from outside:
-#   run-locked.sh run.sh --new 1 2 3 4 5        new empty folder, builds; prints the folder
-#   run-locked.sh run.sh --continue FOLDER 6 7  goes on in that run with the same program
-#   run-locked.sh run.sh --continue FOLDER 8
-#   run-locked.sh run.sh --continue FOLDER F    files of others, part of step 8
-#   run-locked.sh run.sh --continue FOLDER R    the subscribe race of step 8
-#   run-locked.sh run.sh --continue FOLDER 9 10 the part with 10 ends with the verdict over the whole run
-#   run-locked.sh run.sh --again FOLDER 4 5 6   rebuilds and repeats steps on what a run left behind (also 8, F, R, 9, 10)
+# A heavy command may take about 10 minutes, so a run is made of parts:
+#   run.sh --new 1 2 3 4 5        new empty folder, builds; prints the folder
+#   run.sh --continue FOLDER 6 7  goes on in that run with the same program
+#   run.sh --continue FOLDER 8
+#   run.sh --continue FOLDER F    files of others, part of step 8
+#   run.sh --continue FOLDER R    the subscribe race of step 8
+#   run.sh --continue FOLDER 9 10 the part with 10 ends with the verdict over the whole run
+#   run.sh --again FOLDER 4 5 6   rebuilds and repeats steps on what a run left behind (also 8, F, R, 9, 10)
 # No process is left between parts. FOLDER/results.txt collects what all parts found.
 # The downloader is always the one in this checkout's Resources/transmission, the one that ships.
-# Overridable inputs: CACHE (ani-rss.jar, jre.tar.gz), SCRATCH, ARTIFACTS (another build's binary artifacts to share),
-# LIMIT_MB (what FOLDERS may hold together), FOLDERS.
+# Overridable inputs: CACHE (ani-rss.jar and jre.tar.gz, both pinned in Sources/ArohaCore/Service/AniRssOptions.swift),
+# SCRATCH, ARTIFACTS (another build's binary artifacts to share), LIMIT_MB (what FOLDERS may hold together), FOLDERS.
 # E2E_LAST=1: step 10 ends after the uninstall and leaves the programs gone. 75: no room, nothing was started.
 set -uo pipefail
 
