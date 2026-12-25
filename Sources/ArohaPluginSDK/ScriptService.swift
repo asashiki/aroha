@@ -141,7 +141,7 @@ extension ScriptPlugin {
         // 3232235777 is 192.168.1.1.
         if name == "rssSource/groups" {
             let id = object["id"] as? String ?? "", source = object["source"] as? String
-            let isNumber = !id.isEmpty && id.utf8.allSatisfy((0x30...0x39).contains)
+            let isNumber = !id.isEmpty && id.utf8.allSatisfy { (0x30...0x39).contains($0) }
             if !(isNumber && (source == "anibt" || source == "ag")), !isDeclared(id) { throw ScriptLibrary.Failure("地址不在 manifest.json 的 hosts 里") }
         }
         for case let address? in addresses where !(address is NSNull) && address as? String != "" {

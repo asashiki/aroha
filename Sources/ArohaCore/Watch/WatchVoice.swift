@@ -42,7 +42,7 @@ struct WatchRelayOffer: Decodable, Equatable, Sendable {
     func relay(at server: Double) -> WatchRelay? {
         let urls = urls.filter { $0.utf8.count <= 255 && $0.wholeMatch(of: /turns?:[A-Za-z0-9.:\[\]-]+(\?transport=(udp|tcp))?/) != nil }.prefix(10)
         let left = expires - server
-        guard !urls.isEmpty, [username, credential].allSatisfy({ (1...512).contains($0.utf8.count) && $0.utf8.allSatisfy((0x21...0x7E).contains) }),
+        guard !urls.isEmpty, [username, credential].allSatisfy({ (1...512).contains($0.utf8.count) && $0.utf8.allSatisfy { (0x21...0x7E).contains($0) } }),
               left > 0, left <= 48 * 3_600_000 else { return nil }
         return WatchRelay(urls: Array(urls), username: username, credential: credential, expires: Date(timeIntervalSinceNow: left / 1000))
     }
