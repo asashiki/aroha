@@ -1,0 +1,48 @@
+name: Release build
+
+# Builds the app exactly as it is released. A pull request gets a build to try, a commit on main gets the one
+# Tools/package-release.sh signs and packs. Nothing is published here and no signing key is needed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm/artifacts
+          key: swiftpm-artifacts-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: swiftpm-artifacts-
+      - run: bash Tools/build.sh Release
+      - run: bash Tools/verify-release-engine.sh
+      - run: bash Tools/check-bundle.sh .dd/Build/Products/Release/Aroha.app
+      # ditto keeps the links and signatures inside the app, which the artifact upload would lose.
+      - name: Pack the app
+        run: |
+          app=.dd/Build/Products/Release/Aroha.app
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          mkdir out
+          ditto -c -k --keepParent "$app" "out/Aroha-$version-macOS-${GITHUB_SHA:0:7}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Aroha-macOS-${{ github.sha }}
+          path: out/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

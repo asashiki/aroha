@@ -1,23 +1,32 @@
 #!/bin/bash
-# Stage a local release. Publishing is deliberately separate.
+# Stage a release: take the app GitHub built from this commit, pack it and sign the update.
+# The build needs no key and runs in .github/workflows/release-build.yml. The signing key never leaves this Mac.
+# Publishing is deliberately separate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Building with the local engine rewrites the pins. A release uses the committed ones.
-if ! git diff --quiet HEAD -- Package.resolved; then
-  echo 'Restoring the committed Package.resolved'
-  git checkout --quiet HEAD -- Package.resolved
-fi
+repo=asashiki/aroha
 # A release must be exactly one commit. Files that only exist on this Mac are how the models went missing.
 dirty=$(git status --porcelain --untracked-files=no; git ls-files --others --exclude-standard App Sources Resources modules)
 if [[ -n "$dirty" ]]; then
   printf 'Commit or remove these first:\n%s\n' "$dirty" >&2
   exit 1
 fi
-if [[ "${1:-}" != --built ]]; then
-  bash Tools/build.sh Release
+commit=$(git rev-parse HEAD)
+run=$(gh run list -R "$repo" --workflow release-build.yml --branch main --commit "$commit" --status success \
+  --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+if [[ -z "$run" ]]; then
+  echo "GitHub has no finished Release build of $commit on main. Push it and wait for the workflow." >&2
+  exit 1
 fi
 
-app=.dd/Build/Products/Release/Aroha.app
+mkdir -p build
+tmp=$(mktemp -d "$PWD/build/pack.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+gh run download "$run" -R "$repo" --name "Aroha-macOS-$commit" --dir "$tmp/download"
+mkdir "$tmp/volume" "$tmp/assets"
+ditto -x -k "$tmp"/download/Aroha-*.zip "$tmp/volume"
+
+app="$tmp/volume/Aroha.app"
 sparkle=.dd/SourcePackages/artifacts/sparkle/Sparkle/bin
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
@@ -29,7 +38,6 @@ if ! grep -q "^## $version " CHANGELOG.md; then
   echo "CHANGELOG.md has no section for $version" >&2
   exit 1
 fi
-bash Tools/verify-release-engine.sh "$app"
 bash Tools/check-bundle.sh "$app"
 if [[ "$("$sparkle/generate_keys" --account "$account" -p)" != "$pub" ]]; then
   echo 'Missing or mismatched Sparkle signing key for this bundle.' >&2
@@ -42,11 +50,6 @@ if [[ -e "$out" ]]; then
   echo "Staged release already exists at $out" >&2
   exit 1
 fi
-mkdir -p build
-tmp=$(mktemp -d "$PWD/build/pack.XXXXXXXX")
-trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/volume" "$tmp/assets"
-ditto "$app" "$tmp/volume/Aroha.app"
 ln -s /Applications "$tmp/volume/Applications"
 # The installer carries transmission-daemon (GPL), so its complete source is released beside it: the official
 # archive, our patch and the script that builds it.
@@ -78,6 +81,6 @@ cp "Resources/transmission/$patch_name" "Tools/$script_name" "$tmp/assets/"
 "$sparkle/sign_update" --account "$account" --verify "$tmp/assets/appcast.xml"
 signature=$(xmllint --xpath 'string(//item[1]/enclosure/@*[local-name()="edSignature"])' "$tmp/assets/appcast.xml")
 "$sparkle/sign_update" --account "$account" --verify "$tmp/assets/$name" "$signature"
-git rev-parse HEAD > "$tmp/assets/COMMIT"
+echo "$commit" > "$tmp/assets/COMMIT"
 mv "$tmp/assets" "$out"
 echo "Staged $out. Next: Tools/publish-release.sh $out"
