@@ -12,13 +12,12 @@
 // The app target (App/, project.yml) only wires ArohaUI + ArohaPlugins together.
 import PackageDescription
 
-// Aroha's libmpv patches (real-time interpolation, Neural Engine upscaling) come from a locally built package.
-// Tools/build.sh sets AROHA_MPV_PATH when that package sits next to this checkout. Without it the public
-// upstream build is used: everything compiles and plays, minus those two features.
+// libmpv with Aroha's patches (real-time interpolation, Neural Engine upscaling), prebuilt and public.
+// To try a local build of it, set AROHA_MPV_PATH to a checkout of that repository.
 let mpvPath = Context.environment["AROHA_MPV_PATH"]
 let mpvPackage = mpvPath?.split(separator: "/").last.map(String.init) ?? "mpv-build"
 let mpv: Package.Dependency = mpvPath.map { .package(path: $0) }
-    ?? .package(url: "https://github.com/edde746/mpv-build", revision: "101582ab6a0d162e57e8eac29dd00eadf42a18c3")
+    ?? .package(url: "https://github.com/asashiki/mpv-build", revision: "7ee6d178db3bc7cec2c1b8c3cacc52880896cfdd")
 
 let package = Package(
     name: "Aroha",

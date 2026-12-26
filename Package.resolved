@@ -1,12 +1,12 @@
 {
-  "originHash" : "c45f4a2eb3eb023ccf1263b70143f5c082b16defde72c2086768a756f86d8e59",
+  "originHash" : "275b405d507f0d947e3d7c58e7b3c918471a1eba9da3f44d64c19db22e2af63d",
   "pins" : [
     {
       "identity" : "mpv-build",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/edde746/mpv-build",
+      "location" : "https://github.com/asashiki/mpv-build",
       "state" : {
-        "revision" : "101582ab6a0d162e57e8eac29dd00eadf42a18c3"
+        "revision" : "7ee6d178db3bc7cec2c1b8c3cacc52880896cfdd"
       }
     },
     {

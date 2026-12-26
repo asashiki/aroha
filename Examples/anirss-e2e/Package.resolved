@@ -4,9 +4,9 @@
     {
       "identity" : "mpv-build",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/edde746/mpv-build",
+      "location" : "https://github.com/asashiki/mpv-build",
       "state" : {
-        "revision" : "101582ab6a0d162e57e8eac29dd00eadf42a18c3"
+        "revision" : "7ee6d178db3bc7cec2c1b8c3cacc52880896cfdd"
       }
     },
     {
