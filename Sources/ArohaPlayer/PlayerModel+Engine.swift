@@ -992,16 +992,40 @@ extension PlayerModel {
 enum MpvUserConfig {
     static func parse(_ text: String) -> [(String, String)] {
         text.split(whereSeparator: \.isNewline).compactMap { raw in
-            var line = raw.trimmingCharacters(in: .whitespaces)
-            if let hash = line.firstIndex(of: "#") { line = String(line[..<hash]).trimmingCharacters(in: .whitespaces) }
+            var line = stripComment(raw.trimmingCharacters(in: .whitespaces)).trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("--") { line.removeFirst(2) }
             guard !line.isEmpty, !line.hasPrefix("[") else { return nil }
             guard let eq = line.firstIndex(of: "=") else { return (line, "yes") }
             let name = line[..<eq].trimmingCharacters(in: .whitespaces)
             var value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-            if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") { value = String(value.dropFirst().dropLast()) }
+            if value.count >= 2,
+               (value.hasPrefix("\"") && value.hasSuffix("\"")) || (value.hasPrefix("'") && value.hasSuffix("'")) {
+                value = String(value.dropFirst().dropLast())
+            }
             return name.isEmpty ? nil : (name, value)
         }
+    }
+
+    /// Strips a `#` comment outside `"..."` and `'...'` quotes so quoted values like `sub-color="#FFFFFF"` survive.
+    private static func stripComment(_ line: String) -> String {
+        var quote: Character?
+        var escaped = false
+        for index in line.indices {
+            let ch = line[index]
+            if escaped {
+                escaped = false
+                continue
+            }
+            if let q = quote {
+                if q == "\"", ch == "\\" { escaped = true }
+                else if ch == q { quote = nil }
+            } else if ch == "\"" || ch == "'" {
+                quote = ch
+            } else if ch == "#" {
+                return String(line[..<index])
+            }
+        }
+        return line
     }
 }
 
