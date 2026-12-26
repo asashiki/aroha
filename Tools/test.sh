@@ -9,8 +9,8 @@ trap 'rm -rf "$testHome"' EXIT
 status=0
 CFFIXED_USER_HOME="$testHome" swift test "$@" || status=$?
 
-# SwiftPM keeps its own caches there.
-left="$(find "$testHome" -type f -ipath "$testHome/*aroha*" | sed "s|^$testHome|~|")"
+# SwiftPM keeps its own caches there, and the address of our libmpv in them has Aroha's name too.
+left="$(find "$testHome" -type f -ipath "$testHome/*aroha*" ! -path "$testHome/Library/Caches/org.swift.swiftpm/*" | sed "s|^$testHome|~|")"
 if [[ -n "$left" ]]; then
   echo "error: the tests wrote into the home folder:" >&2
   echo "$left" >&2
