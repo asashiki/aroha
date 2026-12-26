@@ -355,17 +355,13 @@ struct QualityCompareOverlay: View {
 
 // MARK: - Debug HUD
 
-/// Render-chain telemetry read from mpv once a second, only while the HUD is shown.
+/// Render-chain telemetry shown by the debug HUD, refreshed once a second while visible.
 struct QualityStats: Equatable, Sendable {
     var delayed10s = 0
     var dropped10s = 0
     var totalDropped = 0
     var actualFps: Double = 0
     var interpMs: Double = 0
-    var interpMode = ""
-    var synthesized = 0
-    var vo = ""
-    var hwdec = ""
     var thermal: ProcessInfo.ThermalState = .nominal
 
     var thermalLabel: String {
@@ -550,10 +546,8 @@ struct QualityHud: View {
     /// Runs only while the HUD is on screen (the view's task is cancelled when it goes away).
     private func poll() async {
         while !Task.isCancelled {
-            func int(_ name: String) async -> Int? { Int(await player.property(name) ?? "") }
-            func dbl(_ name: String) async -> Double? { Double(await player.property(name) ?? "") }
-            let delayed = await int("vo-delayed-frame-count") ?? 0
-            let dropped = await int("frame-drop-count") ?? 0
+            let delayed = Int(await player.property("vo-delayed-frame-count") ?? "") ?? 0
+            let dropped = player.stats.droppedFrames
             let now = ProcessInfo.processInfo.systemUptime
             if !player.isPaused { history.append((now, delayed, dropped)) }
             history.removeAll { now - $0.t > 10 }
@@ -564,16 +558,12 @@ struct QualityHud: View {
             }
             s.totalDropped = dropped
             if state.interpTarget != nil {
-                s.interpMs = await dbl("vf-metadata/interp/aroha-ms") ?? 0
-                s.interpMode = await player.property("vf-metadata/interp/aroha-mode") ?? ""
-                s.synthesized = await int("vf-metadata/interp/aroha-synth") ?? 0
+                s.interpMs = Double(await player.property("vf-metadata/interp/aroha-ms") ?? "") ?? 0
             }
-            s.actualFps = await dbl("estimated-vf-fps") ?? player.stats.estimatedVFFPS
-            s.vo = await player.property("current-vo") ?? ""
-            s.hwdec = await player.property("hwdec-current") ?? (player.video.hwdec ?? "")
+            s.actualFps = player.stats.estimatedVFFPS
             s.thermal = ProcessInfo.processInfo.thermalState
             stats = s
-            try? await Task.sleep(for: .seconds(1))
+            do { try await Task.sleep(for: .seconds(1)) } catch { break }
         }
     }
 }
