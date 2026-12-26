@@ -46,3 +46,25 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  # Installs the real programs of 自动追番 in that app and drives its window. A release needs this to pass. When Bangumi,
+  # Mikan or GitHub could not be reached, run this job alone again.
+  anirss:
+    name: 自动追番 in the app
+    needs: macos
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: Aroha-macOS-${{ github.sha }}
+          path: out
+      - run: ditto -x -k out/*.zip out
+      - run: python3 -u Tools/check-anirss-app.py out/Aroha.app pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: anirss-pictures
+          path: pictures
+          retention-days: 7
