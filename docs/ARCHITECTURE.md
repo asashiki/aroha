@@ -1,6 +1,19 @@
 # Aroha 架构
 
-Aroha 是通用的影音播放器，以追番为主。目前提供 macOS 版，其他平台在计划中。
+Aroha 是以追番为主的通用影音播放器，功能按需加装。目前提供 macOS 版，iPhone、iPad、Windows 和 Android 版在计划中。
+
+```mermaid
+flowchart TD
+  App[Aroha 应用] --> UI[界面]
+  App --> Built[内置模块]
+  App --> Script[可下载的模块]
+  UI --> Base[播放内核、媒体库、观看记录]
+  Built --> Base
+  Script --> Base
+  Site[aroha.win 模块目录] --> Script
+  Room[一起看房间服务器] --> Built
+  Engine[aroha-anime-engine] --> Base
+```
 
 ## 相关仓库
 
@@ -8,7 +21,7 @@ Aroha 是通用的影音播放器，以追番为主。目前提供 macOS 版，�
 |---|---|
 | [aroha](https://github.com/asashiki/aroha) | 播放器、官网和模块目录 |
 | [aroha-anime-engine](https://github.com/asashiki/aroha-anime-engine) | 超分与补帧的源码、模型和 mpv 补丁 |
-| [mpv-build](https://github.com/edde746/mpv-build) | 上游 libmpv。从源码构建时默认使用它，官方安装包使用加了上述补丁的版本 |
+| [mpv-build](https://github.com/asashiki/mpv-build) | 预先编好的 libmpv，在[上游](https://github.com/edde746/mpv-build)基础上加了上述补丁 |
 
 ## 代码分层
 
@@ -40,4 +53,4 @@ Aroha 是通用的影音播放器，以追番为主。目前提供 macOS 版，�
 
 ## 发布
 
-只发布正式版。版本内容写在 [CHANGELOG.md](../CHANGELOG.md)，步骤见 [README](../README.md#本地构建)。
+只发布正式版。版本内容写在 [CHANGELOG.md](../CHANGELOG.md)，流程见[开发和发布](RELEASING.md)。
