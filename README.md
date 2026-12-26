@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screenshots/aroha.svg" width="96" height="96" alt="Aroha 小电视">
+<img src="https://aroha.win/docs/screenshots/aroha.svg" width="96" height="96" alt="Aroha 小电视">
 
 # Aroha
 
@@ -18,7 +18,7 @@
 [模块中心](https://aroha.win/#module-center) ·
 [更新日志](CHANGELOG.md)
 
-<img src="docs/screenshots/home.webp" alt="Aroha 首页：继续观看、追番进度和媒体库最新内容">
+<img src="https://aroha.win/docs/screenshots/home.webp" alt="Aroha 首页：继续观看、追番进度和媒体库最新内容">
 
 </div>
 
@@ -26,7 +26,7 @@
 
 | 媒体库 | 番剧时间表 |
 | :---: | :---: |
-| <img src="docs/screenshots/detail.webp" alt="作品详情页，按季选集"> | <img src="docs/screenshots/schedule.webp" alt="番剧时间表，按天列出更新的番"> |
+| <img src="https://aroha.win/docs/screenshots/detail.webp" alt="作品详情页，按季选集"> | <img src="https://aroha.win/docs/screenshots/schedule.webp" alt="番剧时间表，按天列出更新的番"> |
 | 连接 Emby、Jellyfin 或 Plex，从上次停下的地方继续 | 每天更新什么一眼看到，突出你在追的 |
 
 - **播放**　支持 H.264、HEVC、AV1、HDR、ASS 特效字幕和双字幕。可以跳过片头片尾、自动连播。
@@ -36,7 +36,7 @@
 - **一起看**　最多 4 个人同步看同一集，可以连麦和打字。
 - **自动追番**　选一部番，新一集出来就自动下载。
 
-<img src="docs/screenshots/player.webp" alt="Aroha 的播放界面">
+<img src="https://aroha.win/docs/screenshots/player.webp" alt="Aroha 的播放界面">
 
 ## 下载
 
@@ -88,7 +88,7 @@ macOS 版下载文件名以 `-macOS-arm64.dmg` 结尾的安装包，打开后把
 
 | 原画 | 赛璐璐 | 油画 |
 | :---: | :---: | :---: |
-| [![原画](docs/screenshots/original.png)](docs/screenshots/original.png) | [![赛璐璐](docs/screenshots/cel.png)](docs/screenshots/cel.png) | [![油画](docs/screenshots/oil.png)](docs/screenshots/oil.png) |
+| [![原画](https://aroha.win/docs/screenshots/original.png)](https://aroha.win/docs/screenshots/original.png) | [![赛璐璐](https://aroha.win/docs/screenshots/cel.png)](https://aroha.win/docs/screenshots/cel.png) | [![油画](https://aroha.win/docs/screenshots/oil.png)](https://aroha.win/docs/screenshots/oil.png) |
 
 </details>
 
