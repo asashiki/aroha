@@ -202,13 +202,36 @@ final class VoiceCommands {
             command.arguments["ago"] = .number(min(3, said.duration(to: .now) / .seconds(1) + Self.reaction))
         }
         do {
-            _ = try await PlayerActions.shared.perform(command.action, command.arguments)
+            let result = try await PlayerActions.shared.perform(command.action, command.arguments)
             note(text, "已执行「\(command.phrase)」", isDone: true)
-            // A screenshot says so itself.
-            if command.action != "screenshot" { PlayerModel.shared.osdMessage = "口令：\(String(CommandMatcher.plain(text)))" }
+            if let hint = Self.hint(command, result) { PlayerModel.shared.osdMessage = hint }
         } catch {
             note(text, error.localizedDescription)
             PlayerModel.shared.osdMessage = error.localizedDescription
+        }
+    }
+
+    /// What the player says when the same is done with a key or in the menu. Nil: it shows by itself, as a pause does, or
+    /// says so already, as a screenshot does.
+    static func hint(_ command: SpokenCommand, _ result: ActionValue) -> String? {
+        func number(_ name: String) -> Double { command.arguments[name]?.number ?? 0 }
+        func onOff(_ name: String) -> String { "\(name)：\(result["on"]?.bool == true ? "打开" : "关闭")" }
+        switch command.action {
+        case "volume": return result["volume"]?.number.map { "音量 \(Int($0.rounded()))%" }
+        case "mute": return result["on"]?.bool == true ? "静音" : "取消静音"
+        case "skip":
+            let seconds = number("seconds")
+            return seconds > 0 ? "快进 \(Int(seconds)) 秒" : "快退 \(Int(-seconds)) 秒"
+        case "seek":
+            let place = Int(number("position"))
+            return place >= 3600 ? String(format: "跳到 %d:%02d:%02d", place / 3600, place / 60 % 60, place % 60)
+                : String(format: "跳到 %d:%02d", place / 60, place % 60)
+        case "speed": return "速度 " + String(format: "%g×", (number("value") * 100).rounded() / 100)
+        case "subtitles": return "字幕：\(PlayerModel.shared.selectedSubtitle?.displayTitle ?? "关闭")"
+        case "danmaku": return onOff("弹幕")
+        case "upscaling": return onOff("超分")
+        case "interpolation": return onOff("补帧")
+        default: return nil
         }
     }
 

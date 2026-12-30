@@ -119,6 +119,28 @@ extension SharedPlayerTests {
             #expect(try await table.perform("volume", ["by": .number(-150)])["volume"] == .number(0))
         }
 
+        /// A spoken command shows what its key shows, with the value it led to.
+        @Test func spokenCommandsShowWhatTheKeysShow() async throws {
+            let model = pretend(), before = model.volume, wasMuted = model.isMuted
+            defer {
+                model.setVolume(before)
+                if model.isMuted != wasMuted { model.toggleMute() }
+                model.osdMessage = nil
+                model.stop()
+            }
+            if model.isMuted { model.toggleMute() }
+            model.setVolume(80)
+            model.tracks = [Track(id: 1, kind: .subtitle, title: "中文", language: nil, codec: nil, isExternal: false, isSelected: true, isDefault: true)]
+            let matcher = CommandMatcher(table.list)
+            for (said, shown) in [("大声点", "音量 90%"), ("小声点", "音量 80%"), ("静音", "静音"), ("取消静音", "取消静音"), ("快进三十秒", "快进 30 秒"),
+                                  ("后退", "快退 10 秒"), ("跳到十分钟", "跳到 10:00"), ("一点五倍速", "速度 1.5×"), ("恢复原速", "速度 1×"),
+                                  ("关掉字幕", "字幕：关闭"), ("暂停", nil)] as [(String, String?)] {
+                model.osdMessage = nil
+                await VoiceCommands.shared.answer(said, matcher, [], said: .now)
+                #expect(model.osdMessage == shown, "\(said)")
+            }
+        }
+
         @Test func subtitlesComeBackAsTheyWere() async throws {
             let model = pretend()
             defer { model.stop() }
