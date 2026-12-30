@@ -32,7 +32,7 @@ final class DanmakuPlugin: BuiltinPlugin {
         context.add(PlayerMenuEntry(id: "aroha.danmaku.menu", placement: .both, order: 10) { _ in Self.menu() })
         context.add(PlayerAction("danmaku", summary: "打开或关闭弹幕", parameters: [
             ActionParameter("on", .bool, isRequired: true, help: "true 打开，false 关闭"),
-        ], phrases: [.init("打开弹幕", ["on": .bool(true)]), .init("关掉弹幕", ["on": .bool(false)])],
+        ], phrases: [.init("打开弹幕", ["on": .bool(true)]), .init("关掉弹幕", ["on": .bool(false)]), .init("关闭弹幕", ["on": .bool(false)])],
         state: { .bool(dm.enabled) }) { arguments in
             dm.enabled = arguments["on"]?.bool ?? dm.enabled
             return .object(["on": .bool(dm.enabled)])

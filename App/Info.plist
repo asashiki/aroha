@@ -39,7 +39,7 @@
 		<string>_aroha-cast._tcp</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>一起看时和朋友说话</string>
+	<string>一起看时和朋友说话，或用语音口令控制播放</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

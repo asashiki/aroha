@@ -68,6 +68,13 @@ public final class LocalSpeech: Sendable {
         return found
     }
 
+    /// What recognising `language` takes, downloaded when it is not there yet.
+    func files(_ language: String) async throws -> (voice: URL, model: URL) {
+        guard let model = Self.models.first(where: { $0.languages.contains(language) }) else { throw AIProblem.language }
+        let files = try await get([Self.voice, model.file])
+        return (files[0], files[1])
+    }
+
     // MARK: Recognising
 
     /// `samples`: 16 kHz. `language`: nil to find out. `spoken`: how surely each language was heard in the film so far, so
@@ -82,9 +89,8 @@ public final class LocalSpeech: Sendable {
             language = spoken.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
         }
         guard let language else { return AIService.Transcript(segments: [], spoken: spoken) }
-        guard let model = Self.models.first(where: { $0.languages.contains(language) }) else { throw AIProblem.language }
-        let files = try await get([Self.voice, model.file])
-        let words = try await Self.work { try Self.recognise(samples, language, voice: files[0], model: files[1]) }
+        let files = try await files(language)
+        let words = try await Self.work { try Self.recognise(samples, language, voice: files.voice, model: files.model) }
         return AIService.Transcript(segments: Self.lines(words), spoken: spoken)
     }
 

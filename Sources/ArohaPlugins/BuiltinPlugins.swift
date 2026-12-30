@@ -26,6 +26,8 @@ public enum BuiltinPlugins {
         if CommandLine.arguments.contains(ControlChannel.openDirectly), host.isEnabled(ControlChannel.moduleID) {
             PlaybackLauncher.shared.opensDirectly = true
         }
+        // 8. The same actions, spoken.
+        host.register(VoiceCommandsPlugin.self, config: { PluginConfigView { VoiceCommandsSettingsView() } })
         host.planned = plannedModules
     }
 
@@ -34,6 +36,7 @@ public enum BuiltinPlugins {
     @MainActor public static func prepareForTermination() {
         TogetherRoom.shared.leave()
         ControlPlugin.close()
+        VoiceCommands.shared.end()
     }
 
     /// Closing the last main window leaves the room too: the app stays while Settings is open.

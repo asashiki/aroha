@@ -330,7 +330,7 @@ public final class AIService: Sendable {
     }
 
     /// The key must not go anywhere else.
-    private final class SameOrigin: NSObject, URLSessionTaskDelegate {
+    final class SameOrigin: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
             guard let from = task.originalRequest, let old = from.url, let new = request.url, request.httpMethod == from.httpMethod,

@@ -35,7 +35,7 @@ flowchart TD
 | ArohaPlayer | libmpv 封装、视频画面、播放状态、进度回报、读取字幕和对白。libmpv 只在自己的串行队列上调用，不占用主线程 |
 | ArohaPluginSDK | 模块协议、模块清单、扩展位置、脚本运行环境 |
 | ArohaUI | 主窗口、首页、媒体库、详情、搜索、设置、模块页，以及单独的播放窗口 |
-| ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载、一起看、终端与 Agent 控制 |
+| ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载、一起看、终端与 Agent 控制、语音口令 |
 | App/ | 装配以上模块，接入应用内更新 |
 
 一起看在 Sources/ArohaPlugins/Together，房间在 Sources/ArohaCore/Watch，观众的操作经 Sources/ArohaPlayer 里的 `RoomPlayer` 传给房间。投屏的代码在 ArohaPlugins 里，还没有启用。
@@ -60,7 +60,14 @@ AI 服务是 ArohaCore 里的 `AIService`，支持 OpenAI 和接口相同的服�
 
 播放、跳转、换集、截图、查询状态等操作都可以按名称调用，入口是 ArohaPlayer 里的 `PlayerActions`。它只是一张表，没人调用时不运行任何东西。窗口的动作由 ArohaUI 登记，弹幕、超分和补帧的动作由各自的模块通过 `PluginContext` 登记，模块关闭时一起移除。在一起看的房间里，动作和按钮一样先交给房间。
 
-每个动作带有几句口语说法和对应的参数，以及执行前要多确定（`certainty`）：暂停、截图、跳转这类可以直接执行，换片和关闭要很确定。它们给以后的语音控制和选择器用，应用自己还不听声音。`PlayerActions.changes()` 在状态变化时送出新的状态，没人订阅时不运行。
+每个动作带有几句口语说法和对应的参数，以及执行前要多确定（`certainty`）：暂停、截图、跳转这类可以直接执行，换片和关闭要很确定。`PlayerActions.changes()` 在状态变化时送出新的状态，没人订阅时不运行。
+
+「语音口令」模块按这些说法执行动作，源码在 Sources/ArohaPlugins/VoiceCommands。新增动作只要写上 `phrases`，就能用嘴说，不用改这个模块。
+
+- **听**：ArohaVoice 里的 `CommandMicrophone` 只在有内容打开时开麦克风，外放时由系统去掉这台 Mac 放出的声音。`UtteranceCutter` 按停顿切出短句，超过 6 秒的整段不要。在一起看的房间里不听。
+- **识别**：ArohaCore 里的 `CommandSpeech`，用中文模型在本机识别，声音不保存、不上传，听到的内容不写日志。
+- **选动作**：`CommandMatcher` 按不带声调的拼音比对整句话，所以同音错字也算对。说法里的数字代表任意数字，「快进三十秒」也认「快进一分半」。换片和关闭必须逐字一致。外放时，刚出现在字幕里的话不执行。
+- **Jev**：默认关闭。打开并填了 OpenRouter 密钥后，没对上说法的文字才发给它，见 `JevChooser`。换片和关闭不经过它。
 
 「终端与 Agent 控制」模块让用户自己的程序调用这张表。它在应用数据文件夹的 `control` 里建一个只有当前用户能访问的套接字文件，不使用网络端口，模块关闭或应用退出时删除。命令行工具在 `Aroha.app/Contents/Helpers/aroha`，源码在 Sources/aroha-cli 和 Sources/ArohaControl，用法见[给 Agent 的说明](../Resources/agent-skill/aroha/SKILL.md)。
 

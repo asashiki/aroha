@@ -272,12 +272,15 @@ public final class PlayerActions {
 private extension PlayerActions {
     static func basics(_ table: PlayerActions) -> [PlayerAction] {
         [
-            PlayerAction("play", summary: "继续播放", phrases: ["继续", "继续播放", "接着放"]) { _ in try steer { $0.play() } },
-            PlayerAction("pause", summary: "暂停", phrases: ["暂停", "停一下", "先停"]) { _ in try steer { $0.pause() } },
+            PlayerAction("play", summary: "继续播放", phrases: ["继续", "继续播放", "接着放", "播放"]) { _ in try steer { $0.play() } },
+            PlayerAction("pause", summary: "暂停", phrases: ["暂停", "停一下", "先停", "停下来", "暂停播放"]) { _ in try steer { $0.pause() } },
             PlayerAction("toggle", summary: "在播放和暂停之间切换") { _ in try steer { $0.togglePause() } },
             PlayerAction("seek", summary: "跳到某处", parameters: [
                 ActionParameter("position", .number, isRequired: true, help: "位置，单位秒", range: 0...1e7),
-            ], phrases: [Phrase("从头开始", ["position": .number(0)]), Phrase("跳到十分钟", ["position": .number(600)])]) { arguments in
+            ], phrases: [
+                Phrase("从头开始", ["position": .number(0)]), Phrase("跳到十分钟", ["position": .number(600)]),
+                Phrase("回到十分钟", ["position": .number(600)]),
+            ]) { arguments in
                 let position = arguments["position"]?.number ?? 0
                 return try steer(started: true) { model in
                     if model.duration > 0, position > model.duration {
@@ -291,12 +294,17 @@ private extension PlayerActions {
             ], phrases: [
                 Phrase("快进", ["seconds": .number(10)]), Phrase("往前跳三十秒", ["seconds": .number(30)]),
                 Phrase("后退", ["seconds": .number(-10)]), Phrase("倒回去五秒", ["seconds": .number(-5)]),
+                Phrase("快进三十秒", ["seconds": .number(30)]), Phrase("前进十秒", ["seconds": .number(10)]),
+                Phrase("快退", ["seconds": .number(-10)]), Phrase("快退十秒", ["seconds": .number(-10)]),
+                Phrase("后退十秒", ["seconds": .number(-10)]), Phrase("往回跳十秒", ["seconds": .number(-10)]),
             ]) { arguments in
                 try steer(started: true) { $0.seek(by: arguments["seconds"]?.number ?? 0) }
             },
             PlayerAction("speed", summary: "设置倍速", parameters: [
                 ActionParameter("value", .number, isRequired: true, help: "倍速，1 为原速", range: 0.25...4),
-            ], phrases: [Phrase("一点五倍速", ["value": .number(1.5)]), Phrase("恢复原速", ["value": .number(1)])]) { arguments in
+            ], phrases: [
+                Phrase("一点五倍速", ["value": .number(1.5)]), Phrase("恢复原速", ["value": .number(1)]), Phrase("正常速度", ["value": .number(1)]),
+            ]) { arguments in
                 try steer(started: true) { $0.setSpeed(arguments["value"]?.number ?? 1) }
             },
             PlayerAction("next", summary: "播放下一集", certainty: .high, phrases: ["下一集", "放下一集"]) { _ in
@@ -314,6 +322,8 @@ private extension PlayerActions {
                 ActionParameter("by", .number, help: "增减多少，负数调小", range: -150...150),
             ], phrases: [
                 Phrase("大声点", ["by": .number(10)]), Phrase("小声点", ["by": .number(-10)]), Phrase("音量调到五十", ["value": .number(50)]),
+                Phrase("大点声", ["by": .number(10)]), Phrase("小点声", ["by": .number(-10)]), Phrase("音量五十", ["value": .number(50)]),
+                Phrase("声音大一点", ["by": .number(10)]), Phrase("声音小一点", ["by": .number(-10)]),
             ], state: { ActionValue(PlayerModel.shared.volume) }) { arguments in
                 let value = arguments["value"]?.number, by = arguments["by"]?.number
                 guard (value == nil) != (by == nil) else { throw ActionError.invalid("value 和 by 要填一个，只能填一个") }
@@ -326,7 +336,7 @@ private extension PlayerActions {
             },
             PlayerAction("mute", summary: "打开或关闭静音", parameters: [
                 ActionParameter("on", .bool, isRequired: true, help: "true 静音，false 恢复声音"),
-            ], phrases: [Phrase("静音", ["on": .bool(true)]), Phrase("取消静音", ["on": .bool(false)])],
+            ], phrases: [Phrase("静音", ["on": .bool(true)]), Phrase("取消静音", ["on": .bool(false)]), Phrase("恢复声音", ["on": .bool(false)])],
             state: { .bool(PlayerModel.shared.isMuted) }) { arguments in
                 let model = try open(started: true)
                 if arguments["on"]?.bool != model.isMuted { model.toggleMute() }
@@ -334,7 +344,10 @@ private extension PlayerActions {
             },
             PlayerAction("subtitles", summary: "显示或关闭字幕", parameters: [
                 ActionParameter("on", .bool, isRequired: true, help: "true 显示，false 关闭"),
-            ], phrases: [Phrase("打开字幕", ["on": .bool(true)]), Phrase("关掉字幕", ["on": .bool(false)])],
+            ], phrases: [
+                Phrase("打开字幕", ["on": .bool(true)]), Phrase("关掉字幕", ["on": .bool(false)]), Phrase("显示字幕", ["on": .bool(true)]),
+                Phrase("关闭字幕", ["on": .bool(false)]), Phrase("把字幕打开", ["on": .bool(true)]), Phrase("把字幕关掉", ["on": .bool(false)]),
+            ],
             state: { .bool(PlayerModel.shared.selectedSubtitle != nil) }) { [unowned table] arguments in
                 try table.showSubtitles(arguments["on"]?.bool == true)
             },
@@ -353,7 +366,7 @@ private extension PlayerActions {
             },
             PlayerAction("screenshot", summary: "截取当前画面，存到截图文件夹", parameters: [
                 ActionParameter("subtitles", .bool, help: "是否包含字幕，不填时按应用的设置"),
-            ], phrases: ["截图", "截一下", "截个图"]) { arguments in
+            ], phrases: ["截图", "截一下", "截个图", "截屏", "截张图"]) { arguments in
                 let model = try open(started: true)
                 let file = if let subtitles = arguments["subtitles"]?.bool {
                     await model.screenshot(includeSubtitles: subtitles)
