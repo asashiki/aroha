@@ -99,7 +99,7 @@ private final class FakeJev: URLProtocol {
     private func choose(_ text: String, _ phrase: String, likelihood: Double, holds: Double) async throws -> SpokenCommand? {
         let templates = matcher().templates
         // Keys are given anew for each question, in the order of the phrases.
-        let key = JevChooser.options(templates).first { $0.value.command.phrase == phrase }?.key ?? "missing"
+        let key = JevChooser.options(templates).first { $0.value.templates.contains { $0.isMain && $0.command.phrase == phrase } }?.key ?? "missing"
         FakeJev.reply = (200, """
         {"answers":{"pick":{"type":"choice","choice":"\(key)","confidence":0.9,"probabilities":{"\(key)":\(likelihood)}},"holds":{"type":"noul","noul":\(holds)}}}
         """)
@@ -109,6 +109,10 @@ private final class FakeJev: URLProtocol {
     @Test func aSureAnswerCounts() async throws {
         #expect(try await choose("往后倒个二十秒吧", "倒回去五秒", likelihood: 0.95, holds: 0.97)
             == SpokenCommand(action: "skip", arguments: ["seconds": .number(-20)], phrase: "倒回去五秒"))
+        #expect(try await choose("这段太无聊了往后跳一分钟", "快进", likelihood: 0.9, holds: 0.9)?.arguments == ["seconds": .number(60)])
+        #expect(try await choose("倒回去看一下", "后退", likelihood: 0.9, holds: 0.7)?.arguments == ["seconds": .number(-10)])
+        #expect(try await choose("放快一点", "一点五倍速", likelihood: 0.9, holds: 0.7)?.arguments == ["value": .number(1.5)])
+        #expect(try await choose("放快一点用两倍", "一点五倍速", likelihood: 0.9, holds: 0.7)?.arguments == ["value": .number(2)])
         #expect(try await choose("把这个画面存下来", "截图", likelihood: 0.95, holds: 0.97)?.action == "screenshot")
     }
 
@@ -118,9 +122,19 @@ private final class FakeJev: URLProtocol {
     }
 
     @Test func leavingTheFilmIsNoOption() async {
-        let names = Set(JevChooser.options(matcher().templates).values.map(\.command.action))
+        let names = Set(JevChooser.options(matcher().templates).values.flatMap { $0.templates.map(\.command.action) })
         #expect(names.isDisjoint(with: ["next", "previous", "close"]) && names.contains("screenshot"))
         await #expect(throws: AIProblem.unreadable) { try await choose("换一集", "下一集", likelihood: 1, holds: 1) }
+    }
+
+    /// Phrases for one wish are one option, opposite ones are not, and a place nobody named is not made up.
+    @Test func eachWishIsOneOption() async throws {
+        let options = JevChooser.options(matcher().templates).values.map { $0.templates.filter(\.isMain).map(\.command.phrase) }
+        func together(_ one: String, _ other: String) -> Bool { options.contains { $0.contains(one) && $0.contains(other) } }
+        #expect(together("快进", "快进三十秒") && together("后退", "倒回去五秒") && together("截图", "截个图") && together("关掉字幕", "关闭字幕"))
+        #expect(!together("快进", "后退") && !together("一点五倍速", "恢复原速") && !together("打开字幕", "关掉字幕") && !together("大声点", "小声点"))
+        #expect(!together("从头开始", "跳到十分钟") && !together("大声点", "音量调到五十"))
+        #expect(try await choose("跳到精彩的地方", "跳到十分钟", likelihood: 0.95, holds: 0.95) == nil)
     }
 
     @Test func aRefusalIsSaid() async {
@@ -176,6 +190,12 @@ private let jevKey = ProcessInfo.processInfo.environment["AROHA_REAL_JEV"]
             ("放快一点", "speed"), ("把屏幕铺满", "window"),
             ("这画面真好看", nil), ("他怎么又回去了", nil), ("今天晚上吃什么", nil), ("你先停下来听我说", nil), ("给我拿一下水", nil), ("我听不懂他说什么", nil),
             ("这个人是谁", nil), ("快递到了", nil),
+            // Not looked at when the limits were chosen.
+            ("刚刚那段我想再看一遍", "skip"), ("片头跳过去吧", "skip"), ("往回倒个半分钟", "skip"), ("太快了恢复正常", "speed"), ("用两倍速度放", "speed"),
+            ("声音再大些听不清", "volume"), ("别出声", "mute"), ("把字显示出来", "subtitles"), ("这张好看存一下", "screenshot"), ("停在这里别动", "pause"),
+            ("满屏的字太乱了关掉", "danmaku"), ("别全屏了", "window"),
+            ("你声音小一点孩子睡了", nil), ("这个截图是谁发的", nil), ("他跑得好快", nil), ("帮我把窗户关上", nil), ("字幕组真厉害", nil), ("我先去洗澡", nil),
+            ("后面还有几集", nil), ("别跑快停下", nil), ("音乐真好听", nil), ("打开门让他进来", nil),
         ]
         for (text, wanted) in cases {
             let clock = ContinuousClock(), begin = clock.now
