@@ -169,7 +169,7 @@ struct BangumiWatchingPage: View {
         Group {
             if bgm.user == nil && bgm.token == nil { connect } else { list }
         }
-        .background(Theme.background)
+        .background(PageBackground())
         .tint(Theme.accent)
         .navigationTitle("追番")
         .sheet(isPresented: $sheet) { BangumiSheet(close: { sheet = false }) }

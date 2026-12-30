@@ -255,6 +255,16 @@ public struct PagePanel: View {
     }
 }
 
+/// Parts alone, for a place of the app's that lays them out itself.
+public struct PageItems: View {
+    private let parts: [PagePart]
+    private let send: (Int, String?) -> Void
+
+    public init(_ parts: [PagePart], send: @escaping (Int, String?) -> Void) { self.parts = parts; self.send = send }
+
+    public var body: some View { ForEach(PageChild.list(parts)) { PagePartView(part: $0.part, send: send) } }
+}
+
 /// The page without its scroll view.
 public struct PageStack: View {
     private let parts: [PagePart]

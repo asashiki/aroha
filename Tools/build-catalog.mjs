@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 const root = new URL("../modules/", import.meta.url);
 const platforms = ["macos", "ios", "android", "windows", "linux"];
 const capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages", "service",
-  "ai", "subtitles", "danmaku", "cache", "actions"];
+  "ai", "subtitles", "danmaku", "cache", "actions", "skins", "player.buttons", "home", "detail"];
 // What a module may read, as the person installing it is told.
 const accessLabels = { library: "能看到你在追的作品", history: "能看到你的观看记录" };
 // Programs the app installs and runs, each for one official module.

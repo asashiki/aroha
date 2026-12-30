@@ -44,7 +44,7 @@ public enum ScriptPlugins {
     static var catalogRoot: URL { ArohaPaths.plugins.appendingPathComponent("Catalog", isDirectory: true) }
     public static let apiVersion = 1
     public static let capabilities = ["settings", "fetch", "playback", "menu", "overlay.text", "tracks", "markers", "mpv", "video.filters", "pages", "service",
-                                      "ai", "subtitles", "danmaku", "cache", "actions"]
+                                      "ai", "subtitles", "danmaku", "cache", "actions", "skins", "player.buttons", "home", "detail"]
     /// What a manifest's `access` may name.
     static let access = ["library", "history"]
     /// What a manifest's `service` may name, and the official module it is for.

@@ -82,7 +82,7 @@ struct ModulesPage: View {
                     .id("modules-top")
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .background(Theme.background)
+                .background(PageBackground())
                 .onChange(of: AppState.shared.pendingCatalogPluginID, initial: true) { _, id in
                     guard let id else { return }
                     AppState.shared.pendingCatalogPluginID = nil

@@ -56,7 +56,7 @@ struct DownloadsPage: View {
                 .listStyle(.inset)
             }
         }
-        .background(Theme.background)
+        .background(PageBackground())
         .navigationTitle("下载")
         .task { store.startQueued() }
         .task(id: [isAutoRunning, isCovered]) { await followShows() }

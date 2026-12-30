@@ -14,7 +14,7 @@ import Testing
     }
 
     private func renamed(_ id: String) -> Skin {
-        let one = Skin.abyss
+        let one = Skin.monochrome
         return Skin(id: id, name: id, background: one.background, sidebar: one.sidebar, surfaceLow: one.surfaceLow, surface: one.surface,
                     surfaceHover: one.surfaceHover, surfaceHigh: one.surfaceHigh, surfaceHighest: one.surfaceHighest, text: one.text,
                     secondaryText: one.secondaryText, tertiaryText: one.tertiaryText, accent: one.accent, onAccent: one.onAccent, panel: one.panel)
@@ -24,9 +24,19 @@ import Testing
         try withDefaults { defaults in
             let state = ThemeState(defaults: defaults)
             #expect(state.skin.id == "monochrome")
-            state.choose("sakura")
+            state.add(renamed("test"), owner: "test.skins")
+            state.choose("test")
             state.choose("nobody's")
-            #expect(state.skin.id == "sakura" && ThemeState(defaults: defaults).skin.id == "sakura")
+            #expect(state.skin.id == "test" && defaults.string(forKey: SettingKey.skin.rawValue) == "test")
+        }
+    }
+
+    /// 2.4.0 had two more of its own.
+    @Test func aSkinThatIsGoneFallsBack() throws {
+        try withDefaults { defaults in
+            defaults.set("sakura", forKey: SettingKey.skin.rawValue)
+            let state = ThemeState(defaults: defaults)
+            #expect(state.skin.id == "monochrome" && state.skins.count == 1)
         }
     }
 
@@ -34,12 +44,12 @@ import Testing
         try withDefaults { defaults in
             let state = ThemeState(defaults: defaults)
             // The app's own can't be replaced, nor taken away.
-            #expect(!state.add(renamed("abyss"), owner: "test.skins"))
+            #expect(!state.add(renamed("monochrome"), owner: "test.skins"))
             #expect(state.add(renamed("test"), owner: "test.skins"))
             state.choose("test")
             #expect(state.skin.id == "test")
             state.remove(owner: "test.skins")
-            #expect(state.skin.id == "monochrome" && state.skins.count == Skin.builtin.count)
+            #expect(state.skin.id == "monochrome" && state.skins.count == 1)
             // At the next start the module comes after the settings are read.
             let next = ThemeState(defaults: defaults)
             #expect(next.skin.id == "monochrome")
@@ -59,8 +69,8 @@ import Testing
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
-    @Test(arguments: Skin.builtin.map(\.id)) func textCanBeRead(_ id: String) throws {
-        let skin = try #require(Skin.builtin.first { $0.id == id })
+    @Test func textCanBeRead() throws {
+        let skin = Skin.monochrome, id = skin.id
         for (name, side) in [("light", \Skin.Tone.light), ("dark", \Skin.Tone.dark)] {
             for (place, back) in [("background", skin.background), ("sidebar", skin.sidebar), ("surface", skin.surface)] {
                 let back = back[keyPath: side]

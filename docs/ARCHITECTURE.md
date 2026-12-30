@@ -52,7 +52,9 @@ AI 服务是 ArohaCore 里的 `AIService`，支持 OpenAI 和接口相同的服�
 
 颜色、字号、圆角和动画集中在 ArohaDesign，按用途命名，界面和内置模块从 `Theme`、`Radius`、`FontSize`、`Motion` 取用，不直接写数值。播放器和它的面板固定为深色，颜色单独放在 `Theme.Panel`。字幕、弹幕、年度回顾的画面和模块的代表色除外。
 
-皮肤（`Skin.swift`）决定颜色和圆角的圆润程度，字号和动画在所有皮肤里都一样。`Theme` 和 `Radius` 读取当前皮肤，所以切换后正在显示的界面会一起变。加一套皮肤只要多写一份 `Skin`。内置模块可以通过 `PluginContext.add(_:)` 提供皮肤，模块关闭后换回默认皮肤，重新打开时恢复。脚本模块暂时不能提供皮肤。
+皮肤（`Skin.swift`）决定颜色和圆角的圆润程度，还可以带一张插图，由 `PageBackground` 画在各个页面后面。字号和动画在所有皮肤里都一样。`Theme` 和 `Radius` 读取当前皮肤，所以切换后正在显示的界面会一起变。加一套皮肤只要多写一份 `Skin`。内置模块通过 `PluginContext.add(_:)`、脚本模块通过 `aroha.skins.add` 提供皮肤，模块关闭后换回默认皮肤，重新打开时恢复。
+
+脚本在首页、详情页和播放器里的位置见 ArohaPluginSDK 里的 `ScriptPlaces`。它们和侧边栏页面一样是 `ScriptPage`，只是外框不同。
 
 截图的 PNG 里记有作品名、季、集、播放位置（秒）和 Bangumi、TMDB、TVDB、IMDb、AniDB 编号，见 ArohaPlayer 里的 `ScreenshotMetadata`。不含服务器地址、登录信息和文件路径。直接打开的文件和片源库里没有匹配到作品的视频，只有文件名能认出集数或发布信息时才记作品名。跳转没有完成时不记播放位置。
 

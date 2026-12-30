@@ -70,22 +70,34 @@ final class ScriptPage: Identifiable {
 
     /// Of a page in a place that never changes its size.
     @ObservationIgnored private let ownWidth: Double?
+    /// On each side, between the container and the content.
+    @ObservationIgnored private let margin: CGFloat
+    /// Coming back within this time doesn't ask the script again.
+    @ObservationIgnored private let keeps: Duration
+    /// When the script last succeeded.
+    @ObservationIgnored private var loadedAt: ContinuousClock.Instant?
+    /// JSON of the work that the page is about, in a place that shows one.
+    private(set) var work: String?
 
     /// `left`: the page is no longer shown, so clicks made on it are void.
-    init(id: String, width: Double? = nil, event: @escaping ([Any]) -> Void, clicked: @escaping () -> Void, left: @escaping () -> Void) {
-        self.id = id; ownWidth = width; self.event = event; self.clicked = clicked; self.left = left
+    init(id: String, width: Double? = nil, margin: CGFloat = PageView.margin, keeps: Duration = .zero, event: @escaping ([Any]) -> Void,
+         clicked: @escaping () -> Void, left: @escaping () -> Void) {
+        self.id = id; ownWidth = width; self.margin = margin; self.keeps = keeps
+        self.event = event; self.clicked = clicked; self.left = left
     }
 
     // MARK: From the shell
 
     /// `width`: of the container, margins included.
-    func appear(width: CGFloat) {
+    func appear(width: CGFloat, work: String? = nil) {
         guard event != nil else { return }
         viewers += 1
         isOpen = true
         _ = measure(width)
+        if work != self.work { return turn(to: work) }
         // Also when the redraw for this width was still waiting as the page was left.
         if content != nil, drawnWidth != self.width { draw() }
+        if content != nil, let loadedAt, loadedAt.duration(to: .now) < keeps { return }
         start()
     }
 
@@ -101,6 +113,18 @@ final class ScriptPage: Identifiable {
             redraw = nil
             draw()
         }
+    }
+
+    /// The page is about another work now. What it showed goes at once, and what is still on its way for it is dropped.
+    func turn(to work: String?) {
+        guard work != self.work else { return }
+        self.work = work
+        content = nil
+        loadError = nil
+        clickError = nil
+        pageError = nil
+        loadedAt = nil
+        start()
     }
 
     func disappear() {
@@ -179,7 +203,7 @@ final class ScriptPage: Identifiable {
 
     /// false: still the same width as far as the script can tell.
     private func measure(_ container: CGFloat) -> Bool {
-        let room = ownWidth ?? (Double(container - 2 * PageView.margin) / 20).rounded(.down) * 20
+        let room = ownWidth ?? (Double(container - 2 * margin) / 20).rounded(.down) * 20
         guard room > 0, room != width else { return false }
         width = room
         return true
@@ -190,7 +214,7 @@ final class ScriptPage: Identifiable {
         guard isOpen, width > 0 else { return }
         run += 1
         isLoading = true
-        event?(["open", run, isRefresh])
+        event?(["open", run, isRefresh] + (work.map { [$0] } ?? []))
     }
 
     private func draw() {
@@ -233,6 +257,7 @@ final class ScriptPage: Identifiable {
         isLoading = false
         loadError = problem
         guard problem == nil else { return }
+        loadedAt = .now
         clickError = nil
         if refusedRun != run { pageError = nil }
     }
@@ -265,12 +290,12 @@ struct ScriptPageView: View {
                 .onChange(of: isCovered) { _, isCovered in if isCovered { leave() } else { open(width) } }
                 .onChange(of: width) { _, width in page.resize(width) }
         }
-        .background(Theme.background)
+        .background(PageBackground())
         .environment(\.pageArtwork, artwork)
         .environment(\.pageAttempt, page.attempt)
         .onChange(of: refresh) { page.reload() }
         .background {
-            if manifest.access?.isEmpty == false { changes }
+            if manifest.access?.isEmpty == false { ScriptRecordChanges(page: page, manifest: manifest, host: host) }
             if usesService { ServiceConnect(service: host.service) }
         }
         .sheet(isPresented: Binding(get: { page.shared != nil }, set: { if !$0 { page.shared = nil } })) {
@@ -315,8 +340,15 @@ struct ScriptPageView: View {
             LoadingStateView()
         }
     }
+}
 
-    private var changes: some View {
+/// Asks the script again when something changed that its `access` lets it read.
+struct ScriptRecordChanges: View {
+    let page: ScriptPage
+    let manifest: PluginManifest
+    let host: PluginHost
+
+    var body: some View {
         Color.clear
             .task { for await _ in WorkStore.shared.updates() { page.recordsChanged() } }
             .onChange(of: manifest.access?.contains("library") == true ? host.watchlists.flatMap { $0.works() } : []) {

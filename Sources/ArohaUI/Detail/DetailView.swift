@@ -367,6 +367,8 @@ struct DetailView: View {
                 }
             }
             .padding(.horizontal, pad)
+            .environment(\.detailSeason, model.selectedSeason)
+            .environment(\.pageRefresh, app.refreshTick)
         }
     }
 

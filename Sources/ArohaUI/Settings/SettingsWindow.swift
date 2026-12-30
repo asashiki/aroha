@@ -755,8 +755,11 @@ struct AppearanceSettings: View {
                     )
                     .frame(width: 224)
                 }
-                ArohaHairline()
-                SettingsRow("皮肤") { SkinPicker() }
+                // Only modules bring more than the app's own.
+                if ThemeState.shared.skins.count > 1 {
+                    ArohaHairline()
+                    SkinPicker()
+                }
             }
 
             SettingsSection("海报与图片") {
@@ -810,28 +813,38 @@ struct AppearanceSettings: View {
 private struct SkinPicker: View {
     var body: some View {
         let state = ThemeState.shared
-        HStack(alignment: .top, spacing: 12) {
-            ForEach(state.skins) { skin in
-                let isChosen = skin.id == state.skin.id
-                Button {
-                    withAnimation(Motion.appear) { state.choose(skin.id) }
-                } label: {
-                    VStack(spacing: 6) {
-                        SkinPreview(skin: skin)
-                            .padding(3)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-                                .strokeBorder(isChosen ? Theme.accent : .clear, lineWidth: 2))
-                        Text(skin.name)
-                            .font(.system(size: FontSize.caption, weight: isChosen ? .semibold : .regular))
-                            .foregroundStyle(isChosen ? Theme.onBackground : Theme.tertiaryText)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("皮肤")
+                .font(.system(size: FontSize.text, weight: .medium))
+                .foregroundStyle(Theme.onBackground)
+            FlowLayout(spacing: 12, lineSpacing: 12) {
+                ForEach(state.skins) { skin in
+                    let isChosen = skin.id == state.skin.id
+                    Button {
+                        withAnimation(Motion.appear) { state.choose(skin.id) }
+                    } label: {
+                        VStack(spacing: 6) {
+                            SkinPreview(skin: skin)
+                                .padding(3)
+                                .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                                    .strokeBorder(isChosen ? Theme.accent : .clear, lineWidth: 2))
+                            Text(skin.name)
+                                .font(.system(size: FontSize.caption, weight: isChosen ? .semibold : .regular))
+                                .foregroundStyle(isChosen ? Theme.onBackground : Theme.tertiaryText)
+                                .lineLimit(1)
+                                .frame(width: 84)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(skin.name)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(skin.name)
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 

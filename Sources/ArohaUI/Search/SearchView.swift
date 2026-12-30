@@ -119,7 +119,7 @@ struct SearchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .background(PageBackground())
         .task(id: "\(q)#\(app.refreshTick)") { await model.search(q) }
     }
 }

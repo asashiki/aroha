@@ -1,0 +1,16 @@
+{
+  "id": "example.corner",
+  "name": "小角落",
+  "summary": "演示皮肤、播放器按钮、首页栏目和详情页内容",
+  "symbol": "leaf",
+  "tint": "#2F8F6B",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "requires": ["skins", "player.buttons", "home", "detail", "playback"],
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "工具",
+  "hosts": ["bgm.tv"],
+  "access": ["history"],
+  "config": []
+}

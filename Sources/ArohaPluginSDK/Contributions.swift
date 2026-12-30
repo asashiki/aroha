@@ -74,11 +74,13 @@ public struct Watchlist: Identifiable {
 public struct HomeShelf: Identifiable {
     public var id: String
     public var pluginId = ""
+    /// For the list where shelves are hidden. nil: the name of the module.
+    public var title: String?
     public var order: Int
     /// Return nil to show nothing (e.g. not signed in).
     public var content: @MainActor () -> AnyView?
-    public init(id: String, order: Int = 100, content: @escaping @MainActor () -> AnyView?) {
-        self.id = id; self.order = order; self.content = content
+    public init(id: String, title: String? = nil, order: Int = 100, content: @escaping @MainActor () -> AnyView?) {
+        self.id = id; self.title = title; self.order = order; self.content = content
     }
 }
 

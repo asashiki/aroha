@@ -14,7 +14,7 @@
 | `platforms` | 适用平台：`macos` `ios` `android` `windows` `linux`，省略表示不限 |
 | `minAppVersion` | 最低 Aroha 版本，省略表示不限 |
 
-能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages` `service` `ai` `subtitles` `danmaku` `cache` `actions`。
+能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages` `service` `ai` `subtitles` `danmaku` `cache` `actions` `skins` `player.buttons` `home` `detail`。
 
 可有可无的能力在脚本里判断：`aroha.capabilities.includes("markers")`。接口版本是 `aroha.apiVersion`，清单内容是 `aroha.manifest`。
 
@@ -509,6 +509,82 @@ aroha.pages.add({ id: "recent", title: "最近", symbol: "clock" }, async (page)
 13. 停用、更新或卸载时立即移除页面，正停在这一页就回首页，并清掉内容、处理函数、等待中的任务和图片。脚本手里剩下的 `page` 和 `aroha` 再怎么调用都不起作用。
 14. 更新正在显示的模块后，要调用新版本的页面函数，不能留着旧画面。
 
+## 首页、详情页和播放器里的位置
+
+这三种位置复用[页面](#页面)的零件、上限和出错处理，只能在脚本启动时登记。`id` 只要在同一种位置里不重复。`aroha.open` 在这里也能用，`aroha.share` 只在侧边栏的页面里有效。
+
+| 位置 | 能力 | 每个模块最多 | 标题 |
+|---|---|---|---|
+| 首页栏目 | `home` | 2 | 最多 20 字 |
+| 详情页内容 | `detail` | 2 | 最多 20 字 |
+| 播放器按钮 | `player.buttons` | 3 | 最多 6 字 |
+
+### 首页栏目
+
+```js
+aroha.home.add({ id: "recent", title: "看得最多" }, async (page) => {
+  const { works } = await aroha.history.summary();
+  page.show(works.map((work) => ({ type: "poster", image: { work: work.work }, label: work.title })));
+});
+```
+
+- 每个零件是一张卡片，从左往右排，放不下就横向滚动。写 `layout: "block"` 时改为从上往下排，占满宽度。
+- 没有内容时调用 `page.show([])`，整栏不显示。用户可以在「编辑首页」里关掉它。
+- 滚走再滚回来，10 分钟内不会重新调用。声明了 `access` 的模块每次都会调用。
+- 没有登录媒体服务器、也没有片源库时，首页不显示栏目。
+
+### 详情页内容
+
+```js
+aroha.detail.add({ id: "links", title: "相关链接" }, (page, { work }) => {
+  if (!work.subject) return page.show([]);
+  page.show({ type: "button", title: work.title, onTap: () => aroha.open({ subject: work.subject }) });
+});
+```
+
+- 电影、剧集、季和单集的详情页都会调用。用 `work.kind` 判断，用不上就 `page.show([])`。
+- `work` 有 `kind`（`movie` `series` `season` `episode`）`title` `providerIds` `genres`，还可能有 `originalTitle` `seriesTitle` `year` `season` `episode` `seasonProviderIds`，以及 Bangumi 条目编号 `subject`。剧集页的 `season` 是用户选中的那一季。不含服务器的地址和编号。
+- 换了作品或换了一季就重新调用，并给一个新的 `page`。旧的 `page` 再调用什么都不起作用，所以上一部作品的请求晚到也不会显示错。
+
+### 播放器按钮
+
+```js
+aroha.buttons.add({ id: "end", title: "几点看完", symbol: "clock" }, () => aroha.toast("23:40 看完"));
+aroha.buttons.add({ id: "note", title: "笔记", symbol: "pencil", panel: true }, (page) => page.show(draw));
+aroha.buttons.light("note", true);   // 点亮，传 false 恢复
+```
+
+- 按钮先放在「模块」面板里，用户可以拖到控制栏。
+- 写了 `panel: true`，点击时弹出一个小面板，函数得到 `page`，`page.width` 固定是 276。没写就直接执行函数，出错时提示用户。
+
+## 皮肤
+
+需要能力 `skins`。用户在「设置 → 外观」里选择，每个模块最多 8 套，只能在脚本启动时登记。
+
+```js
+aroha.skins.add({
+  id: "mint", name: "薄荷",
+  light: { background: "#F4FAF7", surface: "#FFFFFF", text: "#12231C", accent: "#1F7A5A" },
+  dark: { background: "#0D1512", surface: "#17221D", text: "#EDF7F2", accent: "#7FDDB8" },
+});
+```
+
+| 字段 | 说明 |
+|---|---|
+| `id` `name` | 必填。`id` 更新时不要改，否则用户的选择会失效。`name` 最多 12 字 |
+| `light` `dark` | 必填，浅色和深色各一份。都要有 `background` 页面底色、`surface` 卡片、`text` 文字、`accent` 强调色 |
+| 其他颜色 | 可省略，由宿主推算：`sidebar` `surfaceLow` `surfaceHover` `surfaceHigh` `surfaceHighest` `secondaryText` `tertiaryText` `onText`（`text` 色块上的字）`onAccent`（强调色块上的字） |
+| `panel` | 播放器面板的颜色，要够深，上面总是浅色的字 |
+| `roundness` | 圆角的倍数，0–2，默认 1 |
+| `image` | 页面后面的插图，https 地址，域名要在 `hosts` 里，格式同[图片](#图片)。选中这套皮肤时才下载 |
+| `imageOpacity` | 插图的不透明度，0.05–0.4，默认 0.2 |
+
+- 颜色写成 `#RRGGBB`。
+- 字和底色太接近时不接受，错误里写明是哪个颜色、差多少。
+- 字号、间距和动画不能改，错误提示的红色也不变。
+- 插图不显示在详情页、设置和弹窗里。取不到时只用底色。
+- 停用模块后换回默认皮肤，重新打开时恢复用户的选择。
+
 ## 下载番剧的程序
 
 需要能力 `service`，只给从「发现」安装的官方模块 `aroha.anirss` 用。联调时怎样打开，见[模块说明](MODULES.md#service)。
@@ -857,7 +933,7 @@ vec4 hook() {
 
 ## 出错与停用
 
-脚本抛出的错误只进日志，不影响播放。页面里的错误[另有说明](#出错)。启动时出错则安装或更新取消，保留原来的版本。停用后，宿主移除模块的页面、字幕面板里的栏、菜单、浮层、生成的字幕、替换的弹幕文字、字幕和片段提供方、滤镜、定时器和临时文件。
+脚本抛出的错误只进日志，不影响播放。页面里的错误[另有说明](#出错)。启动时出错则安装或更新取消，保留原来的版本。停用后，宿主移除模块的页面、首页栏目、详情页内容、播放器按钮、皮肤、动作、字幕面板里的栏、菜单、浮层、生成的字幕、替换的弹幕文字、字幕和片段提供方、滤镜、定时器和临时文件。
 
 ## macOS 版
 

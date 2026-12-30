@@ -44,6 +44,11 @@ import ArohaPlayer
 //   aroha.actions.add({name, summary, phrases, parameters, certainty}, fn)      an entry in `PlayerActions`, during startup;
 //                                                   fn(arguments) → its result or a Promise of it
 //   aroha.actions.run(name, arguments)              → Promise; one of the player's own actions
+//   aroha.skins.add({id, name, light, dark, panel, roundness, image, imageOpacity})      a skin to choose, during startup
+//   aroha.buttons.add({id, title, symbol, panel}, fn) / .light(id, on)      a button of the player: fn() on a click, or with
+//                                                   `panel` fn(page) for the small panel it opens
+//   aroha.home.add({id, title, layout}, fn)         a shelf on the home page; fn(page)
+//   aroha.detail.add({id, title}, fn)               a section on the page of a work; fn(page, {work})
 //   aroha.open({subject, url}) / aroha.share(card)  like `service.play`: once per click on the page, within 1 s; the
 //                                                   script learns nothing
 //   setTimeout(fn, ms) / clearTimeout(id)
@@ -127,6 +132,9 @@ final class ScriptPlugin: ArohaPlugin {
     var replacesDanmaku = false
     /// Whoever waits for one of its actions.
     var actionReplies: [UUID: AsyncStream<ActionReply>.Continuation] = [:]
+    /// Its pages in places of the app's own, see `ScriptPlaces`.
+    var embedded: [ScriptPage] = []
+    var buttonStates: [String: ScriptButtonState] = [:]
     private(set) var isStarting = false
     /// The last click on a page that hasn't been used by `aroha.open` or `aroha.share`, and the page.
     var lastClick: ContinuousClock.Instant?
@@ -236,6 +244,9 @@ final class ScriptPlugin: ArohaPlugin {
         closeDanmaku()
         actionReplies.values.forEach { $0.finish() }
         actionReplies = [:]
+        embedded.forEach { $0.close() }
+        embedded = []
+        buttonStates = [:]
         artwork.close()
         opening?.cancel()
         lastClick = nil
@@ -483,6 +494,8 @@ final class ScriptPlugin: ArohaPlugin {
         installDanmaku(def)
         installCache(def)
         installActions(def)
+        installPlaces(def)
+        installSkins(def)
 
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
         // The built-ins are kept in constants: a script may replace the globals later.
@@ -535,24 +548,37 @@ final class ScriptPlugin: ArohaPlugin {
               handlers = next;
               draw = f;
             };
-            const page = Object.freeze({
+            // A page about another work gets another object: whatever still runs for the last one shows nothing any more.
+            let turn = 0, about = null;
+            const makePage = (mine) => Object.freeze({
               get width() { return native.pageGet(id, "width"); },
-              get isOpen() { return native.pageGet(id, "isOpen"); },
-              show: (f) => render(isFunction(f) ? f : () => f, true),
-              redraw: () => { if (draw) render(draw, false); },
-              scrollTo: (target) => native.pageScroll(id, String(target)),
+              get isOpen() { return mine === turn && native.pageGet(id, "isOpen"); },
+              show: (f) => { if (mine === turn) render(isFunction(f) ? f : () => f, true); },
+              redraw: () => { if (mine === turn && draw) render(draw, false); },
+              scrollTo: (target) => { if (mine === turn) native.pageScroll(id, String(target)); },
             });
+            let page = makePage(turn);
             const settle = (work, run) => {
               new Promise((ok) => ok(work())).then(() => { if (run) native.pageDone(id, null, run); }, (e) => native.pageDone(id, reason(e), run));
             };
             add(id, optional(title), optional(symbol), (event, from, index, value) => {
-              if (event === "open") settle(() => open(page, { refresh: index === true }), from);
-              else if (event === "draw") { try { page.redraw(); } catch (e) { native.pageDone(id, reason(e), 0); } }
+              if (event === "open") {
+                const options = { refresh: index === true };
+                if (value !== undefined) {
+                  if (value !== about) { about = value; turn += 1; draw = null; page = makePage(turn); }
+                  options.work = parse(value);
+                }
+                settle(() => open(page, options), from);
+              } else if (event === "draw") { try { page.redraw(); } catch (e) { native.pageDone(id, reason(e), 0); } }
               else if (from === revision && isFunction(handlers[index])) {
                 const handler = handlers[index];
                 settle(() => value === undefined ? handler() : handler(value));
               }
             });
+          };
+          const placed = (place, info, symbol) => {
+            const { id, title } = info || {};
+            return { id: place + ":" + (id == null ? "" : String(id)), title, symbol };
           };
           const aroha = {
             manifest: manifest,
@@ -601,6 +627,21 @@ final class ScriptPlugin: ArohaPlugin {
             markers: { provide: (f) => { if (isFunction(f)) native.provideMarkers(provider(f)); } },
             filters: { add: (item) => { const { id, title, note, shader } = item || {}; native.filterAdd(id, title, note, shader); } },
             pages: { add: (info, open) => addPage(info, open, native.pageAdd) },
+            // In places of the app's own. The place goes in front of the id: ids differ only within one.
+            home: { add: (info, open) => addPage(placed("home", info, (info || {}).layout), open, native.homeAdd) },
+            detail: { add: (info, open) => addPage(placed("detail", info), open, native.detailAdd) },
+            buttons: {
+              add: (info, f) => {
+                if (!isFunction(f)) throw new TypeError("the second argument must be a function");
+                const { id, title, symbol } = placed("button", info, (info || {}).symbol);
+                if ((info || {}).panel) return addPage({ id, title, symbol }, f, native.buttonPanel);
+                native.buttonAdd(id, optional(title), optional(symbol), () => {
+                  new Promise((ok) => ok(f())).catch((e) => { native.log("button: " + reason(e)); native.toast(reason(e)); });
+                });
+              },
+              light: (id, on) => native.buttonLight(String(id), !!on),
+            },
+            skins: { add: (skin) => native.skinAdd(stringify(skin) || "") },
             library: {
               following: () => asked((ok, no) => native.following(ok, no)),
               watched: (subjects) => asked((ok, no) => native.watched(stringify(Array.from(subjects || [], Number)), ok, no)),
@@ -723,7 +764,7 @@ final class ScriptPlugin: ArohaPlugin {
 
     private func page(_ id: JSValue) -> ScriptPage? {
         guard let id = Self.text(id) else { return nil }
-        return id == ScriptSubtitles.panelId ? panel : pages.first { $0.id == id }
+        return id == ScriptSubtitles.panelId ? panel : (pages + embedded).first { $0.id == id }
     }
 
     /// Tells the author in the log. The script itself learns nothing.
@@ -733,8 +774,8 @@ final class ScriptPlugin: ArohaPlugin {
     }
 
     /// `width`: of a page that doesn't follow the window.
-    func makePage(_ id: String, _ event: JSValue, width: Double? = nil) -> ScriptPage {
-        ScriptPage(id: id, width: width, event: { [weak self] in self?.call(event, $0) }, clicked: { [weak self] in
+    func makePage(_ id: String, _ event: JSValue, width: Double? = nil, margin: CGFloat = PageView.margin, keeps: Duration = .zero) -> ScriptPage {
+        ScriptPage(id: id, width: width, margin: margin, keeps: keeps, event: { [weak self] in self?.call(event, $0) }, clicked: { [weak self] in
             self?.lastClick = .now
             self?.clickedPage = id
         }, left: { [weak self] in

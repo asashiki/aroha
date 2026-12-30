@@ -296,6 +296,7 @@ struct AppShell: View {
             Group {
                 if ServerManager.shared.accounts.isEmpty { HomeWithoutServer() } else { HomeView() }
             }
+            .environment(\.pageRefresh, app.refreshTick)
             .navigationTitle("")
             .transition(.opacity)
         case .search:

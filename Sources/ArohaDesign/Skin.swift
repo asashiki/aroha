@@ -51,6 +51,9 @@ public struct Skin: Identifiable, Sendable {
     public var panel: Color
     /// 1 = the corners of the default skin.
     public var roundness: CGFloat
+    /// Behind the pages, only fetched while the skin is in use.
+    public var picture: (@MainActor @Sendable () async -> NSImage?)?
+    public var pictureOpacity = 0.2
     /// The module that brought it.
     var owner = ""
 
@@ -83,32 +86,6 @@ public extension Skin {
         accent: Tone(0x18181B, 0xF5F5F7), onAccent: Tone(0xFFFFFF, 0x111114),
         accentSoft: Tone(.black.opacity(0.07), .white.opacity(0.10)), accentBorder: Tone(.black.opacity(0.14), .white.opacity(0.15)),
         panel: Color(rgb: 0x111115))
-
-    /// Blossom on a warm night.
-    static let sakura = Skin(
-        id: "sakura", name: "夜樱",
-        background: Tone(0xFBF7F8, 0x141013), sidebar: Tone(0xF4ECEF, 0x1A1518), surfaceLow: Tone(0xF7F0F2, 0x181316),
-        surface: Tone(0xFFFFFF, 0x221B1F), surfaceHover: Tone(0xF3E8EC, 0x2A2126), surfaceHigh: Tone(0xEDDFE4, 0x32282D),
-        surfaceHighest: Tone(0xE0CED5, 0x3E3238),
-        text: Tone(0x24171C, 0xF8F1F4), secondaryText: Tone(Color(rgb: 0x614D55), Color(rgb: 0xF8F1F4, opacity: 0.76)),
-        tertiaryText: Tone(0x7D6770, 0xA08E96),
-        onText: Tone(0xFFFFFF, 0x171114),
-        accent: Tone(0xB93A66, 0xF7A1BC), onAccent: Tone(0xFFFFFF, 0x2B0F1A),
-        panel: Color(rgb: 0x171115), roundness: 1.25)
-
-    /// Far below the surface.
-    static let abyss = Skin(
-        id: "abyss", name: "深海",
-        background: Tone(0xF5F8FB, 0x0B1016), sidebar: Tone(0xE9EFF5, 0x10171F), surfaceLow: Tone(0xEFF4F8, 0x0F151C),
-        surface: Tone(0xFFFFFF, 0x161E28), surfaceHover: Tone(0xE6EDF4, 0x1C2632), surfaceHigh: Tone(0xDCE5EE, 0x222E3B),
-        surfaceHighest: Tone(0xCAD7E4, 0x2D3B4A),
-        text: Tone(0x111B26, 0xEFF5FA), secondaryText: Tone(Color(rgb: 0x47586A), Color(rgb: 0xEFF5FA, opacity: 0.76)),
-        tertiaryText: Tone(0x5F7285, 0x8799AB),
-        onText: Tone(0xFFFFFF, 0x0C131B),
-        accent: Tone(0x14699E, 0x79C7F2), onAccent: Tone(0xFFFFFF, 0x06202F),
-        panel: Color(rgb: 0x0D141C))
-
-    static let builtin = [monochrome, sakura, abyss]
 }
 
 /// The skin in use. Whatever reads a colour of `Theme` while it draws is drawn again when it changes.
@@ -117,11 +94,14 @@ public final class ThemeState {
     public static let shared = ThemeState()
 
     /// The app's own, then those of modules that are on.
-    public private(set) var skins = Skin.builtin
+    public private(set) var skins = [Skin.monochrome]
     public private(set) var skin = Skin.monochrome
     /// Stays when the module that brings the skin is off, so that the skin comes back with it.
     @ObservationIgnored private var choice: String
     @ObservationIgnored private let defaults: UserDefaults
+    /// Of the skin in use, once it is loaded.
+    public private(set) var picture: NSImage?
+    @ObservationIgnored private var loading: Task<Void, Never>?
 
     init(defaults: UserDefaults = Settings.defaults) {
         self.defaults = defaults
@@ -161,7 +141,34 @@ public final class ThemeState {
 
     private func settle() {
         let wanted = skins.first { $0.id == choice } ?? .monochrome
-        if wanted.id != skin.id { skin = wanted }
+        guard wanted.id != skin.id else { return }
+        skin = wanted
+        picture = nil
+        loading?.cancel()
+        loading = wanted.picture.map { load in
+            Task { [weak self] in
+                let found = await load()
+                if !Task.isCancelled { self?.picture = found }
+            }
+        }
+    }
+}
+
+/// What a page of the main window lies on: the colour of the skin, and its picture when it has one. Every page has its own,
+/// so that nothing shines through while one takes the place of another.
+public struct PageBackground: View {
+    public init() {}
+
+    public var body: some View {
+        let state = ThemeState.shared
+        Theme.background.overlay {
+            if let picture = state.picture {
+                // In front of a colour that has the size: a picture that fills would make the page larger.
+                Image(nsImage: picture).resizable().scaledToFill().opacity(state.skin.pictureOpacity).accessibilityHidden(true)
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
     }
 }
 

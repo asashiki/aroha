@@ -203,7 +203,7 @@ final class HomeModel {
             result.append(HomeShelfOption(id: "continueWatching", title: titled(.continueWatching) ?? "继续观看"))
         }
         for shelf in plugin {
-            let name = PluginHost.shared.manifest(shelf.pluginId)?.name ?? shelf.id
+            let name = shelf.title ?? PluginHost.shared.manifest(shelf.pluginId)?.name ?? shelf.id
             result.append(HomeShelfOption(id: "plugin:\(shelf.id)", title: name))
         }
         if !next.isEmpty {
@@ -424,7 +424,7 @@ struct HomeView: View {
             .padding(.bottom, 36)
         }
         .scrollIndicators(.automatic)
-        .background(Theme.background)
+        .background(PageBackground())
         .onAppear {
             hiddenSections = HomeModel.decodeHidden(hiddenSectionsRaw)
         }

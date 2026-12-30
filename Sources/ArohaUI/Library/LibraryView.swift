@@ -153,7 +153,7 @@ struct LibraryGridView: View {
             .padding(.vertical, 16)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 - dimens.screenPadding * 2 }
         }
-        .background(Theme.background)
+        .background(PageBackground())
         .navigationTitle(model.library.name)
         .task(id: reloadKey) { await model.reload() }
     }
@@ -261,7 +261,7 @@ struct SectionGridView: View {
             .padding(.vertical, 16)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 - dimens.screenPadding * 2 }
         }
-        .background(Theme.background)
+        .background(PageBackground())
         .navigationTitle(section.title)
     }
 }
