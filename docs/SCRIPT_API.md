@@ -14,7 +14,7 @@
 | `platforms` | 适用平台：`macos` `ios` `android` `windows` `linux`，省略表示不限 |
 | `minAppVersion` | 最低 Aroha 版本，省略表示不限 |
 
-能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages` `service` `ai` `subtitles` `danmaku` `cache`。
+能力名：`settings` `fetch` `playback` `menu` `overlay.text` `tracks` `markers` `mpv` `video.filters` `pages` `service` `ai` `subtitles` `danmaku` `cache` `actions`。
 
 可有可无的能力在脚本里判断：`aroha.capabilities.includes("markers")`。接口版本是 `aroha.apiVersion`，清单内容是 `aroha.manifest`。
 
@@ -199,6 +199,53 @@ aroha.overlay.text("now", "第 3 集");   // 传 null 移除
 - `symbol` 用 SF Symbols 的名字，其他平台换成相近的图标。
 - `aroha.log(...)` 和 `console.log(...)` 写入应用日志。
 - `setTimeout(fn, 毫秒)` 和 `clearTimeout(id)` 可用。
+
+## 动作和口令
+
+需要能力 `actions`。登记的动作会进入 Aroha 的动作表，「语音口令」、`aroha` 命令和 AI 助手都能直接调用，不用等 Aroha 更新。
+
+```js
+aroha.actions.add({
+  name: "mark",
+  summary: "记住现在播放到的位置",
+  phrases: ["记住这里", "标记这里"],
+}, () => {
+  mark = aroha.player.position;
+  aroha.toast("记住了");
+  return { position: mark };
+});
+```
+
+| 字段 | 说明 |
+|---|---|
+| `name` | 必填，匹配 `^[a-z][a-z0-9_-]{0,39}$`。完整名称是 `模块编号.name`，如 `aroha run example.bookmark.mark` |
+| `summary` | 必填，一句话说明做什么，最多 200 字。AI 助手靠它选动作 |
+| `phrases` | 用户会怎么说，最多 16 句，每句 2–20 个字。省略就不能用嘴说 |
+| `parameters` | 最多 8 个：`name`，`type` 是 `bool` `number` `integer` `string`，可以加 `required` `help` `min` `max` `options` |
+| `certainty` | `usual`（默认）听到就执行。`high` 要逐字说对，会离开当前影片或不好撤销的动作用它 |
+
+- 只能在脚本启动时登记，每个模块最多 16 个。写错时安装会取消。
+- 说法可以带参数：`{ text: "十分钟后提醒我", arguments: { seconds: 600 } }`。说法里的数字和参数的值相同时（时间按秒算），用户换成别的数字也能认出来。
+- 说法和播放器自带的一样时，执行自带的。「跳过三十秒」这类近似说法也归播放器，登记前先对着「语音口令」说一遍。
+- 函数得到参数对象，可以返回 Promise。返回值要能用 JSON 表示，会交给命令的调用者。抛出的错误给用户看，写成一句看得懂的话。30 秒内没有完成算失败。
+- 口令执行后没有默认提示，需要时自己调用 `aroha.toast`。
+- 脚本听不到用户说了什么，只在自己的动作被选中时得到通知。
+
+### 调用播放器的动作
+
+```js
+await aroha.actions.run("seek", { position: 90 });
+```
+
+能调用 `play` `pause` `toggle` `seek` `skip` `speed` `volume` `mute` `subtitles` `track` `screenshot` `next` `previous` `close` `window` `danmaku` `upscaling` `interpolation`，参数用 `aroha actions` 查看。成功时没有返回值，没有在播放、参数不对或所属模块没开时 Promise 失败。
+
+完整例子见[记住这里](../Examples/bookmark.arohaplugin)。
+
+### 宿主必须做到
+
+1. 动作名前面加上模块编号，模块不能占用播放器或别的模块的名字。
+2. 只放行上面列出的动作。查找片库、读取观看记录和状态的动作不能调用，返回的内容也不交给脚本。
+3. 停用或更新模块时移除它的动作，正在等结果的调用者得到失败。
 
 ## 页面
 

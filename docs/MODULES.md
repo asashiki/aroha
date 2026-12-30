@@ -166,12 +166,13 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 
 要在侧边栏显示页面，在 `requires` 里写 `"pages"`。不支持的 Aroha 装不了这个模块：2.0.4 到 2.0.8 显示「版本不兼容」，以后的版本缺少某项能力时显示「需要更新 Aroha」。
 
-### 字幕、弹幕和缓存
+### 动作、字幕、弹幕和缓存
 
 在 `requires` 里写上要用的，不用另外声明，非官方模块也能用：
 
 | 值 | 用途 |
 |---|---|
+| `actions` | [登记动作和口令](SCRIPT_API.md#动作和口令)，让用户用嘴说、用 `aroha` 命令或通过 AI 助手调用，也能调用播放器的动作 |
 | `subtitles` | [读取和添加字幕](SCRIPT_API.md#正在播放的字幕)，在播放器的字幕面板里加一栏 |
 | `danmaku` | [替换弹幕的文字](SCRIPT_API.md#弹幕)，如翻译 |
 | `cache` | [存下重新生成很费时间的内容](SCRIPT_API.md#缓存)，卸载模块时删除 |

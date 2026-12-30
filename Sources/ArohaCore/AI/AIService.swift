@@ -204,18 +204,40 @@ public final class AIService: Sendable {
 
     // MARK: Decisions
 
-    /// The smallest question a decision model takes, for the test.
-    private func decide(timeout: Double) async throws {
+    public struct Decision: Sendable, Equatable {
+        /// The key of the option picked, and how likely it is, 0–1.
+        public var choice: String
+        public var likelihood: Double
+        /// How likely `condition` holds, 0–1.
+        public var condition: Double
+    }
+
+    /// Picks one of `options`: key and description. `condition`: a yes-or-no question about `state`, asked along with it,
+    /// because a choice is made even when nothing fits. Somebody waits for the answer, so it is asked only once.
+    public func choose(_ state: [String: String], question: String, options: [String: String], condition: String) async throws -> Decision {
+        let answers = try await decide(state, ["pick": ["type": "choice", "instructions": question, "criteria": options],
+                                               "holds": ["type": "noul", "instructions": condition]], timeout: 5, retries: false)
+        guard let pick = answers["pick"] as? [String: Any], let choice = pick["choice"] as? String, options[choice] != nil,
+              let condition = ((answers["holds"] as? [String: Any])?["noul"] as? NSNumber)?.doubleValue else { throw AIProblem.unreadable }
+        // Some models leave the single probabilities out.
+        let likelihood = ((pick["probabilities"] as? [String: Any])?[choice] ?? pick["confidence"]) as? NSNumber
+        return Decision(choice: choice, likelihood: likelihood?.doubleValue ?? 0, condition: condition)
+    }
+
+    private func decide(_ state: Any, _ questions: [String: Any], timeout: Double, retries: Bool = true) async throws -> [String: Any] {
         guard let endpoint = settings().endpoint(.decision) else { throw AIProblem.notSetUp }
         var request = endpoint.request("systemone", timeout: timeout)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": endpoint.model, "state": "OK", "questions": ["ok": ["type": "noul", "instructions": "The text says OK"]],
-        ])
-        let (data, status) = try await send(request)
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": endpoint.model, "state": state, "questions": questions])
+        let data: Data, status: Int
+        if retries { (data, status) = try await send(request) } else {
+            let (answer, response) = try await once(request)
+            (data, status) = (answer, response.statusCode)
+        }
         try Self.check(status, data)
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let answers = object["answers"] as? [String: Any], answers["ok"] != nil else { throw AIProblem.unreadable }
+              let answers = object["answers"] as? [String: Any] else { throw AIProblem.unreadable }
+        return answers
     }
 
     // MARK: Setting it up
@@ -265,7 +287,10 @@ public final class AIService: Sendable {
             switch use {
             case .chat: _ = try await chat([Message(role: "user", content: "Reply with: OK")], timeout: 60)
             case .speech: _ = try await transcribe([Int16](repeating: 0, count: WaveFile.rate), timeout: 60)
-            case .decision: try await decide(timeout: 60)
+            case .decision:
+                // The smallest question there is.
+                let answers = try await decide("OK", ["ok": ["type": "noul", "instructions": "The text says OK"]], timeout: 60)
+                guard answers["ok"] != nil else { throw AIProblem.unreadable }
             }
             return nil
         } catch {

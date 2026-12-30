@@ -160,7 +160,8 @@ public struct PlayerAction {
                  "phrases": .array(phrases.map { .object(["text": .string($0.text), "arguments": .object($0.arguments)]) })])
     }
 
-    func check(_ arguments: Arguments) throws {
+    /// Throws what is wrong with them.
+    public func check(_ arguments: Arguments) throws {
         for name in arguments.keys.sorted() where !parameters.contains(where: { $0.name == name }) {
             throw ActionError.invalid("没有参数 \(name)")
         }

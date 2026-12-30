@@ -31,7 +31,9 @@ struct CommandMatcher {
     var hints: [String] { templates.filter(\.isMain).map(\.command.phrase) }
 
     init(_ actions: [PlayerAction]) {
-        templates = actions.flatMap { action in
+        // Those of script modules have a dot in their name. They come last: what the player says itself stays the player's.
+        let ordered = actions.filter { !$0.name.contains(".") } + actions.filter { $0.name.contains(".") }
+        templates = ordered.flatMap { action in
             action.phrases.flatMap { phrase in
                 [Self.template(phrase.text, phrase, action, isMain: true)]
                     + (CommandLexicon.sayings[phrase.text] ?? []).map { Self.template($0, phrase, action, isMain: false) }

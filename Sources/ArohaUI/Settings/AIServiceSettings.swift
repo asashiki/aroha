@@ -40,7 +40,7 @@ struct AIServiceSettings: View {
                                 isLocal: $settings.isSpeechLocal,
                                 example: settings.knownSpeechModel ?? "模型名，需要能返回时间", outcome: outcomes[.speech])
             }
-            SettingsSection("判断模型（Jev）· 给以后的语音控制用，现在还没有功能用到") {
+            SettingsSection("判断模型（Jev）· 用于听懂说法不固定的语音口令") {
                 AIServiceFields(use: .decision, address: $settings.decisionAddress, key: $settings.decisionKey, model: $settings.decisionModel,
                                 example: settings.knownDecisionModel ?? "模型名", outcome: outcomes[.decision])
             }

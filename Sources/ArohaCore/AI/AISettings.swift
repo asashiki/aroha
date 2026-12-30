@@ -13,7 +13,7 @@ public struct AISettings: Sendable, Equatable {
     public var speechAddress = ""
     public var speechKey: String?
     public var speechModel = ""
-    /// Jev or another decision model. For modules to come; nothing asks it yet.
+    /// Jev or another decision model, for spoken commands in free words.
     public var decisionAddress = AIProvider.typeSafe.address
     public var decisionKey: String?
     public var decisionModel = ""

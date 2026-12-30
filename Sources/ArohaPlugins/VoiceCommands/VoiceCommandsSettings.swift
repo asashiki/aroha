@@ -3,12 +3,9 @@ import AppKit
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
-import ArohaPluginSDK
 
 /// The module's settings: whether it listens, what it heard, what can be said, and Jev.
 struct VoiceCommandsSettingsView: View {
-    @State private var key = ""
-
     var body: some View {
         let commands = VoiceCommands.shared
         VStack(alignment: .leading, spacing: 14) {
@@ -28,32 +25,19 @@ struct VoiceCommandsSettingsView: View {
                 }
             }
             ArohaListBox {
-                row("说法不固定时问 Jev", "没有对上口令时，把识别出的文字发给 OpenRouter 上的 Jev 判断，费用由 OpenRouter 收取。只发文字，不发声音。换集和关闭不经过它") {
+                row("说法不固定时问 Jev", "没有对上口令时，把识别出的文字发给「AI 服务」里填的 Jev 判断，费用由服务商收取。只发文字，不发声音。换集和关闭不经过它") {
                     Toggle("说法不固定时问 Jev", isOn: Binding(get: { VoiceCommands.usesJev }, set: { VoiceCommands.usesJev = $0 }))
                         .toggleStyle(.switch)
                         .tint(Theme.accent)
                         .labelsHidden()
                         .controlSize(.small)
                 }
-                if VoiceCommands.usesJev {
+                if VoiceCommands.usesJev, !AIService.shared.isReady(.decision) {
                     ArohaHairline()
-                    row("OpenRouter 密钥", VoiceCommands.ownKey != nil ? "已保存在这台 Mac 上"
-                        : VoiceCommands.sharedKey != nil ? "正在使用 AI 服务里 OpenRouter 的密钥" : "还没有填写") {
-                        SecureField("粘贴密钥，按回车保存", text: $key)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 200)
-                            .onSubmit(save)
-                    }
+                    row("还没有填写 Jev", "到「设置 → AI 服务」的「判断模型」里填写") { EmptyView() }
                 }
             }
         }
-    }
-
-    private func save() {
-        let text = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        VoiceCommands.ownKey = text.isEmpty ? nil : text
-        key = ""
-        PluginHost.shared.toast = text.isEmpty ? "已清除" : "已保存"
     }
 
     /// One phrase of each action that is there right now.

@@ -1,0 +1,14 @@
+{
+  "id": "example.bookmark",
+  "name": "记住这里",
+  "summary": "说「记住这里」记下当前位置，说「回到标记」跳回去",
+  "symbol": "bookmark",
+  "tint": "#5B8DEF",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "requires": ["actions", "playback"],
+  "kind": "script",
+  "enabledByDefault": true,
+  "category": "工具",
+  "config": []
+}

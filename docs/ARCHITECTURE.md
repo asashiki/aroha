@@ -62,12 +62,12 @@ AI 服务是 ArohaCore 里的 `AIService`，支持 OpenAI 和接口相同的服�
 
 每个动作带有几句口语说法和对应的参数，以及执行前要多确定（`certainty`）：暂停、截图、跳转这类可以直接执行，换片和关闭要很确定。`PlayerActions.changes()` 在状态变化时送出新的状态，没人订阅时不运行。
 
-「语音口令」模块按这些说法执行动作，源码在 Sources/ArohaPlugins/VoiceCommands。新增动作只要写上 `phrases`，就能用嘴说，不用改这个模块。
+「语音口令」模块按这些说法执行动作，源码在 Sources/ArohaPlugins/VoiceCommands。新增动作只要写上 `phrases`，就能用嘴说，不用改这个模块。脚本模块用 `aroha.actions.add` 登记动作，见 ArohaPluginSDK 里的 `ScriptActions` 和[脚本接口](SCRIPT_API.md#动作和口令)。
 
 - **听**：ArohaVoice 里的 `CommandMicrophone` 只在有内容打开时开麦克风，外放时由系统去掉这台 Mac 放出的声音。`UtteranceCutter` 按停顿切出短句，超过 6 秒的整段不要。在一起看的房间里不听。
 - **识别**：ArohaCore 里的 `CommandSpeech`，用中文模型在本机识别，声音不保存、不上传，听到的内容不写日志。
 - **选动作**：`CommandMatcher` 按不带声调的拼音比对整句话，所以同音错字也算对。说法里的数字代表任意数字，「快进三十秒」也认「快进一分半」。换片和关闭必须逐字一致。外放时，刚出现在字幕里的话不执行。
-- **Jev**：默认关闭。打开并填了 OpenRouter 密钥后，没对上说法的文字才发给它，见 `JevChooser`。换片和关闭不经过它。
+- **Jev**：默认关闭。打开并在「AI 服务」里填了判断模型后，没对上说法的文字才发给它，见 `JevChooser`。换片和关闭不经过它。
 
 「终端与 Agent 控制」模块让用户自己的程序调用这张表。它在应用数据文件夹的 `control` 里建一个只有当前用户能访问的套接字文件，不使用网络端口，模块关闭或应用退出时删除。命令行工具在 `Aroha.app/Contents/Helpers/aroha`，源码在 Sources/aroha-cli 和 Sources/ArohaControl，用法见[给 Agent 的说明](../Resources/agent-skill/aroha/SKILL.md)。
 

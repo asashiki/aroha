@@ -31,7 +31,7 @@ struct JevChooser {
         }
     }
 
-    var service: DecisionService
+    var service: AIService
 
     /// Never something that takes the viewer away from the film: that has to be said as it is in the table.
     static func options(_ templates: [CommandMatcher.Template]) -> [String: Option] {

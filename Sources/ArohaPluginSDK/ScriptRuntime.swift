@@ -41,6 +41,9 @@ import ArohaPlayer
 //   aroha.subtitles.panel({title}, fn)              a tab in the player's subtitle panel, during startup; fn(page) as above
 //   aroha.danmaku.texts() / .replace({old: new} | null) / .onChange(fn)
 //   aroha.cache.get(key) / .set(key, value) / .remove(key)      → Promise; kept until the module is uninstalled
+//   aroha.actions.add({name, summary, phrases, parameters, certainty}, fn)      an entry in `PlayerActions`, during startup;
+//                                                   fn(arguments) → its result or a Promise of it
+//   aroha.actions.run(name, arguments)              → Promise; one of the player's own actions
 //   aroha.open({subject, url}) / aroha.share(card)  like `service.play`: once per click on the page, within 1 s; the
 //                                                   script learns nothing
 //   setTimeout(fn, ms) / clearTimeout(id)
@@ -122,6 +125,8 @@ final class ScriptPlugin: ArohaPlugin {
     private(set) lazy var subtitles = ScriptSubtitles(module: manifest.id)
     var danmakuHandlers: [JSValue] = []
     var replacesDanmaku = false
+    /// Whoever waits for one of its actions.
+    var actionReplies: [UUID: AsyncStream<ActionReply>.Continuation] = [:]
     private(set) var isStarting = false
     /// The last click on a page that hasn't been used by `aroha.open` or `aroha.share`, and the page.
     var lastClick: ContinuousClock.Instant?
@@ -229,6 +234,8 @@ final class ScriptPlugin: ArohaPlugin {
         panel = nil
         subtitles.close()
         closeDanmaku()
+        actionReplies.values.forEach { $0.finish() }
+        actionReplies = [:]
         artwork.close()
         opening?.cancel()
         lastClick = nil
@@ -475,6 +482,7 @@ final class ScriptPlugin: ArohaPlugin {
         installSubtitles(def)
         installDanmaku(def)
         installCache(def)
+        installActions(def)
 
         let manifestObject: Any = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest))) ?? [:]
         // The built-ins are kept in constants: a script may replace the globals later.
@@ -664,6 +672,16 @@ final class ScriptPlugin: ArohaPlugin {
               get: (key) => asked((ok, no) => native.cache("get", String(key), null, ok, no)).then((found) => found[0]),
               set: (key, value) => asked((ok, no) => native.cache("set", String(key), stringify(value), ok, no)).then(() => {}),
               remove: (key) => asked((ok, no) => native.cache("remove", String(key), null, ok, no)).then(() => {}),
+            },
+            actions: {
+              add: (info, f) => {
+                if (!isFunction(f)) throw new TypeError("the second argument must be a function");
+                native.actionAdd(stringify(info) || "", (args, done) => {
+                  new Promise((ok) => ok(f(parse(args)))).then((result) => stringify(result))
+                    .then((json) => done(json === undefined ? null : json, null), (e) => done(null, reason(e)));
+                });
+              },
+              run: (name, args) => asked((ok, no) => native.actionRun(String(name), stringify(args || {}) || "", ok, no)).then(() => {}),
             },
             // The script learns nothing from these two, not even that they failed.
             open: (target) => {

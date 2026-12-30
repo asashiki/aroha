@@ -247,19 +247,8 @@ final class VoiceCommands {
         get { VoiceCommandsPlugin.settings.bool("jev") }
         set { VoiceCommandsPlugin.settings.set("jev", newValue) }
     }
-    /// Only for this; without it the one of the AI services is used, when that is OpenRouter.
-    static var ownKey: String? {
-        get { VoiceCommandsPlugin.settings.secret("openrouter") }
-        set { VoiceCommandsPlugin.settings.setSecret("openrouter", newValue) }
-    }
-    static var sharedKey: String? {
-        let services = AISettings.load()
-        return [(services.address, services.key), (services.speechAddress, services.speechKey)]
-            .first { $0.0.contains("openrouter.ai") && $0.1?.isEmpty == false }?.1
-    }
     /// Longer talk is hardly a command, and none of its business.
-    private static func jev(for text: String) -> DecisionService? {
-        guard usesJev, (2...15).contains(CommandMatcher.plain(text).count), let key = ownKey ?? sharedKey, !key.isEmpty else { return nil }
-        return DecisionService(key: key)
+    private static func jev(for text: String) -> AIService? {
+        usesJev && (2...15).contains(CommandMatcher.plain(text).count) && AIService.shared.isReady(.decision) ? .shared : nil
     }
 }

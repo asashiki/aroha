@@ -80,30 +80,22 @@ import Testing
     }
 }
 
-/// Answers in place of OpenRouter.
-private final class FakeJev: URLProtocol {
-    nonisolated(unsafe) static var reply = (status: 200, body: "")
-    override static func canInit(with request: URLRequest) -> Bool { true }
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        let isRight = request.url?.path == "/api/v1/decisions" && request.value(forHTTPHeaderField: "Authorization") == "Bearer test"
-        let response = HTTPURLResponse(url: request.url!, statusCode: isRight ? Self.reply.status : 404, httpVersion: nil, headerFields: nil)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.reply.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() {}
-}
-
 @MainActor @Suite(.serialized) struct JevChooserTests {
     private func choose(_ text: String, _ phrase: String, likelihood: Double, holds: Double) async throws -> SpokenCommand? {
         let templates = matcher().templates
         // Keys are given anew for each question, in the order of the phrases.
         let key = JevChooser.options(templates).first { $0.value.templates.contains { $0.isMain && $0.command.phrase == phrase } }?.key ?? "missing"
-        FakeJev.reply = (200, """
-        {"answers":{"pick":{"type":"choice","choice":"\(key)","confidence":0.9,"probabilities":{"\(key)":\(likelihood)}},"holds":{"type":"noul","noul":\(holds)}}}
-        """)
-        return try await JevChooser(service: DecisionService(key: "test", protocols: [FakeJev.self])).choose(text, templates)
+        return try await ask(text, ["answers": [
+            "pick": ["type": "choice", "choice": key, "confidence": 0.9, "probabilities": [key: likelihood]], "holds": ["type": "noul", "noul": holds],
+        ]])
+    }
+
+    private func ask(_ text: String, _ reply: [String: Any], status: Int = 200) async throws -> SpokenCommand? {
+        let answer = LocalWeb.Answer.json(reply, status: status), web = try await LocalWeb { _ in answer }
+        defer { web.stop() }
+        var settings = AISettings()
+        (settings.decisionAddress, settings.decisionKey, settings.decisionModel) = (web.address, "test", "jev-latest")
+        return try await JevChooser(service: AIService(settings: { [settings] in settings })).choose(text, matcher().templates)
     }
 
     @Test func aSureAnswerCounts() async throws {
@@ -138,10 +130,7 @@ private final class FakeJev: URLProtocol {
     }
 
     @Test func aRefusalIsSaid() async {
-        FakeJev.reply = (401, "{}")
-        await #expect(throws: AIProblem.key) {
-            try await JevChooser(service: DecisionService(key: "test", protocols: [FakeJev.self])).choose("那个", matcher().templates)
-        }
+        await #expect(throws: AIProblem.key) { try await ask("那个", ["detail": "no"], status: 401) }
     }
 }
 
@@ -183,7 +172,9 @@ private let jevKey = ProcessInfo.processInfo.environment["AROHA_REAL_JEV"]
 
 @MainActor @Suite(.enabled(if: jevKey != nil)) struct RealJevTests {
     @Test func freeTalk() async throws {
-        let chooser = JevChooser(service: DecisionService(key: try #require(jevKey))), matcher = matcher()
+        var settings = AISettings()
+        (settings.decisionAddress, settings.decisionKey) = ("https://openrouter.ai/api/v1", try #require(jevKey))
+        let chooser = JevChooser(service: AIService(settings: { [settings] in settings })), matcher = matcher()
         let cases: [(String, String?)] = [
             ("这段太无聊了往后跳一分钟", "skip"), ("刚才那句没听清倒回去看看", "skip"), ("把这个画面存下来", "screenshot"), ("这一幕帮我留个图", "screenshot"),
             ("我去上个厕所先停住", "pause"), ("好了可以接着放了", "play"), ("声音有点吵", "volume"), ("字太挡画面了去掉", "subtitles"),
