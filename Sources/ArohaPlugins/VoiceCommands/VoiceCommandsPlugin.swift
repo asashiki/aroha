@@ -45,6 +45,9 @@ final class VoiceCommands {
     /// The latest first, for the settings page. Kept nowhere else.
     private(set) var heard: [Heard] = []
 
+    /// Whoever sees something worth a picture takes a moment to say so.
+    private static let reaction = 0.8
+
     @ObservationIgnored private var isOn = false
     @ObservationIgnored private var speech: CommandSpeech?
     @ObservationIgnored private var microphone: CommandMicrophone?
@@ -112,6 +115,7 @@ final class VoiceCommands {
         work = nil
         microphone?.stop()
         microphone = nil
+        PlayerModel.shared.keepsRecentPictures = false
         self.state = state
     }
 
@@ -139,6 +143,7 @@ final class VoiceCommands {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.take(utterance, overSpeakers, speech) } }
         }
         self.microphone = microphone
+        PlayerModel.shared.keepsRecentPictures = true
         microphone.start(headphones: Dictionary(TogetherVoice.outputs.map { ($0.id, $0.isHeadphones) }) { $1 })
     }
 
@@ -163,7 +168,7 @@ final class VoiceCommands {
 
     private func take(_ utterance: Utterance, _ overSpeakers: Bool, _ speech: CommandSpeech) {
         guard microphone != nil else { return }
-        let now = ContinuousClock.now
+        let now = ContinuousClock.now, said = now - .seconds(utterance.age)
         // As it was said, before a slow answer to an earlier one.
         let lines = overSpeakers ? pastLines.filter { $0.end + .seconds(4) >= now }.map(\.text) + [line].compactMap { $0 } : []
         let earlier = work
@@ -174,15 +179,15 @@ final class VoiceCommands {
             do {
                 let text = try await speech.recognise(utterance.samples, speechEnd: utterance.speechEnd, hints: matcher.hints)
                 guard !Task.isCancelled, !CommandMatcher.plain(text).isEmpty else { return }
-                await answer(text, matcher, lines)
+                await answer(text, matcher, lines, said: said)
             } catch {
                 Log.warn("voice", "not recognised: \(error.localizedDescription)")
             }
         }
     }
 
-    /// What is heard goes into no log.
-    func answer(_ text: String, _ matcher: CommandMatcher, _ lines: [String]) async {
+    /// What is heard goes into no log. `said`: when the voice began.
+    func answer(_ text: String, _ matcher: CommandMatcher, _ lines: [String], said: ContinuousClock.Instant) async {
         if CommandMatcher.isInFilm(text, lines) { return note(text, "片中台词，已忽略") }
         var command = matcher.match(text)
         if command == nil, let service = Self.jev(for: text) {
@@ -192,7 +197,10 @@ final class VoiceCommands {
             }
         }
         guard !Task.isCancelled else { return }
-        guard let command else { return note(text, "不是口令") }
+        guard var command else { return note(text, "不是口令") }
+        if command.action == "screenshot" {
+            command.arguments["ago"] = .number(min(3, said.duration(to: .now) / .seconds(1) + Self.reaction))
+        }
         do {
             _ = try await PlayerActions.shared.perform(command.action, command.arguments)
             note(text, "已执行「\(command.phrase)」", isDone: true)
@@ -216,13 +224,19 @@ final class VoiceCommands {
         get { VoiceCommandsPlugin.settings.bool("jev") }
         set { VoiceCommandsPlugin.settings.set("jev", newValue) }
     }
-    static var jevKey: String? {
+    /// Only for this; without it the one of the AI services is used, when that is OpenRouter.
+    static var ownKey: String? {
         get { VoiceCommandsPlugin.settings.secret("openrouter") }
         set { VoiceCommandsPlugin.settings.setSecret("openrouter", newValue) }
     }
+    static var sharedKey: String? {
+        let services = AISettings.load()
+        return [(services.address, services.key), (services.speechAddress, services.speechKey)]
+            .first { $0.0.contains("openrouter.ai") && $0.1?.isEmpty == false }?.1
+    }
     /// Longer talk is hardly a command, and none of its business.
     private static func jev(for text: String) -> DecisionService? {
-        guard usesJev, (2...15).contains(CommandMatcher.plain(text).count), let key = jevKey, !key.isEmpty else { return nil }
+        guard usesJev, (2...15).contains(CommandMatcher.plain(text).count), let key = ownKey ?? sharedKey, !key.isEmpty else { return nil }
         return DecisionService(key: key)
     }
 }

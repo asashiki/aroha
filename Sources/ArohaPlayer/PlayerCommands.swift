@@ -65,6 +65,7 @@ public extension PlayerModel {
     func observe(_ name: String, _ handler: @escaping @MainActor (String?) -> Void) -> UUID { _observe(name, handler) }
     func unobserve(_ id: UUID) { _unobserve(id) }
 
-    /// Screenshot to `~/Pictures/Aroha` (or the configured folder). Returns the file URL.
-    func screenshot(includeSubtitles: Bool) async -> URL? { await _screenshot(includeSubtitles: includeSubtitles) }
+    /// Screenshot to `~/Pictures/Aroha` (or the configured folder). Returns the file URL. `ago`: seconds to go back, as far
+    /// as `keepsRecentPictures` reaches.
+    func screenshot(includeSubtitles: Bool, ago: Double = 0) async -> URL? { await _screenshot(includeSubtitles: includeSubtitles, ago: ago) }
 }

@@ -25,6 +25,7 @@ import Testing
         for (utterance, length) in zip(found, [0.6, 1.0]) {
             #expect(abs(utterance.speechEnd - length - 0.2) < 0.25, "\(utterance.speechEnd)")
             #expect(Double(utterance.samples.count) / 16_000 < length + 0.9)
+            #expect(abs(utterance.age - length - 0.5) < 0.2, "\(utterance.age)")
         }
     }
 

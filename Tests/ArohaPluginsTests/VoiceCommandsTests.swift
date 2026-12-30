@@ -5,11 +5,14 @@ import Testing
 @testable import ArohaPlugins
 @testable import ArohaVoice
 
-/// The phrases of the player, and one of the window, which isn't there without one.
+/// The phrases of the player, and those of the window and the modules, which aren't there without them.
 @MainActor private func matcher() -> CommandMatcher {
-    CommandMatcher(PlayerActions.shared.list.filter { $0.owner.isEmpty } + [
-        PlayerAction("window", summary: "", phrases: [.init("全屏", ["fullscreen": .bool(true)])]) { _ in .null },
-        PlayerAction("danmaku", summary: "", phrases: [.init("打开弹幕", ["on": .bool(true)])]) { _ in .null },
+    func switching(_ name: String, _ argument: String, on: String, off: String) -> PlayerAction {
+        PlayerAction(name, summary: "", phrases: [.init(on, [argument: .bool(true)]), .init(off, [argument: .bool(false)])]) { _ in .null }
+    }
+    return CommandMatcher(PlayerActions.shared.list.filter { $0.owner.isEmpty } + [
+        switching("window", "fullscreen", on: "全屏", off: "退出全屏"), switching("danmaku", "on", on: "打开弹幕", off: "关掉弹幕"),
+        switching("upscale", "on", on: "打开超分", off: "关掉超分"), switching("smooth", "on", on: "打开补帧", off: "关掉补帧"),
     ])
 }
 
@@ -33,14 +36,41 @@ import Testing
 
     /// What the recognition really wrote for commands that were spoken clearly.
     @Test(arguments: [("结一下，", "screenshot"), ("听一下，", "pause"), ("关掉字母，", "subtitles on=false"), ("到回去五秒，", "skip seconds=-5.0"),
-                      ("跳到12分版。", "seek position=750.0")])
+                      ("跳到12分版。", "seek position=750.0"), ("继续播访。", "play"), ("快进去。", "skip seconds=10.0"), ("会计。", "skip seconds=10.0"),
+                      ("全屏幕。", "window fullscreen=true"), ("全屏全屏。", "window fullscreen=true")])
     func theSameSoundCounts(text: String, wanted: String) { #expect(found(text) == wanted) }
 
-    @Test(arguments: ["我们先停下来想一想", "你看这个截图", "他说下一集更好看", "快进去", "静音模式怎么开", "跳到", "快进三十", "三十秒", "音量", "一下", "吧", "", "。"])
+    /// An accent, a bad microphone, other words for it, English.
+    @Test(arguments: [("播报。", "play"), ("波翻", "play"), ("战停", "pause"), ("赞定。", "pause"), ("截度", "screenshot"), ("切图", "screenshot"),
+                      ("调到十分钟", "seek position=600.0"), ("后对十秒", "skip seconds=-10.0"), ("快请三十秒", "skip seconds=30.0"),
+                      ("快进三十", "skip seconds=30.0"), ("往回倒二十秒", "skip seconds=-20.0"), ("打开谈幕", "danmaku on=true"),
+                      ("把声音关掉", "mute on=true"), ("音量百分之六十", "volume value=60.0"), ("我想暂停一下", "pause"),
+                      ("Play.", "play"), ("Pause", "pause"), ("Screen shot.", "screenshot"), ("Full screen", "window fullscreen=true"),
+                      ("Next episode.", "next"), ("下一级", "next"), ("切到下一集", "next")])
+    func otherWaysToSayItCount(text: String, wanted: String) { #expect(found(text) == wanted) }
+
+    /// Each entry of the lexicon leads to its own phrase: none is hidden by another, and no key is misspelt.
+    @Test func theLexiconAgreesWithItself() {
+        let matcher = matcher()
+        for (phrase, sayings) in CommandLexicon.sayings {
+            guard let wanted = matcher.templates.first(where: { $0.isMain && $0.command.phrase == phrase })?.command else {
+                Issue.record("no phrase \(phrase)")
+                continue
+            }
+            for saying in sayings {
+                let found = matcher.match(saying)
+                #expect(found?.action == wanted.action && found?.arguments == wanted.arguments, "\(saying) → \(found?.phrase ?? "-"), not \(phrase)")
+            }
+        }
+    }
+
+    @Test(arguments: ["我们先停下来想一想", "你看这个截图", "他说下一集更好看", "静音模式怎么开", "跳到", "三十秒", "音量", "一下", "吧", "", "。",
+                      "等一下", "写一下", "歇一下", "等我一下", "别暂停", "不要暂停", "别关掉", "继续说啊", "你后退一点", "快请", "快进来", "开始", "下一个",
+                      "打电话", "你好", "谢谢", "好的", "可以", "知道了", "没关系", "吃饭了", "几点了", "什么"])
     func otherTalkIsLeftAlone(text: String) { #expect(found(text) == "-") }
 
-    /// Leaving the film takes the very words.
-    @Test(arguments: ["下一级", "下一季", "上一级", "关闭博放", "像一集"]) func leavingNeedsTheWords(text: String) { #expect(found(text) == "-") }
+    /// Leaving the film takes the very words, or others that are said exactly the same.
+    @Test(arguments: ["下一季", "上一季", "关闭博放", "像一集", "夏衣鸡"]) func leavingNeedsTheWords(text: String) { #expect(found(text) == "-") }
 
     @Test func linesOfTheFilmAreKnown() {
         #expect(CommandMatcher.isInFilm("停一下。", ["你给我停一下！"]))
@@ -130,5 +160,27 @@ private struct Plan: Decodable {
             }
         }
         try out.write(toFile: plan.out, atomically: true, encoding: .utf8)
+    }
+}
+
+/// Jev itself, for some thousandths of a cent. Skipped unless `AROHA_REAL_JEV` names the file with the key.
+private let jevKey = ProcessInfo.processInfo.environment["AROHA_REAL_JEV"]
+    .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+@MainActor @Suite(.enabled(if: jevKey != nil)) struct RealJevTests {
+    @Test func freeTalk() async throws {
+        let chooser = JevChooser(service: DecisionService(key: try #require(jevKey))), matcher = matcher()
+        let cases: [(String, String?)] = [
+            ("这段太无聊了往后跳一分钟", "skip"), ("刚才那句没听清倒回去看看", "skip"), ("把这个画面存下来", "screenshot"), ("这一幕帮我留个图", "screenshot"),
+            ("我去上个厕所先停住", "pause"), ("好了可以接着放了", "play"), ("声音有点吵", "volume"), ("字太挡画面了去掉", "subtitles"),
+            ("放快一点", "speed"), ("把屏幕铺满", "window"),
+            ("这画面真好看", nil), ("他怎么又回去了", nil), ("今天晚上吃什么", nil), ("你先停下来听我说", nil), ("给我拿一下水", nil), ("我听不懂他说什么", nil),
+            ("这个人是谁", nil), ("快递到了", nil),
+        ]
+        for (text, wanted) in cases {
+            let clock = ContinuousClock(), begin = clock.now
+            let command = try await chooser.choose(text, matcher.templates)
+            print("JEV", command?.action == wanted ? "ok  " : "MISS", Int(begin.duration(to: clock.now) / .milliseconds(1)), "ms", text, "→", command?.phrase ?? "-")
+        }
     }
 }

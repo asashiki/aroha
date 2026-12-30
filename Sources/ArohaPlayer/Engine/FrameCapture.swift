@@ -21,7 +21,20 @@ enum FrameCapture {
         return frame.subtitled ?? frame.video
     }
 
+    /// What is on the screen, not drawn yet.
+    struct Shown {
+        let video: CVPixelBuffer
+        let subtitles: [(CVPixelBuffer, CGRect)]
+        /// Of the display layer.
+        let place: CGRect
+        var width: Int { CVPixelBufferGetWidth(video) }
+    }
+
     static func capture(displayLayer layer: CALayer, collectSubtitles: Bool = true) -> ScreenshotFrame? {
+        shown(displayLayer: layer, collectSubtitles: collectSubtitles).flatMap(draw)
+    }
+
+    static func shown(displayLayer layer: CALayer, collectSubtitles: Bool = true) -> Shown? {
         guard #available(macOS 14.4, *),
               let displayLayer = layer as? AVSampleBufferDisplayLayer,
               let buffer = displayLayer.sampleBufferRenderer.displayedPixelBuffer()
@@ -35,6 +48,11 @@ enum FrameCapture {
                 subtitles.append((bitmap, overlay.convert(overlay.bounds, to: space)))
             }
         }
+        return Shown(video: buffer, subtitles: subtitles, place: displayLayer.frame)
+    }
+
+    static func draw(_ shown: Shown) -> ScreenshotFrame? {
+        let buffer = shown.video, subtitles = shown.subtitles
         guard let frame = image(buffer) else { return nil }
         let size = displaySize(buffer)
         guard let drawing = CGContext(
@@ -43,7 +61,7 @@ enum FrameCapture {
         ) else { return nil }
         drawing.draw(frame, in: CGRect(origin: .zero, size: size))
         guard let video = drawing.makeImage() else { return nil }
-        let picture = AVMakeRect(aspectRatio: size, insideRect: displayLayer.frame)
+        let picture = AVMakeRect(aspectRatio: size, insideRect: shown.place)
         guard !subtitles.isEmpty, !picture.isEmpty else { return ScreenshotFrame(video: video, subtitled: nil) }
         let scale = CGSize(width: size.width / picture.width, height: size.height / picture.height)
         for (bitmap, rect) in subtitles {

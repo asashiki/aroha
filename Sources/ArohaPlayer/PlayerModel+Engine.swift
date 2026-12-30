@@ -30,6 +30,8 @@ final class PlayerSession {
     /// Where a seek goes that mpv has not heard of yet.
     var unsentSeek: Double?
     var seekToken = 0
+    /// Only while somebody may ask for a picture that is gone, see `keepsRecentPictures`.
+    var history: FrameHistory?
     var seekTargetTask: Task<Void, Never>?
     /// When the last seek was over, in uptime.
     var seekEnded = -Double.infinity
@@ -234,7 +236,7 @@ public extension PlayerModel {
     }
 
     /// The new picture reaches the screen a moment after mpv reports the end of a seek.
-    private var isPictureSettled: Bool {
+    var isPictureSettled: Bool {
         session.seekTarget == nil && !session.seeking && ProcessInfo.processInfo.systemUptime - session.seekEnded >= 0.08
     }
 
@@ -315,8 +317,18 @@ public extension PlayerModel {
     }
 
     /// Screenshot with the user's subtitle setting (`SettingKey.screenshotIncludeSubtitles`, default `false`).
-    func screenshot() async -> URL? {
-        await screenshot(includeSubtitles: Settings.bool(.screenshotIncludeSubtitles, default: false))
+    func screenshot(ago: Double = 0) async -> URL? {
+        await screenshot(includeSubtitles: Settings.bool(.screenshotIncludeSubtitles, default: false), ago: ago)
+    }
+
+    /// Whether `screenshot` can go back in time. It holds on to the pictures of a few seconds, so only while it is of use.
+    var keepsRecentPictures: Bool {
+        get { session.history != nil }
+        set {
+            guard newValue != keepsRecentPictures else { return }
+            session.history?.stop()
+            session.history = newValue ? FrameHistory(self) : nil
+        }
     }
 
     /// Where screenshots go: `SettingKey.screenshotFolder` or `~/Pictures/Aroha`.
@@ -1033,16 +1045,24 @@ extension PlayerModel {
         engine?.unobserve(id: observation.id)
     }
 
-    func _screenshot(includeSubtitles: Bool) async -> URL? {
+    func _screenshot(includeSubtitles: Bool, ago: Double) async -> URL? {
         guard let engine, request != nil else { return nil }
+        if ago > 0, let moment = session.history?.moment(ago: ago), let request, let frame = FrameCapture.draw(moment.shown) {
+            let file = nextScreenshotURL(), image = includeSubtitles ? frame.subtitled ?? frame.video : frame.video
+            let ok = await Task.detached { FrameCapture.write(image, to: file) }.value
+            return await finished(file, ok, ScreenshotMetadata(request, position: moment.position))
+        }
         let place = await placeForScreenshot()
         guard self.engine === engine, session.loadToken == place.load, let request else { return nil }
         let file = nextScreenshotURL()
         let ok = await withCheckedContinuation { continuation in
             engine.screenshot(to: file, includeSubtitles: includeSubtitles) { continuation.resume(returning: $0) }
         }
-        // The engine writes the file in several ways. It is complete now, whichever it was.
-        let metadata = ScreenshotMetadata(request, position: confirmed(place))
+        return await finished(file, ok, ScreenshotMetadata(request, position: confirmed(place)))
+    }
+
+    /// The file is complete, whichever way it was written.
+    private func finished(_ file: URL, _ ok: Bool, _ metadata: ScreenshotMetadata) async -> URL? {
         if ok { await Task.detached { _ = metadata.embed(in: file) }.value }
         osdMessage = ok ? "已截图" : "截图失败"
         if ok { Log.info("player", "screenshot \(file.lastPathComponent)") }

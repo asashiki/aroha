@@ -5,6 +5,8 @@ public struct Utterance: Sendable {
     public var samples: [Float]
     /// Seconds until the voice stops. A little silence follows.
     public var speechEnd: Double
+    /// Seconds since the voice began, at the time this was cut out.
+    public var age: Double
 }
 
 /// Cuts a stream of sound at 16 kHz into short utterances. Whoever goes on for longer is not giving a command, and is
@@ -73,12 +75,13 @@ struct UtteranceCutter {
                 isTooLong = false
             }
             guard !isTooLong else { return nil }
-            let begin = begin(before: end)
-            return Utterance(samples: Array(sound[begin * Self.frame..<(end + Self.tail) * Self.frame]), speechEnd: Double(end - begin) / 100)
+            let start = start(before: end), begin = max(0, start - Self.lead)
+            return Utterance(samples: Array(sound[begin * Self.frame..<(end + Self.tail) * Self.frame]), speechEnd: Double(end - begin) / 100,
+                             age: Double(levels.count - start) / 100)
         }
         if levels.count > Self.longest {
             // Something quieter may have come before.
-            let begin = begin(before: end)
+            let begin = max(0, start(before: end) - Self.lead)
             if begin > 0 { drop(begin) } else {
                 isTooLong = true
                 drop(end - 1)
@@ -87,10 +90,10 @@ struct UtteranceCutter {
         return nil
     }
 
-    /// Where the voice that ends at `end` begins, with what is kept from before.
-    private func begin(before end: Int) -> Int {
+    /// Where the voice that ends at `end` begins.
+    private func start(before end: Int) -> Int {
         let loudest = vDSP.maximum(levels[..<end])
-        return max(0, (levels[..<end].firstIndex { $0 > loudest - Self.range } ?? 0) - Self.lead)
+        return levels[..<end].firstIndex { $0 > loudest - Self.range } ?? 0
     }
 
     private mutating func drop(_ frames: Int) {

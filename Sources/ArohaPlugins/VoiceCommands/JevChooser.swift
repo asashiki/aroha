@@ -11,7 +11,7 @@ struct JevChooser {
 
     /// Never something that takes the viewer away from the film: that has to be said as it is in the table.
     static func options(_ templates: [CommandMatcher.Template]) -> [String: CommandMatcher.Template] {
-        Dictionary(uniqueKeysWithValues: templates.filter { $0.certainty == .usual }.enumerated().map { ("c\($0.offset)", $0.element) })
+        Dictionary(uniqueKeysWithValues: templates.filter { $0.isMain && $0.certainty == .usual }.enumerated().map { ("c\($0.offset)", $0.element) })
     }
 
     func choose(_ text: String, _ templates: [CommandMatcher.Template]) async throws -> SpokenCommand? {

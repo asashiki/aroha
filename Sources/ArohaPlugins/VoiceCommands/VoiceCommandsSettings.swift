@@ -37,7 +37,8 @@ struct VoiceCommandsSettingsView: View {
                 }
                 if VoiceCommands.usesJev {
                     ArohaHairline()
-                    row("OpenRouter 密钥", VoiceCommands.jevKey == nil ? "还没有填写" : "已保存在钥匙串") {
+                    row("OpenRouter 密钥", VoiceCommands.ownKey != nil ? "已保存在这台 Mac 上"
+                        : VoiceCommands.sharedKey != nil ? "正在使用 AI 服务里 OpenRouter 的密钥" : "还没有填写") {
                         SecureField("粘贴密钥，按回车保存", text: $key)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 200)
@@ -50,7 +51,7 @@ struct VoiceCommandsSettingsView: View {
 
     private func save() {
         let text = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        VoiceCommands.jevKey = text.isEmpty ? nil : text
+        VoiceCommands.ownKey = text.isEmpty ? nil : text
         key = ""
         PluginHost.shared.toast = text.isEmpty ? "已清除" : "已保存"
     }

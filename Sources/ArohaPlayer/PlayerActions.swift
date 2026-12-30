@@ -366,12 +366,13 @@ private extension PlayerActions {
             },
             PlayerAction("screenshot", summary: "截取当前画面，存到截图文件夹", parameters: [
                 ActionParameter("subtitles", .bool, help: "是否包含字幕，不填时按应用的设置"),
+                ActionParameter("ago", .number, help: "截取多少秒之前的画面，语音口令开启时有效", range: 0...FrameHistory.length),
             ], phrases: ["截图", "截一下", "截个图", "截屏", "截张图"]) { arguments in
-                let model = try open(started: true)
+                let model = try open(started: true), ago = arguments["ago"]?.number ?? 0
                 let file = if let subtitles = arguments["subtitles"]?.bool {
-                    await model.screenshot(includeSubtitles: subtitles)
+                    await model.screenshot(includeSubtitles: subtitles, ago: ago)
                 } else {
-                    await model.screenshot()
+                    await model.screenshot(ago: ago)
                 }
                 guard let file else {
                     // macOS shows no frame then, so there is none to take.

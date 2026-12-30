@@ -1,3 +1,4 @@
+import CoreVideo
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -269,6 +270,49 @@ import Testing
         let stuck = try await shot()
         #expect(Self.field("position", in: stuck) == nil)
         #expect(stuck.range(of: Data("aroha:position".utf8)) == nil)
+    }
+
+    /// What the screen would show, as a grey that says the second.
+    private static func screen(_ position: Double) throws -> FrameCapture.Shown {
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 320, 180, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
+        let buffer = try #require(made)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        memset(CVPixelBufferGetBaseAddress(buffer), Int32(40 + 6 * Int(position)), CVPixelBufferGetDataSize(buffer))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        return FrameCapture.Shown(video: buffer, subtitles: [], place: CGRect(x: 0, y: 0, width: 320, height: 180))
+    }
+
+    /// Asked for by voice: the picture is the one from before, and so is the position it names.
+    @Test func aLateScreenshotGoesBack() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shots-\(UUID().uuidString)")
+        let before = Settings.defaults.object(forKey: SettingKey.screenshotFolder.rawValue)
+        Settings.set(.screenshotFolder, folder.path)
+        defer {
+            Settings.set(.screenshotFolder, before)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let model = try await GeneratedSubtitlesTests.playing(try Self.brightening())
+        defer { model.stop() }
+        model.session.history = FrameHistory(model) { [weak model] _ in model.flatMap { try? Self.screen($0.livePosition) } }
+        defer { model.keepsRecentPictures = false }
+        model.seek(to: 4)
+        model._setPaused(false)
+        try #require(await TestRoom.until(10) { model.livePosition > 8 })
+        let now = model.livePosition
+        let past = try Data(contentsOf: try #require(await model.screenshot(includeSubtitles: false, ago: 2)))
+        let position = try #require(Self.field("position", in: past).flatMap(Double.init))
+        // The film has one picture a second, and the position is that of the picture.
+        #expect((1.4...3.2).contains(now - position), "\(position), asked at \(now)")
+        let latest = try Data(contentsOf: try #require(await model.screenshot(includeSubtitles: false, ago: 0.01)))
+        #expect(try Self.brightness(latest) > Self.brightness(past) + 5)
+
+        // Right after a jump there is nothing from before it.
+        model.seek(to: 20)
+        try #require(await TestRoom.until(5) { model.isPictureSettled && model.livePosition >= 20 })
+        try await Task.sleep(for: .milliseconds(400))
+        let jumped = try Data(contentsOf: try #require(await model.screenshot(includeSubtitles: false, ago: 2)))
+        #expect(Self.field("position", in: jumped).flatMap(Double.init).map { $0 >= 19.9 } == true)
     }
 
     @Test func twoScreenshotsOfOneSeekAreTwoFiles() async throws {
