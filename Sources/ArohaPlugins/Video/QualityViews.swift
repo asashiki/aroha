@@ -17,7 +17,7 @@ struct QualityButton: View {
     var body: some View {
         let highlighted = open || state.compare
         Button { open.toggle() } label: {
-            PlayerGlyph(.picture)
+            Glyph(.quality)
                 .foregroundStyle(highlighted ? Theme.accent : Theme.Panel.ink.opacity(hovering ? 1 : 0.88))
                 .frame(width: 28, height: 28)
                 .background(

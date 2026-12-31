@@ -15,7 +15,7 @@ struct DanmakuButton: View {
         Button {
             dm.panelOpen.toggle()
         } label: {
-            PlayerGlyph(.danmaku)
+            Glyph(.danmaku)
                 .foregroundStyle(highlighted ? Theme.accent : Theme.Panel.ink.opacity(hovering ? 0.9 : 0.6))
                 .frame(width: 28, height: 28)
                 .background(

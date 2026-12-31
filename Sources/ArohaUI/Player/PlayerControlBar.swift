@@ -286,7 +286,7 @@ extension View {
 /// Uniform 28×28 round icon button with restrained theme-accent active state and instant hover tooltip.
 struct PlayerIconButton: View {
     var symbol = ""
-    var glyph: PlayerGlyph.Kind?
+    var glyph: Glyph.Kind?
     /// Shown instead of the icon, in a wider button.
     var text: String?
     var tooltip: String = ""
@@ -305,7 +305,7 @@ struct PlayerIconButton: View {
                 if let text {
                     Text(text).font(.system(size: FontSize.body, weight: .semibold).monospacedDigit()).fixedSize()
                 } else if let glyph {
-                    PlayerGlyph(glyph)
+                    Glyph(glyph)
                 } else {
                     Image(systemName: symbol).font(.system(size: size, weight: .medium))
                 }
