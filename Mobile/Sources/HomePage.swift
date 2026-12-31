@@ -61,7 +61,7 @@ struct HomePage: View {
         }
         if !home.everLoaded { LoadingStateView().frame(height: 200) }
         if !resume.isEmpty {
-            ShelfTitle(title: "继续观看")
+            ShelfTitle(title: "继续观看") { shell.path.append(.resume) }
             Shelf { ForEach(resume) { ResumeTile(item: $0) } }.padding(.bottom, 14)
         }
         if !next.isEmpty {

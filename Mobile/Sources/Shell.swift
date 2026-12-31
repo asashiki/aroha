@@ -66,6 +66,7 @@ enum Route: Hashable {
     case show(MediaItem)
     case library(Library)
     case items(String, [MediaItem])
+    case resume
 }
 
 @MainActor @Observable
@@ -253,6 +254,7 @@ private struct Pages: View {
         case .show(let item): ShowPage(item: item).zoomed(from: item.id, in: zoom)
         case .library(let library): LibraryPage(library: library, isPushed: true)
         case .items(let title, let items): ItemsPage(title: title, items: items)
+        case .resume: ResumePage()
         }
     }
 }

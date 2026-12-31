@@ -67,6 +67,26 @@ struct ItemsPage: View {
     var body: some View { Page(title: title, goesBack: true) { PosterGrid(items: items) } }
 }
 
+/// Everything begun and not finished.
+struct ResumePage: View {
+    private var home: HomeModel { .shared }
+
+    var body: some View {
+        let items = home.merged(.continueWatching)
+        Page(title: "继续观看", goesBack: true) {
+            if items.isEmpty {
+                EmptyStateView(symbol: "play.circle", title: "没有看到一半的").frame(height: 320)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 18) {
+                    ForEach(items) { ResumeTile(item: $0, width: nil) }
+                }
+                .padding(.horizontal, 20).padding(.top, 6)
+            }
+        }
+        .refreshable { await home.load(force: true) }
+    }
+}
+
 struct LibrariesPage: View {
     private var store: LibraryStore { .shared }
 

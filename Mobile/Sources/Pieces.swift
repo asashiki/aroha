@@ -155,13 +155,15 @@ struct PosterTile: View {
 /// A film or episode to go on with.
 struct ResumeTile: View {
     let item: MediaItem
+    /// Nil: as wide as its place in a grid.
+    var width: Double? = 232
 
     var body: some View {
         let current = item.current, isStarting = UserStateOverrides.shared.starting == item.ref
         Button { Shell.shared.play(item) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                ArtworkImage(Cards.artwork(item, shape: .wide, width: 232), size: CGSize(width: 232, height: 131))
-                    .frame(width: 232, height: 131)
+                Color.clear.aspectRatio(232 / 131, contentMode: .fit)
+                    .overlay { ArtworkImage(Cards.artwork(item, shape: .wide, width: 232), size: CGSize(width: 232, height: 131)) }
                     .overlay(alignment: .bottom) {
                         if let progress = current.shownProgress { ProgressLine(value: progress).padding(.horizontal, 10).padding(.bottom, 9) }
                     }
@@ -170,7 +172,7 @@ struct ResumeTile: View {
                 Text(item.seriesTitle ?? item.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1).padding(.top, 9)
                 Text(note(current)).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText).lineLimit(1).padding(.top, 2)
             }
-            .frame(width: 232)
+            .frame(width: width.map { CGFloat($0) })
         }
         .buttonStyle(PressStyle())
         .contextMenu { ItemMenu(item: item) }
