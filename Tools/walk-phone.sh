@@ -36,9 +36,10 @@ walk) ;;
 *) echo "no step $step" >&2; exit 2 ;;
 esac
 
-work="$(mktemp -d)" server="" recorder="" phone=""
+work="$(mktemp -d)" server="" recorder="" listener="" phone=""
 finish() {
   if [[ -n "$recorder" ]]; then kill -INT "$recorder" 2> /dev/null || true; wait "$recorder" 2> /dev/null || true; fi
+  if [[ -n "$listener" ]]; then kill "$listener" 2> /dev/null || true; fi
   if [[ -n "$server" ]]; then kill "$server" 2> /dev/null || true; fi
   if [[ -n "$phone" ]]; then xcrun simctl delete "$phone" || true; fi
   rm -rf "$work"
@@ -57,6 +58,9 @@ set -m
 xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/walk.mp4" > /dev/null 2>&1 &
 recorder=$!
 set +m
+# The app's own log. The system doesn't keep these lines, so they can't be fetched afterwards.
+xcrun simctl spawn "$phone" log stream --level debug --style compact --predicate 'subsystem == "win.aroha.player"' > "$out/app.log" 2>&1 &
+listener=$!
 : > "$out/walk.log"
 TEST_RUNNER_PICTURES="$out" xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" \
   -destination "id=$phone" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
