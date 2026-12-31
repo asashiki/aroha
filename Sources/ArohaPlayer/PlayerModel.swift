@@ -82,6 +82,8 @@ public final class PlayerModel {
         guard isActive, !isAudioOnly, let window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+        #else
+        surface?.pictureInPicture.bringBack()
         #endif
     }
     /// Internal per-file bookkeeping (not observed).

@@ -149,6 +149,7 @@ final class Shell {
         borrowed?.stopAccessingSecurityScopedResource()
         borrowed = url.startAccessingSecurityScopedResource() ? url : nil
         PlaybackLauncher.shared.playFile(url)
+        PlayerModel.shared.bringForward()
     }
 
     /// The system knows few of them by itself.
@@ -162,18 +163,20 @@ extension Library {
 struct RootView: View {
     private var shell: Shell { .shared }
     private var player: PlayerModel { .shared }
+    /// The film covers the pages, unless it plays in the small window.
+    private var isCovered: Bool { player.isActive && !player.isPictureInPicture }
 
     var body: some View {
         ZStack {
-            Pages().environment(\.isCovered, player.isActive)
+            Pages().environment(\.isCovered, isCovered)
             if player.isActive {
                 PlayerPage().transition(.opacity)
             }
             MessageLabel()
         }
         .background(Theme.background.ignoresSafeArea())
-        .animation(Motion.chrome, value: player.isActive)
-        .onChange(of: player.isActive) { _, isActive in Rotation.turn(wide: isActive) }
+        .animation(Motion.chrome, value: isCovered)
+        .onChange(of: isCovered) { _, isCovered in Rotation.turn(wide: isCovered) }
         .task(id: ServerManager.shared.accounts.map(\.id)) { await LibraryStore.shared.load() }
     }
 }

@@ -8,9 +8,11 @@ import MediaPlayer
 import SwiftUI
 
 /// The film keeps the whole screen, the controls lie over it like on the Mac, and the subtitles make room for them. Held
-/// upright, the film is at the top and the controls are below it.
+/// upright, the film is at the top and the controls are below it. While the film is in the small window the page stays,
+/// unseen, because it holds the layer that window shows.
 struct PlayerPage: View {
     private var model: PlayerModel { .shared }
+    private var isAway: Bool { model.isPictureInPicture }
     @State private var chrome = PlayerChrome()
 
     var body: some View {
@@ -24,15 +26,16 @@ struct PlayerPage: View {
             .frame(width: size.width, height: size.height)
             .ignoresSafeArea()
             .onChange(of: isWide, initial: true) { chrome.isWide = isWide }
-            .onChange(of: Lift(isShown: isWide && chrome.isShown && !chrome.isLocked, height: size.height), initial: true) { _, lift in
+            .onChange(of: Lift(isShown: isWide && chrome.isShown && !chrome.isLocked && !isAway, height: size.height), initial: true) { _, lift in
                 model.setControlsOverlayVisible(lift.isShown, windowHeight: lift.height)
             }
         }
         .background(Theme.Panel.backdrop.ignoresSafeArea())
         .background(SystemVolume.Host().frame(width: 1, height: 1).opacity(0.01))
-        .statusBarHidden(!chrome.isShown || chrome.isLocked)
-        .persistentSystemOverlays(.hidden)
-        .defersSystemGestures(on: .all)
+        .opacity(isAway ? 0 : 1).allowsHitTesting(!isAway).accessibilityHidden(isAway)
+        .statusBarHidden(!isAway && (!chrome.isShown || chrome.isLocked))
+        .persistentSystemOverlays(isAway ? .automatic : .hidden)
+        .defersSystemGestures(on: isAway ? [] : .all)
         .environment(\.colorScheme, .dark)
         .task(id: chrome.idleKey(isPlaying: model.phase == .playing && !model.isPaused)) {
             guard chrome.hidesByItself, model.phase == .playing, !model.isPaused else { return }
@@ -55,7 +58,7 @@ struct PlayerPage: View {
         return ZStack {
             PlayerVideoView()
             // Below the title while that is there.
-            FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0)
+            if !isAway { FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0) }
             PlayerGestures(chrome: chrome, size: size, edge: edge)
             LinearGradient(colors: [Theme.Panel.shade.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 96).frame(maxHeight: .infinity, alignment: .top).opacity(isShown ? 1 : 0).allowsHitTesting(false)
@@ -101,7 +104,7 @@ struct PlayerPage: View {
             PlayerTitle(chrome: chrome).padding(.horizontal, 10).padding(.top, top).padding(.bottom, 6)
             ZStack {
                 PlayerVideoView()
-                FilmDanmaku(chrome: chrome, drop: 0)
+                if !isAway { FilmDanmaku(chrome: chrome, drop: 0) }
                 PlayerGestures(chrome: chrome, size: film, edge: 14)
                 PlayerState()
                 ScrubTime(chrome: chrome)
@@ -682,7 +685,13 @@ private struct PlayerGestures: View {
 
     private func tapped(_ place: CGPoint) {
         let side = place.x < size.width * 0.36 ? -1.0 : place.x > size.width * 0.64 ? 1.0 : 0
-        if side != 0, Date().timeIntervalSince(lastTap) < 0.3 {
+        let isDouble = Date().timeIntervalSince(lastTap) < 0.3
+        if isDouble, side == 0 {
+            tapping?.cancel()
+            lastTap = .distantPast
+            return model.togglePause()
+        }
+        if isDouble {
             tapping?.cancel()
             model.seek(by: side * model.seekShortSeconds)
             let count = (hop?.count ?? 0) + 1
@@ -697,8 +706,8 @@ private struct PlayerGestures: View {
         lastTap = Date()
         tapping?.cancel()
         tapping = Task {
-            // At the sides it may become a double tap.
-            if side != 0 { try? await Task.sleep(for: .milliseconds(240)) }
+            // It may become a double tap.
+            try? await Task.sleep(for: .milliseconds(240))
             guard !Task.isCancelled else { return }
             withAnimation(Motion.chrome) {
                 if chrome.panel != nil { chrome.panel = nil } else if chrome.isWide { chrome.isShown.toggle() }

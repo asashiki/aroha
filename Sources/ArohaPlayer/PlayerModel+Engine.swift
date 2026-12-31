@@ -545,6 +545,7 @@ extension PlayerModel {
         #if os(iOS)
         surface.pictureInPicture.place = { [weak self] in (self?.position ?? 0, self?.duration ?? 0) }
         surface.pictureInPicture.onSkip = { [weak self] in self?.seek(by: $0) }
+        surface.pictureInPicture.onClose = { [weak self] in self?.stop() }
         #endif
         surface.applyZoomMode(videoZoomMode)
         session.engineToken += 1

@@ -353,7 +353,9 @@ private struct DownloadRow: View {
     private func act() {
         switch record.state {
         case .done:
-            if let item = record.item { Shell.shared.play(item) } else { PlaybackLauncher.shared.playFile(record.fileURL) }
+            if let item = record.item { return Shell.shared.play(item) }
+            PlaybackLauncher.shared.playFile(record.fileURL)
+            PlayerModel.shared.bringForward()
         case .downloading, .queued: store.pause(record.id)
         case .paused, .failed: store.resume(record.id)
         }

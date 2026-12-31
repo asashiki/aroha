@@ -17,6 +17,8 @@ final class PictureInPicture: NSObject {
     @ObservationIgnored var onPause: (() -> Void)?
     @ObservationIgnored var isPlaying: () -> Bool = { false }
     @ObservationIgnored var onActiveChange: ((Bool) -> Void)?
+    /// The small window was closed, instead of going back to the film.
+    @ObservationIgnored var onClose: (() -> Void)?
     /// Where the film is and how long it is, in seconds.
     @ObservationIgnored var place: () -> (position: Double, duration: Double) = { (0, 0) }
     @ObservationIgnored var onSkip: ((Double) -> Void)?
@@ -38,7 +40,14 @@ final class PictureInPicture: NSObject {
     func playingChanged() { controller?.invalidatePlaybackState() }
 
     func toggle() {
-        if active { controller?.stopPictureInPicture() } else { controller?.startPictureInPicture() }
+        if active { bringBack() } else { controller?.startPictureInPicture() }
+    }
+
+    /// The film goes back to its page.
+    func bringBack() {
+        guard active else { return }
+        changed(false)
+        controller?.stopPictureInPicture()
     }
 
     func stop() {
@@ -58,7 +67,12 @@ final class PictureInPicture: NSObject {
 
 extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) { changed(true) }
-    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) { changed(false) }
+    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        // Going back to the film has said so before this.
+        let isClosed = active
+        changed(false)
+        if isClosed { onClose?() }
+    }
 
     func pictureInPictureController(_ controller: AVPictureInPictureController, failedToStartPictureInPictureWithError error: any Error) {
         Log.warn("player", "picture in picture failed: \(error.localizedDescription)")
@@ -67,6 +81,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
 
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler done: @escaping (Bool) -> Void) {
+        changed(false)
         done(true)
     }
 }

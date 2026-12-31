@@ -127,7 +127,10 @@ public enum Actions {
             try await PlaybackLauncher.shared.play(item, resume: resume)
             PlayerModel.shared.bringForward()
         } catch {
-            if let copy, overrides.starting == item.ref { return PlaybackLauncher.shared.playFile(copy, of: item) }
+            if let copy, overrides.starting == item.ref {
+                PlaybackLauncher.shared.playFile(copy, of: item)
+                return PlayerModel.shared.bringForward()
+            }
             say("无法播放：\(error.localizedDescription)")
         }
     }
