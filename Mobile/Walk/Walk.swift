@@ -128,11 +128,14 @@ final class Walk: XCTestCase {
         XCTAssertGreaterThan(last?.position ?? 0, 3, "the server wasn't told where the film was left")
     }
 
+    /// Straight into the folder: the simulator writes to the Mac's disk, and what is there stays when the walk is broken off.
     private func picture(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PICTURES"] ?? NSTemporaryDirectory())
+        do {
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+        } catch {
+            XCTFail("the picture \(name) can't be kept: \(error)")
+        }
     }
 
     private func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }

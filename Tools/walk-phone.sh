@@ -57,21 +57,25 @@ set -m
 xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/walk.mp4" > /dev/null 2>&1 &
 recorder=$!
 set +m
+TEST_RUNNER_PICTURES="$out" xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" \
+  -destination "id=$phone" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
+walk=$!
+# An app that never comes to rest makes the walk wait 100 s for everything it looks for. What the app is doing says more.
+while kill -0 "$walk" 2> /dev/null; do
+  if grep -qE 'idle notification not received|Timed out while evaluating' "$out/walk.log"; then
+    app="$(pgrep -nf '/Aroha\.app/Aroha' || true)"
+    if [[ -n "$app" ]]; then
+      ps -o pid,%cpu,rss,time -p "$app"
+      sample "$app" 5 -mayDie -file "$out/stuck.txt" > /dev/null 2>&1 || true
+    fi
+    echo "the app is stuck, see stuck.txt"
+    kill "$walk" 2> /dev/null || true
+    break
+  fi
+  sleep 2
+done
 status=0
-xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" -destination "id=$phone" \
-  -resultBundlePath "$work/walk.xcresult" 2>&1 | tee "$out/walk.log" | grep -E --line-buffered 'error:|Test Case|TEST EXECUTE' || status=$?
-if ! grep -q 'TEST EXECUTE SUCCEEDED' "$out/walk.log"; then status=1; fi
+wait "$walk" || status=1
+grep -E 'error:|Test Case|TEST EXECUTE' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
-
-xcrun xcresulttool export attachments --path "$work/walk.xcresult" --output-path "$work/attachments"
-python3 - "$work/attachments" "$out" << 'END'
-import json, pathlib, re, shutil, sys
-source, out = map(pathlib.Path, sys.argv[1:])
-for test in json.loads((source / "manifest.json").read_text()):
-    for file in test["attachments"]:
-        name = file["suggestedHumanReadableName"]
-        if name.endswith(".png"):
-            # The name given in the walk, without the number and identifier added to it.
-            shutil.copy(source / file["exportedFileName"], out / re.sub(r"_\d+_[0-9A-F-]{36}(?=\.png$)", "", name))
-END
 exit "$status"
