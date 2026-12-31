@@ -14,10 +14,14 @@ struct HomePage: View {
         GeometryReader { space in
             let full = space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom, height = min(max(full * 0.7, 400), 600)
             let showsFeed = shell.showsFeed && !feed.items.isEmpty
+            // Its place is kept while it loads, or the shelves would jump down below the finger.
+            let awaitsFeed = shell.showsFeed && feed.isAwaited && !ServerManager.shared.accounts.isEmpty
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if showsFeed {
                         FeedHero(stage: stage, items: feed.items, width: space.size.width, height: height, full: full)
+                    } else if awaitsFeed {
+                        LoadingStateView().frame(width: space.size.width, height: height)
                     } else {
                         PageTitle(title: "首页").padding(.top, space.safeAreaInsets.top)
                     }
@@ -172,6 +176,8 @@ final class Feed {
     }
 
     private(set) var items: [MediaItem] = []
+    /// Until the servers have answered once, also when they have nothing to suggest.
+    private(set) var isAwaited = true
     private var looks: [String: ArtworkLook] = [:]
     @ObservationIgnored private var loaded: Saved?
     private static let key = "phone/feed"
@@ -180,6 +186,7 @@ final class Feed {
 
     func load() async {
         let servers = ServerManager.shared.accounts.map(\.id), day = Date().formatted(.iso8601.year().month().day())
+        defer { if !Task.isCancelled { isAwaited = servers.isEmpty } }
         func isCurrent(_ saved: Saved) -> Bool { saved.day == day && saved.servers == servers }
         if let loaded, isCurrent(loaded) { return }
         if let saved = await MediaCache.shared.valueAsync(Saved.self, key: Self.key), isCurrent(saved) {

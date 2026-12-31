@@ -28,7 +28,8 @@ public struct Glyph: View {
             Scaled(path: drawing.lines).stroke(style: line)
             Scaled(path: drawing.solid).fill()
             Scaled(path: drawing.solid).stroke(style: line)
-            Scaled(path: drawing.plain).fill()
+            Scaled(path: drawing.star).fill()
+            Scaled(path: drawing.star).stroke(style: StrokeStyle(lineWidth: 0.6 * unit, lineCap: .round, lineJoin: .round))
             if kind == .danmaku { Text(verbatim: "弹").font(.system(size: 11.5 * unit, weight: .semibold)).fixedSize() }
         }
         .frame(width: size, height: size)
@@ -47,18 +48,18 @@ private struct Drawing: Sendable {
     var lines = Path()
     /// Filled, with the same line around it, which rounds its corners.
     var solid = Path()
-    /// Filled as it is.
-    var plain = Path()
+    /// Filled, with a thin line around it.
+    var star = Path()
 
     init(_ lines: String = "", boxes: [(CGRect, CGFloat)] = [], circles: [CGRect] = [], solid: String = "", solidBoxes: [(CGRect, CGFloat)] = [],
-         dots: [CGRect] = [], plain: String = "") {
+         dots: [CGRect] = [], star: String = "") {
         self.lines = Path(svg: lines)
         for (rect, radius) in boxes { self.lines.addRoundedRect(in: rect, cornerSize: CGSize(width: radius, height: radius)) }
         circles.forEach { self.lines.addEllipse(in: $0) }
         self.solid = Path(svg: solid)
         for (rect, radius) in solidBoxes { self.solid.addRoundedRect(in: rect, cornerSize: CGSize(width: radius, height: radius)) }
         dots.forEach { self.solid.addEllipse(in: $0) }
-        self.plain = Path(svg: plain)
+        self.star = Path(svg: star)
     }
 
     private static func box(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> (CGRect, CGFloat) {
@@ -83,7 +84,7 @@ private struct Drawing: Sendable {
         case .danmaku: Drawing(boxes: [box(2.5, 4.5, 19, 15, 3.5)])
         case .quality:
             Drawing("M13 5H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-4M3.5 16.5L8 12l4 4 2.5-2.5L19 18",
-                    plain: "M18.5 2.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z")
+                    star: "M18.5 2.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z")
         case .watching: Drawing("M6.5 4.2h11", boxes: [box(3.5, 7.5, 17, 12.5, 3)], solid: "M10.6 11.3v5l4-2.5z")
         case .downloads: Drawing("M12 7.6v8M8.7 12.4l3.3 3.3 3.3-3.3", circles: [circle(12, 12, 8.5)])
         case .favorites: Drawing("M12 20s-8-4.7-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.3 12 20 12 20z")
