@@ -194,15 +194,18 @@ final class Walk: XCTestCase {
         XCTAssertGreaterThan(last?.position ?? 0, 3, "the server wasn't told where the film was left")
     }
 
-    /// The system offers to keep the password a few seconds after signing in, over everything else.
+    /// The system offers to keep the password a few seconds after signing in, over everything else. A tap while the offer
+    /// is still coming up does nothing, so it is repeated until the offer is gone.
     private func declinePassword() {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var wasOffered = false
         for _ in 0..<10 {
-            for label in ["Not Now", "以后"] {
-                for button in [app.buttons[label], system.buttons[label]] where button.exists { return button.tap() }
-            }
+            let no = ["Not Now", "以后"].flatMap { [app.buttons[$0], system.buttons[$0]] }.first(where: \.exists)
+            if let no { no.tap() } else if wasOffered { return }
+            wasOffered = wasOffered || no != nil
             pause(1)
         }
+        if wasOffered { XCTFail("the offer to keep the password doesn't go away") }
     }
 
     /// Straight into the folder: the simulator writes to the Mac's disk, and what is there stays when the walk is broken off.
