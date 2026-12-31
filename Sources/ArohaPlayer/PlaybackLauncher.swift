@@ -192,7 +192,10 @@ public final class PlaybackLauncher {
         open(.file(url, of: nil), RoomPlayer.concerns(url), at: 0, as: media, describe: { $0.describeFile(url) }) { [self] position, paused in
             takeOver(queue: [])
             var request = PlaybackRequest(url: url, title: url.deletingPathExtension().lastPathComponent)
+            #if os(macOS)
+            // On a phone the folder can be one of the system's, with a name nobody knows.
             request.subtitle = url.deletingLastPathComponent().lastPathComponent
+            #endif
             request.startPosition = position
             PlayerModel.shared._load(request, paused: paused)
         }

@@ -23,13 +23,14 @@ struct PosterGrid: View {
 private struct Page<Content: View>: View {
     let title: String
     var goesBack = false
+    var needsServer = true
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageTitle(title: title, goesBack: goesBack)
-                content
+                if needsServer, ServerManager.shared.accounts.isEmpty { NoServer() } else { content }
             }
             .padding(.bottom, 110)
         }
@@ -268,7 +269,7 @@ struct DownloadsPage: View {
     private var store: DownloadsStore { .shared }
 
     var body: some View {
-        Page(title: "下载") {
+        Page(title: "下载", needsServer: false) {
             if store.records.isEmpty {
                 EmptyStateView(symbol: "arrow.down.circle", title: "长按一集就能下载").frame(height: 320)
             } else {

@@ -175,6 +175,28 @@ struct ResumeTile: View {
     }
 }
 
+/// In place of what comes from a server, while there is none.
+struct NoServer: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            EmptyStateView(symbol: "play.rectangle", title: "这里还没有内容").fixedSize()
+            HStack(spacing: 10) {
+                button("打开视频文件", "folder", Theme.onAccent, Theme.accent) { Shell.shared.picksFile = true }
+                button("添加服务器", "plus", Theme.onBackground, Theme.onBackground.opacity(0.13)) { Shell.shared.addsServer = true }
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: 400)
+    }
+
+    private func button(_ title: String, _ symbol: String, _ ink: Color, _ fill: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
+                .padding(.horizontal, 18).frame(height: 46).background(fill, in: Capsule())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
 /// What a long press on a film, show or episode offers.
 struct ItemMenu: View {
     let item: MediaItem

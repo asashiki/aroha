@@ -51,7 +51,7 @@ struct SettingsPage: View {
                         }
                         .swipeActions { Button("退出登录", role: .destructive) { leaving = account } }
                     }
-                    NavigationLink("添加服务器") { SignInPage(isFirst: false).navigationTitle("添加服务器") }
+                    NavigationLink("添加服务器") { SignInPage() }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -89,8 +89,6 @@ struct SettingsPage: View {
 
 /// Address, name and password of a server; for Plex its own page in the browser.
 struct SignInPage: View {
-    let isFirst: Bool
-
     private enum Choice: String, CaseIterable, Identifiable {
         case auto = "自动识别", emby = "Emby", jellyfin = "Jellyfin", plex = "Plex"
         var id: String { rawValue }
@@ -112,18 +110,12 @@ struct SignInPage: View {
         ScrollView { form }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("添加服务器").navigationBarTitleDisplayMode(.inline)
             .onDisappear { plex?.cancel() }
     }
 
     private var form: some View {
         VStack(spacing: 18) {
-            if isFirst {
-                VStack(spacing: 8) {
-                    Text(verbatim: "Aroha").font(.system(size: 40, weight: .bold)).foregroundStyle(Theme.onBackground)
-                    Text("登录媒体服务器").font(.system(size: 16)).foregroundStyle(Theme.tertiaryText)
-                }
-                .padding(.top, 60).padding(.bottom, 16)
-            }
             Picker("服务器类型", selection: $choice) { ForEach(Choice.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
             if choice != .plex { fields }
             if let problem {
@@ -225,7 +217,7 @@ struct SignInPage: View {
 
     private func done() {
         Task { await LibraryStore.shared.load(force: true) }
-        if !isFirst { dismiss() }
+        dismiss()
     }
 }
 

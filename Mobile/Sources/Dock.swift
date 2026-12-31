@@ -15,7 +15,7 @@ struct Dock: View {
     var body: some View {
         GeometryReader { room in
             let width = room.size.width, others = shell.others
-            let rows = Double((others.count + 1 + 3) / 4)
+            let rows = Double((others.count + 2 + 3) / 4)
             let content = 48 + rows * Self.tile + 20
             let full = min(content, room.size.height * 0.68)
             let open = min(max(shell.drawer, 0), 1)
@@ -158,17 +158,22 @@ struct Dock: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(named: "放到底栏") { shell.put(place, inSlot: 1) }
             }
-            tile("设置", "gearshape.fill")
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    shell.close()
-                    shell.showsSettings = true
-                }
-                .accessibilityAddTraits(.isButton)
+            tile("打开文件", "folder.fill") { shell.picksFile = true }
+            tile("设置", "gearshape.fill") { shell.showsSettings = true }
         }
     }
 
     private func tile(_ place: Place) -> some View { tile(place.title, place.symbol) }
+
+    private func tile(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        tile(title, symbol)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                shell.close()
+                action()
+            }
+            .accessibilityAddTraits(.isButton)
+    }
 
     private func tile(_ title: String, _ symbol: String) -> some View {
         VStack(spacing: 8) {

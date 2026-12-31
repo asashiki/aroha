@@ -3,6 +3,7 @@ import ArohaDesign
 import ArohaPages
 import ArohaPlayer
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A page the bottom bar can lead to.
 enum Place: Hashable {
@@ -75,6 +76,10 @@ final class Shell {
     var path: [Route] = []
     var message: String?
     var showsSettings = false
+    var addsServer = false
+    var picksFile = false
+    /// A file outside the app that it may read, until the next one is opened.
+    @ObservationIgnored private var borrowed: URL?
     /// 0: the bottom bar, 1: opened into all pages.
     var drawer = 0.0
     /// What the bar holds between 首页 and 全部.
@@ -137,6 +142,15 @@ final class Shell {
     func play(_ item: MediaItem, resume: Bool? = nil) {
         Task { await Actions.play(item, resume: resume, copy: DownloadsStore.shared.file(of: item.ref)) }
     }
+
+    func play(file url: URL) {
+        borrowed?.stopAccessingSecurityScopedResource()
+        borrowed = url.startAccessingSecurityScopedResource() ? url : nil
+        PlaybackLauncher.shared.playFile(url)
+    }
+
+    /// The system knows few of them by itself.
+    static let films: [UTType] = [.movie, .video] + ["mkv", "webm", "ts", "m2ts", "flv", "wmv", "avi", "rmvb", "ogm"].compactMap { UTType(filenameExtension: $0) }
 }
 
 extension Library {
@@ -149,11 +163,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if ServerManager.shared.accounts.isEmpty {
-                SignInPage(isFirst: true)
-            } else {
-                Pages().environment(\.isCovered, player.isActive)
-            }
+            Pages().environment(\.isCovered, player.isActive)
             if player.isActive {
                 PlayerPage().transition(.opacity)
             }
@@ -203,6 +213,19 @@ private struct Pages: View {
         .accessibilityHidden(isCovered)
         .ignoresSafeArea(.keyboard)
         .sheet(isPresented: $shell.showsSettings) { SettingsPage() }
+        .sheet(isPresented: $shell.addsServer) {
+            NavigationStack {
+                SignInPage()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { shell.addsServer = false } } }
+            }
+            .tint(Theme.accent).preferredColorScheme(.dark)
+        }
+        .fileImporter(isPresented: $shell.picksFile, allowedContentTypes: Shell.films) { result in
+            switch result {
+            case .success(let url): shell.play(file: url)
+            case .failure(let error): shell.message = "打不开：\(error.localizedDescription)"
+            }
+        }
     }
 
     @ViewBuilder private var page: some View {
@@ -216,6 +239,8 @@ private struct Pages: View {
         case .library(let id):
             if let library = LibraryStore.shared.library(id: id) {
                 LibraryPage(library: library).id(id)
+            } else if ServerManager.shared.accounts.isEmpty {
+                LibrariesPage()
             } else {
                 LoadingStateView()
             }

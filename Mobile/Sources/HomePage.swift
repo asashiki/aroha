@@ -20,7 +20,7 @@ struct HomePage: View {
                     } else {
                         PageTitle(title: "首页").padding(.top, space.safeAreaInsets.top)
                     }
-                    shelves
+                    if ServerManager.shared.accounts.isEmpty { NoServer() } else { shelves }
                 }
                 .padding(.bottom, 110)
             }
