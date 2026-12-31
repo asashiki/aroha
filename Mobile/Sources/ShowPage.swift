@@ -201,6 +201,11 @@ private struct Episodes: View {
     /// The episode at the front of the strip.
     @State private var front = 0
     @State private var isPlaced = false
+    @State private var aim = Aim()
+
+    /// The episode to scroll to. `turn` tells apart going to the same one again.
+    private struct Aim: Equatable { var index = 0, turn = 0, isAnimated = false }
+    private static let mark = "aim"
 
     private static let size = CGSize(width: 216, height: 122), step = 226.0
 
@@ -216,9 +221,7 @@ private struct Episodes: View {
                     if !showsCells, episodes.count > 3 {
                         let isAtEnd = front >= episodes.count - 2
                         tool(isAtEnd ? "arrow.left.to.line" : "arrow.right.to.line", isAtEnd ? "回到正在看的一集" : "到最后一集") {
-                            withAnimation(.interpolatingSpring(stiffness: 70, damping: 16.5)) {
-                                scroll(reader, to: episodes[isAtEnd ? now : episodes.count - 1])
-                            }
+                            aim = Aim(index: isAtEnd ? now : episodes.count - 1, turn: aim.turn + 1, isAnimated: true)
                         }
                     }
                     tool(showsCells ? "rectangle.split.3x1.fill" : "square.grid.3x3.fill", showsCells ? "显示封面" : "显示集数") {
@@ -236,23 +239,25 @@ private struct Episodes: View {
                     caption(episodes[min(front, episodes.count - 1)])
                 }
             }
-            .onChange(of: model.nextUp?.ref, initial: true) { place(reader) }
+            .onChange(of: aim) { _, aim in
+                // Once the strip is laid out.
+                Task {
+                    withAnimation(aim.isAnimated ? .interpolatingSpring(stiffness: 70, damping: 16.5) : nil) {
+                        reader.scrollTo(Self.mark, anchor: .leading)
+                    }
+                }
+            }
+            .onChange(of: model.nextUp?.ref, initial: true) { place() }
             .onChange(of: model.seasonId) { isPlaced = false }
-            .onChange(of: showsCells) { place(reader) }
+            .onChange(of: showsCells) { place() }
         }
     }
 
     /// The strip opens at the episode to go on with.
-    private func place(_ reader: ScrollViewProxy) {
-        guard !isPlaced, !showsCells, let next = model.nextUp else { return }
+    private func place() {
+        guard !isPlaced, !showsCells, let index = model.episodes.firstIndex(where: { $0.ref == model.nextUp?.ref }) else { return }
         isPlaced = true
-        // Once the strip is laid out.
-        Task { scroll(reader, to: next) }
-    }
-
-    /// The cover stops 20 points from the edge, like everything else on the page.
-    private func scroll(_ reader: ScrollViewProxy, to episode: MediaItem) {
-        reader.scrollTo(episode.id, anchor: UnitPoint(x: 20 / (width - Self.size.width), y: 0.5))
+        aim = Aim(index: index, turn: aim.turn + 1)
     }
 
     @ViewBuilder private var seasons: some View {
@@ -291,8 +296,6 @@ private struct Episodes: View {
         }
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 10) {
-                // The margins are inside: scrolling to a cover that isn't loaded yet leaves out padding around the stack.
-                Color.clear.frame(width: 10)
                 ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
                     EpisodeCover(episode: episode, size: Self.size)
                         .visualEffect { content, proxy in
@@ -302,7 +305,12 @@ private struct Episodes: View {
                         }
                         .id(episode.id)
                 }
-                Color.clear.frame(width: 10)
+            }
+            .padding(.horizontal, 20)
+            .frame(width: Double(count) * Self.step - 10 + 40, alignment: .leading)
+            // Scrolling to a cover goes by a guess while the lazy stack hasn't loaded it. The mark's place is exact.
+            .background(alignment: .topLeading) {
+                Color.clear.frame(width: 1, height: 1).id(Self.mark).padding(.leading, Double(aim.index) * Self.step)
             }
             .onGeometryChange(for: Int.self) { proxy in
                 Int(position(-proxy.frame(in: .scrollView(axis: .horizontal)).minX).rounded())
