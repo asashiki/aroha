@@ -21,14 +21,19 @@ curl -fs --retry 120 --retry-delay 1 --retry-connrefused -o /dev/null http://127
 
 xcodegen="$(./Tools/install_xcodegen.sh ~/.cache)"
 (cd Mobile && "$xcodegen" generate --quiet)
+project=(-project Mobile/ArohaMobile.xcodeproj -scheme ArohaMobile -derivedDataPath Mobile/.dd-walk)
+# Xcode 26.5 can crash while the packages it has just fetched are added to the project. The next time they are there already.
+fetched=""
+for _ in 1 2 3; do
+  if xcodebuild "${project[@]}" -resolvePackageDependencies >> "$out/packages.log" 2>&1; then fetched=yes; break; fi
+done
+if [[ -z "$fetched" ]]; then tail -40 "$out/packages.log"; exit 1; fi
+
 phone="$(xcrun simctl create "Aroha walk" "$device")"
-xcrun simctl bootstatus "$phone" -b
-run() {
-  xcodebuild "$@" -project Mobile/ArohaMobile.xcodeproj -scheme ArohaMobile -configuration Debug -destination "id=$phone" \
-    -derivedDataPath Mobile/.dd-walk CODE_SIGN_IDENTITY=-
-}
+xcrun simctl bootstatus "$phone" -b > /dev/null
+run() { xcodebuild "$@" "${project[@]}" -configuration Debug -destination "id=$phone" CODE_SIGN_IDENTITY=-; }
 if ! run build-for-testing > "$out/build.log" 2>&1; then
-  grep -E 'error:|^Undefined symbols|^  "_|BUILD FAILED' "$out/build.log" | sort -u
+  grep -E 'error:|^Undefined symbols|^  "_' "$out/build.log" | sort -u || tail -40 "$out/build.log"
   exit 1
 fi
 
