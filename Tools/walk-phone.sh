@@ -31,7 +31,10 @@ if [[ -z "$fetched" ]]; then tail -40 "$out/packages.log"; exit 1; fi
 
 phone="$(xcrun simctl create "Aroha walk" "$device")"
 xcrun simctl bootstatus "$phone" -b > /dev/null
-run() { xcodebuild "$@" "${project[@]}" -configuration Debug -destination "id=$phone" CODE_SIGN_IDENTITY=-; }
+run() {
+  xcodebuild "$@" "${project[@]}" -configuration Debug -destination "id=$phone" CODE_SIGN_IDENTITY=- \
+    OTHER_SWIFT_FLAGS="\$(inherited) -Xcc -I$AROHA_MPV_PATH/simulator-headers"
+}
 if ! run build-for-testing > "$out/build.log" 2>&1; then
   grep -E 'error:|^Undefined symbols|^  "_' "$out/build.log" | sort -u || tail -40 "$out/build.log"
   exit 1

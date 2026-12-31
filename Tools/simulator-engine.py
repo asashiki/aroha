@@ -27,4 +27,18 @@ for library in json.loads((folder / "artifacts.json").read_text())["platforms"][
         if count != 1:
             sys.exit(f"{name} is not in {manifest} once but {count} times")
 manifest.write_text(text)
+
+# FFmpeg's headers for AMD's encoder include these, and the module of Libavutil contains every header. Nothing uses them.
+headers = folder / "simulator-headers/AMF/core"
+headers.mkdir(parents=True)
+(headers / "Factory.h").write_text("""#pragma once
+typedef struct AMFFactory AMFFactory;
+typedef struct AMFContext AMFContext;
+typedef struct AMFTrace AMFTrace;
+typedef struct AMFDebug AMFDebug;
+typedef enum AMF_MEMORY_TYPE { AMF_MEMORY_UNKNOWN = 0 } AMF_MEMORY_TYPE;
+typedef enum AMF_SURFACE_FORMAT { AMF_SURFACE_UNKNOWN = 0 } AMF_SURFACE_FORMAT;
+""")
+for name in ("Context.h", "Trace.h", "Debug.h"):
+    (headers / name).write_text('#include "Factory.h"\n')
 print(folder)
