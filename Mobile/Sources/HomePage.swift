@@ -186,9 +186,10 @@ final class Feed {
 
     func load() async {
         let servers = ServerManager.shared.accounts.map(\.id), day = Date().formatted(.iso8601.year().month().day())
-        defer { if !Task.isCancelled { isAwaited = servers.isEmpty } }
         func isCurrent(_ saved: Saved) -> Bool { saved.day == day && saved.servers == servers }
+        // Perhaps still on its way to the screen, in an earlier call. That one gives up the place.
         if let loaded, isCurrent(loaded) { return }
+        defer { if !Task.isCancelled { isAwaited = servers.isEmpty } }
         if let saved = await MediaCache.shared.valueAsync(Saved.self, key: Self.key), isCurrent(saved) {
             loaded = saved
             return await show(saved.items)
