@@ -267,4 +267,22 @@ import Testing
         store.enabled = false
         #expect(await TestRoom.until(5) { script.jsContext?.evaluateScript("String(counts)").toString() == "1,0" })
     }
+
+    /// Nothing here waits, so the match that showing them starts is given up before it asks the network.
+    @Test func hiddenOnesAreFetchedOnceShown() {
+        let store = DanmakuStore.shared, wasShown = store.enabled
+        defer { store.enabled = wasShown; store.stop() }
+        var request = PlaybackRequest(url: URL(fileURLWithPath: "/film.mkv"), title: "Film")
+        request.source = PlaybackSource(item: MediaItem(ref: ItemRef(serverId: "test", itemId: "film"), kind: .movie, title: "Film"), url: request.url)
+        store.stop()
+        store.enabled = false
+        store.play(request)
+        #expect(store.status == .off)
+        store.enabled = true
+        #expect(store.status == .loading)
+        store.stop()
+        store.enabled = false
+        store.enabled = true
+        #expect(store.status == .idle)
+    }
 }

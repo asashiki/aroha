@@ -39,10 +39,19 @@ public final class DanmakuStore {
     @ObservationIgnored let settings = Stored()
 
     // MARK: Settings (opacity, size, area, speed, density, filters; offset per episode)
+    /// Off to begin with on the iPhone, where danmaku have no other switch. The Mac's module has its own.
     public var enabled: Bool {
-        get { settings.bool("show", default: true) }
-        set { settings.set("show", newValue) }
+        get { settings.bool("show", default: Self.isShownAtFirst) }
+        set {
+            settings.set("show", newValue)
+            if newValue, status == .off, let target { load(target) }
+        }
     }
+    #if os(iOS)
+    private static let isShownAtFirst = false
+    #else
+    private static let isShownAtFirst = true
+    #endif
     public var opacity: Double {
         get { settings.double("opacity", default: 0.85) }
         set { settings.set("opacity", newValue) }
@@ -178,7 +187,11 @@ public final class DanmakuStore {
         bannerShown = false
         guard let t = next else { status = .idle; return }
         searchText = t.series
-        load(t)
+        // Nothing is fetched for a film whose danmaku are hidden, until they are shown.
+        if enabled { load(t) } else {
+            generation += 1
+            status = .off
+        }
     }
 
     public func stop() {
@@ -203,6 +216,7 @@ public final class DanmakuStore {
         let gen = generation
         status = .loading
         Task { @MainActor in
+            guard gen == generation else { return }
             let preferred = DanmakuSource.preferred()
             do {
                 do {
