@@ -23,6 +23,7 @@ final class VideoSurface: UIView {
     private var ended = false
     private var endedLayers: CALayer?
     private var observer: (any NSObjectProtocol)?
+    private var subtitleShift: CGFloat = 0
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 640, height: 360))
@@ -63,14 +64,14 @@ final class VideoSurface: UIView {
         applyZoom()
     }
 
-    /// Moves what mpv shows beside the film. It puts its layer back over the film by itself when the size changes.
+    /// Moves what mpv shows beside the film. mpv puts that layer back in its place at any time, so everything is moved, and
+    /// the film back again.
     func shiftSubtitles(by x: CGFloat) {
-        guard !ended else { return }
+        guard !ended, x != subtitleShift else { return }
+        subtitleShift = x
         withoutAnimation {
-            for other in layer.sublayers ?? [] where other !== sampleBufferLayer {
-                other.transform = CATransform3DMakeTranslation(x, 0, 0)
-                other.position = sampleBufferLayer.position
-            }
+            layer.sublayerTransform = CATransform3DMakeTranslation(x, 0, 0)
+            applyZoom()
         }
     }
 
@@ -117,7 +118,12 @@ final class VideoSurface: UIView {
 
     private func applyZoom() {
         guard !ended else { return }
-        clipsToBounds = sampleBufferLayer.show(zoomMode, format, in: bounds)
+        withoutAnimation {
+            clipsToBounds = sampleBufferLayer.show(zoomMode, format, in: bounds)
+            if subtitleShift != 0 {
+                sampleBufferLayer.transform = CATransform3DConcat(sampleBufferLayer.transform, CATransform3DMakeTranslation(-subtitleShift, 0, 0))
+            }
+        }
     }
 
     private func withoutAnimation(_ changes: () -> Void) {

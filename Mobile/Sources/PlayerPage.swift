@@ -29,8 +29,8 @@ struct PlayerPage: View {
                 .onChange(of: Lift(isShown: isShown && !isAway, height: size.height), initial: true) { _, lift in
                     model.setControlsOverlayVisible(lift.isShown, windowHeight: lift.height)
                 }
-                .onChange(of: Room(width: isShown && chrome.isSide && !isAway ? place.words : nil, subtitle: model.selectedSubtitle?.id)) { _, room in
-                    model.setSubtitleRoom(room.width)
+                .onChange(of: Room(width: isShown && chrome.isSide && !isAway ? place.words : nil, size: size)) { _, room in
+                    model.setSubtitleRoom(room.width, of: room.size)
                 }
         }
         .background(Theme.Panel.backdrop.ignoresSafeArea())
@@ -50,15 +50,18 @@ struct PlayerPage: View {
         .onChange(of: model.phase) { _, phase in
             if phase == .ended { withAnimation(Motion.chrome) { chrome.isShown = true } }
         }
-        .onChange(of: model.request?.item?.ref) { chrome.scrub = nil }
+        .onChange(of: model.request?.item?.ref) {
+            chrome.scrub = nil
+            chrome.show(nil)
+        }
         .onDisappear {
             model.setControlsOverlayVisible(false)
-            model.setSubtitleRoom(nil)
+            model.setSubtitleRoom(nil, of: .zero)
         }
     }
 
     private struct Lift: Equatable { let isShown: Bool, height: Double }
-    private struct Room: Equatable { let width: Double?, subtitle: Int? }
+    private struct Room: Equatable { let width: Double?, size: CGSize }
 
     private func layers(_ place: PlayerPlaces, isShown: Bool) -> some View {
         ZStack {
@@ -67,7 +70,8 @@ struct PlayerPage: View {
             if !isAway { FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0) }
             PlayerGestures(chrome: chrome, size: place.size, edge: place.edge)
             Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
-            PlayerState()
+            // In the part that the options leave.
+            PlayerState().frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
             ScrubTime(chrome: chrome)
             if isShown {
                 PlayerControls(chrome: chrome, place: place).transition(.opacity)
@@ -218,6 +222,7 @@ private struct PlayerControls: View {
                 HStack(spacing: 0) {
                     if model.canPictureInPicture { button("小窗", .window) { model.togglePictureInPicture() } }
                     button("锁定", .lock) {
+                        chrome.show(nil)
                         withAnimation(Motion.chrome) { chrome.isLocked = true }
                         model.osdMessage = "已锁定"
                     }
@@ -267,7 +272,7 @@ private struct PlayerControls: View {
                 .caps()
             }
             Spacer(minLength: 0)
-            if chrome.panel == nil {
+            if !chrome.isSide {
                 HStack(spacing: 0) {
                     button("字幕和音轨", .subtitle) { chrome.toggle(.tracks) }.opacity(model.selectedSubtitle == nil ? 0.45 : 1)
                     SpeedButton(chrome: chrome)
@@ -275,9 +280,8 @@ private struct PlayerControls: View {
                     button("更多", .more) { chrome.toggle(.more) }
                 }
                 .caps()
-            } else if chrome.panel == .speed {
-                // The finger that slides through the speeds is still on it.
-                SpeedButton(chrome: chrome).opacity(0.01).padding(.trailing, 89)
+                // The speeds lie over them. The button stays, since the finger that slides through the speeds is still on it.
+                .opacity(chrome.panel == .speed ? 0.011 : 1).accessibilityHidden(chrome.panel == .speed)
             }
         }
     }
@@ -354,7 +358,8 @@ private struct SpeedButton: View {
     @State private var start: (x: Double, index: Int)?
 
     var body: some View {
-        Group {
+        // Not a group, whose parts would each have a touch area of their own.
+        ZStack {
             if abs(model.speed - 1) < 0.01 { Glyph(.speed, size: 22) } else {
                 Text(verbatim: rate(model.speed) + "×").font(.system(size: 14, weight: .bold)).monospacedDigit().fixedSize()
             }
@@ -368,7 +373,7 @@ private struct SpeedButton: View {
     private func slid(_ phase: TouchArea.Phase, _ at: CGPoint) {
         switch phase {
         case .began:
-            start = (at.x, speeds.firstIndex { abs($0 - model.speed) < 0.01 } ?? 2)
+            start = (Double(at.x), speeds.firstIndex { abs($0 - model.speed) < 0.01 } ?? 2)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             chrome.show(.speed)
         case .moved:
@@ -385,6 +390,8 @@ private struct SpeedButton: View {
 private struct Timeline: View {
     let chrome: PlayerChrome
     private var model: PlayerModel { .shared }
+    @GestureState private var isDown = false
+    @State private var isDragged = false
 
     var body: some View {
         GeometryReader { space in
@@ -400,11 +407,21 @@ private struct Timeline: View {
             }
             .animation(Motion.tooltip, value: chrome.scrub == nil)
             .frame(maxHeight: .infinity).contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            .gesture(DragGesture(minimumDistance: 0).updating($isDown) { _, isDown, _ in isDown = true }.onChanged { drag in
                 guard model.duration > 0 else { return }
                 if chrome.panel != nil { chrome.show(nil) }
+                isDragged = true
                 chrome.scrub = min(max(drag.location.x / width, 0), 1) * model.duration
-            }.onEnded { _ in chrome.finishScrub() })
+            }.onEnded { _ in
+                isDragged = false
+                chrome.finishScrub()
+            })
+            .onChange(of: isDown) {
+                // The system took the touch away, and the gesture doesn't end.
+                guard !isDown, isDragged else { return }
+                isDragged = false
+                chrome.scrub = nil
+            }
         }
         .accessibilityElement().accessibilityLabel("进度").accessibilityValue(Format.clock(model.position))
         .accessibilityAdjustableAction { model.seek(by: $0 == .increment ? 10 : -10) }
@@ -734,15 +751,17 @@ private struct PlayerGestures: View {
     @State private var hop: (isForward: Bool, count: Int)?
     /// What a double tap in the middle did.
     @State private var pulse: (glyph: Glyph.Kind, count: Int)?
+    @GestureState private var isDown = false
 
     var body: some View {
         Color.clear.contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged(moved).onEnded(ended))
+            .gesture(DragGesture(minimumDistance: 0).updating($isDown) { _, isDown, _ in isDown = true }.onChanged(moved).onEnded(ended))
+            .onChange(of: isDown) { if !isDown { abandon() } }
             .overlay { hopMark }
             .overlay { pulseMark }
             .overlay(alignment: chrome.level?.isLeading == false ? .trailing : .leading) { levelMark }
             .accessibilityElement().accessibilityLabel("画面").accessibilityAddTraits(.isButton)
-            .accessibilityAction { withAnimation(Motion.chrome) { chrome.isShown.toggle() } }
+            .accessibilityAction { if chrome.isLocked { offerUnlock() } else { withAnimation(Motion.chrome) { chrome.isShown.toggle() } } }
             .onDisappear { release() }
     }
 
@@ -808,6 +827,16 @@ private struct PlayerGestures: View {
         withAnimation(Motion.appear) { chrome.level = nil }
     }
 
+    /// The system took the touch away, and the gesture doesn't end.
+    private func abandon() {
+        guard holding != nil || kind != nil else { return }
+        if kind == .scrub {
+            chrome.scrub = nil
+            withAnimation(Motion.chrome) { chrome.isShown = began.isShown }
+        }
+        release()
+    }
+
     private func tapped(_ place: CGPoint) {
         let side = place.x < size.width * 0.36 ? -1.0 : place.x > size.width * 0.64 ? 1.0 : 0
         let isDouble = Date().timeIntervalSince(lastTap) < 0.3
@@ -848,6 +877,8 @@ private struct PlayerGestures: View {
     private func offerUnlock() {
         withAnimation(Motion.chrome) { chrome.offersUnlock = true }
         tapping?.cancel()
+        // VoiceOver takes its time to find the button.
+        guard !UIAccessibility.isVoiceOverRunning else { return }
         tapping = Task {
             try? await Task.sleep(for: .seconds(2.2))
             if !Task.isCancelled { withAnimation(Motion.chrome) { chrome.offersUnlock = false } }

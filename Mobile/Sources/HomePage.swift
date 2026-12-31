@@ -93,7 +93,7 @@ struct HomePage: View {
                 Shelf { ForEach(items) { PosterTile(item: $0, width: 118, note: $0.nextNote) } }.padding(.bottom, 14)
             }
         case .libraries:
-            let all = libraries.filter { $0.items.count > 2 }
+            let all = libraries
             if !all.isEmpty {
                 ShelfTitle(title: shelf.title) { shell.go(.page(.libraries)) }
                 Shelf { ForEach(all, id: \.library.id) { LibraryTile(library: $0.library, items: $0.items) } }.padding(.bottom, 14)
@@ -114,7 +114,7 @@ struct HomePage: View {
             for section in sections { if let id = section.libraryId { added[account.id + "/" + id, default: []] += section.items } }
         }
         return ServerManager.shared.accounts.flatMap { LibraryStore.shared.orderedLibraries(of: $0.id) }.filter(\.holdsFilms)
-            .compactMap { library in added[library.id].map { (library, $0) } }
+            .map { ($0, added[$0.id] ?? []) }
     }
 }
 

@@ -6,7 +6,7 @@ import SwiftUI
 /// into the bar, and pulled further everything. A module's options slide over the list, at the height they need.
 struct Dock: View {
     private typealias Page = PhoneModules.Page
-    private struct Lifted { let page: Page, isFromBar: Bool, start: CGPoint; var at: CGPoint, aim: Int? }
+    private struct Lifted { let page: Page, isFromBar: Bool, start: CGPoint; var at: CGPoint, aim: Int?, hasMoved = false }
 
     private var shell: Shell { .shared }
     private var modules: PhoneModules { .shared }
@@ -105,6 +105,8 @@ struct Dock: View {
 
     private func pulled(_ y: Double) {
         if pull == nil {
+            // Whatever was open before is on its way out.
+            if shell.level == 0 { shell.forgetPanel() }
             pull = (height, shell.level)
             isThere = true
         }
@@ -119,8 +121,10 @@ struct Dock: View {
         var level = aim < low / 2 ? 0 : aim < half ? 1 : 2
         // A flick opens the lower height, only a long pull goes all the way.
         if level > 1, top - low < 8 ? began.level < 2 : began.level == 0 && height < half { level = 1 }
+        let before = target(shell.level)
         shell.level = level
-        settle()
+        // Another height settles by itself. Twice would end the animation at once.
+        if target(level) == before { settle() }
     }
 
     /// Pulls the panel down from the top of what it shows, and pushes the options off to the right.
@@ -153,7 +157,7 @@ struct Dock: View {
 
     /// While a page is lifted, the others make room for it. In a full bar one of them gives up its place.
     private var slots: [Slot] {
-        guard let lifted else { return modules.bar.map(Slot.page) + [.modules] }
+        guard let lifted, lifted.isFromBar || lifted.hasMoved else { return modules.bar.map(Slot.page) + [.modules] }
         var all = modules.bar.filter { $0 != lifted.page }.map(Slot.page)
         if let aim = lifted.aim, all.count < PhoneModules.barRoom { all.insert(.gap, at: min(aim, all.count)) }
         return all + [.modules]
@@ -189,9 +193,10 @@ struct Dock: View {
         .overlay {
             TouchArea(delay: 0.34, tap: { choose(all[index(at: $0.x - left, one, all.count)]) },
                       hold: { phase, at in
+                          let slot = all[index(at: at.x - left, one, all.count)]
                           if phase == .began {
-                              if case .page(let page) = all[index(at: at.x - left, one, all.count)] { lift(page, at, isFromBar: true) }
-                          } else { carry(phase, at) }
+                              if case .page(let page) = slot { lift(page, at, isFromBar: true) }
+                          } else if lifted != nil { carry(phase, at) } else if phase == .ended { choose(slot) }
                       },
                       drag: { slid($0, one, all) })
         }
@@ -232,7 +237,10 @@ struct Dock: View {
         switch slot {
         case .page(let page): shell.go(.page(page))
         case .modules:
-            if shell.level > 0, shell.panel != nil, !shell.isPanelAlone { shell.closePanel() } else if shell.level > 0 { shell.close() } else { shell.level = 1 }
+            if shell.level > 0, shell.panel != nil, !shell.isPanelAlone { shell.closePanel() } else if shell.level > 0 { shell.close() } else {
+                shell.forgetPanel()
+                shell.level = 1
+            }
         case .gap: break
         }
     }
@@ -255,19 +263,24 @@ struct Dock: View {
 
     // MARK: Moving a page
 
-    private func lift(_ page: Page, _ at: CGPoint, isFromBar: Bool) { lifted = Lifted(page: page, isFromBar: isFromBar, start: at, at: at, aim: nil) }
+    private func lift(_ page: Page, _ at: CGPoint, isFromBar: Bool) {
+        var now = Lifted(page: page, isFromBar: isFromBar, start: at, at: at, aim: nil)
+        // One from the bar leaves its own place open.
+        if isFromBar { now.aim = aim(now) }
+        lifted = now
+    }
 
     private func carry(_ phase: TouchArea.Phase, _ at: CGPoint) {
         guard var now = lifted else { return }
         switch phase {
         case .began, .moved:
             now.at = at
+            if hypot(at.x - now.start.x, at.y - now.start.y) > 8 { now.hasMoved = true }
             now.aim = aim(now)
             lifted = now
         case .ended, .cancelled:
-            let hasMoved = hypot(now.at.x - now.start.x, now.at.y - now.start.y) > 8
             withAnimation(Motion.edit) {
-                if phase == .ended, hasMoved {
+                if phase == .ended, now.hasMoved {
                     if let aim = now.aim { modules.put(now.page, at: aim) } else if now.isFromBar {
                         modules.takeOut(now.page)
                         shell.message = "\(now.page.title)移出底栏了，在「模块」里还能找到"
@@ -312,10 +325,10 @@ struct Dock: View {
                     .offset(x: push ?? 0)
                     .transition(.move(edge: .trailing))
             }
-            Button { shell.level = shell.level > 1 ? 1 : 2 } label: {
-                Capsule().fill(Theme.Panel.ink.opacity(0.34)).frame(width: 36, height: 5).frame(width: 120, height: 24).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityLabel(shell.level > 1 ? "收拢" : "展开")
+            Capsule().fill(Theme.Panel.ink.opacity(0.34)).frame(width: 36, height: 5).frame(width: 120, height: 24)
+                .overlay { TouchArea(tap: { _ in shell.level = shell.level > 1 ? 1 : 2 }, drag: pulled(by:)) }
+                .accessibilityElement().accessibilityLabel(shell.level > 1 ? "收拢" : "展开").accessibilityAddTraits(.isButton)
+                .accessibilityAction { shell.level = shell.level > 1 ? 1 : 2 }
         }
         .frame(width: width)
     }
@@ -409,7 +422,9 @@ struct Dock: View {
             .frame(maxHeight: .infinity)
             .overlay {
                 TouchArea(tap: { _ in act() }, hold: { phase, at in
-                    if phase != .began { carry(phase, at) } else if module.hasPage { lift(.module(module), at, isFromBar: false) }
+                    if phase == .began {
+                        if module.hasPage { lift(.module(module), at, isFromBar: false) }
+                    } else if lifted != nil { carry(phase, at) } else if phase == .ended { act() }
                 })
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction(.default, act)
@@ -432,6 +447,7 @@ struct Dock: View {
                 .padding(.horizontal, 14).padding(.top, 4)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { optionsHeight = $0 }
                 .padding(.bottom, 18)
+                .background(pulling(width))
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
         }
