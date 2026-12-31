@@ -18,7 +18,11 @@ targets:
   ArohaMobile:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - path: Sources
+      - path: ../Resources/subtitle-fonts
+        type: folder
+        buildPhase: resources
     scheme:
       testTargets: [ArohaMobileWalk]
     settings:
