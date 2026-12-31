@@ -1,19 +1,22 @@
 import XCTest
 
-/// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. What can't
-/// be found is reported and the walk goes on, so that one run shows as much as it can. Run by `Tools/walk-phone.sh`.
+/// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
+/// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
+/// the pages of the next part. Run by `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
     private var app: XCUIApplication { XCUIApplication() }
 
-    func testPages() async throws {
-        continueAfterFailure = true
-        let app = app
+    override func setUp() async throws {
+        continueAfterFailure = false
         // Otherwise the pictures show another recommendation every time.
+        let app = app
         app.launchArguments = ["-home.feedMoves", "NO"]
         app.launch()
+    }
 
+    func test1Home() {
         // Without a server.
         XCTAssert(app.buttons["添加服务器"].waitForExistence(timeout: 30), "the app doesn't open on the home page")
         picture("01 home without a server")
@@ -50,9 +53,10 @@ final class Walk: XCTestCase {
         pause(1)
         picture("09 all pages, signed in")
         tap("全部")
+    }
 
-        // A show.
-        tap("媒体库", last: true)
+    func test2Show() {
+        tap("媒体库")
         pause(2)
         picture("10 libraries")
         tap("动画")
@@ -62,29 +66,21 @@ final class Walk: XCTestCase {
         pause(3)
         picture("12 show")
         let cover = button(startingWith: "第 3 集")
-        if cover.waitForExistence(timeout: 10) {
-            cover.swipeLeft()
-            pause(1)
-            picture("13 show, next episode")
-        } else {
-            XCTFail("the episodes don't open at the third")
-        }
+        XCTAssert(cover.waitForExistence(timeout: 10), "the episodes don't open at the third")
+        cover.swipeLeft()
+        pause(1)
+        picture("13 show, next episode")
         tap("显示集数")
         pause(1)
         picture("14 show, numbers")
         tap("显示封面")
-        pause(1)
-        if cover.waitForExistence(timeout: 10) {
-            cover.press(forDuration: 1.2)
-            pause(1)
-            picture("15 menu of an episode")
-            tap("下载这一集")
-        }
+    }
 
-        // The player.
+    func test3Player() throws {
+        openShow()
         let play = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch
         XCTAssert(play.waitForExistence(timeout: 10), "no play button")
-        if play.exists { play.tap() }
+        play.tap()
         pause(3)
         picture("16 player")
         pause(5)
@@ -107,10 +103,17 @@ final class Walk: XCTestCase {
         tap("返回")
         pause(3)
         picture("21 show, after playing")
-        try await checkReports()
+        try checkReports()
+    }
 
-        // Downloads and search.
-        tap("返回")
+    func test4DownloadsAndSearch() {
+        openShow()
+        let cover = button(startingWith: "第 3 集")
+        XCTAssert(cover.waitForExistence(timeout: 10), "the episodes don't open at the third")
+        cover.press(forDuration: 1.2)
+        pause(1)
+        picture("15 menu of an episode")
+        tap("下载这一集")
         tap("返回")
         tap("全部")
         tap("下载")
@@ -123,10 +126,19 @@ final class Walk: XCTestCase {
         picture("23 search")
     }
 
+    /// From the shows being watched, not through the libraries.
+    private func openShow() {
+        tap("追番")
+        let show = button(startingWith: "纸灯塔")
+        XCTAssert(show.waitForExistence(timeout: 20), "the show isn't among those being watched")
+        show.tap()
+        pause(2)
+    }
+
     /// The server has to know how far the film was watched.
-    private func checkReports() async throws {
+    private func checkReports() throws {
         struct Report: Decodable { let path: String, position: Double }
-        let (data, _) = try await URLSession.shared.data(from: URL(string: Self.server + "/standin/reports")!)
+        let data = try Data(contentsOf: URL(string: Self.server + "/standin/reports")!)
         let last = try JSONDecoder().decode([Report].self, from: data).last { $0.path.hasSuffix("/Stopped") }
         XCTAssertGreaterThan(last?.position ?? 0, 3, "the server wasn't told where the film was left")
     }
@@ -157,16 +169,14 @@ final class Walk: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
-    /// `last`: the bottom bar comes after a page that has a button of the same name.
-    private func tap(_ label: String, last: Bool = false) {
-        guard button(label).waitForExistence(timeout: 10) else {
+    private func tap(_ label: String) {
+        let found = button(label)
+        guard found.waitForExistence(timeout: 10) else {
             picture("missing \(label)")
             return XCTFail("no button \(label)")
         }
-        let all = app.buttons.matching(identifier: label), count = all.count
-        let chosen = last ? all.element(boundBy: count - 1) : all.firstMatch
-        print("TAP \(label): \(chosen.frame), one of \(count), hittable: \(chosen.isHittable)")
-        chosen.tap()
+        print("TAP \(label): \(found.frame), one of \(app.buttons.matching(identifier: label).count)")
+        found.tap()
     }
 
     private func type(_ text: String, into field: XCUIElement) {

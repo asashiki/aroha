@@ -70,16 +70,20 @@ struct Dock: View {
     private func panel(_ others: [Place], full: Double, isLong: Bool) -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Capsule().fill(Theme.Panel.ink.opacity(0.28)).frame(width: 34, height: 4).frame(maxWidth: .infinity).padding(.top, 8)
-                Text("全部页面").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.tertiaryText).padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 6)
-                if isLong { ScrollView { tiles(others) }.scrollIndicators(.hidden) } else { tiles(others) }
+                // Only while it is open: closed and transparent, the tiles would still be there for VoiceOver.
+                if shell.drawer > 0 {
+                    Capsule().fill(Theme.Panel.ink.opacity(0.28)).frame(width: 34, height: 4).frame(maxWidth: .infinity).padding(.top, 8)
+                    Text("全部页面").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.tertiaryText).padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 6)
+                    if isLong { ScrollView { tiles(others) }.scrollIndicators(.hidden) } else { tiles(others) }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
             .frame(height: full)
+            // What comes in moves with the panel, instead of waiting where the panel will end.
+            .geometryGroup()
             .opacity(min(max(shell.drawer * 1.6 - 0.4, 0), 1))
             .allowsHitTesting(shell.drawer > 0.5)
-            .accessibilityHidden(shell.drawer < 0.5)
             slots.frame(height: Self.bar)
         }
     }
