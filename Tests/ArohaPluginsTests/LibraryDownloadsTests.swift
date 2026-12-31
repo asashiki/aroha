@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import ArohaCore
+@testable import ArohaPages
 @testable import ArohaPlayer
 @testable import ArohaPlugins
 
@@ -59,7 +60,7 @@ import Testing
 
     private func store(_ shelf: Shelf) -> DownloadsStore {
         let data = ArohaPaths.ensure(folder.appendingPathComponent("data")), files = ArohaPaths.ensure(folder.appendingPathComponent("files"))
-        return DownloadsStore(dataFolder: data, files: files) { $0 == shelf.account.id ? shelf : nil }
+        return DownloadsStore(dataFolder: data, folder: { files }) { $0 == shelf.account.id ? shelf : nil }
     }
 
     private static func dav(_ answer: @escaping @Sendable (LocalWeb.Request) -> LocalWeb.Answer) async throws -> LocalWeb {
@@ -108,9 +109,9 @@ import Testing
         source.item = shelf.item
         var request = PlaybackRequest(url: source.url, title: "Film")
         request.source = source
-        #expect(DownloadsPlugin.rewrite(request, store)?.url == record.fileURL)
+        #expect(store.local(request)?.url == record.fileURL)
         request.url = URL(fileURLWithPath: "/tmp/other.mkv")
-        #expect(DownloadsPlugin.rewrite(request, store) == nil)
+        #expect(store.local(request) == nil)
     }
 
     @Test func aDownloadElsewhereGetsNoPassword() async throws {
@@ -179,7 +180,7 @@ import Testing
         #expect(try Data(contentsOf: copy) == Self.film && FileManager.default.fileExists(atPath: file.path))
         var request = PlaybackRequest(url: file, title: "Film")
         request.source = try await shelf.playbackSource(for: shelf.item, startPosition: nil, audioStream: nil, subtitleStream: nil)
-        #expect(DownloadsPlugin.rewrite(request, store)?.url == copy)
+        #expect(store.local(request)?.url == copy)
 
         let own = Shelf(.folder, file, account: folder.path)
         #expect(!self.store(own).offers(own.item))

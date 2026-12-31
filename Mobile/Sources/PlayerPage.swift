@@ -1,4 +1,5 @@
 import ArohaCore
+import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
@@ -51,6 +52,8 @@ struct PlayerPage: View {
         let isShown = chrome.isShown && !chrome.isLocked, inner = min(size.width - 2 * edge, 940)
         return ZStack {
             PlayerVideoView()
+            // Below the title while that is there.
+            FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0)
             PlayerGestures(chrome: chrome, size: size, edge: edge)
             LinearGradient(colors: [Theme.Panel.shade.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 96).frame(maxHeight: .infinity, alignment: .top).opacity(isShown ? 1 : 0).allowsHitTesting(false)
@@ -96,6 +99,7 @@ struct PlayerPage: View {
             PlayerTitle(chrome: chrome).padding(.horizontal, 10).padding(.top, top).padding(.bottom, 6)
             ZStack {
                 PlayerVideoView()
+                FilmDanmaku(chrome: chrome, drop: 0)
                 PlayerGestures(chrome: chrome, size: film, edge: 14)
                 PlayerState()
                 ScrubTime(chrome: chrome)
@@ -193,7 +197,9 @@ private struct PlayerBar: View {
             .frame(height: 32).padding(.horizontal, 8)
             ZStack {
                 HStack(spacing: 0) {
-                    let isOn = model.selectedSubtitle != nil
+                    let isOn = model.selectedSubtitle != nil, danmaku = DanmakuStore.shared
+                    button(label: "弹幕") { danmaku.enabled.toggle() } icon: { Image(systemName: danmaku.enabled ? "text.bubble.fill" : "text.bubble") }
+                        .opacity(danmaku.enabled ? 1 : 0.45).accessibilityValue(danmaku.enabled ? "开" : "关")
                     button(label: "字幕") { subtitles(isOn) } icon: { PlayerGlyph(.subtitle, size: 22) }
                         .opacity(isOn ? 1 : 0.45).disabled(!model.tracks.contains { $0.kind == .subtitle })
                     Spacer()
@@ -343,6 +349,7 @@ private struct EpisodePanel: View {
 
 private struct MorePanel: View {
     private var model: PlayerModel { .shared }
+    private var danmaku: DanmakuStore { .shared }
 
     var body: some View {
         ScrollView {
@@ -350,25 +357,48 @@ private struct MorePanel: View {
                 section("倍速", value: PlayerBar.rate(model.speed)) { SpeedRuler() }
                 tracks(.subtitle, "字幕")
                 tracks(.audio, "音轨")
-                section("画面") {
-                    HStack(spacing: 0) {
-                        ForEach(VideoZoomMode.allCases) { mode in
-                            Button { model.setVideoZoomMode(mode) } label: {
-                                Text(name(mode)).font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(Theme.Panel.text.opacity(model.videoZoomMode == mode ? 1 : 0.76))
-                                    .frame(maxWidth: .infinity).frame(height: 34)
-                                    .background(Theme.Panel.ink.opacity(model.videoZoomMode == mode ? 0.18 : 0), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
+                section("弹幕", note: danmaku.statusLine) {
+                    choices([0.25, 0.5, 0.75, 1], isOn: { abs(danmaku.area - $0) < 0.01 }, name: Self.area) { danmaku.area = $0 }
+                    VStack(spacing: 0) {
+                        row("繁体转简体", isOn: danmaku.simplifiedChinese) { danmaku.simplifiedChinese.toggle() }
+                        if danmaku.hasProblem { row("重新加载", isOn: false) { danmaku.reload() } }
                     }
-                    .padding(3).background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    .background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                }
+                section("画面") {
+                    choices(VideoZoomMode.allCases, isOn: { model.videoZoomMode == $0 }, name: name) { model.setVideoZoomMode($0) }
                 }
             }
             .padding(14)
         }
         .scrollIndicators(.hidden)
+    }
+
+    /// How much of the picture danmaku may cover, from the top.
+    private static func area(_ share: Double) -> String {
+        switch share {
+        case 0.25: "1/4 屏"
+        case 0.5: "半屏"
+        case 0.75: "3/4 屏"
+        default: "全屏"
+        }
+    }
+
+    private func choices<Choice: Hashable>(_ all: [Choice], isOn: @escaping (Choice) -> Bool, name: @escaping (Choice) -> String,
+                                           pick: @escaping (Choice) -> Void) -> some View {
+        HStack(spacing: 0) {
+            ForEach(all, id: \.self) { choice in
+                Button { pick(choice) } label: {
+                    Text(name(choice)).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.Panel.text.opacity(isOn(choice) ? 1 : 0.76))
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .background(Theme.Panel.ink.opacity(isOn(choice) ? 0.18 : 0), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(isOn(choice) ? .isSelected : [])
+            }
+        }
+        .padding(3).background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 
     private func name(_ mode: VideoZoomMode) -> String {
@@ -380,12 +410,13 @@ private struct MorePanel: View {
         }
     }
 
-    private func section(_ title: String, value: String? = nil, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: String, value: String? = nil, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.Panel.text.opacity(0.76))
                 Spacer()
                 if let value { Text(value).font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundStyle(Theme.Panel.text) }
+                if let note { Text(note).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.6)).lineLimit(1) }
             }
             content()
         }
@@ -452,6 +483,17 @@ private struct SpeedRuler: View {
 }
 
 // MARK: - Over the film
+
+private struct FilmDanmaku: View {
+    let chrome: PlayerChrome
+    let drop: Double
+
+    var body: some View {
+        DanmakuLayer()
+            .offset(y: drop).opacity(chrome.scrub == nil ? 1 : 0).animation(Motion.chrome, value: chrome.scrub == nil)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
 
 private struct PlayerState: View {
     private var model: PlayerModel { .shared }

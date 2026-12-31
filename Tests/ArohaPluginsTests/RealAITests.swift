@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import ArohaCore
+@testable import ArohaDanmaku
 @testable import ArohaPlayer
 @testable import ArohaPlugins
 

@@ -195,5 +195,32 @@ struct ItemMenu: View {
         } else if item.seriesId != nil {
             Button("查看剧集", systemImage: "info.circle") { Shell.shared.open(item) }
         }
+        DownloadButton(item: item)
+    }
+}
+
+/// Download, or what undoes it, in a menu.
+struct DownloadButton: View {
+    let item: MediaItem
+    private var store: DownloadsStore { .shared }
+
+    var body: some View {
+        if store.offers(item) {
+            switch item.kind {
+            case .series, .season:
+                Button("下载全部剧集", systemImage: "arrow.down.circle") { Task { Shell.shared.message = await store.enqueueAll(of: item) } }
+            case .movie, .episode, .video, .musicVideo:
+                if let record = store.record(item.ref), record.state != .failed {
+                    let isDone = record.state == .done
+                    Button(isDone ? "删除下载" : "取消下载", systemImage: isDone ? "trash" : "xmark.circle", role: .destructive) { store.delete(record.id) }
+                } else {
+                    Button(item.kind == .episode ? "下载这一集" : "下载", systemImage: "arrow.down.circle") {
+                        store.enqueue(item)
+                        Shell.shared.message = "已加入下载"
+                    }
+                }
+            default: EmptyView()
+            }
+        }
     }
 }

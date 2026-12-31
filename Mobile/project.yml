@@ -41,3 +41,5 @@ targets:
         product: ArohaPlayer
       - package: Aroha
         product: ArohaPages
+      - package: Aroha
+        product: ArohaDanmaku

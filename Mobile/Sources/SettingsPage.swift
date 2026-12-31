@@ -8,6 +8,7 @@ struct SettingsPage: View {
     @AppStorage(SettingKey.autoPlayNext.rawValue) private var playsNext = true
     @AppStorage(SettingKey.autoSkipIntro.rawValue) private var skipsIntro = false
     @AppStorage(SettingKey.autoSkipCredits.rawValue) private var skipsCredits = false
+    @AppStorage(DownloadsStore.cellularKey) private var usesCellular = false
     @State private var leaving: ServerAccount?
     @Environment(\.dismiss) private var dismiss
 
@@ -23,6 +24,9 @@ struct SettingsPage: View {
                     toggle("自动播放下一集", nil, $playsNext)
                     toggle("自动跳过片头", nil, $skipsIntro)
                     toggle("自动跳过片尾", nil, $skipsCredits)
+                }
+                Section("下载") {
+                    toggle("使用蜂窝网络", "关掉后，只在 Wi-Fi 下载", $usesCellular)
                 }
                 if ThemeState.shared.skins.count > 1 {
                     Section("皮肤") {
@@ -59,6 +63,14 @@ struct SettingsPage: View {
         .confirmationDialog("退出 \(leaving?.effectiveName ?? "")？", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                             titleVisibility: .visible, presenting: leaving) { account in
             Button("退出登录", role: .destructive) { ServerManager.shared.remove(account.id) }
+        }
+        .onChange(of: usesCellular) { _, isOn in
+            let store = DownloadsStore.shared, stopped = store.suspendAll()
+            store.allowsCellular = isOn
+            Task {
+                await stopped.value
+                store.startQueued()
+            }
         }
         .preferredColorScheme(.dark)
     }

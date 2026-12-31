@@ -1,5 +1,6 @@
 import SwiftUI
 import ArohaCore
+import ArohaPages
 import ArohaPlayer
 import ArohaPluginSDK
 
@@ -44,9 +45,7 @@ final class DownloadsPlugin: BuiltinPlugin {
         })
 
         // Prefer the downloaded local copy while keeping full MediaItem metadata (Danmaku, Bangumi, Quality all work offline).
-        rewriterId = context.player.addRequestRewriter { request in
-            Self.rewrite(request, store)
-        }
+        rewriterId = context.player.addRequestRewriter { store.local($0) }
 
         store.startQueued()
     }
@@ -57,18 +56,22 @@ final class DownloadsPlugin: BuiltinPlugin {
         context = nil
         DownloadsStore.shared.suspendAll()
     }
+}
 
-    /// Only what comes from the item's source: a share's file has an address on this Mac too, and so has a copy that
-    /// another module already chose.
-    static func rewrite(_ request: PlaybackRequest, _ store: DownloadsStore) -> PlaybackRequest? {
-        guard let item = request.item, request.url == request.source?.url,
-              let record = store.record(item.ref),
-              record.state == .done,
-              FileManager.default.fileExists(atPath: record.fileURL.path) else { return nil }
-        var r = request
-        r.url = record.fileURL
-        r.headers = [:]
-        Log.info("downloads", "playing local download for \(item.id)")
-        return r
+extension DownloadsStore {
+    private static let settings = PluginSettings(pluginId: pluginId)
+
+    static let shared = DownloadsStore {
+        if settings.string("location") == "plugin" {
+            return ArohaPaths.ensure(ArohaPaths.pluginData(pluginId).appendingPathComponent("Files", isDirectory: true))
+        }
+        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+        return ArohaPaths.ensure(movies.appendingPathComponent("Aroha", isDirectory: true))
+    }
+
+    /// Where new downloads go: `~/Movies/Aroha` (default) or the plugin's data folder.
+    var location: String {
+        get { Self.settings.string("location") ?? "movies" }
+        set { Self.settings.set("location", newValue) }
     }
 }

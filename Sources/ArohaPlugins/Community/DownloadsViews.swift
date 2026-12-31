@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import ArohaCore
 import ArohaDesign
+import ArohaPages
 import ArohaPlayer
 import ArohaPluginSDK
 
@@ -141,7 +142,7 @@ private struct DownloadRow: View {
     var body: some View {
         DownloadLine(cover: cover, symbol: icon, title: record.title, subtitle: record.subtitle,
                      progress: [.downloading, .paused, .queued].contains(record.state) ? record.progress : nil,
-                     status: statusLine, isFailed: record.state == .failed) {
+                     status: record.statusLine, isFailed: record.state == .failed) {
             switch record.state {
             case .done:
                 Button { playDownloaded(record) } label: { Image(systemName: "play.fill") }.help("播放")
@@ -174,18 +175,6 @@ private struct DownloadRow: View {
         case .queued: "clock"
         case .paused: "pause.circle"
         case .failed: "exclamationmark.triangle.fill"
-        }
-    }
-
-    private var statusLine: String {
-        let got = ByteCountFormatter.string(fromByteCount: record.received, countStyle: .file)
-        let total = record.total > 0 ? ByteCountFormatter.string(fromByteCount: record.total, countStyle: .file) : "未知大小"
-        switch record.state {
-        case .done: return "已下载 · \(total)"
-        case .downloading: return "下载中 \(Int(record.progress * 100))% · \(got) / \(total)"
-        case .queued: return "等待中"
-        case .paused: return "已暂停 · \(got) / \(total)"
-        case .failed: return "失败：\(record.error ?? "未知错误")"
         }
     }
 }

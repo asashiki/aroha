@@ -1,16 +1,36 @@
-import AppKit
-import QuartzCore
-import SwiftUI
 import ArohaCore
 import ArohaPlayer
-import ArohaPluginSDK
+import QuartzCore
+import SwiftUI
+#if os(macOS)
+import AppKit
+typealias DanmakuViewBase = NSView
+private typealias PlatformFont = NSFont
+private typealias PlatformColor = NSColor
+#else
+import UIKit
+typealias DanmakuViewBase = UIView
+private typealias PlatformFont = UIFont
+private typealias PlatformColor = UIColor
+#endif
 
 /// The danmaku layer over the picture (v1 `ArohaDanmakuLayer`): Core Animation text layers moved by a display link,
-/// following an interpolated playback clock. Never takes clicks.
-struct DanmakuLayer: NSViewRepresentable {
-    func makeNSView(context: Context) -> DanmakuView { DanmakuView() }
-    func updateNSView(_ view: DanmakuView, context: Context) {}
+/// following an interpolated playback clock. Never takes clicks or touches.
+public struct DanmakuLayer {
+    public init() {}
 }
+
+#if os(macOS)
+extension DanmakuLayer: NSViewRepresentable {
+    public func makeNSView(context: Context) -> NSView { DanmakuView() }
+    public func updateNSView(_ view: NSView, context: Context) {}
+}
+#else
+extension DanmakuLayer: UIViewRepresentable {
+    public func makeUIView(context: Context) -> UIView { DanmakuView() }
+    public func updateUIView(_ view: UIView, context: Context) {}
+}
+#endif
 
 /// `PlayerModel.position` as last reported, carried forward smoothly by wall time and speed while playing.
 @MainActor
@@ -44,7 +64,7 @@ struct DanmakuClock {
 }
 
 @MainActor
-final class DanmakuView: NSView {
+final class DanmakuView: DanmakuViewBase {
     private struct Live { let layer: CATextLayer; let comment: DanmakuComment; let width: CGFloat; let lane: Int }
 
     private var link: CADisplayLink?
@@ -61,38 +81,63 @@ final class DanmakuView: NSView {
     private var snap = DanmakuStore.Snapshot()
     private var snapVersion = -1
 
-    override init(frame: NSRect) {
+    private var root: CALayer? { layer }
+
+    override init(frame: CGRect) {
         super.init(frame: frame)
+        #if os(macOS)
         wantsLayer = true
-        layer?.masksToBounds = true
+        #else
+        isUserInteractionEnabled = false
+        #endif
+        root?.masksToBounds = true
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    #if os(macOS)
+    private var scale: CGFloat { window?.backingScaleFactor ?? 2 }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        moved(displayLink(target: self, selector: #selector(step)), rate: window?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond)
+        if window == nil {
+            PlayerModel.shared.danmakuSnapshotProvider = nil
+        } else {
+            PlayerModel.shared.danmakuSnapshotProvider = { [weak self] in self?.snapshot() }
+        }
+    }
+    #else
+    private var scale: CGFloat { window?.screen.scale ?? 2 }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        moved(CADisplayLink(target: self, selector: #selector(step)), rate: window?.screen.maximumFramesPerSecond)
+    }
+    #endif
+
+    /// `new` runs while the view is in a window, and holds on to the view.
+    private func moved(_ new: CADisplayLink, rate: Int?) {
         link?.invalidate()
         link = nil
-        guard let window else {
-            clear()
-            PlayerModel.shared.danmakuSnapshotProvider = nil
-            return
+        guard window != nil else {
+            new.invalidate()
+            return clear()
         }
-        let l = displayLink(target: self, selector: #selector(step))
-        let maxFps = Float(window.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 120)
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maxFps), maximum: max(60, maxFps), preferred: max(60, maxFps))
-        l.add(to: .main, forMode: .common)
-        link = l
-        PlayerModel.shared.danmakuSnapshotProvider = { [weak self] in self?.snapshot() }
+        let maxFps = Float(rate ?? 120)
+        new.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maxFps), maximum: max(60, maxFps), preferred: max(60, maxFps))
+        new.add(to: .main, forMode: .common)
+        link = new
     }
 
+    #if os(macOS)
     /// Renders active danmaku layers into a transparent Retina `CGImage` for optional screenshot compositing.
     func snapshot() -> CGImage? {
         guard snap.enabled, !live.isEmpty, let rootLayer = layer,
               bounds.width > 10, bounds.height > 10 else { return nil }
-        let scale = max(window?.backingScaleFactor ?? 2, 1)
+        let scale = max(scale, 1)
         let pxW = Int((bounds.width * scale).rounded())
         let pxH = Int((bounds.height * scale).rounded())
         guard pxW > 0, pxH > 0,
@@ -109,6 +154,7 @@ final class DanmakuView: NSView {
         rootLayer.render(in: ctx)
         return ctx.makeImage()
     }
+    #endif
 
     private func clear() {
         for l in live { recycle(l.layer) }
@@ -128,19 +174,19 @@ final class DanmakuView: NSView {
     private func makeLayer() -> CATextLayer {
         if let l = pool.popLast() { l.isHidden = false; return l }
         let l = CATextLayer()
-        l.contentsScale = window?.backingScaleFactor ?? 2
-        l.shadowColor = NSColor.black.cgColor
+        l.contentsScale = scale
+        l.shadowColor = PlatformColor.black.cgColor
         l.shadowOpacity = 0.9
         l.shadowRadius = 1.2
         l.shadowOffset = .zero
         l.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "hidden": NSNull(), "opacity": NSNull()]
-        layer?.addSublayer(l)
+        root?.addSublayer(l)
         return l
     }
 
     @objc private func step() {
         let dm = DanmakuStore.shared
-        let version = PluginHost.shared.settingsVersion
+        let version = ModuleSettings.shared.version
         if version != snapVersion { snapVersion = version; snap = dm.snapshot() }
         let size = bounds.size
         let (position, isLive) = clock.now(PlayerModel.shared)
@@ -170,7 +216,7 @@ final class DanmakuView: NSView {
         }
         lastPosition = now
         let speed = (size.width + 200) / snap.duration
-        layer?.opacity = Float(snap.opacity)
+        root?.opacity = Float(snap.opacity)
 
         // Spawn what is due.
         let comments = dm.comments
@@ -203,13 +249,14 @@ final class DanmakuView: NSView {
     }
 
     private func spawn(_ c: DanmakuComment, now: Double, fontSize: CGFloat, lineH: CGFloat, speed: CGFloat, size: CGSize) {
-        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+        let font = PlatformFont.systemFont(ofSize: fontSize, weight: .semibold)
         let attr = NSAttributedString(string: c.text, attributes: [
             .font: font,
-            .foregroundColor: NSColor(red: CGFloat((c.color >> 16) & 0xFF) / 255, green: CGFloat((c.color >> 8) & 0xFF) / 255,
+            .foregroundColor: PlatformColor(red: CGFloat((c.color >> 16) & 0xFF) / 255, green: CGFloat((c.color >> 8) & 0xFF) / 255,
                                       blue: CGFloat(c.color & 0xFF) / 255, alpha: 1),
         ])
         let width = ceil(attr.size().width) + 4
+        /// From the bottom up, as a Mac counts.
         let y: CGFloat
         let lane: Int
         // Bottom comments sit above the subtitle band when avoiding subtitles, else near the bottom edge.
@@ -252,7 +299,11 @@ final class DanmakuView: NSView {
         l.string = attr
         l.bounds = CGRect(x: 0, y: 0, width: width, height: lineH)
         let x: CGFloat = (c.mode == 4 || c.mode == 5) ? size.width / 2 : size.width - CGFloat(now - c.time) * speed + width / 2
+        #if os(macOS)
         l.position = CGPoint(x: x, y: y)
+        #else
+        l.position = CGPoint(x: x, y: size.height - y)
+        #endif
         live.append(Live(layer: l, comment: c, width: width, lane: lane))
     }
 }

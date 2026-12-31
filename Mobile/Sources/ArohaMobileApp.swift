@@ -1,4 +1,5 @@
 import ArohaCore
+import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
@@ -9,6 +10,8 @@ import SwiftUI
 struct ArohaMobileApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var phase
+    /// The downloads being put away.
+    @State private var stopping: Task<Void, Never>?
 
     init() {
         ServerKinds.registerAll()
@@ -16,6 +19,11 @@ struct ArohaMobileApp: App {
         ArtworkPipeline.setUp()
         Actions.say = { Shell.shared.message = $0 }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        let danmaku = DanmakuStore.shared, downloads = DownloadsStore.shared, player = PlayerModel.shared
+        DanmakuS2T.set(danmaku.simplifiedChinese)
+        _ = player.addObserver { danmaku.follow($0) }
+        downloads.load()
+        _ = player.addRequestRewriter { downloads.local($0) }
     }
 
     var body: some Scene {
@@ -25,15 +33,23 @@ struct ArohaMobileApp: App {
         }
         .onChange(of: phase) {
             switch phase {
-            case .active: Task { await PlaybackLauncher.shared.syncWatched() }
+            case .active:
+                Task { await PlaybackLauncher.shared.syncWatched() }
+                Task {
+                    await stopping?.value
+                    if UIApplication.shared.applicationState == .active { DownloadsStore.shared.startQueued() }
+                }
             case .background: leave()
             default: break
             }
         }
     }
 
-    /// The system may end the app any time from here on: what was watched has to be written and sent.
+    /// The system may end the app any time from here on: what was watched has to be written and sent, and downloads stop
+    /// in a way that lets them go on later.
     private func leave() {
+        let downloads = DownloadsStore.shared.suspendAll()
+        stopping = downloads
         let app = UIApplication.shared
         var task = UIBackgroundTaskIdentifier.invalid
         func end() {
@@ -42,11 +58,27 @@ struct ArohaMobileApp: App {
         }
         task = app.beginBackgroundTask { end() }
         Task {
+            await downloads.value
             await PlayerModel.shared.flushViewingHistory()
             await PlaybackLauncher.shared.flushReports(timeout: .seconds(5))
             end()
         }
     }
+}
+
+extension DownloadsStore {
+    static let shared = {
+        var home = ArohaPaths.pluginData(pluginId)
+        // Films can be fetched again, and what is needed to go on with one has its address in it.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? home.setResourceValues(values)
+        let files = home.appendingPathComponent("Files", isDirectory: true)
+        let store = DownloadsStore(dataFolder: home, folder: { ArohaPaths.ensure(files) })
+        store.allowsCellular = UserDefaults.standard.bool(forKey: cellularKey)
+        return store
+    }()
+    static let cellularKey = "downloads.cellular"
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {

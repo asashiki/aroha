@@ -131,6 +131,7 @@ struct ShowPage: View {
                 if let target, current?.resumes == true {
                     Button("从头播放", systemImage: "gobackward") { Shell.shared.play(target, resume: false) }
                 }
+                DownloadButton(item: item)
             } label: { circle("ellipsis") }
             .accessibilityLabel("更多")
         }
@@ -325,6 +326,9 @@ private struct Episodes: View {
             Text(episode.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1)
             if let runtime = episode.runtime, runtime > 0 {
                 Text(verbatim: "\(Int((runtime / 60).rounded())) 分钟").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText).fixedSize()
+            }
+            if DownloadsStore.shared.record(episode.ref)?.state == .done {
+                Image(systemName: "arrow.down.circle.fill").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText).accessibilityLabel("已下载")
             }
         }
         .padding(.horizontal, 20).padding(.top, 11)

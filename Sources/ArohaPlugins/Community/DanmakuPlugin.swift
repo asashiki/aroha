@@ -1,5 +1,6 @@
 import SwiftUI
 import ArohaCore
+import ArohaDanmaku
 import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
@@ -38,16 +39,7 @@ final class DanmakuPlugin: BuiltinPlugin {
             return .object(["on": .bool(dm.enabled)])
         })
 
-        context.onPlayback { event in
-            switch event {
-            case .willLoad(let request), .started(let request, _):
-                dm.play(request)
-            case .ended:
-                dm.stop()
-            default:
-                break
-            }
-        }
+        context.onPlayback { dm.follow($0) }
         // Already playing when switched on.
         if let request = context.player.request { dm.play(request) }
         context.host.danmaku = dm
@@ -74,3 +66,5 @@ final class DanmakuPlugin: BuiltinPlugin {
         ]))
     }
 }
+
+extension DanmakuStore: DanmakuText {}

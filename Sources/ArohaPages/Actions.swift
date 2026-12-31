@@ -118,7 +118,8 @@ public enum Actions {
 
     public static func client(_ item: MediaItem) -> (any MediaServerClient)? { ServerManager.shared.client(item.ref.serverId) }
 
-    public static func play(_ item: MediaItem, resume: Bool? = nil) async {
+    /// `copy`: a file of it, for when its server can't be reached.
+    public static func play(_ item: MediaItem, resume: Bool? = nil, copy: URL? = nil) async {
         let overrides = UserStateOverrides.shared
         overrides.starting = item.ref
         defer { if overrides.starting == item.ref { overrides.starting = nil } }
@@ -126,6 +127,7 @@ public enum Actions {
             try await PlaybackLauncher.shared.play(item, resume: resume)
             PlayerModel.shared.bringForward()
         } catch {
+            if let copy, overrides.starting == item.ref { return PlaybackLauncher.shared.playFile(copy, of: item) }
             say("无法播放：\(error.localizedDescription)")
         }
     }

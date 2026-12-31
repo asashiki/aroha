@@ -1,7 +1,7 @@
 import Foundation
 
-/// v1's files under `~/Library/Application Support/Aroha` (same folder as `ArohaPaths.appSupport`), so Bangumi tokens,
-/// maps, danmaku matches and the relay config carry over. Foundation only (also compiled standalone by the net checks).
+/// v1's files under `~/Library/Application Support/Aroha` (same folder as `ArohaPaths.appSupport`), so Bangumi tokens and
+/// maps carry over. Foundation only (also compiled standalone by the net checks).
 enum CommunityFiles {
     static var dir: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

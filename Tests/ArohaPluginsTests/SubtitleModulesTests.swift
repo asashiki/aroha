@@ -2,6 +2,7 @@ import Foundation
 import JavaScriptCore
 import Testing
 @testable import ArohaCore
+@testable import ArohaDanmaku
 @testable import ArohaDesign
 @testable import ArohaPlayer
 @testable import ArohaPlugins

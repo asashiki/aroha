@@ -1,6 +1,7 @@
 import ArohaCore
 import ArohaDesign
 import ArohaPages
+import ArohaPlayer
 import SwiftUI
 
 /// Covers in as many columns as fit, three on an iPhone.
@@ -260,5 +261,80 @@ struct SearchPage: View {
         guard !Task.isCancelled else { return }
         found = all
         (isSearching, hasSearched) = (false, true)
+    }
+}
+
+struct DownloadsPage: View {
+    private var store: DownloadsStore { .shared }
+
+    var body: some View {
+        Page(title: "下载") {
+            if store.records.isEmpty {
+                EmptyStateView(symbol: "arrow.down.circle", title: "长按一集就能下载").frame(height: 320)
+            } else {
+                LazyVStack(spacing: 0) { ForEach(store.records) { DownloadRow(record: $0) } }
+                if store.records.contains(where: { $0.state == .downloading || $0.state == .queued }) {
+                    Text("离开 Aroha 会暂停，回来后接着下").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText)
+                        .padding(.horizontal, 20).padding(.top, 10)
+                }
+            }
+        }
+    }
+}
+
+private struct DownloadRow: View {
+    let record: DownloadRecord
+    private var store: DownloadsStore { .shared }
+
+    var body: some View {
+        Button(action: act) {
+            HStack(spacing: 14) {
+                ArtworkImage(record.item.flatMap(PosterTile.poster), size: CGSize(width: 52, height: 78), symbol: "film")
+                    .frame(width: 52, height: 78)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(record.title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.onBackground)
+                    if let subtitle = record.subtitle { Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondaryText) }
+                    if record.state != .done, record.state != .failed { ProgressView(value: record.progress).tint(Theme.accent) }
+                    Text(record.statusLine).font(.system(size: 12)).monospacedDigit()
+                        .foregroundStyle(record.state == .failed ? Theme.warning : Theme.tertiaryText)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                Group {
+                    if UserStateOverrides.shared.starting == record.ref {
+                        ProgressView()
+                    } else {
+                        Image(systemName: does.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onBackground)
+                    }
+                }
+                .frame(width: 44, height: 44)
+            }
+            .padding(.leading, 20).padding(.trailing, 10).padding(.vertical, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityHint(does.label)
+        .contextMenu {
+            Button(does.label, systemImage: does.symbol, action: act)
+            Button(record.state == .done ? "删除下载" : "取消下载", systemImage: "trash", role: .destructive) { store.delete(record.id) }
+        }
+    }
+
+    private var does: (label: String, symbol: String) {
+        switch record.state {
+        case .done: ("播放", "play.fill")
+        case .downloading, .queued: ("暂停", "pause.fill")
+        case .paused: ("继续", "arrow.down")
+        case .failed: ("重试", "arrow.clockwise")
+        }
+    }
+
+    private func act() {
+        switch record.state {
+        case .done:
+            if let item = record.item { Shell.shared.play(item) } else { PlaybackLauncher.shared.playFile(record.fileURL) }
+        case .downloading, .queued: store.pause(record.id)
+        case .paused, .failed: store.resume(record.id)
+        }
     }
 }

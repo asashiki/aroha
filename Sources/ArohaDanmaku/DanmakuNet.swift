@@ -1,15 +1,15 @@
+import ArohaCore
 import Foundation
 
-// Ported from v1 ArohaDanmaku.swift (network + matching, logic unchanged). Foundation only: the net check compiles it
-// standalone against the real mirror.
+// Ported from v1 ArohaDanmaku.swift (network + matching, logic unchanged).
 
 /// One comment: when (video seconds), how (1 scroll, 4 bottom, 5 top), its colour (0xRRGGBB) and text.
-struct DanmakuComment: Sendable, Hashable, Identifiable {
-    let id: Int
-    let time: Double
-    let mode: Int
-    let color: Int
-    let text: String
+public struct DanmakuComment: Sendable, Hashable, Identifiable {
+    public let id: Int
+    public let time: Double
+    public let mode: Int
+    public let color: Int
+    public let text: String
 }
 
 /// What the player plays, as the danmaku match needs it.
@@ -32,7 +32,7 @@ struct DanmakuTarget: Equatable, Sendable {
 /// A self-hosted danmu_api relay (huangxd-/danmu_api, dandanplay-compatible) in
 /// `~/Library/Application Support/Aroha/danmu_relay.json` (0600: `url`, `token`) takes over when present;
 /// when it can't be reached, the mirror steps in.
-enum DanmakuSource: Equatable, Sendable {
+public enum DanmakuSource: Equatable, Sendable {
     case relay(url: String, token: String?)
     case dandanMirror
 
@@ -40,8 +40,8 @@ enum DanmakuSource: Equatable, Sendable {
 
     private struct RelayFile: Decodable { let url: String; let token: String? }
 
-    static func preferred() -> DanmakuSource {
-        guard let data = try? Data(contentsOf: CommunityFiles.url("danmu_relay.json")), let c = try? JSONDecoder().decode(RelayFile.self, from: data),
+    public static func preferred() -> DanmakuSource {
+        guard let data = try? Data(contentsOf: ArohaPaths.appSupport.appendingPathComponent("danmu_relay.json")), let c = try? JSONDecoder().decode(RelayFile.self, from: data),
               !c.url.trimmingCharacters(in: .whitespaces).isEmpty else { return .dandanMirror }
         return .relay(url: c.url, token: c.token)
     }
@@ -55,7 +55,7 @@ enum DanmakuSource: Equatable, Sendable {
     }
 }
 
-enum DanmakuRelay {
+public enum DanmakuRelay {
     enum Failure: LocalizedError {
         case badURL, http(Int), offline(String)
         var errorDescription: String? {
@@ -112,8 +112,8 @@ enum DanmakuRelay {
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
-    struct Episode: Identifiable, Hashable, Sendable { let id: Int; let title: String }
-    struct Anime: Identifiable, Hashable, Sendable { let id: Int; let title: String; let type: String; let episodes: [Episode] }
+    public struct Episode: Identifiable, Hashable, Sendable { public let id: Int; public let title: String }
+    public struct Anime: Identifiable, Hashable, Sendable { public let id: Int; public let title: String; public let type: String; public let episodes: [Episode] }
 
     /// Automatic match for what is playing: the relay's own matcher, or for the mirror a title/season-scored
     /// pick among dandanplay's search results (its file-name-only /match guesses wrong seasons and titles).
@@ -295,7 +295,7 @@ enum DanmakuTitleMatch {
 /// that anime.
 enum DanmakuMatches {
     private static func file(_ src: DanmakuSource) -> URL {
-        CommunityFiles.url(src.matchesFileName)
+        ArohaPaths.appSupport.appendingPathComponent(src.matchesFileName)
     }
     static func load(_ src: DanmakuSource) -> [String: Int] {
         (try? JSONDecoder().decode([String: Int].self, from: Data(contentsOf: file(src)))) ?? [:]

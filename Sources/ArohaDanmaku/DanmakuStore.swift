@@ -2,70 +2,91 @@ import Foundation
 import Observation
 import ArohaCore
 import ArohaPlayer
-import ArohaPluginSDK
 
 /// The danmaku of what is playing (v1 `ArohaDanmaku`): match → comments, the panel's state, manual search.
-/// Settings live in the plugin's `PluginSettings` (v1's `aroha.dm.*` keys are copied over once).
+/// Settings are those of the Mac's danmaku module (v1's `aroha.dm.*` keys are copied over once).
 @MainActor @Observable
-final class DanmakuStore {
-    static let pluginId = "aroha.danmaku"
-    static let shared = DanmakuStore()
+public final class DanmakuStore {
+    public static let pluginId = "aroha.danmaku"
+    public static let shared = DanmakuStore()
 
-    enum Status: Equatable {
+    public enum Status: Equatable {
         case idle, loading, loaded(count: Int, title: String), notMatched(query: String), failed(String), off
     }
 
-    @ObservationIgnored let settings = PluginSettings(pluginId: DanmakuStore.pluginId)
+    /// The same keys as `PluginSettings`, which only the Mac has.
+    @MainActor
+    struct Stored {
+        private func key(_ name: String) -> String { "plugin.\(DanmakuStore.pluginId).\(name)" }
+
+        func bool(_ name: String, default value: Bool = false) -> Bool {
+            _ = ModuleSettings.shared.version
+            // A launch argument (`-plugin.<id>.<key> NO`) arrives as text, which `bool(forKey:)` understands.
+            return UserDefaults.standard.object(forKey: key(name)) == nil ? value : UserDefaults.standard.bool(forKey: key(name))
+        }
+
+        func double(_ name: String, default value: Double) -> Double {
+            _ = ModuleSettings.shared.version
+            return UserDefaults.standard.object(forKey: key(name)) == nil ? value : UserDefaults.standard.double(forKey: key(name))
+        }
+
+        func set(_ name: String, _ value: Any?) {
+            UserDefaults.standard.set(value, forKey: key(name))
+            ModuleSettings.shared.version &+= 1
+        }
+    }
+
+    @ObservationIgnored let settings = Stored()
 
     // MARK: Settings (opacity, size, area, speed, density, filters; offset per episode)
-    var enabled: Bool {
+    public var enabled: Bool {
         get { settings.bool("show", default: true) }
         set { settings.set("show", newValue) }
     }
-    var opacity: Double {
+    public var opacity: Double {
         get { settings.double("opacity", default: 0.85) }
         set { settings.set("opacity", newValue) }
     }
-    var scale: Double {
+    public var scale: Double {
         get { settings.double("scale", default: 1.0) }
         set { settings.set("scale", newValue) }
     }
     /// Share of the picture's height the comments may use, from the top.
-    var area: Double {
+    public var area: Double {
         get { settings.double("area", default: 0.5) }
         set { settings.set("area", newValue) }
     }
     /// Seconds a scrolling comment takes to cross the picture.
-    var duration: Double {
+    public var duration: Double {
         get { settings.double("duration", default: 8) }
         set { settings.set("duration", newValue) }
     }
     /// Share of the comments shown (0.1 … 1).
-    var density: Double {
+    public var density: Double {
         get { settings.double("density", default: 1.0) }
         set { settings.set("density", newValue) }
     }
-    var hideTop: Bool {
+    public var hideTop: Bool {
         get { settings.bool("hideTop") }
         set { settings.set("hideTop", newValue) }
     }
-    var hideBottom: Bool {
+    public var hideBottom: Bool {
         get { settings.bool("hideBottom") }
         set { settings.set("hideBottom", newValue) }
     }
-    var hideColored: Bool {
+    public var hideColored: Bool {
         get { settings.bool("hideColored") }
         set { settings.set("hideColored", newValue) }
     }
     /// Keep the bottom band (where subtitles sit) free: full-screen area stops short of it, bottom comments sit above it.
-    var avoidSubtitles: Bool {
+    public var avoidSubtitles: Bool {
         get { settings.bool("avoidSubtitles", default: true) }
         set { settings.set("avoidSubtitles", newValue) }
     }
     /// Convert Traditional Chinese danmaku to Simplified Chinese live (merged from standalone 弹幕繁转简).
-    var simplifiedChinese: Bool {
+    public var simplifiedChinese: Bool {
         get {
-            _ = PluginHost.shared.settingsVersion
+            _ = ModuleSettings.shared.version
             let key = "plugin.\(Self.pluginId).s2t"
             if let v = UserDefaults.standard.object(forKey: key) as? Bool { return v }
             return UserDefaults.standard.object(forKey: "plugin.\(DanmakuS2T.pluginId).enabled") as? Bool ?? false
@@ -76,10 +97,10 @@ final class DanmakuStore {
         }
     }
     /// Seconds added to every comment's time (positive: later).
-    var offset: Double = 0
+    public var offset: Double = 0
 
     /// Copies v1's `aroha.dm.*` preferences into the plugin's settings once.
-    func migrateV1() {
+    public func migrateV1() {
         let d = UserDefaults.standard
         guard d.object(forKey: "plugin.\(Self.pluginId).migratedV1") == nil else { return }
         for (old, new) in [("on", "show"), ("opacity", "opacity"), ("scale", "scale"), ("area", "area"), ("duration", "duration"),
@@ -110,33 +131,42 @@ final class DanmakuStore {
     }
 
     // MARK: State
-    var status: Status = .idle
+    public internal(set) var status: Status = .idle
     /// What is shown: `original` in the words of `replaced`, or its simplified-Chinese conversion while 弹幕繁转简 is on.
-    private(set) var comments: [DanmakuComment] = []
+    public private(set) var comments: [DanmakuComment] = []
     @ObservationIgnored private var original: [DanmakuComment] = []
     var target: DanmakuTarget?
     @ObservationIgnored private var item: MediaItem?
-    var panelOpen = false
+    public var panelOpen = false
     /// The panel over the video (from the banner or the menu, when the controls may be hidden).
-    var inlinePanel = false
+    public var inlinePanel = false
     /// The not-matched banner over the video, until dismissed or a match.
-    var bannerShown = false
+    public var bannerShown = false
     /// Bumped whenever what is on screen must be laid out again (new list, conversion switched).
-    private(set) var resetToken = 0
+    public private(set) var resetToken = 0
     /// Counts lists, not changes to their words.
-    private(set) var loaded = 0
+    public private(set) var loaded = 0
     /// Other words for the originals, from a module.
     @ObservationIgnored private var replaced: [String: String]?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var source: DanmakuSource = .dandanMirror
 
-    var searchText = ""
-    var searching = false
-    var results: [DanmakuRelay.Anime] = []
-    var searchError: String?
+    public var searchText = ""
+    public internal(set) var searching = false
+    public internal(set) var results: [DanmakuRelay.Anime] = []
+    public internal(set) var searchError: String?
+
+    /// Loads and drops the comments along with the film.
+    public func follow(_ event: PlaybackEvent) {
+        switch event {
+        case .willLoad(let request), .started(let request, _): play(request)
+        case .ended: stop()
+        default: break
+        }
+    }
 
     /// Called as the player's item changes.
-    func play(_ request: PlaybackRequest) {
+    public func play(_ request: PlaybackRequest) {
         let next = Self.target(for: request)
         item = request.item
         guard next != target else { return }
@@ -151,7 +181,7 @@ final class DanmakuStore {
         load(t)
     }
 
-    func stop() {
+    public func stop() {
         generation += 1
         target = nil
         setComments([])
@@ -162,7 +192,7 @@ final class DanmakuStore {
     }
 
     /// 重新加载弹幕: match again from scratch.
-    func reload() {
+    public func reload() {
         guard let t = target else { return }
         setComments([])
         load(t)
@@ -228,7 +258,7 @@ final class DanmakuStore {
         Log.info("danmaku", "loaded \(list.count) comments for \(title)")
     }
 
-    func runSearch() {
+    public func runSearch() {
         let q = searchText.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
         searching = true
@@ -246,7 +276,7 @@ final class DanmakuStore {
     }
 
     /// The user picked an episode of a search result: load it, and remember the anime for this work.
-    func choose(anime: DanmakuRelay.Anime, episode: DanmakuRelay.Episode) {
+    public func choose(anime: DanmakuRelay.Anime, episode: DanmakuRelay.Episode) {
         if let target, let item {
             WorkStore.shared.ensure(item)
             let own = WorkStore.shared.settingKeys(for: item, perSeason: true, legacy: target.key).first
@@ -288,7 +318,7 @@ final class DanmakuStore {
         resetToken &+= 1
     }
 
-    var statusLine: String {
+    public var statusLine: String {
         switch status {
         case .idle: "未开始"
         case .off: "已关闭"
@@ -299,7 +329,7 @@ final class DanmakuStore {
         }
     }
 
-    var hasProblem: Bool {
+    public var hasProblem: Bool {
         switch status {
         case .notMatched, .failed: true
         default: false
@@ -327,7 +357,7 @@ final class DanmakuStore {
 }
 
 /// For modules that translate. Not while the comments are hidden: nobody would read them.
-extension DanmakuStore: DanmakuText {
+public extension DanmakuStore {
     func texts() -> [(text: String, count: Int)] {
         guard enabled else { return [] }
         var places: [String: Int] = [:]
@@ -350,7 +380,7 @@ extension DanmakuStore: DanmakuText {
 
 /// 弹幕繁转简: ICU's Traditional → Simplified transform (about 3 µs a comment), applied while its plugin is on.
 @MainActor
-enum DanmakuS2T {
+public enum DanmakuS2T {
     static let pluginId = "aroha.danmaku-s2t"
     /// Set by the 繁转简 plugin's activate / deactivate (the host still lists it as active inside `deactivate`).
     static var isOn = false
@@ -368,9 +398,8 @@ enum DanmakuS2T {
         }
     }
 
-    static func set(_ on: Bool) {
+    public static func set(_ on: Bool) {
         isOn = on
-        // Only touch the danmaku store when it exists (danmaku on); converting nothing costs nothing.
-        if PluginHost.shared.isActive(DanmakuStore.pluginId) { DanmakuStore.shared.refreshConversion() }
+        DanmakuStore.shared.refreshConversion()
     }
 }

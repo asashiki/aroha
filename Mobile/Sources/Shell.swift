@@ -6,7 +6,7 @@ import SwiftUI
 
 /// A page the bottom bar can lead to.
 enum Place: Hashable {
-    case home, watching, libraries, favorites, search
+    case home, watching, libraries, favorites, downloads, search
     /// `Library.id`
     case library(String)
 
@@ -16,6 +16,7 @@ enum Place: Hashable {
         case .watching: "watching"
         case .libraries: "libraries"
         case .favorites: "favorites"
+        case .downloads: "downloads"
         case .search: "search"
         case .library(let id): "library:" + id
         }
@@ -27,6 +28,7 @@ enum Place: Hashable {
         case "watching": self = .watching
         case "libraries": self = .libraries
         case "favorites": self = .favorites
+        case "downloads": self = .downloads
         case "search": self = .search
         case _ where id.hasPrefix("library:"): self = .library(String(id.dropFirst(8)))
         default: return nil
@@ -39,6 +41,7 @@ enum Place: Hashable {
         case .watching: "追番"
         case .libraries: "媒体库"
         case .favorites: "收藏"
+        case .downloads: "下载"
         case .search: "搜索"
         case .library(let id): LibraryStore.shared.library(id: id)?.name ?? "媒体库"
         }
@@ -50,6 +53,7 @@ enum Place: Hashable {
         case .watching: "play.square.stack.fill"
         case .libraries: "square.stack.fill"
         case .favorites: "heart.fill"
+        case .downloads: "arrow.down.circle.fill"
         case .search: "magnifyingglass"
         case .library(let id): LibraryStore.shared.library(id: id).map(LibraryStore.symbol) ?? "folder"
         }
@@ -96,7 +100,7 @@ final class Shell {
     /// Everything the opened bar offers. The phone plays films, so libraries without any stay out.
     var others: [Place] {
         let libraries = ServerManager.shared.accounts.flatMap { LibraryStore.shared.orderedLibraries(of: $0.id) }
-        return ([.watching, .libraries, .favorites] + libraries.filter(\.holdsFilms).map { .library($0.id) }).filter { !slots.contains($0) }
+        return ([.watching, .libraries, .favorites, .downloads] + libraries.filter(\.holdsFilms).map { .library($0.id) }).filter { !slots.contains($0) }
     }
 
     func put(_ place: Place, inSlot index: Int) {
@@ -130,7 +134,9 @@ final class Shell {
         }
     }
 
-    func play(_ item: MediaItem, resume: Bool? = nil) { Task { await Actions.play(item, resume: resume) } }
+    func play(_ item: MediaItem, resume: Bool? = nil) {
+        Task { await Actions.play(item, resume: resume, copy: DownloadsStore.shared.file(of: item.ref)) }
+    }
 }
 
 extension Library {
@@ -205,6 +211,7 @@ private struct Pages: View {
         case .watching: WatchingPage()
         case .libraries: LibrariesPage()
         case .favorites: FavoritesPage()
+        case .downloads: DownloadsPage()
         case .search: SearchPage()
         case .library(let id):
             if let library = LibraryStore.shared.library(id: id) {

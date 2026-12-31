@@ -194,7 +194,10 @@ public final class PluginHost {
     public var planned: [PluginManifest] = []
 
     /// Bumped on every plugin settings write so views reading `PluginSettings` redraw.
-    public var settingsVersion = 0
+    public var settingsVersion: Int {
+        get { ModuleSettings.shared.version }
+        set { ModuleSettings.shared.version = newValue }
+    }
     public var toast: String?
 
     @ObservationIgnored private var instances: [String: any ArohaPlugin] = [:]
