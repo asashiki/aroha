@@ -1080,7 +1080,9 @@ private func object(_ data: Data?) throws -> [String: Any] {
         service.attach()
         service.install()
         async let removed: Void = service.uninstall()
-        await Task.yield()
+        // One yield is not always enough for the removal to begin, and installing before it does nothing.
+        for _ in 0..<500 where service.status.state != .none { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(service.status.state == .none)
         service.attach()
         service.install()
         await removed
