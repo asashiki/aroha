@@ -106,7 +106,8 @@ struct PlayerPage: View {
                 PlayerMessage(chrome: chrome)
             }
             .frame(width: film.width, height: film.height).clipped()
-            PlayerBar(chrome: chrome).playerPanel().padding(.horizontal, 14).padding(.top, 14)
+            // On a narrow phone they would lie on the buttons beside them, and the episodes are right below.
+            PlayerBar(chrome: chrome, showsSteps: size.width >= 372).playerPanel().padding(.horizontal, 14).padding(.top, 14)
             EpisodePill().padding(.top, 10)
             if chrome.panel == .more { MorePanel() } else { EpisodePanel(chrome: chrome).frame(height: 150) }
             Spacer(minLength: 0)
@@ -184,6 +185,7 @@ private struct PlayerTitle: View {
 /// Two rows, as on the Mac: the timeline above the buttons.
 private struct PlayerBar: View {
     let chrome: PlayerChrome
+    var showsSteps = true
     private var model: PlayerModel { .shared }
     private var launcher: PlaybackLauncher { .shared }
 
@@ -218,7 +220,7 @@ private struct PlayerBar: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    if launcher.queue.count > 1 {
+                    if showsSteps, launcher.queue.count > 1 {
                         button(label: "上一集") { Task { try? await launcher.previous() } } icon: { Image(systemName: "backward.end.fill") }
                             .disabled(!launcher.hasPrevious).opacity(launcher.hasPrevious ? 1 : 0.35)
                     }
@@ -231,7 +233,7 @@ private struct PlayerBar: View {
                             .foregroundStyle(Theme.Panel.onText).frame(width: 44, height: 44).background(Theme.Panel.text, in: Circle())
                     }
                     .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel(model.showsPlay ? "播放" : "暂停")
-                    if launcher.queue.count > 1 {
+                    if showsSteps, launcher.queue.count > 1 {
                         button(label: "下一集") { Task { try? await launcher.next() } } icon: { Image(systemName: "forward.end.fill") }
                             .disabled(!launcher.hasNext).opacity(launcher.hasNext ? 1 : 0.35)
                     }

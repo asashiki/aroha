@@ -191,7 +191,7 @@ struct NoServer: View {
     private func button(_ title: String, _ symbol: String, _ ink: Color, _ fill: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
-                .padding(.horizontal, 18).frame(height: 46).background(fill, in: Capsule())
+                .padding(.horizontal, 14).frame(height: 46).background(fill, in: Capsule())
         }
         .buttonStyle(PressStyle())
     }
