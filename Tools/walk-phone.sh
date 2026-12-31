@@ -61,6 +61,18 @@ set +m
 TEST_RUNNER_PICTURES="$out" xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" \
   -destination "id=$phone" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
 walk=$!
+# What the app is doing when it doesn't quit within 10 s of being told to. The walk goes on.
+quitting=0
+look_at_quitting() {
+  local last app
+  last="$(grep -E '^ +t = ' "$out/walk.log" | tail -1 || true)"
+  if [[ "$last" != *"Terminate win.aroha"* ]]; then quitting=0; return; fi
+  quitting=$((quitting + 1))
+  [[ "$quitting" == 5 ]] || return 0
+  app="${last##*:}"
+  { date; ps -o pid,ppid,stat,%cpu,time,command -p "$app" || echo "process $app is gone"; } >> "$out/quitting.txt" 2>&1
+  sample "$app" 3 -mayDie -file "$out/quitting-$app.txt" > /dev/null 2>&1 || true
+}
 # An app that never comes to rest makes the walk wait 100 s for everything it looks for. What the app is doing says more.
 while kill -0 "$walk" 2> /dev/null; do
   if grep -qE 'idle notification not received|Timed out while evaluating' "$out/walk.log"; then
@@ -73,6 +85,7 @@ while kill -0 "$walk" 2> /dev/null; do
     kill "$walk" 2> /dev/null || true
     break
   fi
+  look_at_quitting
   sleep 2
 done
 status=0
