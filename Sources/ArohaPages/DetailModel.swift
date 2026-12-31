@@ -2,23 +2,22 @@ import SwiftUI
 import Observation
 import ArohaCore
 import ArohaPlayer
-import ArohaPluginSDK
 
 @MainActor @Observable
-final class DetailModel {
-    private(set) var item: MediaItem
-    private(set) var loadingItem = true
-    private(set) var error: String?
+public final class DetailModel {
+    public private(set) var item: MediaItem
+    public private(set) var loadingItem = true
+    public private(set) var error: String?
 
     // Series / season / episode
-    private(set) var seasons: [MediaItem] = []
-    var seasonId: String?
-    private(set) var episodes: [MediaItem] = []
-    private(set) var loadingEpisodes = false
-    private(set) var episodesError: String?
+    public private(set) var seasons: [MediaItem] = []
+    public var seasonId: String?
+    public private(set) var episodes: [MediaItem] = []
+    public private(set) var loadingEpisodes = false
+    public private(set) var episodesError: String?
     private var suggested: MediaItem?
-    var selectedSeason: MediaItem? { seasons.first { $0.ref.itemId == seasonId } }
-    var nextUp: MediaItem? {
+    public var selectedSeason: MediaItem? { seasons.first { $0.ref.itemId == seasonId } }
+    public var nextUp: MediaItem? {
         let shown = episodes.map(\.current)
         guard let next = Rewatch.current(in: shown) ?? EpisodeContinuation.next(in: shown, suggested: suggested)
         else { return nil }
@@ -26,24 +25,24 @@ final class DetailModel {
     }
 
     // Containers (collections, folders, playlists)
-    private(set) var children: [MediaItem] = []
-    private(set) var loadingChildren = false
-    private(set) var similar: [MediaItem] = []
+    public private(set) var children: [MediaItem] = []
+    public private(set) var loadingChildren = false
+    public private(set) var similar: [MediaItem] = []
 
     @ObservationIgnored private var episodesTask: Task<Void, Never>?
     @ObservationIgnored private var loadGeneration = 0
     @ObservationIgnored private var episodeGeneration = 0
 
-    init(item: MediaItem) {
+    public init(item: MediaItem) {
         self.item = item
     }
 
-    static func key(_ ref: ItemRef) -> String { "\(ref.serverId)/item/\(ref.itemId)" }
+    public static func key(_ ref: ItemRef) -> String { "\(ref.serverId)/item/\(ref.itemId)" }
 
-    var client: (any MediaServerClient)? { ServerManager.shared.client(item.ref.serverId) }
+    public var client: (any MediaServerClient)? { ServerManager.shared.client(item.ref.serverId) }
 
     /// Series id the episode list belongs to.
-    var seriesId: String? {
+    public var seriesId: String? {
         switch item.kind {
         case .series: item.ref.itemId
         case .season: item.seriesId ?? item.parentId
@@ -51,9 +50,9 @@ final class DetailModel {
         default: nil
         }
     }
-    var hasEpisodes: Bool { seriesId != nil }
+    public var hasEpisodes: Bool { seriesId != nil }
 
-    func load() async {
+    public func load() async {
         guard let client else { error = "服务器未登录"; loadingItem = false; return }
         loadGeneration &+= 1
         let generation = loadGeneration
@@ -93,7 +92,7 @@ final class DetailModel {
         similar = await similarTask
     }
 
-    func selectSeason(_ id: String) {
+    public func selectSeason(_ id: String) {
         guard seasonId != id else { return }
         seasonId = id
         episodes = []
@@ -105,7 +104,7 @@ final class DetailModel {
         }
     }
 
-    func loadSeasons() async {
+    public func loadSeasons() async {
         guard let client, let seriesId else { return }
         let generation = loadGeneration
         let key = "\(item.ref.serverId)/seasons/\(seriesId)"
@@ -147,7 +146,7 @@ final class DetailModel {
         await loadEpisodes()
     }
 
-    func loadEpisodes() async {
+    public func loadEpisodes() async {
         guard let client, let seriesId else { return }
         episodeGeneration &+= 1
         let generation = episodeGeneration
@@ -176,12 +175,12 @@ final class DetailModel {
     }
 
     /// Playable children for collections / playlists / folders.
-    var playableChildren: [MediaItem] {
+    public var playableChildren: [MediaItem] {
         children.filter { $0.kind.isPlayable }
     }
 
     /// What Play starts: the item itself, a series/season's next/first episode, or a collection/playlist's first unplayed item.
-    var playTarget: MediaItem? {
+    public var playTarget: MediaItem? {
         if item.kind.isPlayable { return item }
         if item.kind == .series || item.kind == .season { return nextUp ?? episodes.first }
         if item.kind == .collection || item.kind == .playlist || item.kind == .folder {

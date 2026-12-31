@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import AVFoundation
 import Observation
@@ -189,3 +190,4 @@ private final class PictureInPictureView: NSView {
         CATransaction.commit()
     }
 }
+#endif

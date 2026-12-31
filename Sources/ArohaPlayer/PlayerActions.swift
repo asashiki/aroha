@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import ArohaCore
 
@@ -376,8 +375,7 @@ private extension PlayerActions {
                     await model.screenshot(ago: ago)
                 }
                 guard let file else {
-                    // macOS shows no frame then, so there is none to take.
-                    let isHidden = !model.isAudioOnly && model.surface?.window?.occlusionState.contains(.visible) == false
+                    let isHidden = !model.isAudioOnly && model.surface?.isCovered == true
                     throw ActionError("screenshot_failed", isHidden ? "播放窗口被完全遮住、已最小化或不在当前桌面，无法截图" : "截图失败")
                 }
                 return .object(["file": .string(file.path)])

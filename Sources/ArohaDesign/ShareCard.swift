@@ -1,4 +1,4 @@
-import AppKit
+import ArohaCore
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
@@ -69,10 +69,10 @@ public struct ShareCardView: View {
     }()
 
     private let card: ShareCard
-    private let pictures: [PageImage: NSImage]
-    private let icon: NSImage?
+    private let pictures: [PageImage: PlatformImage]
+    private let icon: PlatformImage?
 
-    public init(_ card: ShareCard, pictures: [PageImage: NSImage], icon: NSImage?) {
+    public init(_ card: ShareCard, pictures: [PageImage: PlatformImage], icon: PlatformImage?) {
         self.card = card; self.pictures = pictures; self.icon = icon
     }
 
@@ -109,14 +109,14 @@ public struct ShareCardView: View {
     }
 
     /// A file of one's own has no poster, and one may fail to load: the work's name then stands in its place.
-    private func loaded(_ image: PageImage?) -> NSImage? { image.flatMap { pictures[$0] } }
+    private func loaded(_ image: PageImage?) -> PlatformImage? { image.flatMap { pictures[$0] } }
 
     private func picture(_ image: PageImage?, width: CGFloat, height: CGFloat, alignment: Alignment = .center) -> some View {
         Color.clear
             .frame(width: width, height: height)
             .overlay(alignment: alignment) {
                 if let picture = loaded(image) {
-                    Image(nsImage: picture).resizable().interpolation(.high).scaledToFill()
+                    Image(platformImage: picture).resizable().interpolation(.high).scaledToFill()
                 }
             }
             .clipped()
@@ -213,7 +213,7 @@ public struct ShareCardView: View {
     private var footer: some View {
         HStack(spacing: 11) {
             if let icon {
-                Image(nsImage: icon).resizable().interpolation(.high).frame(width: 42, height: 42)
+                Image(platformImage: icon).resizable().interpolation(.high).frame(width: 42, height: 42)
                     .clipShape(RoundedRectangle(cornerRadius: 10.5, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {

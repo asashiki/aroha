@@ -2,13 +2,12 @@ import SwiftUI
 import Observation
 import ArohaCore
 import ArohaPlayer
-import ArohaPluginSDK
 
 /// What cards and pages show: the server's state merged with what this Mac knows (`WorkStore`), plus the edits of this
 /// session that the server's lists don't carry yet.
 @MainActor @Observable
-final class UserStateOverrides {
-    static let shared = UserStateOverrides()
+public final class UserStateOverrides {
+    public static let shared = UserStateOverrides()
 
     private struct Edit { var favorite: Bool?; var played: Played? }
     /// Only where `WorkStore` has no say: whole series and seasons, music.
@@ -24,7 +23,7 @@ final class UserStateOverrides {
     private var edits: [ItemRef: Edit] = [:]
     @ObservationIgnored private var turn = 0
     /// Item id currently starting playback (button spinners).
-    var starting: ItemRef?
+    public var starting: ItemRef?
     private var revision = 0
     /// Grids ask for every episode several times per render.
     @ObservationIgnored private var merged: [ItemRef: Merged] = [:]
@@ -39,7 +38,7 @@ final class UserStateOverrides {
         revision &+= 1
     }
 
-    func state(of item: MediaItem) -> UserState {
+    public func state(of item: MediaItem) -> UserState {
         _ = revision
         let ids = item.seriesProviderIds ?? item.providerIds
         var state: UserState
@@ -58,7 +57,7 @@ final class UserStateOverrides {
         return state
     }
 
-    func setFavorite(_ ref: ItemRef, _ favorite: Bool) { edits[ref, default: Edit()].favorite = favorite }
+    public func setFavorite(_ ref: ItemRef, _ favorite: Bool) { edits[ref, default: Edit()].favorite = favorite }
 
     /// Returns the edit it replaces, to put back when the server refuses.
     @discardableResult
@@ -81,7 +80,7 @@ final class UserStateOverrides {
 
     /// Seasons and series whose mark their server has by now, so an answer to a request sent from here on includes it.
     /// Take this before asking the server.
-    func settled() -> [ItemRef: Int] {
+    public func settled() -> [ItemRef: Int] {
         edits.compactMapValues { edit in
             edit.played.flatMap { played in
                 played.mark.flatMap { WorkStore.shared.isWaiting($0) ? nil : played.turn }
@@ -90,7 +89,7 @@ final class UserStateOverrides {
     }
 
     /// Items fresh from the server, not from a cache: they replace the edits that were settled when they were asked for.
-    func serverAnswered(_ items: [MediaItem], settled: [ItemRef: Int]) {
+    public func serverAnswered(_ items: [MediaItem], settled: [ItemRef: Int]) {
         for ref in items.map(\.ref) {
             if let turn = settled[ref], edits[ref]?.played?.turn == turn { edits[ref]?.played = nil }
         }
@@ -99,24 +98,27 @@ final class UserStateOverrides {
 
 extension MediaItem {
     /// The item with the merged played state and position, for display. Play and mark the server's own item.
-    @MainActor var current: MediaItem {
+    @MainActor public var current: MediaItem {
         var copy = self
         copy.user = UserStateOverrides.shared.state(of: self)
         return copy
     }
 
     /// The progress bar: none for something watched, unless it is being watched again. Ask a `current` item.
-    var shownProgress: Double? { user.played && !resumes ? nil : progress }
+    public var shownProgress: Double? { user.played && !resumes ? nil : progress }
 
     /// Servers can list announced episodes that have no file yet. A day of slack covers time zones.
     fileprivate var hasAired: Bool { premiereDate.map { $0 < Date().addingTimeInterval(86400) } ?? true }
 }
 
 @MainActor
-enum Actions {
-    static func client(_ item: MediaItem) -> (any MediaServerClient)? { ServerManager.shared.client(item.ref.serverId) }
+public enum Actions {
+    /// Shows a short message.
+    public static var say: @MainActor (String) -> Void = { _ in }
 
-    static func play(_ item: MediaItem, resume: Bool? = nil) async {
+    public static func client(_ item: MediaItem) -> (any MediaServerClient)? { ServerManager.shared.client(item.ref.serverId) }
+
+    public static func play(_ item: MediaItem, resume: Bool? = nil) async {
         let overrides = UserStateOverrides.shared
         overrides.starting = item.ref
         defer { if overrides.starting == item.ref { overrides.starting = nil } }
@@ -124,21 +126,21 @@ enum Actions {
             try await PlaybackLauncher.shared.play(item, resume: resume)
             PlayerModel.shared.bringForward()
         } catch {
-            AppState.shared.toast("无法播放：\(error.localizedDescription)")
+            say("无法播放：\(error.localizedDescription)")
         }
     }
 
-    static func play(queue: [MediaItem], startAt index: Int) async {
+    public static func play(queue: [MediaItem], startAt index: Int) async {
         do {
             try await PlaybackLauncher.shared.play(queue: queue, startAt: index)
             PlayerModel.shared.bringForward()
         } catch {
-            AppState.shared.toast("无法播放：\(error.localizedDescription)")
+            say("无法播放：\(error.localizedDescription)")
         }
     }
 
     /// A manual mark is kept on this Mac first, then sent to the item's server, later if it can't be reached now.
-    static func setPlayed(_ item: MediaItem, _ played: Bool) async {
+    public static func setPlayed(_ item: MediaItem, _ played: Bool) async {
         guard let client = client(item) else { return }
         let overrides = UserStateOverrides.shared
         let done = played ? "已标记为看过" : "已标记为未看"
@@ -153,7 +155,7 @@ enum Actions {
                 if !played { overrides.setPlayed(\.seriesId, of: covered, false, mark: item.ref) }
             } catch {
                 overrides.putBack(before, at: item.ref)
-                AppState.shared.toast("操作失败：\(error.localizedDescription)")
+                say("操作失败：\(error.localizedDescription)")
                 return
             }
         default:
@@ -162,10 +164,10 @@ enum Actions {
                 let before = overrides.setPlayed(item.ref, played)
                 do {
                     try await client.setPlayed(item.ref.itemId, played)
-                    AppState.shared.toast(done)
+                    say(done)
                 } catch {
                     overrides.putBack(before, at: item.ref)
-                    AppState.shared.toast("操作失败：\(error.localizedDescription)")
+                    say("操作失败：\(error.localizedDescription)")
                 }
                 return
             }
@@ -177,7 +179,7 @@ enum Actions {
             }
         }
         let sent = await PlaybackLauncher.shared.syncWatched(server: item.ref.serverId)
-        AppState.shared.toast(sent ? done : done + "，稍后同步到服务器")
+        say(sent ? done : done + "，稍后同步到服务器")
     }
 
     private static func episodes(of item: MediaItem, _ client: any MediaServerClient) async throws -> [MediaItem] {
@@ -186,61 +188,17 @@ enum Actions {
         return try await client.episodes(seriesId: series, seasonId: item.ref.itemId)
     }
 
-    static func setFavorite(_ item: MediaItem, _ favorite: Bool) async {
+    public static func setFavorite(_ item: MediaItem, _ favorite: Bool) async {
         guard let client = client(item) else { return }
         let overrides = UserStateOverrides.shared
         let before = overrides.state(of: item).favorite
         overrides.setFavorite(item.ref, favorite)
         do {
             try await client.setFavorite(item.ref.itemId, favorite)
-            AppState.shared.toast(favorite ? "已加入收藏" : "已取消收藏")
+            say(favorite ? "已加入收藏" : "已取消收藏")
         } catch {
             overrides.setFavorite(item.ref, before)
-            AppState.shared.toast("操作失败：\(error.localizedDescription)")
-        }
-    }
-}
-
-/// Right-click menu of an item anywhere (poster, episode row): play, mark played, favourite, open, plugin actions.
-struct ItemContextMenu: View {
-    let item: MediaItem
-
-    var body: some View {
-        let current = item.current
-        let state = current.user
-        if item.kind.isPlayable {
-            Button { Task { await Actions.play(item) } } label: {
-                Label(current.resumes ? "继续播放" : "播放", systemImage: "play.fill")
-            }
-            if current.resumes {
-                Button { Task { await Actions.play(item, resume: false) } } label: { Label("从头播放", systemImage: "gobackward") }
-            }
-        }
-        if item.kind != .track, item.kind != .liveChannel {
-            Button { AppState.shared.push(.item(item)) } label: { Label("查看详情", systemImage: "info.circle") }
-        }
-        if item.kind == .episode, let seriesId = item.seriesId {
-            Button {
-                var series = MediaItem(ref: ItemRef(serverId: item.ref.serverId, itemId: seriesId), kind: .series, title: item.seriesTitle ?? "")
-                series.images = item.imageFallbackTags
-                AppState.shared.push(.item(series))
-            } label: { Label("前往剧集", systemImage: "tv") }
-        }
-        Divider()
-        if item.kind != .person, item.kind != .liveChannel {
-            Button { Task { await Actions.setPlayed(item, !state.played) } } label: {
-                Label(state.played ? "标记为未看" : "标记为看过", systemImage: state.played ? "eye.slash" : "eye")
-            }
-            if !item.isLocalShow {
-                Button { Task { await Actions.setFavorite(item, !state.favorite) } } label: {
-                    Label(state.favorite ? "取消收藏" : "收藏", systemImage: state.favorite ? "heart.slash" : "heart")
-                }
-            }
-        }
-        let plugin = PluginHost.shared.itemActions.compactMap { $0.make(item) }
-        if !plugin.isEmpty {
-            Divider()
-            PluginMenuContent(plugin)
+            say("操作失败：\(error.localizedDescription)")
         }
     }
 }

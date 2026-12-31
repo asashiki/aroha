@@ -3,20 +3,6 @@ import AppKit
 import ArohaCore
 import ArohaDesign
 
-enum ServerSignInHooks {
-    /// Which kind of server answers at `url` (nil = could not tell).
-    static func detectKind(url: String) async -> ServerKind? {
-        await ServerDetection.detectKind(url: url)
-    }
-
-    static func normalised(_ raw: String) -> String {
-        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !s.contains("://") { s = "http://" + s }
-        while s.hasSuffix("/") { s.removeLast() }
-        return s
-    }
-}
-
 /// Plex account sign-in: PIN → browser → poll → pick servers → add.
 struct PlexSignInView: View {
     var onDone: () -> Void

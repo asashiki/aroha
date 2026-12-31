@@ -1,3 +1,4 @@
+#if os(macOS)
 import Darwin
 import Foundation
 
@@ -257,3 +258,4 @@ final class AniRssPrograms {
         return !isPeer || (binds(AF_INET, SOCK_DGRAM) && binds(AF_INET6, SOCK_DGRAM))
     }
 }
+#endif

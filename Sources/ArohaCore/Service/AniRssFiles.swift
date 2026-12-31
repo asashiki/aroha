@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// What Aroha remembers between launches. Never leaves the data folder: it holds the keys.
@@ -604,3 +605,4 @@ struct AniRssFiles: Sendable {
 
     private static let closed = AniRssProblem("这个下载文件夹放不了东西，换一个试试")
 }
+#endif

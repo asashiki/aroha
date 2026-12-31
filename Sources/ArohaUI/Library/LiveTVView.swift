@@ -1,5 +1,6 @@
 import SwiftUI
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 
 /// Channels with what's on now and next.

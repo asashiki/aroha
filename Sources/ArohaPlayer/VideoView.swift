@@ -1,5 +1,6 @@
-import SwiftUI
+#if os(macOS)
 import AppKit
+import SwiftUI
 
 /// CONTRACT: the SwiftUI view showing `PlayerModel.shared`'s video. Plugins' overlays sit above it in the player
 /// screen. Hosts the current engine's `VideoSurface` (a new one per playback) in a plain black container.
@@ -63,3 +64,4 @@ final class VideoContainerView: NSView {
         addSubview(surface)
     }
 }
+#endif

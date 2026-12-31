@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import CoreGraphics
 import Observation
@@ -69,14 +71,18 @@ public final class PlayerModel {
     public internal(set) var videoZoomMode: VideoZoomMode = .fit
     /// The surface the video view shows; nil while idle.
     @ObservationIgnored var surface: VideoSurface?
+    #if os(macOS)
     /// The window films play in. Keys of a module that are for the film belong to this window alone.
     @ObservationIgnored public weak var window: NSWindow?
+    #endif
     public nonisolated static let windowIdentifier = "aroha-player"
     /// For what the viewer has just picked. The automatic next episode leaves them where they are.
     public func bringForward() {
+        #if os(macOS)
         guard isActive, !isAudioOnly, let window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+        #endif
     }
     /// Internal per-file bookkeeping (not observed).
     @ObservationIgnored var session = PlayerSession()

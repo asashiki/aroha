@@ -1,4 +1,6 @@
+#if os(macOS)
 import CTinyASR
+#endif
 import Foundation
 import os
 
@@ -100,6 +102,7 @@ public final class LocalSpeech: Sendable {
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
+    #if os(macOS)
     private static func detect(_ samples: [Int16], voice: URL, detector: URL) throws -> (language: String, sureness: Double)? {
         let model = try Data(contentsOf: detector).withUnsafeBytes { tinylid_load($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
         guard let model else { throw AIProblem.engine }
@@ -112,6 +115,10 @@ public final class LocalSpeech: Sendable {
         guard found >= 0 else { throw AIProblem.engine }
         return found == 1 ? (name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }, Double(sureness)) : nil
     }
+    #else
+    // The engine is built for the Mac alone.
+    private static func detect(_ samples: [Int16], voice: URL, detector: URL) throws -> (language: String, sureness: Double)? { throw AIProblem.engine }
+    #endif
 
     struct Word: Decodable, Sendable {
         var text: String
@@ -121,6 +128,7 @@ public final class LocalSpeech: Sendable {
         var join: Bool?
     }
 
+    #if os(macOS)
     private static func recognise(_ samples: [Int16], _ language: String, voice: URL, model: URL) throws -> [Word] {
         var reason = [CChar](repeating: 0, count: 512)
         func problem() -> AIProblem {
@@ -149,6 +157,9 @@ public final class LocalSpeech: Sendable {
         try take()
         return words
     }
+    #else
+    private static func recognise(_ samples: [Int16], _ language: String, voice: URL, model: URL) throws -> [Word] { throw AIProblem.engine }
+    #endif
 
     // MARK: Lines
 

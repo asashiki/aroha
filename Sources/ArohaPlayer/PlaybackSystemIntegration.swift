@@ -1,8 +1,9 @@
 import Foundation
-import AppKit
 import MediaPlayer
-import IOKit.pwr_mgt
 import ArohaCore
+#if os(macOS)
+import AppKit
+import IOKit.pwr_mgt
 
 /// Holds an IOKit display-sleep assertion and guarantees release on deinit (Swift 6 safe).
 private final class DisplaySleepAssertion: @unchecked Sendable {
@@ -30,11 +31,61 @@ private final class DisplaySleepAssertion: @unchecked Sendable {
         }
     }
 }
+#else
+import AVFoundation
+import UIKit
+
+/// Keeps the display awake.
+@MainActor
+private final class DisplaySleepAssertion {
+    func set(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+}
+
+/// What pauses a film on a phone: a call, headphones that are pulled out, and leaving the app without picture in picture.
+@MainActor
+private final class PhoneInterruptions {
+    private var isInterrupted = false
+
+    init() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let kind = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let options = AVAudioSession.InterruptionOptions(rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+            MainActor.assumeIsolated { self?.interrupted(kind == .began, mayResume: options.contains(.shouldResume)) }
+        }
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+            guard reason == .oldDeviceUnavailable else { return }
+            MainActor.assumeIsolated { PlayerModel.shared.pause() }
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let model = PlayerModel.shared
+                if !model.isAudioOnly, !model.isPictureInPicture { model.pause() }
+            }
+        }
+    }
+
+    private func interrupted(_ began: Bool, mayResume: Bool) {
+        let model = PlayerModel.shared
+        if began {
+            isInterrupted = model.isActive && !model.isPaused
+            model.pause()
+        } else if isInterrupted {
+            isInterrupted = false
+            if mayResume { model.play() }
+        }
+    }
+}
+#endif
 
 /// Now Playing (Control Centre, media keys, AirPods) and keeping the display awake while a video plays.
 @MainActor
 final class PlaybackSystemIntegration {
     private let displayAssertion = DisplaySleepAssertion()
+    #if os(iOS)
+    private let interruptions = PhoneInterruptions()
+    #endif
     private var commandsInstalled = false
     private var artworkFor: String?
     private var artwork: MPMediaItemArtwork?
@@ -94,7 +145,7 @@ final class PlaybackSystemIntegration {
               let url = client.imageURL(for: item, kind: .primary, maxWidth: 600) ?? client.imageURL(for: item, kind: .thumb, maxWidth: 600)
         else { return }
         Task { [weak self, weak model] in
-            guard let (data, _) = try? await URLSession.shared.data(from: url), let image = NSImage(data: data) else { return }
+            guard let (data, _) = try? await URLSession.shared.data(from: url), let image = PlatformImage(data: data) else { return }
             let art = Self.artwork(image)
             guard let self, self.artworkFor == item.id else { return }
             self.artwork = art
@@ -119,7 +170,7 @@ final class PlaybackSystemIntegration {
     }
 
     /// Built outside the main actor: MediaPlayer calls the handler on its own threads.
-    nonisolated private static func artwork(_ image: NSImage) -> MPMediaItemArtwork {
+    nonisolated private static func artwork(_ image: PlatformImage) -> MPMediaItemArtwork {
         let box = UncheckedBox(image)
         return MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in box.value }
     }

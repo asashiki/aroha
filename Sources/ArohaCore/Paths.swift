@@ -14,8 +14,16 @@ public enum ArohaPaths {
         let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
         return ensure(base.appendingPathComponent("Logs/Aroha", isDirectory: true))
     }()
-    /// Per-user 0700 folder of 0600 token files (v1 layout).
-    public static let credentials: URL = ensure(appSupport.appendingPathComponent("credentials", isDirectory: true), mode: 0o700)
+    /// Per-user 0700 folder of 0600 token files (v1 layout). A phone's stay out of its backups.
+    public static let credentials: URL = {
+        var folder = ensure(appSupport.appendingPathComponent("credentials", isDirectory: true), mode: 0o700)
+        #if os(iOS)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        #endif
+        return folder
+    }()
     /// Installed script plugins (`.arohaplugin` folders).
     public static let plugins: URL = ensure(appSupport.appendingPathComponent("Plugins", isDirectory: true))
     /// Per-plugin data folders.

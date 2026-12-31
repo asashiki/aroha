@@ -1,0 +1,199 @@
+import ArohaCore
+import ArohaDesign
+import ArohaPages
+import SwiftUI
+
+extension View {
+    /// The dark glass of the bar and of round buttons over a picture.
+    func glass(_ shape: some InsettableShape, strength: Double = 0.5) -> some View {
+        background(Theme.Panel.surface.opacity(strength), in: shape)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(Theme.Panel.ink.opacity(0.12), lineWidth: 0.5))
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Pictures and tiles go in a little under the finger.
+struct PressStyle: ButtonStyle {
+    var scale = 0.965
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.8), value: configuration.isPressed)
+    }
+}
+
+struct RoundButton: View {
+    let symbol: String
+    let label: String
+    var size = 44.0
+    let action: () -> Void
+
+    init(_ symbol: String, _ label: String, size: Double = 44, action: @escaping () -> Void) {
+        self.symbol = symbol; self.label = label; self.size = size; self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.Panel.text)
+                .frame(width: size, height: size)
+                .glass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .accessibilityLabel(label)
+    }
+}
+
+/// The title of a page that has no picture at its top.
+struct PageTitle: View {
+    let title: String
+    var goesBack = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if goesBack { RoundButton("chevron.left", "返回") { dismiss() } }
+            Text(title).font(.system(size: goesBack ? 24 : 32, weight: .bold)).foregroundStyle(Theme.onBackground).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct ShelfTitle: View {
+    let title: String
+    var action: (() -> Void)?
+
+    var body: some View {
+        Button { action?() } label: {
+            HStack(spacing: 5) {
+                Text(title).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.onBackground).lineLimit(1)
+                if action != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tertiaryText) }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20).frame(height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(action == nil)
+    }
+}
+
+struct Shelf<Content: View>: View {
+    var spacing = 12.0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: spacing) { content }.padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
+}
+
+/// How far something was watched, on a picture.
+struct ProgressLine: View {
+    let value: Double
+
+    var body: some View {
+        Capsule().fill(Theme.Artwork.ink.opacity(0.34))
+            .overlay(alignment: .leading) {
+                GeometryReader { Capsule().fill(Theme.Artwork.ink).frame(width: $0.size.width * min(max(value, 0), 1)) }
+            }
+            .frame(height: 3)
+            .accessibilityHidden(true)
+    }
+}
+
+/// An upright picture with the name below.
+struct PosterTile: View {
+    let item: MediaItem
+    var width: Double?
+    var note: String?
+    @Environment(\.zoomSpace) private var zoom
+
+    var body: some View {
+        Button { Shell.shared.open(item) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear.aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { ArtworkImage(Self.poster(item), size: CGSize(width: width ?? 118, height: (width ?? 118) * 1.5), title: name) }
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    .zoomSource(target, in: zoom)
+                Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1).padding(.top, 9)
+                if let note { Text(note).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText).lineLimit(1).padding(.top, 2) }
+            }
+            .frame(width: width.map { CGFloat($0) })
+        }
+        .buttonStyle(PressStyle())
+        .contextMenu { ItemMenu(item: item) }
+    }
+
+    private var name: String { item.kind == .episode ? item.seriesTitle ?? item.title : item.title }
+    private var target: String { item.kind == .episode ? item.seriesId.map { "\(item.ref.serverId)/\($0)" } ?? item.id : item.id }
+
+    /// Of the show, for an episode.
+    static func poster(_ item: MediaItem) -> URL? {
+        guard let client = ServerManager.shared.client(item.ref.serverId) else { return nil }
+        let pixels = ArtworkPipeline.pixels(130)
+        if item.kind == .episode, let show = item.seriesId {
+            return client.imageURL(itemId: show, kind: .primary, tag: item.imageFallbackTags[.primary], index: 0, maxWidth: pixels)
+        }
+        return client.imageURL(for: item, kind: .primary, maxWidth: pixels)
+    }
+}
+
+/// A film or episode to go on with.
+struct ResumeTile: View {
+    let item: MediaItem
+
+    var body: some View {
+        let current = item.current, isStarting = UserStateOverrides.shared.starting == item.ref
+        Button { Shell.shared.play(item) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                ArtworkImage(Cards.artwork(item, shape: .wide, width: 232), size: CGSize(width: 232, height: 131))
+                    .frame(width: 232, height: 131)
+                    .overlay(alignment: .bottom) {
+                        if let progress = current.shownProgress { ProgressLine(value: progress).padding(.horizontal, 10).padding(.bottom, 9) }
+                    }
+                    .overlay { if isStarting { Theme.Artwork.shade.opacity(0.4).overlay { ProgressView().tint(Theme.Artwork.ink) } } }
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                Text(item.seriesTitle ?? item.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1).padding(.top, 9)
+                Text(note(current)).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText).lineLimit(1).padding(.top, 2)
+            }
+            .frame(width: 232)
+        }
+        .buttonStyle(PressStyle())
+        .contextMenu { ItemMenu(item: item) }
+    }
+
+    private func note(_ item: MediaItem) -> String {
+        let left = item.runtime.map { max(1, Int((($0 - item.user.position) / 60).rounded())) }
+        return [item.index.map { "第 \($0) 集" }, left.map { "还剩 \($0) 分钟" }].compactMap { $0 }.joined(separator: "，")
+    }
+}
+
+/// What a long press on a film, show or episode offers.
+struct ItemMenu: View {
+    let item: MediaItem
+
+    var body: some View {
+        let current = item.current
+        if item.kind.isPlayable {
+            Button(current.resumes ? "继续播放" : "播放", systemImage: "play.fill") { Shell.shared.play(item) }
+            if current.resumes { Button("从头播放", systemImage: "gobackward") { Shell.shared.play(item, resume: false) } }
+        }
+        Button(current.user.played ? "标为未看" : "标为已看", systemImage: current.user.played ? "eye.slash" : "checkmark") {
+            Task { await Actions.setPlayed(item, !current.user.played) }
+        }
+        if item.kind != .episode {
+            Button(current.user.favorite ? "取消收藏" : "收藏", systemImage: current.user.favorite ? "heart.slash" : "heart") {
+                Task { await Actions.setFavorite(item, !current.user.favorite) }
+            }
+        } else if item.seriesId != nil {
+            Button("查看剧集", systemImage: "info.circle") { Shell.shared.open(item) }
+        }
+    }
+}

@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import Nuke
 import NukeUI
@@ -18,9 +22,17 @@ public enum ArtworkPipeline {
     /// never query `NSScreen.main` per card.
     public static var backingScale: CGFloat {
         if let s = cachedBackingScale { return s }
-        let s = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        let s = screenScale
         cachedBackingScale = s
         return s
+    }
+
+    private static var screenScale: CGFloat {
+        #if os(macOS)
+        max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        #else
+        UIScreen.main.scale
+        #endif
     }
 
     /// Cached artwork quality (updated automatically on `UserDefaults.didChangeNotification`) so hot scroll frames
@@ -35,18 +47,20 @@ public enum ArtworkPipeline {
     public static func setUp() {
         guard !done else { return }
         done = true
-        cachedBackingScale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+        cachedBackingScale = screenScale
         cachedQuality = ArtworkQuality(rawValue: Settings.string(.artworkQuality, default: "high")) ?? .high
 
+        #if os(macOS)
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
         ) { _ in
             MainActor.assumeIsolated {
-                cachedBackingScale = max(NSScreen.main?.backingScaleFactor ?? 2, 2)
+                cachedBackingScale = screenScale
             }
         }
+        #endif
         NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: nil,

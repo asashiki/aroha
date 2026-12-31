@@ -140,8 +140,14 @@ public extension PlayerModel {
 
     var effectiveSubtitlePosition: Double {
         guard controlsOverlayVisible else { return subtitleStyle.position }
+        #if os(iOS)
+        // A phone on its side is low, and its bar takes more of it.
+        let height = controlsWindowHeight > 0 ? Double(controlsWindowHeight) : 375.0
+        let barClearancePct = max(60.0, min(91.0, (1.0 - 108.0 / height) * 100.0))
+        #else
         let height = controlsWindowHeight > 0 ? Double(controlsWindowHeight) : 960.0
         let barClearancePct = max(84.0, min(91.0, (1.0 - 118.0 / max(height, 600.0)) * 100.0))
+        #endif
         return min(subtitleStyle.position, barClearancePct)
     }
 
@@ -536,6 +542,10 @@ extension PlayerModel {
         surface.pictureInPicture.isPlaying = { [weak self] in !(self?.showsPlay ?? true) }
         surface.pictureInPicture.onActiveChange = { [weak self] in self?.isPictureInPicture = $0 }
         surface.onNeedsRedrawPausedFrame = { [weak self] in self?.restoreLostPicture() }
+        #if os(iOS)
+        surface.pictureInPicture.place = { [weak self] in (self?.position ?? 0, self?.duration ?? 0) }
+        surface.pictureInPicture.onSkip = { [weak self] in self?.seek(by: $0) }
+        #endif
         surface.applyZoomMode(videoZoomMode)
         session.engineToken += 1
         let token = session.engineToken
@@ -568,13 +578,18 @@ extension PlayerModel {
     }
 
     static func startup(style: SubtitleStyle, volume: Double) -> MpvEngine.Startup {
+        #if os(iOS)
+        let sound = "audiounit,avfoundation", ahead = "100MiB", behind = "30MiB"
+        #else
+        let sound = "coreaudio,avfoundation", ahead = "200MiB", behind = "60MiB"
+        #endif
         var options: [(String, String)] = [
             ("vo", "avfoundation"),
             // Subtitles on the VO's own layer next to the display layer, not a Core Image composite of every frame.
             ("avfoundation-composite-osd", "no"),
             // Samples carry mpv's display time against a free-running timebase (no clock jumps on seek / stop).
             ("avfoundation-presentation", "host"),
-            ("ao", "coreaudio,avfoundation"),
+            ("ao", sound),
             ("hwdec-codecs", "all"),
             ("hwdec-software-fallback", "yes"),
             ("target-colorspace-hint", "auto"),
@@ -589,8 +604,8 @@ extension PlayerModel {
             ("ytdl", "no"),
             ("load-stats-overlay", "no"), ("load-console", "no"), ("load-auto-profiles", "no"), ("load-select", "no"),
             ("load-positioning", "no"), ("load-commands", "no"), ("load-context-menu", "no"), ("load-scripts", "no"),
-            ("demuxer-max-bytes", "200MiB"),
-            ("demuxer-max-back-bytes", "60MiB"),
+            ("demuxer-max-bytes", ahead),
+            ("demuxer-max-back-bytes", behind),
             ("cache-pause-wait", "1"),
             // A jump asks the server anew. Without these one lost connection or 502 loses the jump, and the film goes on
             // from where it was. Waits 0, 1 and 3 seconds; also what a server that is really gone costs before the error.

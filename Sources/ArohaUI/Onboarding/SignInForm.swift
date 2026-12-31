@@ -1,5 +1,6 @@
 import SwiftUI
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 
 /// URL + user + password + optional display alias, kind auto-detected (or picked), signs in through `ServerManager`.

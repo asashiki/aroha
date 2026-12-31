@@ -4,6 +4,7 @@
 //   ArohaCore      models, media-server clients (Emby / Jellyfin / Plex), accounts, SQLite cache, settings, log
 //   ArohaDesign    colours, typography, reusable SwiftUI pieces, image loading (Nuke)
 //   ArohaPlayer    libmpv engine, video surface, PlayerModel, playback session reporting
+//   ArohaPages     what the pages of the Mac and the phone show: home, libraries, detail, item actions; no views
 //   ArohaPluginSDK plugin protocol, manifest, host, contribution slots, JavaScriptCore script plugins
 //   ArohaUI        app shell, browsing, detail, search, settings, modules centre, player screen
 //   ArohaPlugins   built-in plugins (quality, filters, danmaku, Bangumi, pre-interpolation, watch together, ...)
@@ -24,11 +25,12 @@ let mpv: Package.Dependency = mpvPath.map { .package(path: $0) }
 let package = Package(
     name: "Aroha",
     defaultLocalization: "zh-Hans",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS("17.4")],
     products: [
         .library(name: "ArohaCore", targets: ["ArohaCore"]),
         .library(name: "ArohaDesign", targets: ["ArohaDesign"]),
         .library(name: "ArohaPlayer", targets: ["ArohaPlayer"]),
+        .library(name: "ArohaPages", targets: ["ArohaPages"]),
         .library(name: "ArohaPluginSDK", targets: ["ArohaPluginSDK"]),
         .library(name: "ArohaUI", targets: ["ArohaUI"]),
         .library(name: "ArohaPlugins", targets: ["ArohaPlugins"]),
@@ -45,7 +47,8 @@ let package = Package(
         // Speech recognition on this Mac. The source of this build, with the changes for subtitles, is the branch `aroha`.
         .binaryTarget(name: "CTinyASR", url: "https://github.com/asashiki/tinyasr/releases/download/aroha-2/CTinyASR.xcframework.zip",
                       checksum: "fbd53c8a71da95fda61d6de979daaf9ffe739c069d77dc9be3465e1241674e05"),
-        .target(name: "ArohaCore", dependencies: ["CTinyASR"], linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "ArohaCore", dependencies: [.target(name: "CTinyASR", condition: .when(platforms: [.macOS]))],
+                linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "ArohaDesign", dependencies: [
             "ArohaCore",
             .product(name: "Nuke", package: "Nuke"),
@@ -54,9 +57,10 @@ let package = Package(
         .target(name: "ArohaPlayer", dependencies: [
             "ArohaCore",
             .product(name: "MPVKit", package: mpvPackage),
-        ]),
+        ], linkerSettings: [.linkedFramework("CoreML", .when(platforms: [.iOS]))]),
+        .target(name: "ArohaPages", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
         .target(name: "ArohaPluginSDK", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
-        .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK"]),
+        .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK"]),
         .target(name: "ArohaControl"),
         .executableTarget(name: "aroha-cli", dependencies: ["ArohaControl"]),
         .target(name: "ArohaPlugins", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice", "ArohaControl"]),

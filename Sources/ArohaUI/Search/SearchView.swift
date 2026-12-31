@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 
 @MainActor @Observable

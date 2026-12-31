@@ -1,4 +1,4 @@
-import AppKit
+import ArohaCore
 import SwiftUI
 
 // Pages of downloaded modules. A module says what to show and in which order; fonts, colours and sizes are decided here,
@@ -174,8 +174,8 @@ public struct PageError: LocalizedError {
 /// Pictures for a page, from the sites its module declared or from the libraries.
 @MainActor public protocol PageArtwork: AnyObject, Sendable {
     /// Already decoded, so that a redraw doesn't flash.
-    func cached(_ image: PageImage, width: CGFloat) -> NSImage?
-    func load(_ image: PageImage, width: CGFloat) async -> NSImage?
+    func cached(_ image: PageImage, width: CGFloat) -> PlatformImage?
+    func load(_ image: PageImage, width: CGFloat) async -> PlatformImage?
 }
 
 private struct PageArtworkKey: EnvironmentKey {
@@ -575,14 +575,14 @@ struct PagePicture: View {
 
     @Environment(\.pageArtwork) private var artwork
     @Environment(\.pageAttempt) private var attempt
-    @State private var loaded: (image: PageImage, picture: NSImage)?
+    @State private var loaded: (image: PageImage, picture: PlatformImage)?
 
     private struct Wanted: Equatable { let image: PageImage?; let attempt: Int }
 
     var body: some View {
         Theme.surfaceHigh
             .overlay {
-                if let picture { Image(nsImage: picture).resizable().interpolation(.high).scaledToFill() }
+                if let picture { Image(platformImage: picture).resizable().interpolation(.high).scaledToFill() }
             }
             .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -592,7 +592,7 @@ struct PagePicture: View {
             }
     }
 
-    private var picture: NSImage? {
+    private var picture: PlatformImage? {
         guard let image else { return nil }
         return loaded?.image == image ? loaded?.picture : artwork?.cached(image, width: width)
     }

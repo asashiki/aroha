@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Observation
 import os
@@ -844,3 +845,4 @@ public final class AniRssService {
         lock = nil
     }
 }
+#endif

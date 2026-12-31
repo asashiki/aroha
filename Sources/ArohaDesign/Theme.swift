@@ -1,5 +1,10 @@
 import SwiftUI
+import ArohaCore
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 // CONTRACT (base tokens, ported from v1's ThemeColors .system palette). The UI work package extends this module with
 // components (poster cards, shelves, chips, image loading); plugins may use any of it.
@@ -16,9 +21,23 @@ public extension Color {
     }
     /// Light/dark adaptive colour.
     init(light: Color, dark: Color) {
+        #if os(macOS)
         self.init(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(dark) : NSColor(light)
         })
+        #else
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })
+        #endif
+    }
+}
+
+public extension Image {
+    init(platformImage: PlatformImage) {
+        #if os(macOS)
+        self.init(nsImage: platformImage)
+        #else
+        self.init(uiImage: platformImage)
+        #endif
     }
 }
 
@@ -78,9 +97,11 @@ public enum Theme {
         public static let badge = Color(rgb: 0x1C1C20)
 
         // For AppKit views.
+        #if os(macOS)
         public static let textNS = NSColor(srgbRed: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF7 / 255, alpha: 1)
         public static let route = NSColor(red: 0.96, green: 0.96, blue: 0.97, alpha: 0.86)
         @MainActor public static var routeActive: NSColor { NSColor(ThemeState.shared.skin.accent.dark) }
+        #endif
     }
 
     /// What lies on a poster or still. The same in light and dark, because the picture is.

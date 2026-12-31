@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
@@ -134,6 +135,10 @@ final class AppState {
         let start = Settings.string(.startPage, default: "home")
         if start.hasPrefix("library:") {
             pendingStartLibrary = String(start.dropFirst("library:".count))
+        }
+        Actions.say = { [unowned self] in toast($0) }
+        LibraryStore.shared.onHide = { [unowned self] library in
+            if case .library(let selected) = selection, selected.id == library.id { selection = .home }
         }
     }
 

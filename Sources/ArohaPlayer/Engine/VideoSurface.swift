@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import AVFoundation
 import QuartzCore
@@ -125,6 +126,9 @@ final class VideoSurface: NSView {
         onNeedsRedrawPausedFrame?()
     }
 
+    /// Entirely behind other windows, minimised or on another desktop: macOS shows no frame then.
+    var isCovered: Bool { window?.occlusionState.contains(.visible) == false }
+
     func displayOutput() -> DisplayOutput {
         guard let screen = window?.screen,
               let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
@@ -232,34 +236,7 @@ final class VideoSurface: NSView {
 
     private func applyZoomTransform() {
         guard !layerLent, !ended else { return }
-        switch zoomMode {
-        case .fit:
-            clipsToBounds = false
-            sampleBufferLayer.applyPresentation(gravity: .resizeAspect)
-        case .fill:
-            clipsToBounds = true
-            sampleBufferLayer.applyPresentation(gravity: .resizeAspectFill)
-        case .aspect16x9:
-            applyForcedAspect(16.0 / 9.0)
-        case .aspect4x3:
-            applyForcedAspect(4.0 / 3.0)
-        }
-    }
-
-    private func applyForcedAspect(_ targetAspect: CGFloat) {
-        guard let format, format.width > 0, format.height > 0, bounds.width > 0, bounds.height > 0 else {
-            clipsToBounds = false
-            sampleBufferLayer.applyPresentation(gravity: .resizeAspect)
-            return
-        }
-        let srcAspect = CGFloat(format.width) / CGFloat(format.height)
-        let srcRect = AVMakeRect(aspectRatio: CGSize(width: srcAspect, height: 1), insideRect: bounds)
-        let targetRect = AVMakeRect(aspectRatio: CGSize(width: targetAspect, height: 1), insideRect: bounds)
-        guard srcRect.width > 0, srcRect.height > 0 else { return }
-        let sx = targetRect.width / srcRect.width
-        let sy = targetRect.height / srcRect.height
-        clipsToBounds = true
-        sampleBufferLayer.applyPresentation(gravity: .resizeAspect, scaleX: sx, scaleY: sy)
+        clipsToBounds = sampleBufferLayer.show(zoomMode, format, in: bounds)
     }
 
     private func withoutAnimation(_ changes: () -> Void) {
@@ -269,23 +246,4 @@ final class VideoSurface: NSView {
         CATransaction.commit()
     }
 }
-
-/// The layers of ended playbacks that are still in their window. It stays open until they are gone.
-@MainActor
-public enum ParkedPictures {
-    private static var count = 0
-    private static var waiting: [CheckedContinuation<Void, Never>] = []
-
-    static func add() { count += 1 }
-
-    static func remove() {
-        count -= 1
-        guard count == 0 else { return }
-        waiting.forEach { $0.resume() }
-        waiting = []
-    }
-
-    public static func gone() async {
-        if count > 0 { await withCheckedContinuation { waiting.append($0) } }
-    }
-}
+#endif

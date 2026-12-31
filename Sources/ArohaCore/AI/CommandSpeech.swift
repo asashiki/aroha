@@ -1,3 +1,4 @@
+#if os(macOS)
 import CTinyASR
 import Foundation
 
@@ -51,3 +52,4 @@ public actor CommandSpeech {
         return .engine
     }
 }
+#endif

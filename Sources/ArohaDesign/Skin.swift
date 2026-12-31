@@ -52,7 +52,7 @@ public struct Skin: Identifiable, Sendable {
     /// 1 = the corners of the default skin.
     public var roundness: CGFloat
     /// Behind the pages, only fetched while the skin is in use.
-    public var picture: (@MainActor @Sendable () async -> NSImage?)?
+    public var picture: (@MainActor @Sendable () async -> PlatformImage?)?
     public var pictureOpacity = 0.2
     /// The module that brought it.
     var owner = ""
@@ -100,7 +100,7 @@ public final class ThemeState {
     @ObservationIgnored private var choice: String
     @ObservationIgnored private let defaults: UserDefaults
     /// Of the skin in use, once it is loaded.
-    public private(set) var picture: NSImage?
+    public private(set) var picture: PlatformImage?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
     init(defaults: UserDefaults = Settings.defaults) {
@@ -164,7 +164,7 @@ public struct PageBackground: View {
         Theme.background.overlay {
             if let picture = state.picture {
                 // In front of a colour that has the size: a picture that fills would make the page larger.
-                Image(nsImage: picture).resizable().scaledToFill().opacity(state.skin.pictureOpacity).accessibilityHidden(true)
+                Image(platformImage: picture).resizable().scaledToFill().opacity(state.skin.pictureOpacity).accessibilityHidden(true)
             }
         }
         .clipped()

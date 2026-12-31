@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 import ArohaPlayer
 

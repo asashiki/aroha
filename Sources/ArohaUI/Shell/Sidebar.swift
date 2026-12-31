@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 import ArohaPluginSDK
 

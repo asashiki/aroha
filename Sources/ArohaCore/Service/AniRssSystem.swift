@@ -1,3 +1,4 @@
+#if os(macOS)
 import CFNetwork
 import Darwin
 import Foundation
@@ -92,3 +93,4 @@ enum AniRssSystem {
         return (ports.map { URL(string: "http://127.0.0.1:\($0)")! }, keys.first { !$0.isEmpty })
     }
 }
+#endif

@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#endif
 
 /// Segmented control with a smooth spring-gliding pill (`matchedGeometryEffect`).
 public struct ArohaSegments: View {

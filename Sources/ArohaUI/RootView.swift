@@ -3,6 +3,7 @@ import AppKit
 import Observation
 import UniformTypeIdentifiers
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK

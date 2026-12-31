@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// A sentence the user can read.
@@ -6,6 +5,9 @@ struct AniRssProblem: LocalizedError, Equatable {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
+
+#if os(macOS)
+import AppKit
 
 extension PinnedFile {
     /// GitHub first, then the mirrors in mainland China. The first keeps every version, the others only the newest.
@@ -100,3 +102,4 @@ public struct AniRssKeys: Sendable {
         })
     }
 }
+#endif

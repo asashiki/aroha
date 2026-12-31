@@ -5,27 +5,30 @@ import ArohaCore
 /// Every server's libraries (sidebar + home "查看全部"), cached for an instant sidebar,
 /// with user-configured ordering (`SettingKey.libraryOrder`) and visibility (`SettingKey.hiddenLibraries`).
 @MainActor @Observable
-final class LibraryStore {
-    static let shared = LibraryStore()
+public final class LibraryStore {
+    public static let shared = LibraryStore()
 
-    private(set) var libraries: [String: [Library]] = [:]
-    private(set) var loading: Set<String> = []
-    private(set) var errors: [String: String] = [:]
+    public private(set) var libraries: [String: [Library]] = [:]
+    public private(set) var loading: Set<String> = []
+    public private(set) var errors: [String: String] = [:]
 
     /// Hidden library IDs (`"<serverId>/<itemId>"`), persisted via `SettingKey.hiddenLibraries`.
-    private(set) var hiddenIds: Set<String> = []
+    public private(set) var hiddenIds: Set<String> = []
     /// Custom library order (`"<serverId>/<itemId>"`), persisted via `SettingKey.libraryOrder`.
-    private(set) var customOrder: [String] = []
+    public private(set) var customOrder: [String] = []
+
+    /// A library was hidden, and its page may be open.
+    @ObservationIgnored public var onHide: ((Library) -> Void)?
 
     private init() {
         hiddenIds = Set(Self.readStringList(.hiddenLibraries))
         customOrder = Self.readStringList(.libraryOrder)
     }
 
-    func libraries(of serverId: String) -> [Library] { libraries[serverId] ?? [] }
+    public func libraries(of serverId: String) -> [Library] { libraries[serverId] ?? [] }
 
     /// Libraries for a server (excluding Live TV), ordered by `customOrder` and optionally excluding hidden ones.
-    func orderedLibraries(of serverId: String, includeHidden: Bool = false) -> [Library] {
+    public func orderedLibraries(of serverId: String, includeHidden: Bool = false) -> [Library] {
         let base = libraries(of: serverId).filter { $0.collectionType != "livetv" }
         let orderIndex = Dictionary(uniqueKeysWithValues: customOrder.enumerated().map { ($0.element, $0.offset) })
         let sorted = base.enumerated().sorted { lhs, rhs in
@@ -41,32 +44,30 @@ final class LibraryStore {
         return includeHidden ? sorted : sorted.filter { !hiddenIds.contains($0.id) }
     }
 
-    func isHidden(_ library: Library) -> Bool {
+    public func isHidden(_ library: Library) -> Bool {
         hiddenIds.contains(library.id)
     }
 
-    func hiddenCount(of serverId: String) -> Int {
+    public func hiddenCount(of serverId: String) -> Int {
         libraries(of: serverId).filter { $0.collectionType != "livetv" && hiddenIds.contains($0.id) }.count
     }
 
-    func setHidden(_ library: Library, _ hidden: Bool) {
+    public func setHidden(_ library: Library, _ hidden: Bool) {
         if hidden {
             hiddenIds.insert(library.id)
-            if case .library(let selected) = AppState.shared.selection, selected.id == library.id {
-                AppState.shared.selection = .home
-            }
+            onHide?(library)
         } else {
             hiddenIds.remove(library.id)
         }
         Self.writeStringList(.hiddenLibraries, Array(hiddenIds).sorted())
     }
 
-    func toggleHidden(_ library: Library) {
+    public func toggleHidden(_ library: Library) {
         setHidden(library, !isHidden(library))
     }
 
     /// Moves a library up (`direction = -1`) or down (`direction = +1`) within its server's list.
-    func moveLibrary(_ library: Library, in serverId: String, direction: Int, includeHidden: Bool = true) {
+    public func moveLibrary(_ library: Library, in serverId: String, direction: Int, includeHidden: Bool = true) {
         var list = orderedLibraries(of: serverId, includeHidden: includeHidden)
         guard let idx = list.firstIndex(where: { $0.id == library.id }) else { return }
         let target = idx + direction
@@ -76,7 +77,7 @@ final class LibraryStore {
     }
 
     /// Moves `draggedId` to `targetId`'s position within `serverId`'s library list (drag-and-drop reorder).
-    func moveLibrary(serverId: String, draggedId: String, toTargetId targetId: String, includeHidden: Bool = true) {
+    public func moveLibrary(serverId: String, draggedId: String, toTargetId targetId: String, includeHidden: Bool = true) {
         guard draggedId != targetId else { return }
         var list = orderedLibraries(of: serverId, includeHidden: includeHidden)
         guard let fromIndex = list.firstIndex(where: { $0.id == draggedId }),
@@ -96,7 +97,7 @@ final class LibraryStore {
         }
     }
 
-    func applyServerOrder(_ orderedIds: [String], for serverId: String) {
+    public func applyServerOrder(_ orderedIds: [String], for serverId: String) {
         let serverSet = Set(libraries(of: serverId).map(\.id))
         var next = customOrder.filter { !serverSet.contains($0) }
         next.append(contentsOf: orderedIds)
@@ -104,13 +105,13 @@ final class LibraryStore {
         Self.writeStringList(.libraryOrder, customOrder)
     }
 
-    func hasCustomization(for serverId: String) -> Bool {
+    public func hasCustomization(for serverId: String) -> Bool {
         let serverSet = Set(libraries(of: serverId).map(\.id))
         if !hiddenIds.isDisjoint(with: serverSet) { return true }
         return customOrder.contains { serverSet.contains($0) }
     }
 
-    func resetCustomization(for serverId: String) {
+    public func resetCustomization(for serverId: String) {
         let serverSet = Set(libraries(of: serverId).map(\.id))
         hiddenIds.subtract(serverSet)
         customOrder.removeAll { serverSet.contains($0) }
@@ -118,24 +119,24 @@ final class LibraryStore {
         Self.writeStringList(.libraryOrder, customOrder)
     }
 
-    func reloadPreferences() {
+    public func reloadPreferences() {
         hiddenIds = Set(Self.readStringList(.hiddenLibraries))
         customOrder = Self.readStringList(.libraryOrder)
     }
 
-    func library(id: String?) -> Library? {
+    public func library(id: String?) -> Library? {
         guard let id else { return nil }
         for list in libraries.values { if let l = list.first(where: { $0.itemId == id || $0.id == id }) { return l } }
         return nil
     }
 
-    var all: [Library] { ServerManager.shared.accounts.flatMap { libraries[$0.id] ?? [] } }
+    public var all: [Library] { ServerManager.shared.accounts.flatMap { libraries[$0.id] ?? [] } }
 
-    func hasLiveTV(_ serverId: String) -> Bool {
+    public func hasLiveTV(_ serverId: String) -> Bool {
         libraries(of: serverId).contains { $0.collectionType == "livetv" }
     }
 
-    func load(force: Bool = false) async {
+    public func load(force: Bool = false) async {
         let accounts = ServerManager.shared.accounts
         for a in accounts where libraries[a.id] == nil {
             if let cached = await MediaCache.shared.valueAsync([Library].self, key: "\(a.id)/libraries") {
@@ -168,7 +169,7 @@ final class LibraryStore {
         }
     }
 
-    static func symbol(for library: Library) -> String {
+    public static func symbol(for library: Library) -> String {
         let t = library.name
         switch library.collectionType {
         case "music": return "music.note"
@@ -197,7 +198,7 @@ final class LibraryStore {
 
     // MARK: - Persistence helpers (compatible with both JSON string and [String] UserDefaults storage)
 
-    static func readStringList(_ key: SettingKey) -> [String] {
+    public static func readStringList(_ key: SettingKey) -> [String] {
         let raw = Settings.defaults.object(forKey: key.rawValue)
         if let arr = raw as? [String] { return arr }
         if let str = raw as? String, !str.isEmpty, let data = str.data(using: .utf8),
@@ -207,7 +208,7 @@ final class LibraryStore {
         return []
     }
 
-    static func writeStringList(_ key: SettingKey, _ list: [String]) {
+    public static func writeStringList(_ key: SettingKey, _ list: [String]) {
         guard let data = try? JSONEncoder().encode(list), let str = String(data: data, encoding: .utf8) else { return }
         Settings.set(key, str)
     }

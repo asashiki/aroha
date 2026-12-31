@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import ArohaCore
+import ArohaPages
 import ArohaDesign
 
 /// Albums / artists of a music library.

@@ -97,26 +97,6 @@ public extension EnvironmentValues {
     }
 }
 
-/// Resolve a library's series-wide Next Up hint against the episodes actually on screen.
-/// A tracker's watched count is not an episode number or a playback position.
-public enum EpisodeContinuation {
-    public static func canResume(_ item: MediaItem) -> Bool {
-        !item.user.played && item.user.position > 0 && (item.progress ?? 0) < 0.95
-    }
-
-    public static func next(in episodes: [MediaItem], suggested: MediaItem?) -> MediaItem? {
-        if let resume = episodes.filter(canResume).max(by: {
-            ($0.user.lastPlayed ?? .distantPast) < ($1.user.lastPlayed ?? .distantPast)
-        }) {
-            return resume
-        }
-        if let suggested, let local = episodes.first(where: { $0.ref == suggested.ref }), !local.user.played {
-            return local
-        }
-        return episodes.first { !$0.user.played }
-    }
-}
-
 /// Small chip next to the rating line on the detail page.
 public struct DetailBadge: Identifiable {
     public var id: String
