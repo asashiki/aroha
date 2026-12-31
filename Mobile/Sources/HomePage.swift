@@ -227,16 +227,27 @@ final class Feed {
     }
 
     private func show(_ picks: [MediaItem]) async {
-        // The first picture comes with its colour, instead of changing it a moment later.
-        if let first = picks.first { await learn(first) }
+        // The first picture comes with its colour, instead of changing it a moment later. A slow one isn't waited for.
+        let (over, end) = AsyncStream.makeStream(of: Void.self)
+        let first = Task {
+            if let first = picks.first { await learn(first) }
+            end.finish()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(1))
+            end.finish()
+        }
+        for await _ in over {}
+        limit.cancel()
         items = picks
         await withTaskGroup(of: Void.self) { group in for item in picks.dropFirst() { group.addTask { await self.learn(item) } } }
+        await first.value
     }
 
     private func learn(_ item: MediaItem) async {
         guard looks[item.id] == nil, let url = ServerManager.shared.client(item.ref.serverId)?.imageURL(for: item, kind: .backdrop, maxWidth: 320),
               let look = await ArtworkLook.of(url) else { return }
-        looks[item.id] = look
+        withAnimation(Motion.appear) { looks[item.id] = look }
     }
 }
 
