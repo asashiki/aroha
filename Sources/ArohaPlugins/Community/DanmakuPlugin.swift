@@ -5,12 +5,12 @@ import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// 弹幕 (on by default, includes built-in Traditional -> Simplified conversion).
+/// 弹幕 (includes built-in Traditional -> Simplified conversion).
 @MainActor
 final class DanmakuPlugin: BuiltinPlugin {
     static let manifest = PluginManifest(
         id: DanmakuStore.pluginId, name: "弹幕", summary: "自动匹配剧集加载弹弹play 与自建源弹幕，支持避让字幕、繁转简与手动搜索",
-        symbol: "text.bubble", tint: "#5CCCDB", enabledByDefault: true, category: "弹幕")
+        symbol: "text.bubble", tint: "#5CCCDB", enabledByDefault: false, category: "弹幕")
 
     init() {}
 

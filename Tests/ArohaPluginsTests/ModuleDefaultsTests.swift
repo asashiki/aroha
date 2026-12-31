@@ -23,31 +23,51 @@ import Testing
             try? FileManager.default.removeItem(at: support)
         }
 
-        @discardableResult func launch(_ ids: [String]) -> ModuleDefaults.User {
-            ModuleDefaults.settle(keepingOn: ids, defaults: defaults, domain: domain, support: support)
+        @discardableResult func launch(_ ids: [String], later: [String] = []) -> ModuleDefaults.User {
+            ModuleDefaults.settle(keepingOn: ids, later: later, defaults: defaults, domain: domain, support: support)
         }
         func isOn(_ id: String) -> Bool? { defaults.object(forKey: "plugin.\(id).enabled") as? Bool }
         /// What every version before this one did at launch.
         func ranBefore() { defaults.set("monochrome", forKey: SettingKey.themeAccent.rawValue) }
     }
 
-    @Test func bothModulesAreOffUnlessSomethingSaysOtherwise() {
+    @Test func modulesAreOffUnlessSomethingSaysOtherwise() {
         #expect(!QualityPlugin.manifest.enabledByDefault)
         #expect(!BangumiPlugin.manifest.enabledByDefault)
+        #expect(!DanmakuPlugin.manifest.enabledByDefault)
+    }
+
+    /// 2.4 left its answer while 弹幕 was still on by default, also for those it called new.
+    @Test(arguments: ["new", "existing"]) func upgradeFrom24KeepsDanmaku(answer: String) throws {
+        let mac = try Mac(), decided = try Mac()
+        for each in [mac, decided] {
+            each.ranBefore()
+            each.defaults.set(answer, forKey: ModuleDefaults.marker)
+        }
+        decided.defaults.set(false, forKey: "plugin.test.later.enabled")
+        for each in [mac, decided] { #expect(each.launch(ids, later: ["test.later"]).rawValue == answer) }
+        #expect(mac.isOn("test.later") == true)
+        #expect(decided.isOn("test.later") == false)
+        // 2.4 has settled these.
+        #expect(ids.allSatisfy { mac.isOn($0) == nil })
+
+        mac.defaults.removeObject(forKey: "plugin.test.later.enabled")
+        mac.launch(ids, later: ["test.later"])
+        #expect(mac.isOn("test.later") == nil)
     }
 
     @Test func newUserGetsThemOffAndStaysNew() throws {
         let mac = try Mac()
         // What only reading the paths leaves behind.
         try FileManager.default.createDirectory(at: mac.support.appendingPathComponent("credentials"), withIntermediateDirectories: true)
-        #expect(mac.launch(ids) == .new)
-        #expect(ids.allSatisfy { mac.isOn($0) == nil })
+        #expect(mac.launch(ids, later: ["test.later"]) == .new)
+        #expect((ids + ["test.later"]).allSatisfy { mac.isOn($0) == nil })
 
         // The first launch then writes settings and files like any other. The second must not take that for an old user.
         mac.ranBefore()
         try Data("x".utf8).write(to: mac.support.appendingPathComponent("works.sqlite"))
-        #expect(mac.launch(ids) == .new)
-        #expect(ids.allSatisfy { mac.isOn($0) == nil })
+        #expect(mac.launch(ids, later: ["test.later"]) == .new)
+        #expect((ids + ["test.later"]).allSatisfy { mac.isOn($0) == nil })
     }
 
     @Test func upgradeKeepsWhatWasOnAndEveryChoice() throws {
@@ -65,12 +85,12 @@ import Testing
     }
 
     /// With the real modules, the way the app does it at launch.
-    @Test func upgradeKeepsSuperResolutionAndBangumi() throws {
+    @Test func upgradeKeepsTheRealModules() throws {
         let upgraded = try Mac(), new = try Mac()
         upgraded.ranBefore()
         #expect(BuiltinPlugins.settleDefaults(upgraded.defaults, domain: upgraded.domain, support: upgraded.support) == .existing)
         #expect(BuiltinPlugins.settleDefaults(new.defaults, domain: new.domain, support: new.support) == .new)
-        for id in ["aroha.quality", BangumiStore.pluginId] {
+        for id in ["aroha.quality", BangumiStore.pluginId, "aroha.danmaku"] {
             #expect(upgraded.isOn(id) == true)
             #expect(new.isOn(id) == nil)
         }

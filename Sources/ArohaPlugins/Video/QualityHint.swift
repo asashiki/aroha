@@ -6,12 +6,12 @@ import ArohaPlayer
 import ArohaPluginSDK
 
 public extension BuiltinPlugins {
-    /// These were on by default up to 2.3. Call before anything else in the app runs.
+    /// These were on by default, 弹幕 up to 2.4 and the others up to 2.3. Call before anything else in the app runs.
     @MainActor @discardableResult
     static func settleDefaults(_ defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "",
                                support: URL = ArohaPaths.appSupport) -> ModuleDefaults.User {
-        ModuleDefaults.settle(keepingOn: [QualityPlugin.id, BangumiPlugin.manifest.id], defaults: defaults,
-                              domain: domain, support: support)
+        ModuleDefaults.settle(keepingOn: [QualityPlugin.id, BangumiPlugin.manifest.id], later: [DanmakuPlugin.manifest.id],
+                              defaults: defaults, domain: domain, support: support)
     }
 }
 
