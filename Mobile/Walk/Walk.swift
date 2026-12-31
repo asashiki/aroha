@@ -36,7 +36,8 @@ final class Walk: XCTestCase {
         tap("登录")
 
         // Home.
-        XCTAssert(button("继续观看").waitForExistence(timeout: 30), "no home page after signing in")
+        let resume = app.descendants(matching: .any).matching(identifier: "继续观看").firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 30), "no home page after signing in")
         declinePassword()
         pause(3)
         picture("06 home")
@@ -162,8 +163,10 @@ final class Walk: XCTestCase {
             picture("missing \(label)")
             return XCTFail("no button \(label)")
         }
-        let all = app.buttons.matching(identifier: label)
-        (last ? all.element(boundBy: all.count - 1) : all.firstMatch).tap()
+        let all = app.buttons.matching(identifier: label), count = all.count
+        let chosen = last ? all.element(boundBy: count - 1) : all.firstMatch
+        print("TAP \(label): \(chosen.frame), one of \(count), hittable: \(chosen.isHittable)")
+        chosen.tap()
     }
 
     private func type(_ text: String, into field: XCUIElement) {

@@ -18,6 +18,8 @@ struct PressStyle: ButtonStyle {
     var scale = 0.965
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            // All of it answers, also where a picture lies over a clear colour.
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.spring(response: 0.26, dampingFraction: 0.8), value: configuration.isPressed)
     }
@@ -69,15 +71,20 @@ struct ShelfTitle: View {
     var action: (() -> Void)?
 
     var body: some View {
-        Button { action?() } label: {
-            HStack(spacing: 5) {
-                Text(title).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.onBackground).lineLimit(1)
-                if action != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tertiaryText) }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 20).frame(height: 48).contentShape(Rectangle())
+        if let action {
+            Button(action: action) { label }.buttonStyle(.plain)
+        } else {
+            label.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
         }
-        .buttonStyle(.plain).disabled(action == nil)
+    }
+
+    private var label: some View {
+        HStack(spacing: 5) {
+            Text(title).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.onBackground).lineLimit(1)
+            if action != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tertiaryText) }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20).frame(height: 48).contentShape(Rectangle())
     }
 }
 
