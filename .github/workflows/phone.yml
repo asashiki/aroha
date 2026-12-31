@@ -1,10 +1,9 @@
 name: Phone
 
 # Builds the iPhone app for the simulator and walks through its pages, signed in to a stand-in server. The pictures and a
-# film of the walk are kept with the run.
+# film of the walk are kept with the run. Started by hand once a batch of changes is ready, as it takes a quarter of an hour:
+# gh workflow run phone.yml --ref <branch>
 on:
-  pull_request:
-    paths: [Mobile/**, Sources/**, Package.swift, Tools/*phone*, Tools/s*-e*.py, .github/workflows/phone.yml]
   workflow_dispatch:
 
 permissions:

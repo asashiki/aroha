@@ -10,9 +10,9 @@ final class Walk: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        // Otherwise the pictures show another recommendation every time.
+        // Otherwise the pictures show another recommendation every time, and the player's controls leave before they are found.
         let app = app
-        app.launchArguments = ["-home.feedMoves", "NO"]
+        app.launchArguments = ["-home.feedMoves", "NO", "-player.controlsStay", "120"]
         app.launch()
     }
 
@@ -83,20 +83,19 @@ final class Walk: XCTestCase {
         play.tap()
         pause(3)
         picture("16 player")
-        pause(5)
+        tapFilm()
+        pause(1)
         picture("17 player, controls gone")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        tapFilm()
         tap("选集")
         pause(1)
         picture("18 player, episodes")
-        tap("选集")
-        if !button("更多").exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+        // A panel takes the place of the controls until the film is touched.
+        tapFilm()
         tap("更多")
         pause(1)
         picture("19 player, more")
-        tap("更多")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        if !button("竖屏").exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+        tapFilm()
         tap("竖屏")
         pause(2)
         picture("20 player, upright")
@@ -134,6 +133,9 @@ final class Walk: XCTestCase {
         show.tap()
         pause(2)
     }
+
+    /// Left of the panel with the settings, and not so far that it could begin a double tap.
+    private func tapFilm() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).tap() }
 
     /// The server has to know how far the film was watched.
     private func checkReports() throws {

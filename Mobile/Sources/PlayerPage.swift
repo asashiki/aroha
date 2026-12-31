@@ -36,7 +36,9 @@ struct PlayerPage: View {
         .environment(\.colorScheme, .dark)
         .task(id: chrome.idleKey(isPlaying: model.phase == .playing && !model.isPaused)) {
             guard chrome.hidesByItself, model.phase == .playing, !model.isPaused else { return }
-            try? await Task.sleep(for: .seconds(4))
+            // The walk through the pages finds a button too slowly for the four seconds.
+            let stay = UserDefaults.standard.double(forKey: "player.controlsStay")
+            try? await Task.sleep(for: .seconds(stay > 0 ? stay : 4))
             if !Task.isCancelled { withAnimation(Motion.chrome) { chrome.isShown = false } }
         }
         .onChange(of: model.phase) { _, phase in
