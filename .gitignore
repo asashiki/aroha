@@ -1,6 +1,7 @@
 .build*/
 *.xcodeproj
 .dd/
+.dd-walk/
 build/
 .DS_Store
 .swiftpm/
