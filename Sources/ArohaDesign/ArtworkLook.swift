@@ -72,15 +72,19 @@ public struct ArtworkLook: Sendable, Equatable {
 public struct FocusedArtwork: View {
     let url: URL?
     let focus: Double
+    let tallest: Double?
 
-    public init(_ url: URL?, focus: Double) { self.url = url; self.focus = focus }
+    /// `tallest`: how high it may grow. The picture is loaded once for that, or it would be gone for a moment with every
+    /// new height.
+    public init(_ url: URL?, focus: Double, tallest: Double? = nil) { self.url = url; self.focus = focus; self.tallest = tallest }
 
     public var body: some View {
         GeometryReader { space in
             let size = space.size, width = max(size.width, size.height * 16 / 9)
             // The focus comes to the middle, as far as the picture reaches.
             let start = min(max(width * focus - size.width / 2, 0), width - size.width)
-            ArtworkImage(url, size: CGSize(width: width, height: size.height))
+            let loaded = tallest.map { CGSize(width: max(size.width, $0 * 16 / 9), height: $0) } ?? CGSize(width: width, height: size.height)
+            ArtworkImage(url, size: loaded)
                 .frame(width: width, height: size.height)
                 .offset(x: -start)
         }

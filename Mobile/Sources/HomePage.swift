@@ -311,7 +311,7 @@ private struct FeedHero: View {
             && shell.level == 0 && shell.path.isEmpty
         let pull = stage.pull, size = CGSize(width: width, height: height + (full - height) * pull)
         ZStack(alignment: .bottom) {
-            FeedPictures(at: stage.at, stage: stage, items: items, looks: items.map(Feed.shared.look), size: size, fills: pull)
+            FeedPictures(at: stage.at, stage: stage, items: items, looks: items.map(Feed.shared.look), size: size, full: full, fills: pull)
             LinearGradient(colors: [Theme.Artwork.shade.opacity(0.34), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 110).frame(maxHeight: .infinity, alignment: .top)
             Group {
@@ -406,6 +406,8 @@ private struct FeedPictures: View, @MainActor Animatable {
     let items: [MediaItem]
     let looks: [ArtworkLook]
     let size: CGSize
+    /// The height of the phone, which the picture can be pulled to.
+    let full: Double
     /// With 1 it doesn't fade towards its foot.
     let fills: Double
 
@@ -422,7 +424,7 @@ private struct FeedPictures: View, @MainActor Animatable {
                 // The one after next is there already, so that its picture is loaded in time.
                 if abs(d) < 1.6 {
                     // The picture lags behind its window.
-                    FocusedArtwork(ShowPage.backdrop(item, width: size.width), focus: looks[index].focus)
+                    FocusedArtwork(ShowPage.backdrop(item, width: size.width), focus: looks[index].focus, tallest: full)
                         .frame(width: size.width * 1.24, height: size.height)
                         .scaleEffect(1 + min(abs(d), 1) * 0.05)
                         .offset(x: -d * size.width * 0.46)
