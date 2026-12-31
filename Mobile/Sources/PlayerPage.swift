@@ -168,7 +168,9 @@ private struct PlayerTitle: View {
             RoundButton(chrome.isWide ? "chevron.left" : "chevron.down", "返回") { model.stop() }
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.request?.title ?? "").font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                if let line = model.request?.subtitle { Text(line).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.72)).lineLimit(1) }
+                let item = model.request?.item
+                let episode = item?.kind == .episode && item?.seriesTitle != nil ? item?.index.map { "第 \($0) 集　\(item?.title ?? "")" } : nil
+                if let line = episode ?? model.request?.subtitle { Text(line).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.72)).lineLimit(1) }
             }
             .foregroundStyle(Theme.Panel.text).shadow(color: Theme.Panel.shade.opacity(0.45), radius: 2)
             Spacer(minLength: 0)

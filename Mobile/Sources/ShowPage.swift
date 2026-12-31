@@ -291,6 +291,8 @@ private struct Episodes: View {
         }
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 10) {
+                // The margins are inside: scrolling to a cover that isn't loaded yet leaves out padding around the stack.
+                Color.clear.frame(width: 10)
                 ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
                     EpisodeCover(episode: episode, size: Self.size)
                         .visualEffect { content, proxy in
@@ -300,8 +302,8 @@ private struct Episodes: View {
                         }
                         .id(episode.id)
                 }
+                Color.clear.frame(width: 10)
             }
-            .padding(.horizontal, 20)
             .onGeometryChange(for: Int.self) { proxy in
                 Int(position(-proxy.frame(in: .scrollView(axis: .horizontal)).minX).rounded())
             } action: { front = min(max($0, 0), count - 1) }
