@@ -23,5 +23,6 @@
   { "category": "工具", "name": "听歌识曲", "description": "查出正在播放的插曲和配乐" },
   { "category": "工具", "name": "KTV", "description": "放 OP、ED 时显示歌词，可以关掉原唱" },
   { "category": "工具", "name": "Trakt 同步", "description": "把看过的电影和剧集记到 Trakt" },
-  { "category": "追番", "name": "更新提醒", "description": "在追的剧集出了新一集就通知你" }
+  { "category": "追番", "name": "更新提醒", "description": "在追的剧集出了新一集就通知你" },
+  { "category": "工具", "name": "网页版", "description": "不用安装，在浏览器里打开就能看，也能放到手机主屏幕" }
 ]
