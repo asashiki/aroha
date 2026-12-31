@@ -23,9 +23,40 @@ public struct Track: Sendable, Hashable, Identifiable {
         self.id = id; self.kind = kind; self.title = title; self.language = language; self.codec = codec
         self.isExternal = isExternal; self.isSelected = isSelected; self.isDefault = isDefault
     }
+    /// The track's own name, its language and its format, as far as they are known.
     public var displayTitle: String {
-        let parts = [title, language, codec?.uppercased()].compactMap { $0?.isEmpty == false ? $0 : nil }
-        return parts.isEmpty ? "#\(id)" : parts.joined(separator: " · ")
+        let format = codec.flatMap { $0.isEmpty ? nil : Self.formatName($0) }, spoken = language.flatMap(Self.languageName)
+        var name = title.flatMap { $0.isEmpty ? nil : $0 }
+        // A server's subtitle without a name comes named after its codes, like "chi · SUBRIP".
+        if let given = name, let last = given.components(separatedBy: " · ").last,
+           given == language || (given == [language, last].compactMap(\.self).joined(separator: " · ") && Self.formatName(last) == format) { name = nil }
+        var parts = [name ?? spoken ?? (kind == .audio ? "音轨 \(id)" : kind == .subtitle ? "字幕 \(id)" : "#\(id)")]
+        if let name, let spoken, !name.contains(spoken) { parts.append(spoken) }
+        if let format { parts.append(format) }
+        return parts.joined(separator: " · ")
+    }
+
+    private static let names = Locale(identifier: "zh-Hans")
+    private static func languageName(_ code: String) -> String? {
+        switch code.lowercased() {
+        case "", "und", "unknown", "mis", "mul", "zxx": nil
+        case "chs": "简体中文"
+        case "cht": "繁体中文"
+        default: names.localizedString(forIdentifier: code) ?? code
+        }
+    }
+    private static func formatName(_ codec: String) -> String {
+        let codec = codec.lowercased()
+        return switch codec {
+        case "subrip": "SRT"
+        case "hdmv_pgs_subtitle", "pgssub": "PGS"
+        case "dvd_subtitle": "VobSub"
+        case "dvb_subtitle": "DVB"
+        case "webvtt": "VTT"
+        case "mov_text": "MP4"
+        case "truehd": "TrueHD"
+        default: codec.hasPrefix("pcm_") ? "PCM" : codec.uppercased()
+        }
     }
 }
 
