@@ -5,60 +5,11 @@ import ArohaPlayer
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A page the bottom bar can lead to.
+/// What the bottom bar and the panel above it lead to.
 enum Place: Hashable {
-    case home, watching, libraries, favorites, downloads, search
-    /// `Library.id`
-    case library(String)
+    case page(PhoneModules.Page), search
 
-    var id: String {
-        switch self {
-        case .home: "home"
-        case .watching: "watching"
-        case .libraries: "libraries"
-        case .favorites: "favorites"
-        case .downloads: "downloads"
-        case .search: "search"
-        case .library(let id): "library:" + id
-        }
-    }
-
-    init?(id: String) {
-        switch id {
-        case "home": self = .home
-        case "watching": self = .watching
-        case "libraries": self = .libraries
-        case "favorites": self = .favorites
-        case "downloads": self = .downloads
-        case "search": self = .search
-        case _ where id.hasPrefix("library:"): self = .library(String(id.dropFirst(8)))
-        default: return nil
-        }
-    }
-
-    @MainActor var title: String {
-        switch self {
-        case .home: "首页"
-        case .watching: "追番"
-        case .libraries: "媒体库"
-        case .favorites: "收藏"
-        case .downloads: "下载"
-        case .search: "搜索"
-        case .library(let id): LibraryStore.shared.library(id: id)?.name ?? "媒体库"
-        }
-    }
-
-    @MainActor var symbol: String {
-        switch self {
-        case .home: "house.fill"
-        case .watching: "play.square.stack.fill"
-        case .libraries: "square.stack.fill"
-        case .favorites: "heart.fill"
-        case .downloads: "arrow.down.circle.fill"
-        case .search: "magnifyingglass"
-        case .library(let id): LibraryStore.shared.library(id: id).map(LibraryStore.symbol) ?? "folder"
-        }
-    }
+    static let home = Place.page(.home)
 }
 
 /// Pages that open over the one the bottom bar leads to.
@@ -73,18 +24,29 @@ enum Route: Hashable {
 final class Shell {
     static let shared = Shell()
 
-    var place = Place.home { didSet { if place != oldValue { path = [] } } }
-    var path: [Route] = []
+    private(set) var place: Place
+    /// The pages before this one, which isn't in the bar.
+    private(set) var trail: [Place] = []
+    var path: [Route] = [] { didSet { isTucked = false } }
     var message: String?
-    var showsSettings = false
     var addsServer = false
     var picksFile = false
     /// A file outside the app that it may read, until the next one is opened.
     @ObservationIgnored private var borrowed: URL?
-    /// 0: the bottom bar, 1: opened into all pages.
-    var drawer = 0.0
-    /// What the bar holds between 首页 and 全部.
-    private(set) var slots: [Place]
+
+    // The panel that is pulled up from the bottom bar.
+    enum Panel: Hashable { case module(PhoneModules.Module), editHome, editLibraries }
+    /// 0: only the bar, 1: the pages, 2: everything.
+    var level = 0
+    /// What slid over the list of the modules.
+    private(set) var panel: Panel?
+    /// It was opened from a page, so that there is no list to go back to.
+    private(set) var isPanelAlone = false
+    /// Reading on hides the bar, turning back shows it.
+    private(set) var isTucked = false
+    /// A picture fills the phone.
+    var isPosing = false
+    @ObservationIgnored private var scrolled = 0.0
 
     // The recommendations on the home page.
     var showsFeed: Bool { didSet { store("home.feed", showsFeed) } }
@@ -93,37 +55,69 @@ final class Shell {
 
     private init() {
         let defaults = UserDefaults.standard
-        let saved = (defaults.stringArray(forKey: "shell.slots") ?? []).compactMap(Place.init)
-        slots = saved.count == 2 ? saved : [.watching, .libraries]
         // A launch argument arrives as text, which `bool(forKey:)` understands.
         func flag(_ key: String) -> Bool { defaults.object(forKey: key) == nil || defaults.bool(forKey: key) }
         showsFeed = flag("home.feed")
         feedMoves = flag("home.feedMoves")
         takesColor = flag("home.takesColor")
+        place = .page(PhoneModules.shared.bar.first ?? .home)
     }
 
     private func store(_ key: String, _ value: Bool) { UserDefaults.standard.set(value, forKey: key) }
 
-    /// Everything the opened bar offers. The phone plays films, so libraries without any stay out.
-    var others: [Place] {
-        let libraries = ServerManager.shared.accounts.flatMap { LibraryStore.shared.orderedLibraries(of: $0.id) }
-        return ([.watching, .libraries, .favorites, .downloads] + libraries.filter(\.holdsFilms).map { .library($0.id) }).filter { !slots.contains($0) }
-    }
-
-    func put(_ place: Place, inSlot index: Int) {
-        slots[index] = place
-        UserDefaults.standard.set(slots.map(\.id), forKey: "shell.slots")
-        message = "\(place.title)放到底栏了"
-    }
+    // MARK: Pages
 
     func go(_ place: Place) {
-        self.place = place
         close()
+        guard place != self.place else { return path = [] }
+        if case .page(let page) = place, PhoneModules.shared.bar.contains(page) { trail = [] } else { trail.append(self.place) }
+        turn(to: place)
     }
 
-    func open() { withAnimation(Self.drawerSpring) { drawer = 1 } }
-    func close() { withAnimation(Self.drawerSpring) { drawer = 0 } }
-    static let drawerSpring = Animation.interpolatingSpring(stiffness: 260, damping: 29)
+    func goBack() { if let last = trail.popLast() { turn(to: last) } }
+
+    private func turn(to place: Place) {
+        self.place = place
+        path = []
+        scrolled = 0
+    }
+
+    /// `y`: how far the page is scrolled.
+    func scrolled(to y: Double) {
+        guard abs(y - scrolled) >= 6 else { return }
+        let isTucked = y > scrolled && y > 60
+        scrolled = y
+        if isTucked != self.isTucked { withAnimation(Self.barSpring) { self.isTucked = isTucked } }
+    }
+
+    // MARK: Modules
+
+    func set(_ module: PhoneModules.Module, on isOn: Bool) {
+        withAnimation(Motion.edit) { PhoneModules.shared.set(module, on: isOn) }
+        trail.removeAll { $0 == .page(.module(module)) && !isOn }
+        if !isOn, place == .page(.module(module)) {
+            trail = []
+            turn(to: .home)
+        }
+    }
+
+    /// Over the list of the modules, or by itself from a page.
+    func open(_ panel: Panel) {
+        guard level == 0 else { return withAnimation(Self.panelSpring) { self.panel = panel } }
+        (self.panel, isPanelAlone) = (panel, true)
+        level = 1
+    }
+
+    func closePanel() { withAnimation(Self.panelSpring) { panel = nil } }
+    func close() { if level != 0 { level = 0 } }
+    /// The bar is closed, and nothing of the panel is seen any more.
+    func forgetPanel() { (panel, isPanelAlone) = (nil, false) }
+
+    static let panelSpring = Animation.interpolatingSpring(stiffness: 280, damping: 33)
+    static let drawerSpring = Animation.interpolatingSpring(stiffness: 250, damping: 31)
+    static let barSpring = Animation.spring(response: 0.38, dampingFraction: 0.86)
+
+    // MARK: Opening
 
     func open(_ item: MediaItem) {
         switch item.kind {
@@ -158,6 +152,13 @@ final class Shell {
 
 extension Library {
     var holdsFilms: Bool { !["music", "livetv", "playlists", "books", "photos"].contains(collectionType ?? "") }
+}
+
+extension View {
+    /// For what a page scrolls: the bottom bar goes and comes with it. A page that lies over another has no bar.
+    func tucksBar(_ hasBar: Bool = true) -> some View {
+        onGeometryChange(for: Double.self) { -$0.frame(in: .scrollView).minY } action: { if hasBar { Shell.shared.scrolled(to: $0) } }
+    }
 }
 
 struct RootView: View {
@@ -217,7 +218,6 @@ private struct Pages: View {
         .allowsHitTesting(!isCovered)
         .accessibilityHidden(isCovered)
         .ignoresSafeArea(.keyboard)
-        .sheet(isPresented: $shell.showsSettings) { SettingsPage() }
         .sheet(isPresented: $shell.addsServer) {
             NavigationStack {
                 SignInPage()
@@ -235,27 +235,22 @@ private struct Pages: View {
 
     @ViewBuilder private var page: some View {
         switch shell.place {
-        case .home: HomePage()
-        case .watching: WatchingPage()
-        case .libraries: LibrariesPage()
-        case .favorites: FavoritesPage()
-        case .downloads: DownloadsPage()
+        case .page(.home): HomePage()
+        case .page(.libraries): LibrariesPage()
+        case .page(.settings): SettingsPage()
+        case .page(.module(.watching)): WatchingPage()
+        case .page(.module(.favorites)): FavoritesPage()
+        case .page(.module(.downloads)): DownloadsPage()
+        // It has no page.
+        case .page(.module(.danmaku)): HomePage()
         case .search: SearchPage()
-        case .library(let id):
-            if let library = LibraryStore.shared.library(id: id) {
-                LibraryPage(library: library).id(id)
-            } else if ServerManager.shared.accounts.isEmpty {
-                LibrariesPage()
-            } else {
-                LoadingStateView()
-            }
         }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .show(let item): ShowPage(item: item).zoomed(from: item.id, in: zoom)
-        case .library(let library): LibraryPage(library: library, isPushed: true)
+        case .library(let library): LibraryPage(library: library)
         case .items(let title, let items): ItemsPage(title: title, items: items)
         case .resume: ResumePage()
         }
@@ -305,7 +300,7 @@ private struct MessageLabel: View {
                     .foregroundStyle(Theme.Panel.text)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18).padding(.vertical, 11)
-                    .glass(RoundedRectangle(cornerRadius: 22, style: .continuous), strength: 0.8)
+                    .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .padding(.horizontal, 24)
                     .transition(.opacity.combined(with: .offset(y: 14)))
                     .id(message)

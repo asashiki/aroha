@@ -4,12 +4,19 @@ import ArohaPages
 import SwiftUI
 
 extension View {
-    /// The dark glass of the bar and of round buttons over a picture.
-    func glass(_ shape: some InsettableShape, strength: Double = 0.5) -> some View {
-        background(Theme.Panel.surface.opacity(strength), in: shape)
-            .background(.ultraThinMaterial, in: shape)
-            .overlay(shape.strokeBorder(Theme.Panel.ink.opacity(0.12), lineWidth: 0.5))
-            .environment(\.colorScheme, .dark)
+    /// Glass over a picture: the system's own where there is one. `cover` is how much of the panel's colour lies on it.
+    @ViewBuilder func glass(_ shape: some InsettableShape, cover: Double = 0) -> some View {
+        if #available(iOS 26.0, *) {
+            background(Theme.Panel.surface.opacity(cover), in: shape)
+                // Some of its own colour, or a button turns red over a red coat.
+                .glassEffect(.regular.tint(Theme.Panel.surface.opacity(0.35)), in: shape)
+                .environment(\.colorScheme, .dark)
+        } else {
+            background(Theme.Panel.surface.opacity(max(cover, 0.5)), in: shape)
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.strokeBorder(Theme.Panel.ink.opacity(0.12), lineWidth: 0.5))
+                .environment(\.colorScheme, .dark)
+        }
     }
 }
 
@@ -26,19 +33,18 @@ struct PressStyle: ButtonStyle {
 }
 
 struct RoundButton: View {
-    let symbol: String
+    let glyph: Glyph.Kind
     let label: String
     var size = 44.0
     let action: () -> Void
 
-    init(_ symbol: String, _ label: String, size: Double = 44, action: @escaping () -> Void) {
-        self.symbol = symbol; self.label = label; self.size = size; self.action = action
+    init(_ glyph: Glyph.Kind, _ label: String, size: Double = 44, action: @escaping () -> Void) {
+        self.glyph = glyph; self.label = label; self.size = size; self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+            Glyph(glyph, size: 22)
                 .foregroundStyle(Theme.Panel.text)
                 .frame(width: size, height: size)
                 .glass(Circle())
@@ -52,17 +58,22 @@ struct RoundButton: View {
 /// The title of a page that has no picture at its top.
 struct PageTitle: View {
     let title: String
-    var goesBack = false
+    /// It lies over another page.
+    var isPushed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(spacing: 12) {
-            if goesBack { RoundButton("chevron.left", "返回") { dismiss() } }
-            Text(title).font(.system(size: goesBack ? 24 : 32, weight: .bold)).foregroundStyle(Theme.onBackground).lineLimit(1)
+            if isPushed {
+                RoundButton(.back, "返回") { dismiss() }
+            } else if !Shell.shared.trail.isEmpty {
+                Button { Shell.shared.goBack() } label: { Glyph(.back, size: 26).foregroundStyle(Theme.onBackground).frame(width: 36, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(PressStyle(scale: 0.88)).accessibilityLabel("返回").padding(.leading, -12).padding(.trailing, -10)
+            }
+            Text(title).font(.system(size: isPushed ? 24 : 32, weight: .bold)).foregroundStyle(Theme.onBackground).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -239,7 +250,10 @@ struct DownloadButton: View {
         if store.offers(item) {
             switch item.kind {
             case .series, .season:
-                Button("下载全部剧集", systemImage: "arrow.down.circle") { Task { Shell.shared.message = await store.enqueueAll(of: item) } }
+                Button("下载全部剧集", systemImage: "arrow.down.circle") {
+                    Shell.shared.set(.downloads, on: true)
+                    Task { Shell.shared.message = await store.enqueueAll(of: item) }
+                }
             case .movie, .episode, .video, .musicVideo:
                 if let record = store.record(item.ref), record.state != .failed {
                     let isDone = record.state == .done
@@ -247,7 +261,10 @@ struct DownloadButton: View {
                 } else {
                     Button(item.kind == .episode ? "下载这一集" : "下载", systemImage: "arrow.down.circle") {
                         store.enqueue(item)
-                        Shell.shared.message = "已加入下载"
+                        // Otherwise there would be no page on which to find it.
+                        let isNew = !PhoneModules.shared.isOn(.downloads)
+                        if isNew { Shell.shared.set(.downloads, on: true) }
+                        Shell.shared.message = isNew ? "已加入下载，「模块」里能看到" : "已加入下载"
                     }
                 }
             default: EmptyView()

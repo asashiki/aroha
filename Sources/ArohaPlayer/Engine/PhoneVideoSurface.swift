@@ -63,6 +63,17 @@ final class VideoSurface: UIView {
         applyZoom()
     }
 
+    /// Moves what mpv shows beside the film. It puts its layer back over the film by itself when the size changes.
+    func shiftSubtitles(by x: CGFloat) {
+        guard !ended else { return }
+        withoutAnimation {
+            for other in layer.sublayers ?? [] where other !== sampleBufferLayer {
+                other.transform = CATransform3DMakeTranslation(x, 0, 0)
+                other.position = sampleBufferLayer.position
+            }
+        }
+    }
+
     /// The playback ended, before mpv goes: its layers are hidden at once, and stay in the window until mpv has let go.
     func endPlayback() {
         guard !ended else { return }

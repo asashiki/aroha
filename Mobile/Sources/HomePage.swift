@@ -8,27 +8,33 @@ struct HomePage: View {
     private var home: HomeModel { .shared }
     private var feed: Feed { .shared }
     @State private var stage = FeedStage()
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         GeometryReader { space in
-            let height = min(max((space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom) * 0.7, 400), 600)
+            let full = space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom, height = min(max(full * 0.7, 400), 600)
             let showsFeed = shell.showsFeed && !feed.items.isEmpty
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if showsFeed {
-                        FeedHero(stage: stage, items: feed.items, size: CGSize(width: space.size.width, height: height))
+                        FeedHero(stage: stage, items: feed.items, width: space.size.width, height: height, full: full)
                     } else {
                         PageTitle(title: "首页").padding(.top, space.safeAreaInsets.top)
                     }
                     if ServerManager.shared.accounts.isEmpty { NoServer() } else { shelves }
                 }
                 .padding(.bottom, 110)
+                .tucksBar()
+                .background {
+                    // Pulled down, the picture fills the phone. Pushed up, it goes back.
+                    ScrollPull { speed, isAtTop in
+                        guard showsFeed, shell.level == 0 else { return false }
+                        return stage.pull < 0.5 ? isAtTop && speed.height > abs(speed.width) : -speed.height > abs(speed.width)
+                    } drag: { stage.pulled($0, room: full - height) }
+                }
             }
             .scrollIndicators(.hidden)
-            .refreshable {
-                await home.load(force: true)
-                await LibraryStore.shared.load(force: true)
-            }
+            .scrollDisabled(stage.isPulled)
             .ignoresSafeArea(edges: .top)
             .background {
                 ZStack {
@@ -42,52 +48,73 @@ struct HomePage: View {
                 .ignoresSafeArea()
             }
             .overlay(alignment: .topTrailing) {
-                RoundButton("gearshape.fill", "设置") { shell.showsSettings = true }.padding(.trailing, 14).padding(.top, 6)
+                RoundButton(.layout, "编辑首页") { shell.open(.editHome) }.padding(.trailing, 14).padding(.top, 6)
+                    .opacity(shell.isPosing ? 0 : 1).allowsHitTesting(!shell.isPosing).animation(Motion.appear, value: shell.isPosing)
             }
+            .onChange(of: showsFeed) { if !showsFeed { stage.settle(0) } }
         }
-        .task(id: ServerManager.shared.accounts.map(\.id)) {
-            async let shelves: Void = home.load(force: false, silent: home.everLoaded)
-            async let picks: Void = feed.load()
-            _ = await (shelves, picks)
-        }
+        .task(id: ServerManager.shared.accounts.map(\.id)) { await load() }
+        .onChange(of: phase) { if phase == .active { Task { await load() } } }
+        .onDisappear { stage.settle(0) }
+    }
+
+    private func load() async {
+        async let shelves: Void = home.load(force: false, silent: home.everLoaded)
+        async let picks: Void = feed.load()
+        _ = await (shelves, picks)
     }
 
     @ViewBuilder private var shelves: some View {
-        let resume = home.merged(.continueWatching), next = home.merged(.nextUp)
         let failed = ServerManager.shared.accounts.filter { home.servers[$0.id]?.error != nil }
         if !failed.isEmpty {
             ErrorBanner("连不上 " + failed.map(\.effectiveName).joined(separator: "、")) { Task { await home.reconnect() } }
                 .padding(.horizontal, 20).padding(.vertical, 8)
         }
         if !home.everLoaded { LoadingStateView().frame(height: 200) }
-        if !resume.isEmpty {
-            ShelfTitle(title: "继续观看") { shell.path.append(.resume) }
-            Shelf { ForEach(resume) { ResumeTile(item: $0) } }.padding(.bottom, 14)
+        let offered = PhoneHome.shared.order.filter(\.isOffered), shown = offered.filter { !PhoneHome.shared.isHidden($0) }
+        if shown.isEmpty {
+            Text("首页栏目都收起来了").font(.system(size: 15)).foregroundStyle(Theme.tertiaryText).frame(maxWidth: .infinity).padding(.vertical, 40)
         }
-        if !next.isEmpty {
-            ShelfTitle(title: "追番") { shell.go(.watching) }
-            Shelf { ForEach(next) { PosterTile(item: $0, width: 118, note: $0.nextNote) } }.padding(.bottom, 14)
-        }
-        let latest = home.perServer().flatMap { entry in entry.sections.map { (account: entry.account, section: $0) } }
-        let fans = latest.filter { $0.section.libraryId != nil && $0.section.items.count > 2 }
-        if !fans.isEmpty {
-            ShelfTitle(title: "媒体库") { shell.go(.libraries) }
-            Shelf {
-                ForEach(fans, id: \.section.id) { entry in
-                    if let library = LibraryStore.shared.library(id: entry.account.id + "/" + entry.section.libraryId!) {
-                        LibraryTile(library: library, items: entry.section.items)
-                    }
-                }
+        ForEach(shown, id: \.self) { shelf($0) }
+    }
+
+    @ViewBuilder private func shelf(_ shelf: PhoneHome.Shelf) -> some View {
+        switch shelf {
+        case .resume:
+            let items = home.merged(.continueWatching)
+            if !items.isEmpty {
+                ShelfTitle(title: shelf.title) { shell.path.append(.resume) }
+                Shelf { ForEach(items) { ResumeTile(item: $0) } }.padding(.bottom, 14)
             }
-            .padding(.bottom, 14)
-        }
-        ForEach(latest, id: \.section.id) { entry in
-            let several = ServerManager.shared.accounts.count > 1
-            ShelfTitle(title: several ? "\(entry.section.title) · \(entry.account.effectiveName)" : entry.section.title) {
-                shell.path.append(.items(entry.section.title, entry.section.items))
+        case .next:
+            let items = home.merged(.nextUp)
+            if !items.isEmpty {
+                ShelfTitle(title: shelf.title) { shell.go(.page(.module(.watching))) }
+                Shelf { ForEach(items) { PosterTile(item: $0, width: 118, note: $0.nextNote) } }.padding(.bottom, 14)
             }
-            Shelf { ForEach(entry.section.items) { PosterTile(item: $0, width: 118) } }.padding(.bottom, 14)
+        case .libraries:
+            let all = libraries.filter { $0.items.count > 2 }
+            if !all.isEmpty {
+                ShelfTitle(title: shelf.title) { shell.go(.page(.libraries)) }
+                Shelf { ForEach(all, id: \.library.id) { LibraryTile(library: $0.library, items: $0.items) } }.padding(.bottom, 14)
+            }
+        case .latest:
+            let items = PhoneHome.latest(libraries.map(\.items))
+            if !items.isEmpty {
+                ShelfTitle(title: shelf.title) { shell.path.append(.items(shelf.title, items)) }
+                Shelf { ForEach(items.prefix(20)) { PosterTile(item: $0, width: 118) } }.padding(.bottom, 14)
+            }
         }
+    }
+
+    /// Those that are shown, with what was added to them last.
+    private var libraries: [(library: Library, items: [MediaItem])] {
+        var added: [String: [MediaItem]] = [:]
+        for (account, sections) in home.perServer() {
+            for section in sections { if let id = section.libraryId { added[account.id + "/" + id, default: []] += section.items } }
+        }
+        return ServerManager.shared.accounts.flatMap { LibraryStore.shared.orderedLibraries(of: $0.id) }.filter(\.holdsFilms)
+            .compactMap { library in added[library.id].map { (library, $0) } }
     }
 }
 
@@ -213,12 +240,42 @@ final class FeedStage {
     var isDragged = false
     /// What is on screen, also in the middle of an animation.
     @ObservationIgnored var shown = 0.0
+
+    /// How far the picture is pulled down: with 1 it fills the phone.
+    private(set) var pull = 0.0
+    private(set) var isPulled = false
+    @ObservationIgnored private var pullStart = 0.0
+
+    func pulled(_ drag: TouchArea.Drag, room: Double) {
+        switch drag.phase {
+        case .began, .moved:
+            if drag.phase == .began { pullStart = pull }
+            let raw = pullStart + drag.moved.height / room
+            set(raw > 1 ? 1 + (raw - 1) * 0.1 : max(0, raw))
+        case .ended, .cancelled:
+            settle(pull + drag.speed.height / room * 0.15 > (pullStart < 0.5 ? 0.35 : 0.75) ? 1 : 0)
+        }
+    }
+
+    func settle(_ pull: Double) {
+        guard pull != self.pull else { return }
+        withAnimation(.interpolatingSpring(stiffness: 230, damping: 28)) { set(pull) }
+    }
+
+    private func set(_ pull: Double) {
+        self.pull = pull
+        if isPulled != (pull > 0) { isPulled = pull > 0 }
+        if Shell.shared.isPosing != (pull > 0.2) { Shell.shared.isPosing = pull > 0.2 }
+    }
 }
 
 private struct FeedHero: View {
     let stage: FeedStage
     let items: [MediaItem]
-    let size: CGSize
+    let width: Double
+    let height: Double
+    /// Of the phone.
+    let full: Double
 
     @Environment(\.scenePhase) private var phase
     @Environment(\.isCovered) private var isCovered
@@ -226,22 +283,41 @@ private struct FeedHero: View {
     @State private var isInView = true
     @State private var waited = 0.0
     @State private var start = 0.0
+    @State private var isAsked = false
     private var shell: Shell { .shared }
 
     private struct Beat: Hashable { let at: Double, runs: Bool }
 
     var body: some View {
-        let runs = shell.feedMoves && !reduceMotion && !stage.isDragged && isInView && !isCovered && phase == .active && items.count > 1
-            && shell.drawer == 0 && shell.path.isEmpty && !shell.showsSettings
+        let runs = shell.feedMoves && !reduceMotion && !stage.isDragged && !stage.isPulled && isInView && !isCovered && phase == .active && items.count > 1
+            && shell.level == 0 && shell.path.isEmpty
+        let pull = stage.pull, size = CGSize(width: width, height: height + (full - height) * pull)
         ZStack(alignment: .bottom) {
-            FeedPictures(at: stage.at, stage: stage, items: items, looks: items.map(Feed.shared.look), size: size)
+            FeedPictures(at: stage.at, stage: stage, items: items, looks: items.map(Feed.shared.look), size: size, fills: pull)
             LinearGradient(colors: [Theme.Artwork.shade.opacity(0.34), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 110).frame(maxHeight: .infinity, alignment: .top)
-            FeedWords(at: stage.at, items: items, width: size.width).padding(.bottom, 34)
-            FeedDots(at: stage.at, waited: runs ? waited : 1, count: items.count).padding(.bottom, 12)
-            SidewaysPan(began: began, moved: moved, ended: ended) { shell.open(items[index]) }
+            Group {
+                FeedWords(at: stage.at, items: items, width: width).padding(.bottom, 34)
+                FeedDots(at: stage.at, waited: runs ? waited : 1, count: items.count).padding(.bottom, 12)
+            }
+            .opacity(max(0, 1 - pull * 1.8))
+            Text("长按保存　上滑收起").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.Artwork.ink)
+                .padding(.top, 70).padding(.bottom, 34).frame(maxWidth: .infinity)
+                .background(LinearGradient(colors: [.clear, Theme.Artwork.shade.opacity(0.55)], startPoint: .top, endPoint: .bottom))
+                .opacity(max(0, pull * 4 - 3))
+            TouchArea(delay: 0.38, tap: { _ in if stage.pull > 0.5 { stage.settle(0) } else { shell.open(items[index]) } },
+                      hold: { phase, _ in if phase == .began, stage.pull > 0.9 { isAsked = true } }, drag: dragged,
+                      mayDrag: { abs($0.width) > abs($0.height) })
         }
         .frame(width: size.width, height: size.height)
+        .sensoryFeedback(.impact(weight: .medium), trigger: isAsked) { $1 }
+        .confirmationDialog(items[index].title, isPresented: $isAsked) {
+            Button("保存到相册") { save(items[index]) }
+            Button("查看这部") {
+                stage.settle(0)
+                shell.open(items[index])
+            }
+        }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY > -140 } action: { isInView = $0 }
         .task(id: Beat(at: stage.at, runs: runs)) {
             waited = 0
@@ -254,6 +330,7 @@ private struct FeedHero: View {
         .accessibilityLabel("推荐：\(items[index].title)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { shell.open(items[index]) }
+        .accessibilityAction(named: "保存剧照") { save(items[index]) }
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: stage.at = stage.at.rounded() + 1
@@ -265,17 +342,30 @@ private struct FeedHero: View {
 
     private var index: Int { let i = Int(stage.at.rounded()) % items.count; return i < 0 ? i + items.count : i }
 
-    private func began() {
-        // Caught in the middle of a move, it goes on from there.
-        start = stage.shown
-        stage.isDragged = true
-        stage.at = start
+    private func save(_ item: MediaItem) {
+        guard let url = ShowPage.backdrop(item, width: width) else { return }
+        Task {
+            do {
+                try await Album.add(pictureAt: url)
+                shell.message = "已存到相册"
+            } catch { shell.message = "没存下来：\(error.localizedDescription)" }
+        }
     }
 
-    private func moved(_ distance: Double) { stage.at = start - distance / size.width }
+    private func dragged(_ drag: TouchArea.Drag) {
+        switch drag.phase {
+        case .began:
+            // Caught in the middle of a move, it goes on from there.
+            start = stage.shown
+            stage.isDragged = true
+            stage.at = start
+        case .moved: stage.at = start - drag.moved.width / width
+        case .ended, .cancelled: ended(drag.phase == .ended ? drag.speed.width : 0)
+        }
+    }
 
     private func ended(_ velocity: Double) {
-        let speed = -velocity / size.width, from = start.rounded()
+        let speed = -velocity / width, from = start.rounded()
         let target = min(max((stage.at + min(max(speed * 0.22, -0.6), 0.6)).rounded(), from - 1), from + 1)
         let rest = target - stage.at
         withAnimation(.interpolatingSpring(stiffness: 190, damping: 27, initialVelocity: abs(rest) > 0.001 ? min(max(speed, -5), 5) / rest : 0)) {
@@ -298,6 +388,8 @@ private struct FeedPictures: View, @MainActor Animatable {
     let items: [MediaItem]
     let looks: [ArtworkLook]
     let size: CGSize
+    /// With 1 it doesn't fade towards its foot.
+    let fills: Double
 
     var animatableData: Double {
         get { at }
@@ -328,6 +420,7 @@ private struct FeedPictures: View, @MainActor Animatable {
             LinearGradient(stops: [.init(color: .black, location: 0.52), .init(color: .black.opacity(0.72), location: 0.68),
                                    .init(color: .black.opacity(0.2), location: 0.84), .init(color: .clear, location: 0.95)],
                            startPoint: .top, endPoint: .bottom)
+                .overlay(Color.black.opacity(min(fills, 1)))
         }
         .visualEffect { content, proxy in
             // Pulled down it grows from the top, scrolled up it stays behind and fades.
@@ -412,50 +505,5 @@ private struct FeedDots: View, @MainActor Animatable {
             }
         }
         .allowsHitTesting(false)
-    }
-}
-
-/// Takes only drags to the side, so that the page still scrolls from here.
-private struct SidewaysPan: UIViewRepresentable {
-    let began: () -> Void
-    let moved: (Double) -> Void
-    let ended: (Double) -> Void
-    let tapped: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan))
-        pan.delegate = context.coordinator
-        pan.maximumNumberOfTouches = 1
-        view.addGestureRecognizer(pan)
-        view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap)))
-        return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) { context.coordinator.parent = self }
-
-    @MainActor
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var parent: SidewaysPan
-        init(_ parent: SidewaysPan) { self.parent = parent }
-
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y)
-        }
-
-        @objc func pan(_ pan: UIPanGestureRecognizer) {
-            switch pan.state {
-            case .began: parent.began()
-            case .changed: parent.moved(pan.translation(in: pan.view).x)
-            case .ended, .cancelled, .failed: parent.ended(pan.state == .ended ? pan.velocity(in: pan.view).x : 0)
-            default: break
-            }
-        }
-
-        @objc func tap() { parent.tapped() }
     }
 }

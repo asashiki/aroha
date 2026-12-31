@@ -10,9 +10,13 @@ final class Walk: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        // Otherwise the pictures show another recommendation every time, and the player's controls leave before they are found.
+        launch()
+    }
+
+    /// Otherwise the pictures show another recommendation every time, and the player's controls leave before they are found.
+    private func launch(_ more: [String] = []) {
         let app = app
-        app.launchArguments = ["-home.feedMoves", "NO", "-player.controlsStay", "120"]
+        app.launchArguments = ["-home.feedMoves", "NO", "-player.controlsStay", "120"] + more
         app.launch()
     }
 
@@ -20,16 +24,15 @@ final class Walk: XCTestCase {
         // Without a server.
         XCTAssert(app.buttons["添加服务器"].waitForExistence(timeout: 30), "the app doesn't open on the home page")
         picture("01 home without a server")
-        tap("全部")
+        tap("模块")
         pause(1)
-        picture("02 all pages")
-        tap("下载")
-        picture("03 downloads, none")
-        tap("全部")
+        picture("02 modules, pages")
+        tap("展开")
+        pause(1)
+        picture("03 modules, everything")
         tap("设置")
         pause(1)
         picture("04 settings")
-        tap("完成")
         tap("首页")
         tap("添加服务器")
         type(Self.server, into: app.textFields.element(boundBy: 0))
@@ -47,32 +50,39 @@ final class Walk: XCTestCase {
         drag(from: (0.8, 0.3), to: (0.2, 0.3))
         pause(2)
         picture("07 home, next recommendation")
-        app.swipeUp()
-        picture("08 home, further down")
-        tap("全部")
+        drag(from: (0.5, 0.3), to: (0.5, 0.75))
         pause(1)
-        picture("09 all pages, signed in")
-        tap("全部")
+        picture("08 home, the picture alone")
+        drag(from: (0.5, 0.75), to: (0.5, 0.3))
+        pause(1)
+        tap("编辑首页")
+        pause(1)
+        picture("09 home, editing")
+        tap("收起")
+        pause(1)
+        app.swipeUp()
+        pause(1)
+        picture("10 home, further down")
     }
 
     func test2Show() {
         tap("媒体库")
         pause(2)
-        picture("10 libraries")
+        picture("11 libraries")
         tap("动画")
         pause(2)
-        picture("11 library")
+        picture("12 library")
         tap("纸灯塔")
         pause(3)
-        picture("12 show")
+        picture("13 show")
         let cover = button(startingWith: "第 3 集")
         XCTAssert(cover.waitForExistence(timeout: 10), "the episodes don't open at the third")
         cover.swipeLeft()
         pause(1)
-        picture("13 show, next episode")
+        picture("14 show, next episode")
         tap("显示集数")
         pause(1)
-        picture("14 show, numbers")
+        picture("15 show, numbers")
         tap("显示封面")
     }
 
@@ -87,21 +97,29 @@ final class Walk: XCTestCase {
         pause(1)
         picture("17 player, controls gone")
         tapFilm()
-        tap("选集")
+        for (label, name) in [("字幕和音轨", "18 player, tracks"), ("模块", "19 player, modules")] {
+            tap(label)
+            pause(1)
+            picture(name)
+            if label != "模块" { tap("关闭") }
+        }
+        tap("弹幕")
         pause(1)
-        picture("18 player, episodes")
-        // A panel takes the place of the controls until the film is touched.
-        tapFilm()
+        picture("20 player, options of a module")
+        tap("返回模块")
+        tap("关闭")
         tap("更多")
         pause(1)
-        picture("19 player, more")
+        picture("21 player, more")
+        tap("关闭")
+        tap("倍速")
+        pause(1)
+        picture("22 player, speeds")
         tapFilm()
-        tap("竖屏")
-        pause(2)
-        picture("20 player, upright")
+        pause(1)
         tap("返回")
         pause(3)
-        picture("21 show, after playing")
+        picture("23 show, after playing")
         try checkReports()
     }
 
@@ -111,22 +129,30 @@ final class Walk: XCTestCase {
         XCTAssert(cover.waitForExistence(timeout: 10), "the episodes don't open at the third")
         cover.press(forDuration: 1.2)
         pause(1)
-        picture("15 menu of an episode")
+        picture("24 menu of an episode")
+        // It switches the module on.
         tap("下载这一集")
         tap("返回")
-        tap("全部")
+        tap("模块")
+        pause(1)
         tap("下载")
         let done = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '已下载'")).firstMatch
         XCTAssert(done.waitForExistence(timeout: 60), "the download doesn't finish")
-        picture("22 downloads")
+        picture("25 downloads")
+        tap("选项")
+        pause(1)
+        picture("26 downloads, options")
+        tap("收起")
+        pause(1)
         tap("搜索")
         type("灯塔", into: app.textFields.firstMatch)
         pause(3)
-        picture("23 search")
+        picture("27 search")
     }
 
     /// From the shows being watched, not through the libraries.
     private func openShow() {
+        launch(["-module.watching.on", "YES", "-shell.bar", "(home, libraries, watching)"])
         tap("追番")
         let show = button(startingWith: "纸灯塔")
         XCTAssert(show.waitForExistence(timeout: 20), "the show isn't among those being watched")
@@ -134,7 +160,7 @@ final class Walk: XCTestCase {
         pause(2)
     }
 
-    /// Left of the panel with the settings, and not so far that it could begin a double tap.
+    /// Beside the button in the middle, and not so far that it could begin a double tap.
     private func tapFilm() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).tap() }
 
     /// The server has to know how far the film was watched.
@@ -166,18 +192,19 @@ final class Walk: XCTestCase {
         }
     }
 
-    private func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
     private func button(startingWith label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
+    /// The one that can be touched, where a page below has a button of the same name.
     private func tap(_ label: String) {
-        let found = button(label)
-        guard found.waitForExistence(timeout: 10) else {
+        let all = app.buttons.matching(identifier: label)
+        guard all.firstMatch.waitForExistence(timeout: 10) else {
             picture("missing \(label)")
             return XCTFail("no button \(label)")
         }
-        print("TAP \(label): \(found.frame), one of \(app.buttons.matching(identifier: label).count)")
+        let found = all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch
+        print("TAP \(label): \(found.frame), one of \(all.count)")
         found.tap()
     }
 

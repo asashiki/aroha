@@ -8,82 +8,63 @@ struct SettingsPage: View {
     @AppStorage(SettingKey.autoPlayNext.rawValue) private var playsNext = true
     @AppStorage(SettingKey.autoSkipIntro.rawValue) private var skipsIntro = false
     @AppStorage(SettingKey.autoSkipCredits.rawValue) private var skipsCredits = false
-    @AppStorage(DownloadsStore.cellularKey) private var usesCellular = false
     @State private var leaving: ServerAccount?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("首页") {
-                    toggle("推荐流", "关掉后，首页只留栏目", $shell.showsFeed)
-                    toggle("自动滑动", "每 6 秒换一部，碰到就停", $shell.feedMoves).disabled(!shell.showsFeed)
-                    toggle("背景跟着剧照变色", nil, $shell.takesColor).disabled(!shell.showsFeed)
-                }
-                Section("播放") {
-                    toggle("自动播放下一集", nil, $playsNext)
-                    toggle("自动跳过片头", nil, $skipsIntro)
-                    toggle("自动跳过片尾", nil, $skipsCredits)
-                }
-                Section("下载") {
-                    toggle("使用蜂窝网络", "关掉后，只在 Wi-Fi 下载", $usesCellular)
-                }
-                if ThemeState.shared.skins.count > 1 {
-                    Section("皮肤") {
-                        ForEach(ThemeState.shared.skins) { skin in
-                            Button { ThemeState.shared.choose(skin.id) } label: {
-                                HStack(spacing: 14) {
-                                    SkinPreview(skin: skin)
-                                    Text(skin.name).foregroundStyle(Theme.onBackground)
-                                    Spacer()
-                                    if skin.id == ThemeState.shared.skin.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
-                                }
-                            }
-                        }
+        Page(title: "设置", needsServer: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                OptionHeading("首页")
+                OptionBox {
+                    OptionToggle(title: "推荐流", note: "关掉后，首页只留栏目", isOn: $shell.showsFeed)
+                    OptionLine()
+                    Group {
+                        OptionToggle(title: "自动滑动", note: "每 6 秒换一部，碰到就停", isOn: $shell.feedMoves)
+                        OptionLine()
+                        OptionToggle(title: "背景跟着剧照变色", isOn: $shell.takesColor)
                     }
+                    .disabled(!shell.showsFeed).opacity(shell.showsFeed ? 1 : 0.35)
                 }
-                Section("服务器") {
+                OptionHeading("播放")
+                OptionBox {
+                    OptionToggle(title: "自动播放下一集", isOn: $playsNext)
+                    OptionLine()
+                    OptionToggle(title: "自动跳过片头", isOn: $skipsIntro)
+                    OptionLine()
+                    OptionToggle(title: "自动跳过片尾", isOn: $skipsCredits)
+                }
+                if ThemeState.shared.skins.count > 1 { skins }
+                OptionHeading("片源")
+                OptionBox {
                     ForEach(ServerManager.shared.accounts) { account in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(account.effectiveName).foregroundStyle(Theme.onBackground)
-                            Text([account.kind.displayName, account.userName].compactMap { $0 }.joined(separator: " · "))
-                                .font(.system(size: 13)).foregroundStyle(Theme.tertiaryText)
-                        }
-                        .swipeActions { Button("退出登录", role: .destructive) { leaving = account } }
+                        OptionButton(title: account.effectiveName, note: [account.kind.displayName, account.userName].compactMap { $0 }.joined(separator: " · "),
+                                     value: "退出登录") { leaving = account }
+                        OptionLine()
                     }
-                    NavigationLink("添加服务器") { SignInPage() }
+                    OptionButton(title: "添加服务器", leads: true) { shell.addsServer = true }
+                    OptionLine()
+                    OptionButton(title: "打开视频文件", leads: true) { shell.picksFile = true }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .tint(Theme.accent)
-            .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+            .padding(.horizontal, 20).frame(maxWidth: 680)
         }
         .confirmationDialog("退出 \(leaving?.effectiveName ?? "")？", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                             titleVisibility: .visible, presenting: leaving) { account in
             Button("退出登录", role: .destructive) { ServerManager.shared.remove(account.id) }
         }
-        .onChange(of: usesCellular) { _, isOn in
-            let store = DownloadsStore.shared, stopped = store.suspendAll()
-            store.allowsCellular = isOn
-            Task {
-                await stopped.value
-                store.startQueued()
-            }
-        }
-        .preferredColorScheme(.dark)
     }
 
-    private func toggle(_ title: String, _ note: String?, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(Theme.onBackground)
-                if let note { Text(note).font(.system(size: 13)).foregroundStyle(Theme.tertiaryText) }
+    @ViewBuilder private var skins: some View {
+        OptionHeading("皮肤")
+        OptionBox {
+            ForEach(ThemeState.shared.skins) { skin in
+                if skin.id != ThemeState.shared.skins.first?.id { OptionLine() }
+                HStack(spacing: 14) {
+                    SkinPreview(skin: skin)
+                    OptionButton(title: skin.name, isChosen: skin.id == ThemeState.shared.skin.id) { ThemeState.shared.choose(skin.id) }
+                }
+                .padding(.leading, 14)
             }
         }
-        // The accent of the default skin is white, on which the knob of a switch can't be seen.
-        .tint(Theme.success)
     }
 }
 

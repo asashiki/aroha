@@ -52,7 +52,7 @@ struct ShowPage: View {
                 }
                 .ignoresSafeArea()
             }
-            .overlay(alignment: .topLeading) { RoundButton("chevron.left", "返回") { dismiss() }.padding(.leading, 14).padding(.top, 6) }
+            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.padding(.leading, 14).padding(.top, 6) }
         }
         .task { await model.load() }
         .task(id: Self.backdrop(model.item, width: 100)) {
@@ -236,7 +236,6 @@ private struct Episodes: View {
                     cells(episodes, now: now).transition(.opacity.combined(with: .offset(y: 10)))
                 } else {
                     strip(episodes).transition(.opacity.combined(with: .offset(y: 10)))
-                    caption(episodes[min(front, episodes.count - 1)])
                 }
             }
             .onChange(of: aim) { _, aim in
@@ -297,7 +296,7 @@ private struct Episodes: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 10) {
                 ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
-                    EpisodeCover(episode: episode, size: Self.size)
+                    EpisodeTile(episode: episode, size: Self.size)
                         .visualEffect { content, proxy in
                             let offset = 20 + Double(index) * Self.step - proxy.frame(in: .scrollView(axis: .horizontal)).minX
                             let away = min(abs(Double(index) - position(offset)), 1)
@@ -318,7 +317,8 @@ private struct Episodes: View {
         }
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(EpisodeSteps(step: Self.step))
-        .frame(height: Self.size.height)
+        // The name stands below the picture.
+        .frame(height: Self.size.height + 30, alignment: .top)
         .sensoryFeedback(.selection, trigger: front)
     }
 
@@ -329,19 +329,6 @@ private struct Episodes: View {
             guard target.rect.minX < end - step / 2 else { return target.rect.origin.x = max(end, 0) }
             target.rect.origin.x = max(0, (target.rect.minX / step).rounded() * step)
         }
-    }
-
-    private func caption(_ episode: MediaItem) -> some View {
-        HStack(spacing: 10) {
-            Text(episode.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1)
-            if let runtime = episode.runtime, runtime > 0 {
-                Text(verbatim: "\(Int((runtime / 60).rounded())) 分钟").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText).fixedSize()
-            }
-            if DownloadsStore.shared.record(episode.ref)?.state == .done {
-                Image(systemName: "arrow.down.circle.fill").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText).accessibilityLabel("已下载")
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 11)
     }
 
     private func cells(_ episodes: [MediaItem], now: Int) -> some View {
@@ -368,39 +355,35 @@ private struct Episodes: View {
     }
 }
 
-/// An episode as its picture alone.
-struct EpisodeCover: View {
+/// An episode as its picture, with number and name below.
+private struct EpisodeTile: View {
     let episode: MediaItem
     let size: CGSize
-    var isPlaying = false
-    var corner: Double?
-    var action: (() -> Void)?
 
     var body: some View {
-        let current = episode.current, shape = RoundedRectangle(cornerRadius: corner ?? Radius.card, style: .continuous)
-        Button { if let action { action() } else { Shell.shared.play(episode) } } label: {
-            ArtworkImage(Cards.artwork(episode, shape: .wide, width: size.width), size: size)
-                .frame(width: size.width, height: size.height)
-                .overlay {
-                    LinearGradient(stops: [.init(color: .clear, location: 0.62), .init(color: Theme.Artwork.shade.opacity(0.5), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    HStack(spacing: 10) {
-                        if let number = episode.index { Text(verbatim: "\(number)").font(.system(size: 15, weight: .bold)).monospacedDigit() }
+        let current = episode.current
+        Button { Shell.shared.play(episode) } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                ArtworkImage(Cards.artwork(episode, shape: .wide, width: size.width), size: size)
+                    .frame(width: size.width, height: size.height)
+                    .overlay(alignment: .bottomTrailing) {
                         if let progress = current.shownProgress {
-                            ProgressLine(value: progress)
+                            ProgressLine(value: progress).padding(.horizontal, 10).padding(.bottom, 9)
                         } else if current.user.played {
-                            Spacer(minLength: 0)
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).opacity(0.8)
+                            Glyph(.check, size: 18).foregroundStyle(Theme.Artwork.ink).shadow(color: Theme.Artwork.shade.opacity(0.7), radius: 3, y: 1)
+                                .padding(.trailing, 9).padding(.bottom, 8)
                         }
                     }
-                    .foregroundStyle(Theme.Artwork.ink).shadow(color: Theme.Artwork.shade.opacity(0.7), radius: 4, y: 1)
-                    .padding(.horizontal, 12).padding(.bottom, 9)
+                    .overlay { if UserStateOverrides.shared.starting == episode.ref { Theme.Artwork.shade.opacity(0.4).overlay { ProgressView().tint(Theme.Artwork.ink) } } }
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                HStack(spacing: 8) {
+                    if let number = episode.index { Text(verbatim: "\(number)").fontWeight(.bold).monospacedDigit().fixedSize() }
+                    Text(episode.title)
+                    if DownloadsStore.shared.record(episode.ref)?.state == .done { Glyph(.downloads, size: 15).foregroundStyle(Theme.tertiaryText) }
                 }
-                .overlay { if UserStateOverrides.shared.starting == episode.ref { Theme.Artwork.shade.opacity(0.4).overlay { ProgressView().tint(Theme.Artwork.ink) } } }
-                .clipShape(shape)
-                .overlay { if isPlaying { shape.strokeBorder(Theme.Artwork.ink, lineWidth: 2) } }
+                .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.onBackground).lineLimit(1)
+            }
+            .frame(width: size.width, alignment: .leading)
         }
         .buttonStyle(PressStyle())
         .contextMenu { ItemMenu(item: episode) }

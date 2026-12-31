@@ -19,6 +19,7 @@ public enum SettingKey: String, CaseIterable, Sendable {
     case hiddenLibraries = "libraries.hidden"
     case libraryOrder = "libraries.order"
     case homeHiddenSections = "home.hiddenSections"
+    case homeSectionOrder = "home.sectionOrder"         // string list, on the phone
     // Playback
     case hardwareDecoding = "playback.hwdec"           // Bool
     case autoSkipIntro = "playback.autoSkipIntro"       // Bool

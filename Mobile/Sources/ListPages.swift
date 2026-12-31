@@ -20,23 +20,31 @@ struct PosterGrid: View {
     }
 }
 
-private struct Page<Content: View>: View {
+struct Page<Content: View>: View {
+    struct Tool { let glyph: Glyph.Kind, label: String, action: @MainActor () -> Void }
+
     let title: String
-    var goesBack = false
+    /// It lies over the page the bottom bar leads to.
+    var isPushed = false
     var needsServer = true
+    var tool: Tool?
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageTitle(title: title, goesBack: goesBack)
+                PageTitle(title: title, isPushed: isPushed)
                 if needsServer, ServerManager.shared.accounts.isEmpty { NoServer() } else { content }
             }
             .padding(.bottom, 110)
+            .tucksBar(!isPushed)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .background(PageBackground().ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            if let tool { RoundButton(tool.glyph, tool.label, action: tool.action).padding(.trailing, 14).padding(.top, 6) }
+        }
     }
 }
 
@@ -64,7 +72,7 @@ struct WatchingPage: View {
 struct ItemsPage: View {
     let title: String
     let items: [MediaItem]
-    var body: some View { Page(title: title, goesBack: true) { PosterGrid(items: items) } }
+    var body: some View { Page(title: title, isPushed: true) { PosterGrid(items: items) } }
 }
 
 /// Everything begun and not finished.
@@ -73,7 +81,7 @@ struct ResumePage: View {
 
     var body: some View {
         let items = home.merged(.continueWatching)
-        Page(title: "继续观看", goesBack: true) {
+        Page(title: "继续观看", isPushed: true) {
             if items.isEmpty {
                 EmptyStateView(symbol: "play.circle", title: "没有看到一半的").frame(height: 320)
             } else {
@@ -91,7 +99,7 @@ struct LibrariesPage: View {
     private var store: LibraryStore { .shared }
 
     var body: some View {
-        Page(title: "媒体库") {
+        Page(title: "媒体库", tool: ServerManager.shared.accounts.isEmpty ? nil : .init(glyph: .layout, label: "编辑媒体库") { Shell.shared.open(.editLibraries) }) {
             ForEach(ServerManager.shared.accounts) { account in
                 let libraries = store.orderedLibraries(of: account.id).filter(\.holdsFilms)
                 if ServerManager.shared.accounts.count > 1 { ShelfTitle(title: account.effectiveName) }
@@ -167,12 +175,11 @@ private final class Listing {
 
 struct LibraryPage: View {
     let library: Library
-    var isPushed = false
     @State private var listing = Listing()
     @State private var sort = SortField.dateAdded
 
     var body: some View {
-        Page(title: library.name, goesBack: isPushed) {
+        Page(title: library.name, isPushed: true) {
             if let error = listing.error { ErrorBanner(error) { Task { await listing.restart(query, [library.serverId]) } }.padding(.horizontal, 20) }
             PosterGrid(items: listing.items, reachedEnd: { Task { await listing.more(query, [library.serverId]) } })
             if listing.isLoading { LoadingStateView().frame(height: 120) }
@@ -186,8 +193,7 @@ struct LibraryPage: View {
                     Text("评分").tag(SortField.communityRating)
                 }
             } label: {
-                Image(systemName: "arrow.up.arrow.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.Panel.text)
-                    .frame(width: 44, height: 44).glass(Circle())
+                Glyph(.sort, size: 22).foregroundStyle(Theme.Panel.text).frame(width: 44, height: 44).glass(Circle())
             }
             .accessibilityLabel("排序")
             .padding(.trailing, 14).padding(.top, 6)
@@ -289,7 +295,7 @@ struct DownloadsPage: View {
     private var store: DownloadsStore { .shared }
 
     var body: some View {
-        Page(title: "下载", needsServer: false) {
+        Page(title: "下载", needsServer: false, tool: .init(glyph: .more, label: "选项") { Shell.shared.open(.module(.downloads)) }) {
             if store.records.isEmpty {
                 EmptyStateView(symbol: "arrow.down.circle", title: "长按一集就能下载").frame(height: 320)
             } else {

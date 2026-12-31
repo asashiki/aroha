@@ -7,9 +7,9 @@ import AVFoundation
 import MediaPlayer
 import SwiftUI
 
-/// The film keeps the whole screen, the controls lie over it like on the Mac, and the subtitles make room for them. Held
-/// upright, the film is at the top and the controls are below it. While the film is in the small window the page stays,
-/// unseen, because it holds the layer that window shows.
+/// The film keeps the whole screen. Playing sits in the middle, everything else in small pieces of glass along the edges,
+/// and options come in from the right, while the buttons and the subtitles move over. While the film is in the small
+/// window the page stays, unseen, because it holds the layer that window shows.
 struct PlayerPage: View {
     private var model: PlayerModel { .shared }
     private var isAway: Bool { model.isPictureInPicture }
@@ -19,21 +19,24 @@ struct PlayerPage: View {
         GeometryReader { space in
             let insets = space.safeAreaInsets
             let size = CGSize(width: space.size.width + insets.leading + insets.trailing, height: space.size.height + insets.top + insets.bottom)
-            let isWide = size.width > size.height
-            Group {
-                if isWide { wide(size, edge: max(14, insets.leading, insets.trailing)) } else { tall(size, top: max(insets.top, 14)) }
-            }
-            .frame(width: size.width, height: size.height)
-            .ignoresSafeArea()
-            .onChange(of: isWide, initial: true) { chrome.isWide = isWide }
-            .onChange(of: Lift(isShown: isWide && chrome.isShown && !chrome.isLocked && !isAway, height: size.height), initial: true) { _, lift in
-                model.setControlsOverlayVisible(lift.isShown, windowHeight: lift.height)
-            }
+            // A phone is still turning.
+            let fits = size.width > size.height || Rotation.isFree
+            let place = PlayerPlaces(size: size, edge: max(16, insets.leading, insets.trailing), foot: insets.bottom > 0 ? 18 : 8, isSide: chrome.isSide)
+            let isShown = fits && chrome.isShown && !chrome.isLocked
+            layers(place, isShown: isShown)
+                .frame(width: size.width, height: size.height)
+                .ignoresSafeArea()
+                .onChange(of: Lift(isShown: isShown && !isAway, height: size.height), initial: true) { _, lift in
+                    model.setControlsOverlayVisible(lift.isShown, windowHeight: lift.height)
+                }
+                .onChange(of: Room(width: isShown && chrome.isSide && !isAway ? place.words : nil, subtitle: model.selectedSubtitle?.id)) { _, room in
+                    model.setSubtitleRoom(room.width)
+                }
         }
         .background(Theme.Panel.backdrop.ignoresSafeArea())
         .background(SystemVolume.Host().frame(width: 1, height: 1).opacity(0.01))
         .opacity(isAway ? 0 : 1).allowsHitTesting(!isAway).accessibilityHidden(isAway)
-        .statusBarHidden(!isAway && (!chrome.isShown || chrome.isLocked))
+        .statusBarHidden(!isAway)
         .persistentSystemOverlays(isAway ? .automatic : .hidden)
         .defersSystemGestures(on: isAway ? [] : .all)
         .environment(\.colorScheme, .dark)
@@ -48,235 +51,333 @@ struct PlayerPage: View {
             if phase == .ended { withAnimation(Motion.chrome) { chrome.isShown = true } }
         }
         .onChange(of: model.request?.item?.ref) { chrome.scrub = nil }
-        .onDisappear { model.setControlsOverlayVisible(false) }
+        .onDisappear {
+            model.setControlsOverlayVisible(false)
+            model.setSubtitleRoom(nil)
+        }
     }
 
     private struct Lift: Equatable { let isShown: Bool, height: Double }
+    private struct Room: Equatable { let width: Double?, subtitle: Int? }
 
-    private func wide(_ size: CGSize, edge: Double) -> some View {
-        let isShown = chrome.isShown && !chrome.isLocked, inner = min(size.width - 2 * edge, 940)
-        return ZStack {
+    private func layers(_ place: PlayerPlaces, isShown: Bool) -> some View {
+        ZStack {
             PlayerVideoView()
             // Below the title while that is there.
             if !isAway { FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0) }
-            PlayerGestures(chrome: chrome, size: size, edge: edge)
-            LinearGradient(colors: [Theme.Panel.shade.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 96).frame(maxHeight: .infinity, alignment: .top).opacity(isShown ? 1 : 0).allowsHitTesting(false)
-            LinearGradient(colors: [.clear, Theme.Panel.shade.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 160).frame(maxHeight: .infinity, alignment: .bottom).opacity(isShown ? 1 : 0).allowsHitTesting(false)
+            PlayerGestures(chrome: chrome, size: place.size, edge: place.edge)
+            Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
             PlayerState()
             ScrubTime(chrome: chrome)
             if isShown {
-                PlayerTitle(chrome: chrome)
-                    .padding(.trailing, chrome.panel == .more ? 312 : 0)
-                    .padding(.horizontal, edge).padding(.top, 12)
-                    .frame(maxHeight: .infinity, alignment: .top).transition(.opacity)
+                PlayerControls(chrome: chrome, place: place).transition(.opacity)
+                PlayerPanels(chrome: chrome, place: place)
             }
-            VStack(alignment: .trailing, spacing: 10) {
-                Spacer()
-                if chrome.panel != .more { EpisodePill() }
-                if isShown {
-                    switch chrome.panel {
-                    case nil: PlayerBar(chrome: chrome).playerPanel().transition(.opacity.combined(with: .offset(y: 8)))
-                    case .episodes: EpisodePanel(chrome: chrome).frame(height: 140).playerPanel().transition(.opacity.combined(with: .offset(y: 8)))
-                    case .more: EmptyView()
-                    }
-                }
-            }
-            .frame(width: inner).padding(.bottom, 14)
-            if isShown, chrome.panel == .more {
-                MorePanel()
-                    .frame(width: 300).playerPanel(0.94)
-                    .padding(.vertical, 14).padding(.trailing, edge)
-                    .frame(maxWidth: .infinity, alignment: .trailing).transition(.opacity.combined(with: .offset(x: 12)))
+            if !chrome.isSide {
+                EpisodePill().padding(.trailing, place.edge).padding(.bottom, isShown ? place.tools + 54 : 24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             if chrome.isLocked, chrome.offersUnlock {
-                RoundButton("lock.open.fill", "解锁") { withAnimation(Motion.chrome) { (chrome.isLocked, chrome.isShown, chrome.offersUnlock) = (false, true, false) } }
-                    .padding(.leading, edge).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                RoundButton(.unlock, "解锁") { withAnimation(Motion.chrome) { (chrome.isLocked, chrome.isShown, chrome.offersUnlock) = (false, true, false) } }
+                    .padding(.leading, place.edge).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
             }
             PlayerMessage(chrome: chrome)
-        }
-    }
-
-    private func tall(_ size: CGSize, top: Double) -> some View {
-        let film = CGSize(width: size.width, height: size.width * 9 / 16)
-        return VStack(spacing: 0) {
-            PlayerTitle(chrome: chrome).padding(.horizontal, 10).padding(.top, top).padding(.bottom, 6)
-            ZStack {
-                PlayerVideoView()
-                if !isAway { FilmDanmaku(chrome: chrome, drop: 0) }
-                PlayerGestures(chrome: chrome, size: film, edge: 14)
-                PlayerState()
-                ScrubTime(chrome: chrome)
-                PlayerMessage(chrome: chrome)
+            if let lifted = chrome.lifted {
+                Glyph(lifted.module.glyph, size: 24).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52)
+                    .background(Theme.surfaceHigh.opacity(0.96), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+                    .shadow(color: Theme.shadow.opacity(0.5), radius: 17, y: 14)
+                    .position(x: lifted.at.x, y: lifted.at.y - 32).allowsHitTesting(false).accessibilityHidden(true)
             }
-            .frame(width: film.width, height: film.height).clipped()
-            // On a narrow phone they would lie on the buttons beside them, and the episodes are right below.
-            PlayerBar(chrome: chrome, showsSteps: size.width >= 372).playerPanel().padding(.horizontal, 14).padding(.top, 14)
-            EpisodePill().padding(.top, 10)
-            if chrome.panel == .more { MorePanel() } else { EpisodePanel(chrome: chrome).frame(height: 150) }
-            Spacer(minLength: 0)
         }
-        .background(Theme.background)
     }
 }
 
-private extension View {
-    func playerPanel(_ strength: Double = 0.84) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-        return background(Theme.Panel.surface.opacity(strength), in: shape)
-            .overlay(shape.strokeBorder(Theme.Panel.ink.opacity(0.12), lineWidth: 0.75))
-            .clipShape(shape)
-            .shadow(color: Theme.Panel.shade.opacity(0.28), radius: 12, y: 8)
-    }
+/// Where things stand on the film.
+private struct PlayerPlaces {
+    static let side = 304.0
+    let size: CGSize
+    let edge: Double
+    /// Below the timeline.
+    let foot: Double
+    let isSide: Bool
+
+    /// From the right edge to the options.
+    var right: Double { max(12, edge - 16) }
+    /// What the buttons have when options are open, and without.
+    var free: Double { size.width - edge - (isSide ? right + Self.side + 16 : edge) }
+    /// Below the buttons over the timeline.
+    var tools: Double { foot + 34 }
+    /// The part of the screen, from its left, whose middle the subtitles take.
+    var words: Double { 2 * edge + free }
 }
 
 @MainActor @Observable
 final class PlayerChrome {
-    enum Panel { case episodes, more }
+    enum Panel: Hashable { case speed, tracks, modules, module(PhoneModules.Module), more }
+    struct Lifted { let module: PhoneModules.Module, isFromBar: Bool, start: CGPoint; var at: CGPoint, isOverBar = false }
 
     var isShown = true
-    var isWide = true
     var isLocked = false
     var offersUnlock = false
-    var panel: Panel?
+    private(set) var panel: Panel?
     /// Where the finger is looking for a place, in seconds.
     var scrub: Double?
     var isFast = false
-    /// The subtitle that was turned off.
-    @ObservationIgnored var lastSubtitle: Int?
     var level: (symbol: String, value: Double, isLeading: Bool)?
     /// Counts what the viewer does, so that the controls stay a while after it.
     private(set) var touches = 0
+    /// A module on its way to the control bar, or off it.
+    var lifted: Lifted?
+    @ObservationIgnored private var toggled = Date.distantPast
+
+    /// The options, which take the right side. The speeds only take the place of some buttons.
+    var isSide: Bool { panel != nil && panel != .speed }
 
     func touched() { touches += 1 }
 
-    var hidesByItself: Bool { isWide && isShown && panel == nil && scrub == nil && !isLocked }
+    var hidesByItself: Bool { isShown && panel == nil && scrub == nil && !isLocked }
     func idleKey(isPlaying: Bool) -> Int { hidesByItself && isPlaying ? touches : -1 }
 
-    func toggle(_ wanted: Panel) {
-        withAnimation(Motion.chrome) { panel = panel == wanted ? nil : wanted }
+    func show(_ wanted: Panel?) {
+        withAnimation(Motion.sidebar) { panel = wanted }
         touched()
+    }
+    func toggle(_ wanted: Panel) { show(panel == wanted ? nil : wanted) }
+
+    /// The button stands where a double tap lands, which has to count once.
+    func togglePause() {
+        touched()
+        guard Date().timeIntervalSince(toggled) > 0.3 else { return }
+        toggled = Date()
+        PlayerModel.shared.togglePause()
+    }
+
+    /// One with options shows them, any other is simply switched.
+    func open(_ module: PhoneModules.Module) {
+        if module.hasOptions { show(.module(module)) } else { Shell.shared.set(module, on: !PhoneModules.shared.isOn(module)) }
+    }
+}
+
+private struct Shades: View {
+    var body: some View {
+        ZStack {
+            Theme.Panel.shade.opacity(0.14)
+            LinearGradient(colors: [Theme.Panel.shade.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 110).frame(maxHeight: .infinity, alignment: .top)
+            LinearGradient(colors: [.clear, Theme.Panel.shade.opacity(0.66)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 170).frame(maxHeight: .infinity, alignment: .bottom)
+        }
     }
 }
 
 // MARK: - Controls
 
-private struct PlayerTitle: View {
+private struct PlayerControls: View {
     let chrome: PlayerChrome
-    private var model: PlayerModel { .shared }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            RoundButton(chrome.isWide ? "chevron.left" : "chevron.down", "返回") { model.stop() }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.request?.title ?? "").font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                let item = model.request?.item
-                let episode = item?.kind == .episode && item?.seriesTitle != nil ? item?.index.map { "第 \($0) 集　\(item?.title ?? "")" } : nil
-                if let line = episode ?? model.request?.subtitle { Text(line).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.72)).lineLimit(1) }
-            }
-            .foregroundStyle(Theme.Panel.text).shadow(color: Theme.Panel.shade.opacity(0.45), radius: 2)
-            Spacer(minLength: 0)
-            if model.canPictureInPicture { RoundButton("pip.enter", "画中画") { model.togglePictureInPicture() } }
-            if chrome.isWide {
-                RoundButton("lock.fill", "锁定") {
-                    withAnimation(Motion.chrome) { (chrome.isLocked, chrome.panel) = (true, nil) }
-                    model.osdMessage = "已锁定"
-                }
-            }
-        }
-        .frame(height: 44)
-    }
-}
-
-/// Two rows, as on the Mac: the timeline above the buttons.
-private struct PlayerBar: View {
-    let chrome: PlayerChrome
-    var showsSteps = true
+    let place: PlayerPlaces
     private var model: PlayerModel { .shared }
     private var launcher: PlaybackLauncher { .shared }
+    private var modules: PhoneModules { .shared }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let isScrubbing = chrome.scrub != nil
+        ZStack {
+            VStack(spacing: 0) {
+                title.frame(height: 44).padding(.top, 12)
+                Spacer(minLength: 0)
+                row.frame(height: 44).padding(.bottom, place.tools)
+            }
+            .opacity(isScrubbing ? 0 : 1)
+            middle.opacity(isScrubbing ? 0 : 1)
             HStack(spacing: 12) {
                 time(chrome.scrub ?? model.position)
                 Timeline(chrome: chrome)
                 time(model.duration)
             }
-            .frame(height: 32).padding(.horizontal, 8)
-            ZStack {
-                HStack(spacing: 0) {
-                    let isOn = model.selectedSubtitle != nil, danmaku = DanmakuStore.shared
-                    button(label: "弹幕") { danmaku.enabled.toggle() } icon: { Image(systemName: danmaku.enabled ? "text.bubble.fill" : "text.bubble") }
-                        .opacity(danmaku.enabled ? 1 : 0.45).accessibilityValue(danmaku.enabled ? "开" : "关")
-                    button(label: "字幕") { subtitles(isOn) } icon: { PlayerGlyph(.subtitle, size: 22) }
-                        .opacity(isOn ? 1 : 0.45).disabled(!model.tracks.contains { $0.kind == .subtitle })
-                    Spacer()
-                    if launcher.queue.count > 1, chrome.isWide {
-                        button(label: "选集") { chrome.toggle(.episodes) } icon: { Image(systemName: "rectangle.stack.fill") }
-                    }
-                    if chrome.isWide {
-                        button(label: "倍速") { chrome.toggle(.more) } icon: { Text(verbatim: Self.rate(model.speed)).font(.system(size: 15, weight: .semibold)).monospacedDigit() }
-                    }
-                    button(label: "更多", isOn: chrome.panel == .more) { chrome.toggle(.more) } icon: { Image(systemName: "slider.horizontal.3") }
-                    if !Rotation.isFree {
-                        button(label: chrome.isWide ? "竖屏" : "横屏") {
-                            chrome.panel = nil
-                            Rotation.turn(wide: !chrome.isWide)
-                        } icon: { Image(systemName: chrome.isWide ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
-                    }
-                }
-                HStack(spacing: 8) {
-                    if showsSteps, launcher.queue.count > 1 {
-                        button(label: "上一集") { Task { try? await launcher.previous() } } icon: { Image(systemName: "backward.end.fill") }
-                            .disabled(!launcher.hasPrevious).opacity(launcher.hasPrevious ? 1 : 0.35)
-                    }
-                    Button {
-                        model.togglePause()
-                        chrome.touched()
-                    } label: {
-                        Image(systemName: model.showsPlay ? "play.fill" : "pause.fill")
-                            .font(.system(size: 18, weight: .semibold)).contentTransition(.symbolEffect(.replace.offUp))
-                            .foregroundStyle(Theme.Panel.onText).frame(width: 44, height: 44).background(Theme.Panel.text, in: Circle())
-                    }
-                    .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel(model.showsPlay ? "播放" : "暂停")
-                    if showsSteps, launcher.queue.count > 1 {
-                        button(label: "下一集") { Task { try? await launcher.next() } } icon: { Image(systemName: "forward.end.fill") }
-                            .disabled(!launcher.hasNext).opacity(launcher.hasNext ? 1 : 0.35)
-                    }
-                }
-            }
-            .frame(maxHeight: .infinity)
+            .frame(height: 32).padding(.bottom, place.foot).frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
-        .frame(height: 92)
+        .animation(Motion.appear, value: isScrubbing)
+        .frame(width: place.free).padding(.leading, place.edge)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Closing the options puts the buttons back at once, so that none slides away under a finger.
+        .animation(chrome.isSide ? Motion.sidebar : nil, value: chrome.isSide)
     }
 
-    static func rate(_ speed: Double) -> String { speed.formatted(.number.precision(.fractionLength(0...2))) + "×" }
+    private var title: some View {
+        HStack(spacing: 12) {
+            RoundButton(.back, "返回") { model.stop() }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.request?.title ?? "").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                let item = model.request?.item
+                let episode = item?.kind == .episode && item?.seriesTitle != nil ? item?.index.map { "第 \($0) 集　\(item?.title ?? "")" } : nil
+                if let line = episode ?? model.request?.subtitle { Text(line).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.78)).lineLimit(1) }
+            }
+            .foregroundStyle(Theme.Panel.text).shadow(color: Theme.Panel.shade.opacity(0.45), radius: 2)
+            .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+            if !chrome.isSide {
+                HStack(spacing: 0) {
+                    if model.canPictureInPicture { button("小窗", .window) { model.togglePictureInPicture() } }
+                    button("锁定", .lock) {
+                        withAnimation(Motion.chrome) { chrome.isLocked = true }
+                        model.osdMessage = "已锁定"
+                    }
+                }
+                .caps()
+            }
+        }
+    }
+
+    private var middle: some View {
+        HStack(spacing: 34) {
+            if launcher.queue.count > 1 { step(.previous, "上一集", launcher.hasPrevious) { try await launcher.previous() } }
+            let isLoading = model.phase == .loading || model.phase == .buffering || model.isBuffering, isFailed = if case .failed = model.phase { true } else { false }
+            Button { chrome.togglePause() } label: {
+                Glyph(model.showsPlay ? .play : .pause, size: 38).foregroundStyle(Theme.Panel.text).frame(width: 72, height: 72).glass(Circle()).contentShape(Circle())
+            }
+            .buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel(model.showsPlay ? "播放" : "暂停")
+            // The wheel or the message stands here then.
+            .opacity(isLoading || isFailed ? 0 : 1).allowsHitTesting(!isFailed)
+            if launcher.queue.count > 1 { step(.next, "下一集", launcher.hasNext) { try await launcher.next() } }
+        }
+    }
+
+    private func step(_ glyph: Glyph.Kind, _ label: String, _ isThere: Bool, go: @escaping () async throws -> Void) -> some View {
+        Button {
+            chrome.touched()
+            Task { do { try await go() } catch { model.osdMessage = "无法播放：\(error.localizedDescription)" } }
+        } label: {
+            Glyph(glyph, size: 26).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52).glass(Circle()).contentShape(Circle())
+        }
+        .buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel(label).disabled(!isThere).opacity(isThere ? 1 : 0.35)
+    }
+
+    private var row: some View {
+        HStack(spacing: 0) {
+            let lifted = chrome.lifted, mayLand = lifted.map { !$0.isFromBar && canLand($0.module) } ?? false
+            if !modules.inPlayer.isEmpty || mayLand {
+                HStack(spacing: 0) {
+                    ForEach(modules.inPlayer, id: \.self) { pin($0).opacity(lifted?.module == $0 ? 0.3 : 1) }
+                    if mayLand {
+                        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                            .strokeBorder(Theme.Panel.ink.opacity(lifted?.isOverBar == true ? 1 : 0.6), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            .background(Theme.Panel.ink.opacity(lifted?.isOverBar == true ? 0.28 : 0), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                            .frame(width: 34, height: 34).padding(.horizontal, 4)
+                    }
+                }
+                .caps()
+            }
+            Spacer(minLength: 0)
+            if chrome.panel == nil {
+                HStack(spacing: 0) {
+                    button("字幕和音轨", .subtitle) { chrome.toggle(.tracks) }.opacity(model.selectedSubtitle == nil ? 0.45 : 1)
+                    SpeedButton(chrome: chrome)
+                    button("模块", .modules) { chrome.toggle(.modules) }
+                    button("更多", .more) { chrome.toggle(.more) }
+                }
+                .caps()
+            } else if chrome.panel == .speed {
+                // The finger that slides through the speeds is still on it.
+                SpeedButton(chrome: chrome).opacity(0.01).padding(.trailing, 89)
+            }
+        }
+    }
+
+    private func canLand(_ module: PhoneModules.Module) -> Bool { !modules.inPlayer.contains(module) && modules.inPlayer.count < PhoneModules.playerRoom }
+
+    /// A tap switches the module. Held it shows its options, and dragged off the bar it leaves.
+    private func pin(_ module: PhoneModules.Module) -> some View {
+        let isOn = modules.isOn(module)
+        func flip() {
+            Shell.shared.set(module, on: !isOn)
+            model.osdMessage = "\(module.title)\(isOn ? "关了" : "开了")"
+            chrome.touched()
+        }
+        return Glyph(module.glyph, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.45)).frame(width: 42, height: 44)
+            .overlay { TouchArea(tap: { _ in flip() }, hold: { chrome.carry(module, isFromBar: true, $0, $1, place) }) }
+            .accessibilityElement().accessibilityLabel(module.title).accessibilityValue(isOn ? "开" : "关").accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, flip)
+            .accessibilityAction(named: "选项") { chrome.open(module) }
+    }
 
     private func time(_ seconds: Double) -> some View {
-        Text(Format.clock(seconds)).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.Panel.text.opacity(0.72)).fixedSize()
+        Text(Format.clock(seconds)).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.Panel.text)
+            .shadow(color: Theme.Panel.shade.opacity(0.5), radius: 2).fixedSize()
     }
 
-    private func button(label: String, isOn: Bool = false, action: @escaping () -> Void, @ViewBuilder icon: () -> some View) -> some View {
+    private func button(_ label: String, _ glyph: Glyph.Kind, action: @escaping () -> Void) -> some View {
         Button {
             action()
             chrome.touched()
-        } label: {
-            icon().font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.Panel.text).frame(width: 44, height: 44)
-                .background(Theme.Panel.ink.opacity(isOn ? 0.14 : 0), in: Circle()).contentShape(Circle())
+        } label: { Glyph(glyph, size: 22).foregroundStyle(Theme.Panel.text).frame(width: 42, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(PressStyle(scale: 0.88)).accessibilityLabel(label)
+    }
+}
+
+extension PlayerChrome {
+    /// Let go where it was, a module shows its options.
+    fileprivate func carry(_ module: PhoneModules.Module, isFromBar: Bool, _ phase: TouchArea.Phase, _ at: CGPoint, _ place: PlayerPlaces) {
+        touched()
+        let modules = PhoneModules.shared
+        switch phase {
+        case .began:
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            lifted = Lifted(module: module, isFromBar: isFromBar, start: at, at: at)
+        case .moved:
+            lifted?.at = at
+            lifted?.isOverBar = at.y > place.size.height - place.tools - 60 && at.x < place.edge + place.free
+        case .ended, .cancelled:
+            guard let now = lifted else { return }
+            let hasMoved = hypot(now.at.x - now.start.x, now.at.y - now.start.y) > 8
+            withAnimation(Motion.appear) {
+                lifted = nil
+                guard phase == .ended, hasMoved else { return }
+                if isFromBar, !now.isOverBar { modules.takeOutOfPlayer(module) } else if !isFromBar, now.isOverBar { modules.putInPlayer(module) }
+            }
+            if phase == .ended, !hasMoved { open(module) }
         }
-        .buttonStyle(PressStyle(scale: 0.88)).accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    /// A few buttons in one piece of glass.
+    func caps() -> some View { padding(.horizontal, 5).frame(height: 44).glass(Capsule()) }
+}
+
+private let speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+private func rate(_ speed: Double) -> String { speed.formatted(.number.precision(.fractionLength(0...2))) }
+
+/// A tap shows the speeds. Held, the finger slides through them, and they close when it lets go.
+private struct SpeedButton: View {
+    let chrome: PlayerChrome
+    private var model: PlayerModel { .shared }
+    @State private var start: (x: Double, index: Int)?
+
+    var body: some View {
+        Group {
+            if abs(model.speed - 1) < 0.01 { Glyph(.speed, size: 22) } else {
+                Text(verbatim: rate(model.speed) + "×").font(.system(size: 14, weight: .bold)).monospacedDigit().fixedSize()
+            }
+        }
+        .foregroundStyle(Theme.Panel.text).frame(width: 42, height: 44)
+        .overlay { TouchArea(delay: 0.3, tap: { _ in chrome.toggle(.speed) }, hold: slid) }
+        .accessibilityElement().accessibilityLabel("倍速").accessibilityValue(rate(model.speed)).accessibilityAddTraits(.isButton)
+        .accessibilityAction { chrome.toggle(.speed) }
     }
 
-    /// Off, and on again with the track there was.
-    private func subtitles(_ isOn: Bool) {
-        if isOn {
-            chrome.lastSubtitle = model.selectedSubtitle?.id
-            model.selectTrack(.subtitle, id: nil)
-        } else {
-            let all = model.tracks.filter { $0.kind == .subtitle }
-            model.selectTrack(.subtitle, id: all.first { $0.id == chrome.lastSubtitle }?.id ?? all.first { $0.isDefault }?.id ?? all.first?.id)
+    private func slid(_ phase: TouchArea.Phase, _ at: CGPoint) {
+        switch phase {
+        case .began:
+            start = (at.x, speeds.firstIndex { abs($0 - model.speed) < 0.01 } ?? 2)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            chrome.show(.speed)
+        case .moved:
+            guard let start else { return }
+            let speed = speeds[min(max(start.index + Int(((at.x - start.x) / 14).rounded()), 0), speeds.count - 1)]
+            if speed != model.speed { model.setSpeed(speed) }
+        case .ended, .cancelled:
+            start = nil
+            chrome.show(nil)
         }
     }
 }
@@ -287,19 +388,21 @@ private struct Timeline: View {
 
     var body: some View {
         GeometryReader { space in
-            let width = space.size.width, length = max(model.duration, 0.1)
+            let width = space.size.width, length = max(model.duration, 0.1), height = chrome.scrub == nil ? 4.0 : 8
             let at = min(max((chrome.scrub ?? model.position) / length, 0), 1), ready = min((model.position + model.buffered) / length, 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.Panel.ink.opacity(0.24)).frame(height: 4)
-                Capsule().fill(Theme.Panel.ink.opacity(0.22)).frame(width: width * ready, height: 4)
-                Capsule().fill(Theme.Panel.text).frame(width: width * at, height: 4)
+                Capsule().fill(Theme.Panel.ink.opacity(0.24)).frame(height: height)
+                Capsule().fill(Theme.Panel.ink.opacity(0.22)).frame(width: width * ready, height: height)
+                Capsule().fill(Theme.Panel.text).frame(width: width * at, height: height)
                 Circle().fill(Theme.Panel.text).frame(width: 14, height: 14)
                     .scaleEffect(chrome.scrub == nil ? 1 : 1.35).shadow(color: Theme.Panel.shade.opacity(0.4), radius: 3, y: 1)
-                    .offset(x: width * at - 7).animation(Motion.tooltip, value: chrome.scrub == nil)
+                    .offset(x: width * at - 7)
             }
+            .animation(Motion.tooltip, value: chrome.scrub == nil)
             .frame(maxHeight: .infinity).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 guard model.duration > 0 else { return }
+                if chrome.panel != nil { chrome.show(nil) }
                 chrome.scrub = min(max(drag.location.x / width, 0), 1) * model.duration
             }.onEnded { _ in chrome.finishScrub() })
         }
@@ -321,173 +424,190 @@ extension PlayerChrome {
     }
 }
 
-private struct EpisodePanel: View {
+// MARK: - Options
+
+private struct PlayerPanels: View {
     let chrome: PlayerChrome
-    private var launcher: PlaybackLauncher { .shared }
+    let place: PlayerPlaces
 
     var body: some View {
-        ScrollViewReader { reader in
-            VStack(alignment: .leading, spacing: 7) {
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 10) {
-                        ForEach(Array(launcher.queue.enumerated()), id: \.element.id) { index, episode in
-                            EpisodeCover(episode: episode, size: CGSize(width: 158, height: 89), isPlaying: index == launcher.queueIndex, corner: Radius.small) {
-                                Task {
-                                    do { try await launcher.jump(to: index) } catch { PlayerModel.shared.osdMessage = "无法播放：\(error.localizedDescription)" }
-                                }
-                                withAnimation(Motion.chrome) { chrome.panel = nil }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                }
-                .scrollIndicators(.hidden).frame(height: 89)
-                if let current = launcher.current {
-                    Text([current.index.map { "第 \($0) 集" }, current.title].compactMap { $0 }.joined(separator: "　"))
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.Panel.text).lineLimit(1).padding(.horizontal, 16)
-                }
+        ZStack {
+            if chrome.panel == .speed {
+                SpeedRow(chrome: chrome).frame(width: min(380, place.free))
+                    .padding(.trailing, place.edge).padding(.bottom, place.tools - 5)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(.opacity.combined(with: .offset(y: 8)))
             }
-            .padding(.top, 12)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .task(id: launcher.current?.id) {
-                if let id = launcher.current?.id { reader.scrollTo(id, anchor: .center) }
+            if chrome.isSide, let panel = chrome.panel {
+                SidePanel(chrome: chrome, panel: panel, place: place)
+                    .padding(.trailing, place.right).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(.opacity.combined(with: .offset(x: 28)))
             }
         }
     }
 }
 
-private struct MorePanel: View {
+private struct SpeedRow: View {
+    let chrome: PlayerChrome
     private var model: PlayerModel { .shared }
-    private var danmaku: DanmakuStore { .shared }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                section("倍速", value: PlayerBar.rate(model.speed)) { SpeedRuler() }
-                tracks(.subtitle, "字幕")
-                tracks(.audio, "音轨")
-                section("弹幕", note: danmaku.statusLine) {
-                    choices([0.25, 0.5, 0.75, 1], isOn: { abs(danmaku.area - $0) < 0.01 }, name: Self.area) { danmaku.area = $0 }
-                    VStack(spacing: 0) {
-                        row("繁体转简体", isOn: danmaku.simplifiedChinese) { danmaku.simplifiedChinese.toggle() }
-                        if danmaku.hasProblem { row("重新加载", isOn: false) { danmaku.reload() } }
-                    }
-                    .background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                }
-                section("画面") {
-                    choices(VideoZoomMode.allCases, isOn: { model.videoZoomMode == $0 }, name: name) { model.setVideoZoomMode($0) }
-                }
-            }
-            .padding(14)
-        }
-        .scrollIndicators(.hidden)
-    }
-
-    /// How much of the picture danmaku may cover, from the top.
-    private static func area(_ share: Double) -> String {
-        switch share {
-        case 0.25: "1/4 屏"
-        case 0.5: "半屏"
-        case 0.75: "3/4 屏"
-        default: "全屏"
-        }
-    }
-
-    private func choices<Choice: Hashable>(_ all: [Choice], isOn: @escaping (Choice) -> Bool, name: @escaping (Choice) -> String,
-                                           pick: @escaping (Choice) -> Void) -> some View {
         HStack(spacing: 0) {
-            ForEach(all, id: \.self) { choice in
-                Button { pick(choice) } label: {
-                    Text(name(choice)).font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.Panel.text.opacity(isOn(choice) ? 1 : 0.76))
-                        .frame(maxWidth: .infinity).frame(height: 34)
-                        .background(Theme.Panel.ink.opacity(isOn(choice) ? 0.18 : 0), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+            ForEach(speeds, id: \.self) { speed in
+                let isOn = abs(speed - model.speed) < 0.01
+                Button {
+                    model.setSpeed(speed)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(260))
+                        if chrome.panel == .speed { chrome.show(nil) }
+                    }
+                } label: {
+                    Text(verbatim: rate(speed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(isOn ? Theme.Panel.onText : Theme.Panel.text.opacity(0.76))
+                        .frame(maxWidth: .infinity).frame(height: 42)
+                        .background(Theme.Panel.text.opacity(isOn ? 1 : 0), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isOn(choice) ? .isSelected : [])
+                .buttonStyle(.plain).accessibilityLabel("\(rate(speed)) 倍").accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(3).background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-    }
-
-    private func name(_ mode: VideoZoomMode) -> String {
-        switch mode {
-        case .fit: "适应"
-        case .fill: "铺满"
-        case .aspect16x9: "16:9"
-        case .aspect4x3: "4:3"
-        }
-    }
-
-    private func section(_ title: String, value: String? = nil, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.Panel.text.opacity(0.76))
-                Spacer()
-                if let value { Text(value).font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundStyle(Theme.Panel.text) }
-                if let note { Text(note).font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.6)).lineLimit(1) }
-            }
-            content()
-        }
-    }
-
-    @ViewBuilder private func tracks(_ kind: Track.Kind, _ title: String) -> some View {
-        let all = model.tracks.filter { $0.kind == kind }
-        // One sound track leaves nothing to choose.
-        if all.count > (kind == .audio ? 1 : 0) {
-            section(title) {
-                VStack(spacing: 0) {
-                    if kind == .subtitle { row("关闭", isOn: !all.contains(where: \.isSelected)) { model.selectTrack(kind, id: nil) } }
-                    ForEach(all) { track in row(track.displayTitle, isOn: track.isSelected) { model.selectTrack(kind, id: track.id) } }
-                }
-                .background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            }
-        }
-    }
-
-    private func row(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).font(.system(size: 14)).lineLimit(1)
-                Spacer(minLength: 8)
-                if isOn { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
-            }
-            .foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.76)).padding(.horizontal, 12).frame(height: 40).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .padding(6).glass(RoundedRectangle(cornerRadius: 22, style: .continuous), cover: 0.5)
+        .sensoryFeedback(.selection, trigger: model.speed)
     }
 }
 
-/// Drawn to the side, from half to three times the speed.
-private struct SpeedRuler: View {
+private struct SidePanel: View {
+    let chrome: PlayerChrome
+    let panel: PlayerChrome.Panel
+    let place: PlayerPlaces
     private var model: PlayerModel { .shared }
-    @State private var start: Double?
-    private static let unit = 130.0
+    private var modules: PhoneModules { .shared }
+    @State private var height = 200.0
+    @AppStorage(SettingKey.autoPlayNext.rawValue) private var playsNext = true
+    @AppStorage(SettingKey.autoSkipIntro.rawValue) private var skipsIntro = false
+    @AppStorage(SettingKey.autoSkipCredits.rawValue) private var skipsCredits = false
 
     var body: some View {
-        let speed = min(max(model.speed, 0.5), 3)
-        Canvas { context, size in
-            for tick in 0...25 {
-                let isMajor = tick % 5 == 0, x = size.width / 2 + (Double(tick) / 10 + 0.5 - speed) * Self.unit
-                let height = isMajor ? 20.0 : 9
-                context.fill(Path(CGRect(x: x - 0.75, y: size.height - 10 - height, width: 1.5, height: height)),
-                             with: .color(Theme.Panel.ink.opacity(isMajor ? 0.7 : 0.4)))
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                if case .module = panel { head(.back, "返回模块") { chrome.show(.modules) }.padding(.leading, -14) }
+                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.Panel.text).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                head(.close, "关闭") { chrome.show(nil) }
             }
-            context.fill(Path(roundedRect: CGRect(x: size.width / 2 - 1.5, y: 8, width: 3, height: size.height - 16), cornerRadius: 1.5), with: .color(Theme.Panel.text))
+            .padding(.leading, 16).padding(.trailing, 4).padding(.top, 4).frame(height: 46)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) { content }
+                    .padding(.horizontal, 12).padding(.top, 2).padding(.bottom, 14)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+            }
+            .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            .scrollDisabled(chrome.lifted != nil)
+            // As high as its content, up to the whole screen.
+            .frame(height: min(height, place.size.height - 24 - 46))
+            .id(panel)
         }
-        .frame(height: 40)
-        .background(Theme.Panel.fill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 3).onChanged { drag in
-            let from = start ?? speed
-            start = from
-            let wanted = (min(max(from - drag.translation.width / Self.unit, 0.5), 3) * 10).rounded() / 10
-            if wanted != model.speed { model.setSpeed(wanted) }
-        }.onEnded { _ in start = nil })
-        .sensoryFeedback(.selection, trigger: model.speed)
-        .accessibilityElement().accessibilityLabel("倍速").accessibilityValue(PlayerBar.rate(speed))
-        .accessibilityAdjustableAction { model.setSpeed(min(max(speed + ($0 == .increment ? 0.1 : -0.1), 0.5), 3)) }
+        .frame(width: PlayerPlaces.side)
+        .clipShape(shape).contentShape(shape)
+        .glass(shape, cover: 0.62)
+        .environment(\.hasLowRows, true)
+    }
+
+    private func head(_ glyph: Glyph.Kind, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Glyph(glyph, size: 20).foregroundStyle(Theme.Panel.text.opacity(0.76)).frame(width: 42, height: 42).contentShape(Rectangle()) }
+            .buttonStyle(PressStyle(scale: 0.88)).accessibilityLabel(label)
+    }
+
+    private var title: String {
+        switch panel {
+        case .tracks: "字幕和音轨"
+        case .modules: "模块"
+        case .module(let module): module.title
+        case .more, .speed: "更多"
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch panel {
+        case .tracks: tracks
+        case .modules: list
+        case .module(let module): ModuleOptions(module: module)
+        case .more, .speed: more
+        }
+    }
+
+    @ViewBuilder private var tracks: some View {
+        let subtitles = model.tracks.filter { $0.kind == .subtitle }, sounds = model.tracks.filter { $0.kind == .audio }
+        OptionBox {
+            OptionButton(title: subtitles.isEmpty ? "没有字幕" : "关闭字幕", isChosen: model.selectedSubtitle == nil) { model.selectTrack(.subtitle, id: nil) }
+                .disabled(subtitles.isEmpty)
+            ForEach(subtitles) { track in
+                OptionLine()
+                OptionButton(title: track.displayTitle, isChosen: track.isSelected) { model.selectTrack(.subtitle, id: track.id) }
+            }
+        }
+        // One sound track leaves nothing to choose.
+        if sounds.count > 1 {
+            Text("音轨").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.tertiaryText).padding(.horizontal, 4)
+            OptionBox {
+                ForEach(sounds) { track in
+                    if track.id != sounds.first?.id { OptionLine() }
+                    OptionButton(title: track.displayTitle, isChosen: track.isSelected) { model.selectTrack(.audio, id: track.id) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        OptionBox {
+            ForEach(PhoneModules.Module.allCases.filter { !$0.hasPage }, id: \.self) { module in
+                let isOn = modules.isOn(module)
+                HStack(spacing: 10) {
+                    HStack(spacing: 11) {
+                        Glyph(module.glyph, size: 18).opacity(isOn ? 1 : 0.5)
+                        Text(module.title).font(.system(size: 15, weight: .medium))
+                        Spacer(minLength: 0)
+                        if module.hasOptions { Chevron() }
+                    }
+                    .foregroundStyle(Theme.Panel.text).frame(maxHeight: .infinity)
+                    .overlay { TouchArea(tap: { _ in chrome.open(module) }, hold: { chrome.carry(module, isFromBar: false, $0, $1, place) }) }
+                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction { chrome.open(module) }
+                    .accessibilityAction(named: "放到画面左下角") { modules.putInPlayer(module) }
+                    Toggle(module.title, isOn: Binding(get: { isOn }, set: { Shell.shared.set(module, on: $0) })).toggleStyle(SwitchStyle(isBare: true))
+                }
+                .padding(.horizontal, 12).frame(height: 46)
+            }
+        }
+        Text(modules.inPlayer.count >= PhoneModules.playerRoom ? "画面左下角最多放 \(PhoneModules.playerRoom) 个，按住能拖走" : "常用的按住，拖到画面左下角")
+            .font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.6)).padding(.horizontal, 4)
+    }
+
+    @ViewBuilder private var more: some View {
+        OptionBox {
+            OptionPick(title: "画面", choices: [(VideoZoomMode.fit, "适应"), (.fill, "铺满"), (.aspect16x9, "16:9"), (.aspect4x3, "4:3")],
+                       chosen: Binding(get: { model.videoZoomMode }, set: { model.setVideoZoomMode($0) }))
+        }
+        Button {
+            chrome.show(nil)
+            Task { await Album.keepScreenshot() }
+        } label: {
+            HStack(spacing: 8) {
+                Glyph(.camera, size: 20)
+                Text("截图").font(.system(size: 15, weight: .medium))
+            }
+            .foregroundStyle(Theme.Panel.text).frame(maxWidth: .infinity).frame(height: 46)
+            .background(Theme.Panel.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        OptionBox {
+            OptionToggle(title: "自动跳过片头", isOn: $skipsIntro)
+            OptionLine()
+            OptionToggle(title: "自动跳过片尾", isOn: $skipsCredits)
+            OptionLine()
+            OptionToggle(title: "自动播放下一集", isOn: $playsNext)
+        }
     }
 }
 
@@ -509,6 +629,7 @@ private struct PlayerState: View {
 
     var body: some View {
         if case .failed(let message) = model.phase {
+            let shape = RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
             VStack(spacing: 12) {
                 Text("无法播放").font(.system(size: 16, weight: .semibold))
                 Text(message).font(.system(size: 13)).foregroundStyle(Theme.Panel.text.opacity(0.76)).multilineTextAlignment(.center).lineLimit(4)
@@ -517,7 +638,7 @@ private struct PlayerState: View {
                     Button("关闭") { model.stop() }.buttonStyle(.bordered).tint(Theme.Panel.text)
                 }
             }
-            .foregroundStyle(Theme.Panel.text).padding(20).frame(maxWidth: 340).playerPanel(0.94)
+            .foregroundStyle(Theme.Panel.text).padding(20).frame(maxWidth: 340).glass(shape, cover: 0.8).zIndex(1)
         } else if model.phase == .loading || model.phase == .buffering || model.isBuffering {
             ProgressView().controlSize(.large).tint(Theme.Panel.ink).allowsHitTesting(false)
         }
@@ -545,14 +666,14 @@ private struct EpisodePill: View {
                 Button { model.performEpisodeAction() } label: {
                     Text(title(action)).font(.system(size: 14, weight: .semibold)).padding(.leading, 18).padding(.trailing, 8).frame(height: 44)
                 }
-                Button { model.cancelEpisodeAction() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).frame(width: 40, height: 44) }
+                Button { model.cancelEpisodeAction() } label: { Glyph(.close, size: 16).frame(width: 40, height: 44) }
                     .accessibilityLabel("取消")
             }
             .buttonStyle(.plain).foregroundStyle(Theme.Panel.text)
             .background(alignment: .leading) {
                 GeometryReader { Theme.Panel.ink.opacity(0.16).frame(width: $0.size.width * model.episodeActionProgress) }
             }
-            .clipShape(Capsule()).glass(Capsule(), strength: 0.7).transition(.opacity)
+            .clipShape(Capsule()).glass(Capsule(), cover: 0.3).transition(.opacity)
         }
     }
 
@@ -564,7 +685,7 @@ private struct EpisodePill: View {
     }
 }
 
-/// What the player says, the doubled speed, and the level under the finger.
+/// What the player says, and the doubled speed.
 private struct PlayerMessage: View {
     let chrome: PlayerChrome
     private var model: PlayerModel { .shared }
@@ -593,7 +714,7 @@ private struct PlayerMessage: View {
 private extension View {
     func pill() -> some View {
         font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.Panel.text).lineLimit(1)
-            .padding(.horizontal, 15).frame(height: 36).glass(Capsule(), strength: 0.7).transition(.opacity.combined(with: .offset(y: -8)))
+            .padding(.horizontal, 15).frame(height: 36).glass(Capsule(), cover: 0.3).transition(.opacity.combined(with: .offset(y: -8)))
     }
 }
 
@@ -611,11 +732,14 @@ private struct PlayerGestures: View {
     @State private var tapping: Task<Void, Never>?
     @State private var lastTap = Date.distantPast
     @State private var hop: (isForward: Bool, count: Int)?
+    /// What a double tap in the middle did.
+    @State private var pulse: (glyph: Glyph.Kind, count: Int)?
 
     var body: some View {
         Color.clear.contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged(moved).onEnded(ended))
             .overlay { hopMark }
+            .overlay { pulseMark }
             .overlay(alignment: chrome.level?.isLeading == false ? .trailing : .leading) { levelMark }
             .accessibilityElement().accessibilityLabel("画面").accessibilityAddTraits(.isButton)
             .accessibilityAction { withAnimation(Motion.chrome) { chrome.isShown.toggle() } }
@@ -640,8 +764,9 @@ private struct PlayerGestures: View {
             holding?.cancel()
             if abs(x) > abs(y) {
                 kind = model.duration > 0 ? .scrub : Kind.none
-                withAnimation(Motion.chrome) { (chrome.isShown, chrome.panel) = (true, nil) }
-            } else if chrome.isWide, drag.startLocation.y > 24 {
+                chrome.show(nil)
+                withAnimation(Motion.chrome) { chrome.isShown = true }
+            } else if drag.startLocation.y > 24 {
                 kind = drag.startLocation.x < size.width / 2 ? .light : .sound
                 began.level = kind == .light ? UIScreen.main.brightness : SystemVolume.shared.value
             } else {
@@ -689,7 +814,14 @@ private struct PlayerGestures: View {
         if isDouble, side == 0 {
             tapping?.cancel()
             lastTap = .distantPast
-            return model.togglePause()
+            let count = (pulse?.count ?? 0) + 1
+            withAnimation(Motion.popUp) { pulse = (model.showsPlay ? .play : .pause, count) }
+            chrome.togglePause()
+            Task {
+                try? await Task.sleep(for: .milliseconds(380))
+                if pulse?.count == count { withAnimation(Motion.appear) { pulse = nil } }
+            }
+            return
         }
         if isDouble {
             tapping?.cancel()
@@ -709,9 +841,7 @@ private struct PlayerGestures: View {
             // It may become a double tap.
             try? await Task.sleep(for: .milliseconds(240))
             guard !Task.isCancelled else { return }
-            withAnimation(Motion.chrome) {
-                if chrome.panel != nil { chrome.panel = nil } else if chrome.isWide { chrome.isShown.toggle() }
-            }
+            if chrome.panel != nil { chrome.show(nil) } else { withAnimation(Motion.chrome) { chrome.isShown.toggle() } }
         }
     }
 
@@ -721,6 +851,14 @@ private struct PlayerGestures: View {
         tapping = Task {
             try? await Task.sleep(for: .seconds(2.2))
             if !Task.isCancelled { withAnimation(Motion.chrome) { chrome.offersUnlock = false } }
+        }
+    }
+
+    @ViewBuilder private var pulseMark: some View {
+        // With the controls there, the button itself changes.
+        if let pulse, !chrome.isShown {
+            Glyph(pulse.glyph, size: 34).foregroundStyle(Theme.Panel.text).frame(width: 76, height: 76)
+                .background(Theme.Panel.shade.opacity(0.46), in: Circle()).allowsHitTesting(false).transition(.opacity.combined(with: .scale(scale: 0.8)))
         }
     }
 

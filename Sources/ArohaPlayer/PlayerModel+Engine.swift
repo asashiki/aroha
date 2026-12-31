@@ -156,6 +156,20 @@ public extension PlayerModel {
         if isPaused { redrawPausedFrame() }
     }
 
+    #if os(iOS)
+    /// Something covers the right of the film: the subtitles go to the middle of the first `width` points of the screen, and
+    /// lines of plain ones become short enough for it. Nil gives them the whole screen again.
+    func setSubtitleRoom(_ width: Double?) {
+        guard let surface else { return }
+        let screen = surface.bounds.size, covered = width.map { max(0, screen.width - $0) } ?? 0
+        surface.shiftSubtitles(by: -covered / 2)
+        // Margins are measured on a canvas 720 high. 19 is what mpv begins with.
+        let margin = covered > 0 && screen.height > 0 ? Int((covered / 2 + 16) * 720 / screen.height) : 19
+        engine?.setProperty("sub-margin-x", string: String(margin))
+        if isPaused { redrawPausedFrame() }
+    }
+    #endif
+
     /// Redrawing seeks in place, which takes mpv out of its end: the film would stand there paused and nothing would
     /// follow. So a finished film is left alone.
     internal func redrawPausedFrame() {
