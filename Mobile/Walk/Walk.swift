@@ -2,7 +2,7 @@ import XCTest
 
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
 /// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
-/// the pages of the next part. Run by `Tools/walk-phone.sh`.
+/// the pages of the next part. `testQuitting` is run by itself. Run by `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
@@ -33,18 +33,7 @@ final class Walk: XCTestCase {
         tap("设置")
         pause(1)
         picture("04 settings")
-        tap("首页")
-        tap("添加服务器")
-        type(Self.server, into: app.textFields.element(boundBy: 0))
-        type("viewer", into: app.textFields.element(boundBy: 1))
-        type("password", into: app.secureTextFields.firstMatch)
-        picture("05 sign in")
-        tap("登录")
-
-        // Home.
-        let resume = app.descendants(matching: .any).matching(identifier: "继续观看").firstMatch
-        XCTAssert(resume.waitForExistence(timeout: 30), "no home page after signing in")
-        declinePassword()
+        signIn()
         pause(3)
         picture("06 home")
         drag(from: (0.8, 0.3), to: (0.2, 0.3))
@@ -148,6 +137,40 @@ final class Walk: XCTestCase {
         type("灯塔", into: app.textFields.firstMatch)
         pause(3)
         picture("27 search")
+    }
+
+    /// Whether the app always leaves soon after a film. Now and then it took a minute, so it is tried many times.
+    func testQuitting() {
+        continueAfterFailure = true
+        signIn()
+        for round in 1...12 {
+            openShow()
+            let play = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch
+            guard play.waitForExistence(timeout: 10) else { XCTFail("no play button"); continue }
+            play.tap()
+            pause(5)
+            tap("返回")
+            let rest = [0.5, 3, 10][round % 3]
+            pause(rest)
+            let start = Date()
+            app.terminate()
+            let taken = Date().timeIntervalSince(start)
+            print("QUIT \(round), \(rest) s after the film: \(String(format: "%.1f", taken)) s")
+            XCTAssertLessThan(taken, 10, "the app takes long to quit")
+        }
+    }
+
+    private func signIn() {
+        tap("首页")
+        tap("添加服务器")
+        type(Self.server, into: app.textFields.element(boundBy: 0))
+        type("viewer", into: app.textFields.element(boundBy: 1))
+        type("password", into: app.secureTextFields.firstMatch)
+        picture("05 sign in")
+        tap("登录")
+        let resume = app.descendants(matching: .any).matching(identifier: "继续观看").firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 30), "no home page after signing in")
+        declinePassword()
     }
 
     /// From the shows being watched, not through the libraries.

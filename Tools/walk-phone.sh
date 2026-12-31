@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Walks through the iPhone app in a new simulator, signed in to a stand-in server. Leaves a picture of every page and a film
-# of the walk in <folder>.
+# of the walk in <folder>. "quits" only plays and quits again and again, and says how long each quit took.
 #   export AROHA_MPV_PATH=<folder from Tools/simulator-engine.py>
 #   Tools/walk-phone.sh packages <folder>
 #   Tools/walk-phone.sh build <folder>
-#   Tools/walk-phone.sh walk <folder> [device type]
+#   Tools/walk-phone.sh walk <folder> [pages|quits] [device type]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-step="${1:?usage: $0 packages|build|walk <folder> [device type]}"
+step="${1:?usage: $0 packages|build|walk <folder> [pages|quits] [device type]}"
 mkdir -p "${2:?usage: $0 $step <folder>}"
 out="$(cd "$2" && pwd)"
 data=Mobile/.dd-walk
@@ -32,7 +32,13 @@ build)
   fi
   exit 0
   ;;
-walk) ;;
+walk)
+  case "${3:-pages}" in
+  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/testQuitting) ;;
+  quits) tests=(-only-testing:ArohaMobileWalk/Walk/testQuitting) ;;
+  *) echo "no part $3" >&2; exit 2 ;;
+  esac
+  ;;
 *) echo "no step $step" >&2; exit 2 ;;
 esac
 
@@ -48,7 +54,7 @@ trap finish EXIT
 
 python3 Tools/standin-emby.py "$work/standin" 8096 > "$out/server.log" 2>&1 &
 server=$!
-phone="$(xcrun simctl create "Aroha walk" "${3:-iPhone SE (3rd generation)}")"
+phone="$(xcrun simctl create "Aroha walk" "${4:-iPhone SE (3rd generation)}")"
 xcrun simctl bootstatus "$phone" -b > /dev/null
 echo "the simulator is up after $SECONDS s"
 curl -fs --retry 120 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8096/System/Info/Public
@@ -63,7 +69,7 @@ xcrun simctl spawn "$phone" log stream --level debug --style compact --predicate
 listener=$!
 : > "$out/walk.log"
 TEST_RUNNER_PICTURES="$out" xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" \
-  -destination "id=$phone" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
+  -destination "id=$phone" "${tests[@]}" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
 walk=$!
 # What the app is doing when it doesn't quit within 10 s of being told to. The walk goes on.
 quitting=0
@@ -94,6 +100,6 @@ while kill -0 "$walk" 2> /dev/null; do
 done
 status=0
 wait "$walk" || status=1
-grep -E 'error:|Test Case|TEST EXECUTE' "$out/walk.log" || true
+grep -E 'error:|Test Case|TEST EXECUTE|^QUIT ' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
 exit "$status"

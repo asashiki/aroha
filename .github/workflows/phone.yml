@@ -3,14 +3,21 @@ name: Phone
 # Builds the iPhone app for the simulator and walks through its pages, signed in to a stand-in server. The pictures and a
 # film of the walk are kept with the run. Started by hand once a batch of changes is ready, as it takes a quarter of an hour:
 # gh workflow run phone.yml --ref <branch>
+# With "-f part=quits" it only plays and quits again and again, and says how long each quit took.
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: What to run
+        type: choice
+        options: [pages, quits]
+        default: pages
 
 permissions:
   contents: read
 
 concurrency:
-  group: phone-${{ github.ref }}
+  group: phone-${{ inputs.part }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,7 +45,9 @@ jobs:
           key: ${{ steps.packages.outputs.cache-primary-key }}
       - run: bash Tools/walk-phone.sh build out
       - run: brew install --quiet ffmpeg
-      - run: bash Tools/walk-phone.sh walk out
+      - run: bash Tools/walk-phone.sh walk out "$PART"
+        env:
+          PART: ${{ inputs.part }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
