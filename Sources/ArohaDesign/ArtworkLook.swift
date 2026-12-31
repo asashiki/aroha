@@ -17,12 +17,16 @@ public struct ArtworkLook: Sendable, Equatable {
     public static func color(_ tint: SIMD3<Double>) -> Color { Color(.sRGB, red: tint.x, green: tint.y, blue: tint.z) }
 
     @MainActor private static var known: [URL: ArtworkLook] = [:]
+    /// Vision blocks its thread and waits for others. Several at once on the threads of Swift's tasks leave none for either.
+    private static let queue = DispatchQueue(label: "win.aroha.artwork-look", qos: .utility)
 
     /// `url`: a small version of the picture is enough. nil: it can't be loaded.
     @MainActor public static func of(_ url: URL) async -> ArtworkLook? {
         if let look = known[url] { return look }
         guard let picture = try? await ImagePipeline.shared.image(for: url).cgImage else { return nil }
-        let look = await Task.detached(priority: .utility) { ArtworkLook(tint: tint(of: picture), focus: focus(in: picture)) }.value
+        let look = await withCheckedContinuation { done in
+            queue.async { done.resume(returning: ArtworkLook(tint: tint(of: picture), focus: focus(in: picture))) }
+        }
         known[url] = look
         return look
     }

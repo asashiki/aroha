@@ -118,6 +118,8 @@ struct Dock: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.Panel.ink.opacity(isAimed ? 0.2 : 0), in: Capsule().inset(by: 5))
             .contentShape(Rectangle())
+            // Icon and name move as one while the bar changes its width.
+            .geometryGroup()
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])

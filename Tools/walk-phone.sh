@@ -57,6 +57,7 @@ set -m
 xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/walk.mp4" > /dev/null 2>&1 &
 recorder=$!
 set +m
+: > "$out/walk.log"
 TEST_RUNNER_PICTURES="$out" xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun)" \
   -destination "id=$phone" -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 &
 walk=$!

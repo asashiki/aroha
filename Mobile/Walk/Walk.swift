@@ -18,11 +18,13 @@ final class Walk: XCTestCase {
         XCTAssert(app.buttons["添加服务器"].waitForExistence(timeout: 30), "the app doesn't open on the home page")
         picture("01 home without a server")
         tap("全部")
+        pause(1)
         picture("02 all pages")
         tap("下载")
         picture("03 downloads, none")
         tap("全部")
         tap("设置")
+        pause(1)
         picture("04 settings")
         tap("完成")
         tap("首页")
@@ -35,8 +37,7 @@ final class Walk: XCTestCase {
 
         // Home.
         XCTAssert(button("继续观看").waitForExistence(timeout: 30), "no home page after signing in")
-        // The system may offer to keep the password.
-        for label in ["Not Now", "以后"] where app.buttons[label].exists { app.buttons[label].tap() }
+        declinePassword()
         pause(3)
         picture("06 home")
         drag(from: (0.8, 0.3), to: (0.2, 0.3))
@@ -45,6 +46,7 @@ final class Walk: XCTestCase {
         app.swipeUp()
         picture("08 home, further down")
         tap("全部")
+        pause(1)
         picture("09 all pages, signed in")
         tap("全部")
 
@@ -126,6 +128,17 @@ final class Walk: XCTestCase {
         let (data, _) = try await URLSession.shared.data(from: URL(string: Self.server + "/standin/reports")!)
         let last = try JSONDecoder().decode([Report].self, from: data).last { $0.path.hasSuffix("/Stopped") }
         XCTAssertGreaterThan(last?.position ?? 0, 3, "the server wasn't told where the film was left")
+    }
+
+    /// The system offers to keep the password a few seconds after signing in, over everything else.
+    private func declinePassword() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<10 {
+            for label in ["Not Now", "以后"] {
+                for button in [app.buttons[label], system.buttons[label]] where button.exists { return button.tap() }
+            }
+            pause(1)
+        }
     }
 
     /// Straight into the folder: the simulator writes to the Mac's disk, and what is there stays when the walk is broken off.
