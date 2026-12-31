@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Walks through the iPhone app in a new simulator, signed in to a stand-in server. Leaves a picture of every page and a film
+# of the walk in <folder>.
+#   AROHA_MPV_PATH=<folder from Tools/simulator-engine.py> Tools/walk-phone.sh <folder> [device type]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p "${1:?usage: $0 <folder> [device type]}"
+out="$(cd "$1" && pwd)" device="${2:-iPhone SE (3rd generation)}"
+work="$(mktemp -d)" server="" recorder="" phone=""
+finish() {
+  if [[ -n "$recorder" ]]; then kill -INT "$recorder" 2> /dev/null || true; wait "$recorder" 2> /dev/null || true; fi
+  if [[ -n "$server" ]]; then kill "$server" 2> /dev/null || true; fi
+  if [[ -n "$phone" ]]; then xcrun simctl delete "$phone" || true; fi
+  rm -rf "$work"
+}
+trap finish EXIT
+
+python3 Tools/standin-emby.py "$work/standin" 8096 > "$out/server.log" 2>&1 &
+server=$!
+curl -fs --retry 120 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8096/System/Info/Public
+
+xcodegen="$(./Tools/install_xcodegen.sh ~/.cache)"
+(cd Mobile && "$xcodegen" generate --quiet)
+phone="$(xcrun simctl create "Aroha walk" "$device")"
+xcrun simctl bootstatus "$phone" -b
+run() {
+  xcodebuild "$@" -project Mobile/ArohaMobile.xcodeproj -scheme ArohaMobile -configuration Debug -destination "id=$phone" \
+    -derivedDataPath Mobile/.dd-walk CODE_SIGN_IDENTITY=-
+}
+if ! run build-for-testing > "$out/build.log" 2>&1; then
+  grep -E 'error:|^Undefined symbols|^  "_|BUILD FAILED' "$out/build.log" | sort -u
+  exit 1
+fi
+
+# With job control, or the recorder would not hear the interrupt that ends its file.
+set -m
+xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/walk.mp4" > /dev/null 2>&1 &
+recorder=$!
+set +m
+status=0
+run test-without-building -resultBundlePath "$work/walk.xcresult" > "$out/walk.log" 2>&1 || status=$?
+grep -E 'error:|Test Case|TEST EXECUTE' "$out/walk.log" || true
+
+xcrun xcresulttool export attachments --path "$work/walk.xcresult" --output-path "$work/attachments"
+python3 - "$work/attachments" "$out" << 'END'
+import json, pathlib, re, shutil, sys
+source, out = map(pathlib.Path, sys.argv[1:])
+for test in json.loads((source / "manifest.json").read_text()):
+    for file in test["attachments"]:
+        name = file["suggestedHumanReadableName"]
+        if name.endswith(".png"):
+            # The name given in the walk, without the number and identifier added to it.
+            shutil.copy(source / file["exportedFileName"], out / re.sub(r"_\d+_[0-9A-F-]{36}(?=\.png$)", "", name))
+END
+exit "$status"

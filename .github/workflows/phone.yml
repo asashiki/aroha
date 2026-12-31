@@ -1,0 +1,35 @@
+name: Phone
+
+# Builds the iPhone app for the simulator and walks through its pages, signed in to a stand-in server. The pictures and a
+# film of the walk are kept with the run.
+on:
+  pull_request:
+    paths: [Mobile/**, Sources/**, Package.swift, Tools/*phone*, Tools/s*-e*.py, .github/workflows/phone.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    name: Walk through the pages
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      AROHA_MPV_PATH: ${{ github.workspace }}/../mpv-build-simulator
+    steps:
+      - uses: actions/checkout@v6
+      - run: brew install --quiet ffmpeg
+      - run: python3 Tools/simulator-engine.py "$AROHA_MPV_PATH"
+      - run: bash Tools/walk-phone.sh out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-pages
+          path: out
+          retention-days: 7

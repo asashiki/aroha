@@ -94,7 +94,8 @@ final class Shell {
         let defaults = UserDefaults.standard
         let saved = (defaults.stringArray(forKey: "shell.slots") ?? []).compactMap(Place.init)
         slots = saved.count == 2 ? saved : [.watching, .libraries]
-        func flag(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+        // A launch argument arrives as text, which `bool(forKey:)` understands.
+        func flag(_ key: String) -> Bool { defaults.object(forKey: key) == nil || defaults.bool(forKey: key) }
         showsFeed = flag("home.feed")
         feedMoves = flag("home.feedMoves")
         takesColor = flag("home.takesColor")

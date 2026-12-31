@@ -19,6 +19,8 @@ targets:
     type: application
     platform: iOS
     sources: [Sources]
+    scheme:
+      testTargets: [ArohaMobileWalk]
     settings:
       base:
         PRODUCT_NAME: Aroha
@@ -43,3 +45,14 @@ targets:
         product: ArohaPages
       - package: Aroha
         product: ArohaDanmaku
+  # Tools/walk-phone.sh
+  ArohaMobileWalk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Walk]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: win.aroha.mobile.walk
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: ArohaMobile

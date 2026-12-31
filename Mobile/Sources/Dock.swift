@@ -183,6 +183,7 @@ struct Dock: View {
         .foregroundStyle(Theme.Panel.text)
         .padding(.horizontal, 2)
         .frame(maxWidth: .infinity).frame(height: Self.tile)
+        .accessibilityElement().accessibilityLabel(title)
     }
 
     private func lifting(_ place: Place) -> some Gesture {
