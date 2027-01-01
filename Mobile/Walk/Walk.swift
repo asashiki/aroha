@@ -242,8 +242,30 @@ final class Walk: XCTestCase {
         let begin = app.buttons["识别"].firstMatch
         XCTAssert(begin.waitForExistence(timeout: 10), "the phone can't recognise speech by itself")
         picture("39 player, recognising speech")
+        begin.tap()
+        // The model is downloaded first. At the end the same button offers to do it again.
+        let isDone = app.buttons["重新识别"].firstMatch.waitForExistence(timeout: 240)
+        picture("40 player, speech recognised")
+        XCTAssert(isDone, "the speech isn't recognised")
+        XCTAssertFalse(app.staticTexts["没有听到对白"].exists, "nothing was heard in the film")
         tap("关闭")
+        pause(2)
+        picture("41 player, recognised subtitles")
+        keepScreenshot()
         tap("返回")
+    }
+
+    /// The system asks for permission with the first one, and what the player says is gone soon after.
+    private func keepScreenshot() {
+        let allow = ["Allow", "允许"].map { XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons[$0] }
+        for _ in 0..<3 {
+            tap("截图")
+            if app.staticTexts["已存到相册"].waitForExistence(timeout: 4) { return picture("42 player, screenshot kept") }
+            allow.first(where: \.exists)?.tap()
+            pause(2)
+        }
+        picture("42 player, no screenshot")
+        XCTFail("the screenshot isn't kept")
     }
 
     func testModulesAlone() {

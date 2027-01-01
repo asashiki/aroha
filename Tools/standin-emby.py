@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess as sp
 import sys
 import threading
@@ -23,6 +24,7 @@ USER, TOKEN = "standin-user", "standin-token"
 FILMS = ["静默果园", "玻璃港", "七个安静的冬天", "制图师的猫", "苔藓与静电", "夜行电车", "盐田花园", "小雨地图", "铜色天空"]
 SHOWS = ["纸灯塔", "云上邮局", "第十三号站台", "海边的修表匠", "月光图书馆"]
 TEXT = "两个朋友守着一座旧灯塔，每晚点灯，记下路过的人。冬天来临前，他们收到一封没有署名的信，信里画着一条谁也没走过的航线。"
+SPEECH = "Two friends keep an old lighthouse by the sea. Every evening they light the lamp. [[slnc 1500]] One winter a letter arrives without a name. [[slnc 3000]]"
 
 reports = []
 
@@ -64,10 +66,16 @@ def clip():
         lines = FOLDER / "clip.srt"
         lines.write_text("".join(f"{n + 1}\n00:{n * 5 // 60:02}:{n * 5 % 60:02},000 --> 00:{n * 5 // 60:02}:{n * 5 % 60 + 4:02},000\n"
                                  f"这是第 {n + 1} 句字幕\n\n" for n in range(SECONDS // 5)))
+        # Spoken over and over where the system can speak: something to recognise.
+        sound = ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={SECONDS}"]
+        if shutil.which("say"):
+            speech = FOLDER / "speech.aiff"
+            sp.run(["say", "-v", "Samantha", "-o", speech, SPEECH], check=True, timeout=60)
+            sound = ["-stream_loop", "-1", "-i", speech]
         part = FOLDER / "part.mkv"
         sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=24:duration={SECONDS}",
-                "-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={SECONDS}", "-i", lines, "-map", "0", "-map", "1", "-map", "2",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac",
+                *sound, "-i", lines, "-map", "0", "-map", "1", "-map", "2", "-t", str(SECONDS),
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac", "-ar", "48000", "-ac", "2",
                 "-c:s", "srt", "-disposition:s:0", "default", part], check=True, timeout=300)
         part.rename(file)
     return file
