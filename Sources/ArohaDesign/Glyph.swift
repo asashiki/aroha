@@ -11,7 +11,7 @@ public struct Glyph: View {
         // Player
         case back, subtitle, speed, more, previous, next, play, pause, window, lock, unlock, close, check, camera
         // Editing
-        case sort, grip, layout
+        case sort, grip, layout, eye, eyeOff
     }
 
     private let kind: Kind
@@ -107,6 +107,8 @@ private struct Drawing: Sendable {
         case .sort: Drawing("M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5")
         case .grip: Drawing("M5 9h14M5 15h14")
         case .layout: Drawing("M4 15.5h16M4 20h10", boxes: [box(4, 4, 16, 7, 2.2)])
+        case .eye: Drawing("M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z", circles: [circle(12, 12, 2.8)])
+        case .eyeOff: Drawing("M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM4.5 4.5l15 15", circles: [circle(12, 12, 2.8)])
         }
     }
 }

@@ -124,7 +124,7 @@ struct SignInPage: View {
                 .textContentType(.username).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }
                 .field()
             ArohaHairline()
-            SecureField("密码", text: $password, prompt: prompt("密码"))
+            SecretField("密码", text: $password, prompt: prompt("密码"))
                 .textContentType(.password).focused($focus, equals: .password).submitLabel(.go).onSubmit { signIn() }
                 .field()
         }

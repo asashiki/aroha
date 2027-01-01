@@ -489,11 +489,14 @@ private struct PagePartView: View {
         HStack(spacing: 12) {
             settingTitle
             Spacer(minLength: 0)
-            Toggle("", isOn: Binding(get: { part.on == true }, set: { on in
+            Toggle(part.title ?? "", isOn: Binding(get: { part.on == true }, set: { on in
                 if let action = part.onChange { send(action, on ? "true" : "false") }
             }))
+            #if os(macOS)
             .labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(Theme.accent)
-            .accessibilityLabel(part.title ?? "")
+            #else
+            .toggleStyle(SwitchStyle(isBare: true))
+            #endif
         }
         .frame(maxWidth: .infinity, minHeight: 28)
         .disabled(part.disabled == true)

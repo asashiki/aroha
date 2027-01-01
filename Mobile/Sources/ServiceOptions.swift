@@ -59,8 +59,8 @@ struct ServiceOptions: View {
             TypedRow(title: "地址", hint: "https://api.example.com/v1", kept: service.address) { text in put { $0[use].address = AIServiceDrafts.address(typed: text) } }
         }
         OptionLine()
-        TypedRow(title: "密钥", hint: service.key == nil ? "服务商提供的 API Key" : "已保存，输入新的来替换", kept: "", isSecret: true) { text in
-            if !text.isEmpty { put { $0[use].key = text } }
+        TypedRow(title: "密钥", hint: "服务商提供的 API Key", kept: service.key ?? "", isSecret: true) { text in
+            put { $0[use].key = text.isEmpty ? nil : text }
         }
         OptionLine()
         TypedRow(title: "模型", hint: (use == .speech ? settings.knownSpeechModel : nil) ?? "模型名", kept: service.model) { text in put { $0[use].model = text } }

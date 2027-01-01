@@ -29,8 +29,13 @@ public enum ArohaPaths {
     /// Per-plugin data folders.
     public static func pluginData(_ id: String) -> URL { ensure(appSupport.appendingPathComponent("PluginData/\(id)", isDirectory: true)) }
     public static let screenshots: URL = {
+        #if os(iOS)
+        // An app on a phone may not write into its pictures folder. From here they go on to the photo library.
+        return FileManager.default.temporaryDirectory.appendingPathComponent("Screenshots", isDirectory: true)
+        #else
         let base = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("Aroha", isDirectory: true)
+        #endif
     }()
 
     @discardableResult

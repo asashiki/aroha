@@ -306,13 +306,8 @@ private struct ConfigRows: View {
                 if !$0.isEmpty, !PluginSettings.isAddress($0) { Shell.shared.message = "「\(field.title)」不是有效的地址，没有生效" }
             }
         case .secret:
-            let isKept = settings.secret(field.key) != nil
-            TypedRow(title: field.title, note: field.help, hint: isKept ? "已保存，输入新的来替换" : "没有填写", kept: "", isSecret: true) {
-                if !$0.isEmpty { settings.setSecret(field.key, $0) }
-            }
-            if isKept {
-                OptionLine()
-                OptionButton(title: "清除\(field.title)") { settings.setSecret(field.key, nil) }
+            TypedRow(title: field.title, note: field.help, hint: "没有填写", kept: settings.secret(field.key) ?? "", isSecret: true) {
+                settings.setSecret(field.key, $0.isEmpty ? nil : $0)
             }
         }
     }
@@ -323,7 +318,7 @@ struct TypedRow: View {
     let title: String
     var note: String?
     let hint: String
-    /// What is stored. A secret is never shown.
+    /// What is stored. A secret stays hidden until its eye is tapped.
     let kept: String
     var isSecret = false
     let save: (String) -> Void
@@ -335,7 +330,7 @@ struct TypedRow: View {
             OptionTitle(title: title, note: note)
             Group {
                 let prompt = Text(hint).foregroundStyle(Theme.tertiaryText)
-                if isSecret { SecureField(title, text: $text, prompt: prompt) } else { TextField(title, text: $text, prompt: prompt) }
+                if isSecret { SecretField(title, text: $text, prompt: prompt) } else { TextField(title, text: $text, prompt: prompt) }
             }
             .font(.system(size: 15)).foregroundStyle(Theme.Panel.text).textInputAutocapitalization(.never).autocorrectionDisabled()
             .submitLabel(.done).focused($isTyping)
@@ -350,9 +345,7 @@ struct TypedRow: View {
 
     private func keep() {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard typed != kept else { return }
-        save(typed)
-        if isSecret { text = "" }
+        if typed != kept { save(typed) }
     }
 }
 

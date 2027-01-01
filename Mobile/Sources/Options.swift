@@ -93,11 +93,6 @@ struct Mark: View {
 
 // MARK: - Rows
 
-extension EnvironmentValues {
-    /// Rows are lower in the panel over a film.
-    @Entry var hasLowRows = false
-}
-
 /// Rows that belong together, with a line between them.
 struct OptionBox<Content: View>: View {
     @ViewBuilder let content: Content
@@ -195,39 +190,6 @@ struct OptionButton: View {
 /// Leads further.
 struct Chevron: View {
     var body: some View { Glyph(.back, size: 14).scaleEffect(x: -1).foregroundStyle(Theme.tertiaryText) }
-}
-
-/// The system's switch has a white knob, which can't be seen on the white accent of the default skin.
-struct SwitchStyle: ToggleStyle {
-    /// Without its label, which stands beside it already.
-    var isBare = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 12) {
-            if !isBare { configuration.label }
-            Knob(configuration: configuration)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { flip(configuration) }
-        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
-        .sensoryFeedback(.selection, trigger: configuration.isOn)
-    }
-
-    private func flip(_ configuration: Configuration) { withAnimation(Motion.selection) { configuration.isOn.toggle() } }
-
-    private struct Knob: View {
-        let configuration: Configuration
-        @Environment(\.hasLowRows) private var isLow
-
-        var body: some View {
-            let height = isLow ? 26.0 : 31, isOn = configuration.isOn
-            Capsule().fill(isOn ? Theme.accent : Theme.Panel.ink.opacity(0.18))
-                .frame(width: isLow ? 42 : 51, height: height)
-                .overlay(alignment: isOn ? .trailing : .leading) {
-                    Circle().fill(isOn ? Theme.onAccent : Color.white).padding(2).frame(width: height, height: height)
-                }
-        }
-    }
 }
 
 // MARK: - A module's options

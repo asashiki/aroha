@@ -49,6 +49,11 @@ struct PlayerPage: View {
             try? await Task.sleep(for: .seconds(stay > 0 ? stay : 4))
             if !Task.isCancelled { withAnimation(Motion.chrome) { chrome.isShown = false } }
         }
+        .task(id: isBuffering) {
+            // Moving the subtitles of a paused film draws its frame anew, which mpv reports as a short seek.
+            if isBuffering { try? await Task.sleep(for: .milliseconds(400)) }
+            if !Task.isCancelled { chrome.isWaiting = isBuffering }
+        }
         .onChange(of: model.phase) { _, phase in
             if phase == .ended { withAnimation(Motion.chrome) { chrome.isShown = true } }
         }
@@ -70,6 +75,8 @@ struct PlayerPage: View {
         }
     }
 
+    private var isBuffering: Bool { model.phase == .buffering || model.isBuffering }
+
     private struct Lift: Equatable { let isShown: Bool, height: Double }
     private struct Room: Equatable { let width: Double?, size: CGSize }
 
@@ -84,7 +91,7 @@ struct PlayerPage: View {
             PlayerGestures(chrome: chrome, size: place.size, edge: place.edge)
             Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
             // In the part that the options leave.
-            PlayerState().frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
+            PlayerState(chrome: chrome).frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
             ScrubTime(chrome: chrome)
             if !isAway { overlays(.hud) }
             if isShown {
@@ -146,6 +153,8 @@ final class PlayerChrome {
     var isShown = true
     var isLocked = false
     var offersUnlock = false
+    /// The film has been waiting for its data long enough to say so.
+    var isWaiting = false
     private(set) var panel: Panel?
     /// Where the finger is looking for a place, in seconds.
     var scrub: Double?
@@ -258,7 +267,7 @@ private struct PlayerControls: View {
     private var middle: some View {
         HStack(spacing: 34) {
             if launcher.queue.count > 1 { step(.previous, "上一集", launcher.hasPrevious) { try await launcher.previous() } }
-            let isLoading = model.phase == .loading || model.phase == .buffering || model.isBuffering, isFailed = if case .failed = model.phase { true } else { false }
+            let isLoading = model.phase == .loading || chrome.isWaiting, isFailed = if case .failed = model.phase { true } else { false }
             Button { chrome.togglePause() } label: {
                 Glyph(model.showsPlay ? .play : .pause, size: 38).foregroundStyle(Theme.Panel.text).frame(width: 72, height: 72).glass(Circle()).contentShape(Circle())
             }
@@ -695,6 +704,7 @@ private struct FilmDanmaku: View {
 }
 
 private struct PlayerState: View {
+    let chrome: PlayerChrome
     private var model: PlayerModel { .shared }
 
     var body: some View {
@@ -709,7 +719,7 @@ private struct PlayerState: View {
                 }
             }
             .foregroundStyle(Theme.Panel.text).padding(20).frame(maxWidth: 340).glass(shape, cover: 0.8).zIndex(1)
-        } else if model.phase == .loading || model.phase == .buffering || model.isBuffering {
+        } else if model.phase == .loading || chrome.isWaiting {
             ProgressView().controlSize(.large).tint(Theme.Panel.ink).allowsHitTesting(false)
         }
     }
