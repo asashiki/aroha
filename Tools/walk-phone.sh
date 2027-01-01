@@ -46,10 +46,10 @@ build)
   ;;
 walk)
   case "${3:-pages}" in
-  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/test{Quitting,PlayerAlone,ModulesAlone,WideAlone}) ;;
+  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/test{Quitting,PlayerAlone,ModulesAlone,WidePagesAlone,WidePlayerAlone}) ;;
   player) tests=(-only-testing:ArohaMobileWalk/Walk/testPlayerAlone) ;;
   modules) tests=(-only-testing:ArohaMobileWalk/Walk/testModulesAlone) ;;
-  wide) tests=(-only-testing:ArohaMobileWalk/Walk/testWideAlone) ;;
+  wide) tests=(-only-testing:ArohaMobileWalk/Walk/testWide{Pages,Player}Alone) ;;
   quits) tests=(-only-testing:ArohaMobileWalk/Walk/testQuitting) ;;
   *) echo "no part $3" >&2; exit 2 ;;
   esac

@@ -3,7 +3,7 @@ import XCTest
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
 /// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
 /// the pages of the next part. Those with a name that ends in "Alone" and `testQuitting` are run by themselves, and
-/// `testWideAlone` on an iPad. Run by `Tools/walk-phone.sh`.
+/// those with "Wide" on an iPad. Run by `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
@@ -286,9 +286,9 @@ final class Walk: XCTestCase {
         test5Modules()
     }
 
-    /// An iPad: the bar at the left, the modules beside it, and options that leave the film's buttons where they are. It goes
-    /// on after a fault, as few of its steps need the one before.
-    func testWideAlone() {
+    /// An iPad: the bar at the left and the modules beside it. It goes on after a fault, as few of its steps need the one
+    /// before, and signs in for the next part.
+    func testWidePagesAlone() {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
         pause(2)
@@ -305,11 +305,7 @@ final class Walk: XCTestCase {
         picture("53 wide, options of a module")
         tap("收起")
         pause(1)
-        tap("编辑首页")
-        pause(1)
-        picture("54 wide, editing the home page")
-        tap("收起")
-        pause(1)
+        openCard("编辑首页", "54 wide, editing the home page")
         // Pulled out with a finger, and pushed back.
         let home = app.buttons["首页"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         home.press(forDuration: 0.05, thenDragTo: home.withOffset(CGVector(dx: 260, dy: 0)))
@@ -326,9 +322,40 @@ final class Walk: XCTestCase {
         tap("媒体库")
         pause(2)
         picture("57 wide, libraries")
+        openCard("编辑媒体库", "57a wide, editing the libraries")
         tap("动画")
         pause(2)
         picture("58 wide, library")
+        XCUIDevice.shared.orientation = .portrait
+        pause(2)
+        picture("58a upright, library")
+        tap("首页")
+        pause(2)
+        picture("58b upright, home")
+        tap("模块")
+        pause(1)
+        picture("58c upright, modules")
+    }
+
+    /// Options opened from a page have a card of their own. A second tap tells one that was lost from one that does nothing.
+    private func openCard(_ name: String, _ title: String) {
+        tap(name)
+        let close = app.buttons["收起"].firstMatch
+        if !close.waitForExistence(timeout: 3) {
+            picture(title + ", after one tap")
+            tap(name)
+            XCTFail("\(name) opens nothing at the first tap, and at the second \(close.waitForExistence(timeout: 3) ? "it does" : "neither")")
+        }
+        pause(1)
+        picture(title)
+        if close.exists { tap("收起") }
+        pause(1)
+    }
+
+    /// An iPad: options that leave the film's buttons where they are, also when it is turned.
+    func testWidePlayerAlone() {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .landscapeLeft
         openShow()
         pause(1)
         picture("59 wide, show")
@@ -336,6 +363,9 @@ final class Walk: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch.tap()
         pause(4)
         picture("60 wide, player")
+        // While a film plays, the simulator takes very long to say what is on such a large screen.
+        tap("暂停")
+        pause(1)
         let time = app.descendants(matching: .any).matching(identifier: "进度").firstMatch, width = time.frame.width
         tap("模块")
         pause(1)
@@ -353,12 +383,6 @@ final class Walk: XCTestCase {
         tap("返回")
         pause(3)
         picture("65 upright, show")
-        tap("首页")
-        pause(2)
-        picture("66 upright, home")
-        tap("模块")
-        pause(1)
-        picture("67 upright, modules")
     }
 
     private func install(_ name: String) {
