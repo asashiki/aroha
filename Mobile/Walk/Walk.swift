@@ -447,45 +447,34 @@ final class Walk: XCTestCase {
         picture("70 home, after the swipes")
     }
 
-    /// What the system changes about the app: the look of its glass, and the size of its window on an iPad.
-    func testSystemWideAlone() {
+    /// In a small window on an iPad the system's buttons lie over the upper left corner. Nothing may be below them.
+    func testSmallWindowWideAlone() {
         continueAfterFailure = true
         signIn()
-        pause(3)
-        picture("80 glass as it comes")
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        settings.launch()
-        for name in ["Display & Brightness", "Liquid Glass", "Tinted"] {
-            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            for _ in 0..<4 where !(row.waitForExistence(timeout: 3) && row.isHittable) { settings.swipeUp() }
-            guard row.exists, row.isHittable else {
-                print("SYSTEM no \(name)")
-                break
-            }
-            row.tap()
-            print("SYSTEM found \(name)")
-            pause(1)
-        }
-        picture("81 glass in the settings")
-        app.activate()
-        pause(3)
-        picture("82 glass tinted")
         let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        print("SYSTEM window before \(app.windows.firstMatch.frame)")
         screen.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.99))
             .press(forDuration: 0.3, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)))
         pause(3)
-        print("SYSTEM window after \(app.windows.firstMatch.frame)")
-        picture("83 small window, home")
+        XCTAssertLessThan(app.windows.firstMatch.frame.width, 600, "the window didn't get smaller")
+        picture("80 small window, home")
         tap("媒体库")
         pause(2)
-        picture("84 small window, libraries")
+        picture("81 small window, libraries")
+        checkCorner(app.staticTexts["媒体库"].firstMatch)
         button(startingWith: "动画").tap()
         pause(2)
-        picture("85 small window, library")
+        picture("82 small window, library")
+        checkCorner(app.buttons["返回"].firstMatch)
         button(startingWith: "纸灯塔").tap()
         pause(2)
-        picture("86 small window, show")
+        picture("83 small window, show")
+        checkCorner(app.buttons["返回"].firstMatch)
+    }
+
+    private func checkCorner(_ element: XCUIElement) {
+        let start = element.frame.minX - app.windows.firstMatch.frame.minX
+        print("WINDOW \(element.label) starts at \(start)")
+        XCTAssertGreaterThanOrEqual(start, 60, "\(element.label) lies below the buttons of the window")
     }
 
     private func signIn() {

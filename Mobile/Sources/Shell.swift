@@ -227,6 +227,7 @@ private struct Pages: View {
                         }
                 }
                 .environment(\.zoomSpace, zoom)
+                .tellsWindowButtons()
                 // Another bar, not the same one on its way to the other side.
                 Dock(isWide: shell.isWide).id(shell.isWide)
             }

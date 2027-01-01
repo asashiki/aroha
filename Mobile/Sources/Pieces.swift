@@ -6,6 +6,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Lies over a film, whose colours change all the time.
     @Entry var isOverFilm = false
+    /// The width of the buttons that the system lays over the upper left corner of an iPad's window.
+    @Entry var windowButtons = 0.0
 }
 
 extension View {
@@ -17,6 +19,21 @@ extension View {
     /// width, instead of moving as it is.
     @ViewBuilder func besideWindowButtons(fits: Bool = true) -> some View {
         if #available(iOS 26.0, *), Rotation.isPad { containerCornerOffset(.leading, sizeToFit: fits) } else { self }
+    }
+
+    /// Tells the titles within about those buttons. In a scroll view the system doesn't say where they are.
+    @ViewBuilder func tellsWindowButtons() -> some View {
+        if #available(iOS 26.0, *), Rotation.isPad { modifier(WindowButtonsReader()) } else { self }
+    }
+}
+
+@available(iOS 26.0, *)
+private struct WindowButtonsReader: ViewModifier {
+    @State private var width = 0.0
+
+    func body(content: Content) -> some View {
+        content.environment(\.windowButtons, width)
+            .onGeometryChange(for: Double.self) { $0.containerCornerInsets.topLeading.width } action: { width = $0 }
     }
 }
 
@@ -81,6 +98,7 @@ struct PageTitle: View {
     /// It lies over another page.
     var isPushed = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.windowButtons) private var windowButtons
 
     var body: some View {
         HStack(spacing: 12) {
@@ -93,8 +111,8 @@ struct PageTitle: View {
             Text(title).font(.system(size: isPushed ? 24 : 32, weight: .bold)).foregroundStyle(Theme.onBackground).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }
-        .besideWindowButtons()
-        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
+        // Beside the bar of a wide window the buttons are out of the way already.
+        .padding(.leading, max(20, windowButtons + 8 - Shell.shared.inset)).padding(.trailing, 20).padding(.top, 8).padding(.bottom, 10)
     }
 }
 
