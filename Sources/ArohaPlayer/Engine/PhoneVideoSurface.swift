@@ -68,10 +68,20 @@ final class VideoSurface: UIView {
     /// the film back again.
     func shiftSubtitles(by x: CGFloat) {
         guard !ended, x != subtitleShift else { return }
+        let before = [layer.presentation()?.sublayerTransform ?? layer.sublayerTransform,
+                      sampleBufferLayer.presentation()?.transform ?? sampleBufferLayer.transform]
         subtitleShift = x
         withoutAnimation {
             layer.sublayerTransform = CATransform3DMakeTranslation(x, 0, 0)
             applyZoom()
+            // Both with the same timing, so that the film stands still while the subtitles slide.
+            for (moved, path, start) in [(layer, "sublayerTransform", before[0]), (sampleBufferLayer as CALayer, "transform", before[1])] {
+                let slide = CABasicAnimation(keyPath: path)
+                slide.fromValue = NSValue(caTransform3D: start)
+                slide.duration = 0.3
+                slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                moved.add(slide, forKey: "subtitleShift")
+            }
         }
     }
 
