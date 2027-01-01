@@ -251,6 +251,13 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
     await redrawn(week) { week.resize(500) }
     await settle { strip().count == 7 }
     expect("a narrow window gives the narrow layout", week.width == 420 && strip().count == 7, "\(week.width), \(strip().count) days")
+    expect("which lists today whole", strip().map { $0.selected == true } == [false, false, true, false, false, false, false]
+            && labels().count(where: { $0.hasPrefix("热门") }) == 20 && labels().contains(followedToday) && button("还有") == nil, "\(labels())")
+    await redrawn(week) { click(week, strip().count == 7 ? strip()[3].onTap : nil) }
+    expect("a day in it shows that day alone", labels() == ["明天的番"] && strip().firstIndex { $0.selected == true } == 3, "\(labels())")
+    await redrawn(week) { click(week, picker()?.onChange, "mine") }
+    expect("在追 may leave a day empty", labels().isEmpty && parts(week).contains { $0.title == "这天没有在追的动画播出" }, "\(labels())")
+    await redrawn(week) { click(week, picker()?.onChange, "all") }
     note("schedule 500 wide: page.width \(Int(week.width)), \(strip().count) days in the strip")
 
     // MARK: Dragging

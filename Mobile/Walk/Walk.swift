@@ -181,7 +181,10 @@ final class Walk: XCTestCase {
         launch()
         tap("模块")
         tap("展开")
-        XCTAssert(app.buttons["安装" + pages[0]].waitForExistence(timeout: 30), "the list of modules doesn't come")
+        // The first download over the simulator's network sometimes runs out of time. The page then offers another try.
+        let first = app.buttons["安装" + pages[0]]
+        if !first.waitForExistence(timeout: 15) { button(startingWith: "重试").tap() }
+        XCTAssert(first.waitForExistence(timeout: 30), "the list of modules doesn't come")
         XCTAssertFalse(app.buttons["安装自动追番"].exists || app.buttons["安装动漫滤镜"].exists, "a module for the Mac alone is offered")
         picture("28 modules to install")
         for name in pages + ["AniSkip 片头片尾"] { install(name) }

@@ -320,7 +320,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 | `picker` | 一排选项，选一个 | `options: [{ value, label }]`。`selected` 当前的 `value`。`onChange(value)` |
 | `select` | 左边是名称，右边是下拉菜单，适合选项多的时候 | `title`，`text` 名称下面的小字。`options` `selected` `onChange` 同 `picker`，选项可以带 `disabled: true`，列出来但不能选。`disabled` 整个变淡，不能点 |
 | `switch` | 左边是名称，右边是开关 | `title`，`text` 名称下面的小字。`on` 是否打开。`onChange(on)` 得到 `true` 或 `false`。`disabled` 变淡，不能点 |
-| `week` | 一排日期 | `days`，每天是 `{ weekday, day, dots, today, past, onTap }` |
+| `week` | 一排日期 | `days`，每天是 `{ weekday, day, dots, today, past, selected, onTap }` |
 | `bars` | 柱状图，占满宽度，最高的一根突出显示 | `values`，`null` 表示还没到。`labels` 每根下面的字。`height` 默认 132，范围 40–320 |
 | `clock` | 一圈 24 小时，0 点在上，看得多的时段突出显示 | `hours` 24 个数。`text` 中间的字。`caption` 它下面的小字 |
 | `scale` | 一条线上标出几个数值各在哪里，最低和最高的写上名称，占满宽度 | `values`。`labels` 每个数值的名称，`hints` 鼠标停在那一点上时显示的字，都和 `values` 一样多。`min` `max` 两端代表的数，默认 0 和 1 |
@@ -331,7 +331,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 
 | 字段 | 值 |
 |---|---|
-| `style` | `number` 特大数字，`title` 大号，`heading` 小标题，`body` 正文（默认），`label` 较小，`small` 最小 |
+| `style` | `number` 特大数字，`title` 大号，`heading` 小标题，`body` 正文（默认），`label` 较小，`small` 最小，`tag` 带底色的小标签 |
 | `tone` | `primary`（默认）`secondary` `tertiary`，依次变淡 |
 
 `button` 的样式：
@@ -344,6 +344,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 
 - `picker`、`select` 和 `switch` 选中哪个由脚本决定：在 `onChange` 里记下新值，再调用 `page.redraw()`。点已选中的那个不会触发。
 - `week` 的 `weekday` 是文字，如 `"周一"`，`day` 是几号，这两项必填。`dots` 是日期下的圆点，最多 4 个。`today` 突出显示，`past` 变淡。没有 `onTap` 的日子不能点。
+- 一次只看一天的页面，给那一天写 `selected: true`。这时突出的是它，不是 `today`，今天可以把 `weekday` 写成 `"今天"`。
 - `lines`、`day` 和 `dots` 必须是整数。
 
 任何零件都可以有：
@@ -355,6 +356,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 | `grow` | 占满这一行剩下的宽度 |
 | `dim` | 变淡。海报的 `badge` 不变淡 |
 | `label` | 朗读用的说明，可点的零件和文字在鼠标停留时也会显示。图表、图片、只有图标的按钮和整块可点的零件要写 |
+| `pinned` | 只用在页面最前面的零件上：留在顶部，不跟着滚走。适合手机上的日期和切换，不要占太高 |
 | `onTap` | 点击时调用，整块都能点 |
 
 尺寸的单位是点，不是像素。超出范围的尺寸按最近的边界算。

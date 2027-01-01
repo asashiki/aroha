@@ -42,6 +42,8 @@ public struct PagePart: Decodable, Sendable {
         public var dots: Int?
         public var today: Bool?
         public var past: Bool?
+        /// The one whose content is shown, where a page shows a single day.
+        public var selected: Bool?
         public var onTap: Int?
     }
 
@@ -51,6 +53,8 @@ public struct PagePart: Decodable, Sendable {
     public var grow: Bool?
     public var dim: Bool?
     public var label: String?
+    /// At the start of a page: stays there while the rest scrolls.
+    public var pinned: Bool?
     public var onTap: Int?
     // column, row
     public var children: [PagePart]?
@@ -230,15 +234,23 @@ public struct PageView: View {
     }
 
     public var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                PageStack(parts, send: send)
-                    .onGeometryChange(for: Double.self) { -$0.frame(in: .scrollView).minY } action: { scrolled?($0) }
+        let pinned = parts.prefix { $0.pinned == true }
+        VStack(spacing: 0) {
+            if !pinned.isEmpty {
+                VStack(alignment: .leading, spacing: 16) { PageItems(Array(pinned), send: send) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Self.margin).padding(.top, 8).padding(.bottom, 16)
             }
-            // `initial`: the script may ask for it together with its first content.
-            .onChange(of: scroll, initial: true) { _, scroll in
-                guard let scroll else { return }
-                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(scroll.target, anchor: .top) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    PageStack(Array(parts.dropFirst(pinned.count)), top: pinned.isEmpty ? 20 : 0, send: send)
+                        .onGeometryChange(for: Double.self) { -$0.frame(in: .scrollView).minY } action: { scrolled?($0) }
+                }
+                // `initial`: the script may ask for it together with its first content.
+                .onChange(of: scroll, initial: true) { _, scroll in
+                    guard let scroll else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(scroll.target, anchor: .top) }
+                }
             }
         }
     }
@@ -281,16 +293,17 @@ public struct PageItems: View {
 /// The page without its scroll view.
 public struct PageStack: View {
     private let parts: [PagePart]
+    private let top: CGFloat
     private let send: (Int, String?) -> Void
 
-    public init(_ parts: [PagePart], send: @escaping (Int, String?) -> Void) { self.parts = parts; self.send = send }
+    public init(_ parts: [PagePart], top: CGFloat = 20, send: @escaping (Int, String?) -> Void) { self.parts = parts; self.top = top; self.send = send }
 
     public var body: some View {
         LazyVStack(alignment: .leading, spacing: 24) {
             ForEach(PageChild.list(parts)) { PagePartView(part: $0.part, send: send) }
         }
         .padding(.horizontal, PageView.margin)
-        .padding(.top, 20)
+        .padding(.top, top)
         .padding(.bottom, 40)
     }
 }
@@ -407,7 +420,18 @@ private struct PagePartView: View {
         }
     }
 
-    private var words: some View {
+    @ViewBuilder private var words: some View {
+        if part.style == "tag" {
+            Text(part.text ?? "")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.onAccent).lineLimit(1).fixedSize()
+                .padding(.horizontal, 7).frame(height: 20)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        } else {
+            plainWords
+        }
+    }
+
+    private var plainWords: some View {
         let bold = part.bold == true
         let font: Font = switch part.style {
         case "number": .system(size: 40, weight: .semibold)
@@ -511,11 +535,13 @@ private struct PagePartView: View {
     }
 
     private var week: some View {
-        HStack(spacing: 4) {
-            ForEach(Array((part.days ?? []).enumerated()), id: \.offset) { _, day in
-                Button { if let action = day.onTap { send(action, nil) } } label: { PageDay(day: day) }
+        let days = part.days ?? [], isChoice = days.contains { $0.selected == true }
+        return HStack(spacing: 4) {
+            ForEach(Array(days.enumerated()), id: \.offset) { _, day in
+                Button { if let action = day.onTap { send(action, nil) } } label: { PageDay(day: day, isChoice: isChoice) }
                     .buttonStyle(CardButtonStyle())
                     .disabled(day.onTap == nil)
+                    .accessibilityAddTraits(day.selected == true ? .isSelected : [])
             }
         }
     }
@@ -531,23 +557,28 @@ private struct PagePartView: View {
 
 private struct PageDay: View {
     let day: PagePart.Day
+    /// One of the days is selected. That one stands out then, not today.
+    let isChoice: Bool
+
     var body: some View {
-        let today = day.today == true, past = day.past == true
-        VStack(spacing: 5) {
-            Text(day.weekday).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiaryText)
+        let isSelected = day.selected == true, today = day.today == true && !isChoice, past = day.past == true
+        VStack(spacing: isChoice ? 3 : 5) {
+            Text(day.weekday).font(.system(size: 11, weight: .medium)).foregroundStyle(isSelected ? Theme.onAccent.opacity(0.7) : Theme.tertiaryText)
             Text("\(day.day)")
                 .font(.system(size: 16, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(today ? Theme.onAccent : past ? Theme.tertiaryText : Theme.onBackground)
-                .frame(width: 34, height: 34)
+                .foregroundStyle(today || isSelected ? Theme.onAccent : past ? Theme.tertiaryText : Theme.onBackground)
+                .frame(width: 34, height: isChoice ? 24 : 34)
                 .background { if today { Circle().fill(Theme.accent) } }
             HStack(spacing: 3) {
                 ForEach(0..<min(max(day.dots ?? 0, 0), 4), id: \.self) { _ in
-                    Circle().fill(Theme.onBackground.opacity(past ? 0.22 : 0.55)).frame(width: 4, height: 4)
+                    Circle().fill((isSelected ? Theme.onAccent : Theme.onBackground).opacity(past && !isSelected ? 0.22 : 0.55)).frame(width: 4, height: 4)
                 }
             }
             .frame(height: 4)
         }
+        .padding(.vertical, isChoice ? 8 : 0)
         .frame(minWidth: 34, idealWidth: 54, maxWidth: 54)
+        .background { if isSelected { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent) } }
         .contentShape(Rectangle())
     }
 }

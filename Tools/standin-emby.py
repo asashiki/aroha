@@ -17,7 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 
 FOLDER = Path(sys.argv[1]).resolve()
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8096
-SECONDS, TICKS = 180, 10_000_000
+# Longer than the walk plays an episode: past 90 % it would count as watched, and the show would open at the next one.
+SECONDS, TICKS = 400, 10_000_000
 USER, TOKEN = "standin-user", "standin-token"
 FILMS = ["静默果园", "玻璃港", "七个安静的冬天", "制图师的猫", "苔藓与静电", "夜行电车", "盐田花园", "小雨地图", "铜色天空"]
 SHOWS = ["纸灯塔", "云上邮局", "第十三号站台", "海边的修表匠", "月光图书馆"]
