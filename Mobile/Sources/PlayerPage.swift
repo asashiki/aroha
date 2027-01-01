@@ -285,6 +285,7 @@ private struct PlayerControls: View {
                 .caps()
             }
         }
+        .besideWindowButtons()
     }
 
     private var middle: some View {

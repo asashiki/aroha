@@ -382,8 +382,8 @@ struct Dock: View {
         return ZStack(alignment: .top) {
             if !shell.isPanelAlone {
                 list(width).frame(height: isWide ? listTall : tall)
-                    .offset(x: isDeep ? -width * 0.3 + (push ?? 0) * 0.3 : 0).opacity(isDeep ? 0.4 : 1)
-                    .accessibilityHidden(isDeep)
+                    // Below the options it is invisible, not only hidden from VoiceOver, which still found its buttons. It shows while they are pushed away.
+                    .offset(x: isDeep ? -width * 0.3 + (push ?? 0) * 0.3 : 0).opacity(!isDeep ? 1 : push == nil ? 0 : 0.4)
             }
             if let panel = shell.panel, !isWide || isDeep {
                 options(panel, width).frame(height: tall)

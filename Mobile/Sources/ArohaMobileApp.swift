@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 /// the size of one.
 @MainActor
 enum Rotation {
-    private static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
     private(set) static var isFree = isPad
     private static var isFilm = false
     fileprivate static var allowed: UIInterfaceOrientationMask { isFree ? .all : isFilm ? .landscape : .portrait }

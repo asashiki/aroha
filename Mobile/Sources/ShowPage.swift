@@ -71,7 +71,7 @@ struct ShowPage: View {
                 }
                 .ignoresSafeArea()
             }
-            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.padding(.leading, isWide ? 30 : 14).padding(.top, 6) }
+            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.besideWindowButtons(fits: false).padding(.leading, isWide ? 30 : 14).padding(.top, 6) }
         }
         .task { await model.load() }
         .task(id: Self.backdrop(model.item, width: 100)) {

@@ -12,6 +12,12 @@ extension View {
     /// Glass over a picture: the system's own where there is one, so that it follows what is chosen for it in the system's
     /// settings. `cover` is how much of the panel's colour lies on it.
     func glass(_ shape: some InsettableShape, cover: Double = 0) -> some View { modifier(GlassLayer(shape: shape, cover: cover)) }
+
+    /// Beside the buttons that the system lays over the upper left corner of an iPad's window. With `fits` it gives up the
+    /// width, instead of moving as it is.
+    @ViewBuilder func besideWindowButtons(fits: Bool = true) -> some View {
+        if #available(iOS 26.0, *), Rotation.isPad { containerCornerOffset(.leading, sizeToFit: fits) } else { self }
+    }
 }
 
 private struct GlassLayer<Outline: InsettableShape>: ViewModifier {
@@ -87,6 +93,7 @@ struct PageTitle: View {
             Text(title).font(.system(size: isPushed ? 24 : 32, weight: .bold)).foregroundStyle(Theme.onBackground).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }
+        .besideWindowButtons()
         .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
     }
 }

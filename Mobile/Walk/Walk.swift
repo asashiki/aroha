@@ -126,6 +126,7 @@ final class Walk: XCTestCase {
         picture("22 player, speeds")
         tapFilm()
         pause(1)
+        pauseFilm()
         tap("返回")
         pause(3)
         picture("23 show, after playing")
@@ -304,6 +305,7 @@ final class Walk: XCTestCase {
         pause(1)
         picture("53 wide, options of a module")
         tap("收起")
+        XCTAssert(app.buttons["收起"].waitForNonExistence(timeout: 5), "the modules stay open")
         pause(1)
         openCard("编辑首页", "54 wide, editing the home page")
         // Pulled out with a finger, and pushed back.
@@ -364,7 +366,7 @@ final class Walk: XCTestCase {
         pause(4)
         picture("60 wide, player")
         // While a film plays, the simulator takes very long to say what is on such a large screen.
-        tap("暂停")
+        pauseFilm()
         pause(1)
         let time = app.descendants(matching: .any).matching(identifier: "进度").firstMatch, width = time.frame.width
         tap("模块")
@@ -383,6 +385,16 @@ final class Walk: XCTestCase {
         tap("返回")
         pause(3)
         picture("65 upright, show")
+    }
+
+    /// The button says so once the film stands still. A second tap tells one that was lost from one that does nothing.
+    private func pauseFilm() {
+        tap("暂停")
+        let play = app.buttons["播放"].firstMatch
+        guard !play.waitForExistence(timeout: 15) else { return }
+        picture("the film goes on after 暂停")
+        tap("暂停")
+        XCTFail("the film isn't paused at the first tap, and at the second \(play.waitForExistence(timeout: 15) ? "it is" : "neither")")
     }
 
     private func install(_ name: String) {
