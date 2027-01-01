@@ -12,26 +12,15 @@ import SwiftUI
 /// When the lists were last asked for.
 @MainActor private var storeAsked = Date.distantPast
 
-/// Below the modules that are part of the app: all others by kind. An installed one keeps its place among them.
-struct ModuleStore<Installed: View>: View {
-    @ViewBuilder let installed: (PhoneModules.Module) -> Installed
+/// Below the installed modules: all there are to install, by kind. One that is installed keeps its place and says so.
+struct ModuleStore: View {
     /// Nil: all kinds.
     @State private var chosen: String?
     private var catalog: PluginCatalog { .shared }
 
-    private struct Item: Identifiable {
-        let manifest: PluginManifest
-        /// Nil: it is installed.
-        var offer: CatalogPlugin?
-        var id: String { manifest.id }
-    }
-
     var body: some View {
-        let mine = PluginHost.shared.entries.filter { $0.folder != nil }.map(\.manifest)
-        // Installed, but the lists are not there yet or no longer have it.
-        let listed = Set((catalog.plugins + catalog.community).map(\.id)), rest = mine.filter { !listed.contains($0.id) }
-        let official = items(catalog.plugins, mine, rest.filter { !catalog.isUnofficial($0.id) })
-        let others = items(catalog.community, mine, rest.filter { catalog.isUnofficial($0.id) })
+        let mine = Set(PluginHost.shared.entries.filter { $0.folder != nil }.map(\.id))
+        let official = catalog.plugins, others = catalog.community
         let kinds = kinds(official), kind = chosen.flatMap { kinds.contains($0) ? $0 : nil }
         VStack(alignment: .leading, spacing: 0) {
             if !official.isEmpty {
@@ -39,24 +28,24 @@ struct ModuleStore<Installed: View>: View {
                 if kinds.count > 1 { chips(kinds, kind) }
             }
             VStack(alignment: .leading, spacing: 0) {
-                box(official, kind)
+                box(official, kind, mine)
                 if others.contains(where: { kind == nil || $0.manifest.category == kind }) {
                     OptionHeading("其他人做的")
-                    box(others, kind)
+                    box(others, kind, mine)
                 }
             }
             // As high as all of them: with a short kind the chips would otherwise slip away from under the finger.
             .frame(minHeight: Double(official.count + others.count) * 62, alignment: .top)
-            if catalog.plugins.isEmpty {
+            if official.isEmpty {
                 if catalog.isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 26)
                 } else if let error = catalog.error {
-                    if official.isEmpty { OptionHeading("可以安装") }
-                    OptionBox { OptionButton(title: "重试", note: error) { Task { await catalog.refresh() } } }.padding(.top, official.isEmpty ? 0 : 12)
+                    OptionHeading("可以安装")
+                    OptionBox { OptionButton(title: "重试", note: error) { Task { await catalog.refresh() } } }
                 }
             }
         }
-        .animation(Motion.edit, value: mine.map(\.id))
+        .animation(Motion.edit, value: mine)
         .task {
             guard Date().timeIntervalSince(storeAsked) > 600 || catalog.plugins.isEmpty else { return }
             storeAsked = Date()
@@ -65,14 +54,10 @@ struct ModuleStore<Installed: View>: View {
         }
     }
 
-    private func items(_ plugins: [CatalogPlugin], _ mine: [PluginManifest], _ rest: [PluginManifest]) -> [Item] {
-        plugins.map { plugin in Item(manifest: plugin.manifest, offer: mine.contains { $0.id == plugin.id } ? nil : plugin) } + rest.map { Item(manifest: $0) }
-    }
-
     /// In the order of the list, which has the best first.
-    private func kinds(_ items: [Item]) -> [String] {
+    private func kinds(_ plugins: [CatalogPlugin]) -> [String] {
         var seen: Set<String> = []
-        return items.map(\.manifest.category).filter { seen.insert($0).inserted }
+        return plugins.map(\.manifest.category).filter { seen.insert($0).inserted }
     }
 
     private func chips(_ kinds: [String], _ kind: String?) -> some View {
@@ -98,35 +83,36 @@ struct ModuleStore<Installed: View>: View {
         .buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel(name + "分类").accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    @ViewBuilder private func box(_ items: [Item], _ kind: String?) -> some View {
-        let shown = items.filter { kind == nil || $0.manifest.category == kind }
+    @ViewBuilder private func box(_ plugins: [CatalogPlugin], _ kind: String?, _ mine: Set<String>) -> some View {
+        let shown = plugins.filter { kind == nil || $0.manifest.category == kind }
         if !shown.isEmpty {
             OptionBox {
-                ForEach(shown) { item in
-                    if item.id != shown.first?.id { OptionLine() }
-                    if let plugin = item.offer { row(plugin) } else { installed(.script(item.id)) }
+                ForEach(shown) { plugin in
+                    if plugin.id != shown.first?.id { OptionLine() }
+                    row(plugin, isInstalled: mine.contains(plugin.id))
                 }
             }
         }
     }
 
-    private func row(_ plugin: CatalogPlugin) -> some View {
-        let reason = catalog.unsupportedReason(plugin)
+    private func row(_ plugin: CatalogPlugin, isInstalled: Bool) -> some View {
+        let name = plugin.manifest.name, reason = isInstalled ? nil : catalog.unsupportedReason(plugin), about = reason ?? plugin.manifest.summary
         return HStack(spacing: 10) {
-            Button { Shell.shared.open(.install(plugin)) } label: {
+            Button { Shell.shared.open(isInstalled ? .module(.script(plugin.id)) : .install(plugin)) } label: {
                 HStack(spacing: 13) {
                     Mark(.system(plugin.manifest.symbol), size: 22).foregroundStyle(Theme.Panel.text)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(plugin.manifest.name).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Panel.text)
-                        Text(reason ?? plugin.manifest.summary).font(.system(size: 12.5)).foregroundStyle(Theme.tertiaryText)
+                        Text(name).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Panel.text)
+                        Text(about).font(.system(size: 12.5)).foregroundStyle(Theme.tertiaryText)
                     }
                     .lineLimit(1)
                     Spacer(minLength: 0)
+                    if isInstalled { Text("已安装").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText) }
                 }
                 .frame(maxHeight: .infinity).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            if reason == nil {
+            .buttonStyle(.plain).accessibilityLabel("\(name)，\(isInstalled ? "已安装" : about)")
+            if !isInstalled, reason == nil {
                 InstallButton(plugin: plugin) {
                     // What it may do has to be seen first.
                     if catalog.consent(for: plugin) != nil { Shell.shared.open(.install(plugin)) } else { Shell.shared.install(plugin) }
@@ -350,14 +336,8 @@ private struct ConfigRows: View {
             .padding(.horizontal, 14).padding(.vertical, 9)
         case .slider:
             let value = field.clamped(settings.double(field.key)), range = (field.min ?? 0)...max(field.max ?? 1, field.min ?? 0)
-            VStack(spacing: 6) {
-                HStack {
-                    OptionTitle(title: field.title, note: field.help)
-                    Text(field.text(value, step: 0.1)).font(.system(size: 15)).monospacedDigit().foregroundStyle(Theme.secondaryText)
-                }
-                ArohaSlider(value: Binding(get: { value }, set: { settings.set(field.key, $0) }), in: range, step: field.step)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 11)
+            OptionSlider(title: field.title, note: field.help, text: field.text(value, step: 0.1),
+                         value: Binding(get: { value }, set: { settings.set(field.key, $0) }), range: range, step: field.step)
         case .text:
             let isAddress = manifest.isAddress(field.key)
             TypedRow(title: field.title, note: field.help, hint: isAddress ? "http://192.168.1.2:7789" : field.defaultValue ?? "",

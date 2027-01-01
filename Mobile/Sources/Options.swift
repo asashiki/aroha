@@ -16,7 +16,9 @@ extension PhoneModules {
         scripts: .init(all: { PluginHost.shared.entries.filter { $0.folder != nil }.map(\.id) },
                        isOn: { PluginHost.shared.isEnabled($0) }, set: { PluginHost.shared.setEnabled($0, $1) },
                        hasPage: { needs($0, ["pages"]) },
-                       worksInPlayer: { needs($0, ["subtitles", "player.buttons", "menu", "overlay.text", "markers", "tracks"]) }))
+                       worksInPlayer: { needs($0, ["subtitles", "player.buttons", "menu", "overlay.text", "markers", "tracks"]) },
+                       // Making subtitles begins with a button among its options.
+                       isTool: { needs($0, ["subtitles"]) }))
 
     /// By the manifest, because a script that has yet to start hasn't added anything.
     private static func needs(_ id: String, _ any: Set<String>) -> Bool { !any.isDisjoint(with: PluginHost.shared.manifest(id)?.requires ?? []) }
@@ -187,6 +189,28 @@ struct OptionButton: View {
             .padding(.horizontal, isLow ? 12 : 14).padding(.vertical, isLow ? 5 : 8).frame(minHeight: isLow ? 46 : 52).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+struct OptionSlider: View {
+    let title: String
+    var note: String?
+    /// The value in words.
+    let text: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double?
+    @Environment(\.hasLowRows) private var isLow
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                OptionTitle(title: title, note: note)
+                Text(text).font(.system(size: isLow ? 14 : 15)).monospacedDigit().foregroundStyle(Theme.secondaryText)
+            }
+            ArohaSlider(value: $value, in: range, step: step)
+        }
+        .padding(.horizontal, isLow ? 12 : 14).padding(.vertical, 11)
     }
 }
 

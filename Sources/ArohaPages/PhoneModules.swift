@@ -69,10 +69,13 @@ public final class PhoneModules {
         public var set: @MainActor (String, Bool) -> Void
         public var hasPage: @MainActor (String) -> Bool
         public var worksInPlayer: @MainActor (String) -> Bool
+        /// It does its work when asked to, so that being on alone changes nothing.
+        public var isTool: @MainActor (String) -> Bool
 
         public init(all: @escaping @MainActor () -> [String], isOn: @escaping @MainActor (String) -> Bool, set: @escaping @MainActor (String, Bool) -> Void,
-                    hasPage: @escaping @MainActor (String) -> Bool, worksInPlayer: @escaping @MainActor (String) -> Bool) {
-            self.all = all; self.isOn = isOn; self.set = set; self.hasPage = hasPage; self.worksInPlayer = worksInPlayer
+                    hasPage: @escaping @MainActor (String) -> Bool, worksInPlayer: @escaping @MainActor (String) -> Bool,
+                    isTool: @escaping @MainActor (String) -> Bool) {
+            self.all = all; self.isOn = isOn; self.set = set; self.hasPage = hasPage; self.worksInPlayer = worksInPlayer; self.isTool = isTool
         }
     }
 
@@ -110,6 +113,11 @@ public final class PhoneModules {
         case .watching, .downloads, .favorites: false
         case .script(let id): scripts.worksInPlayer(id)
         }
+    }
+
+    /// Whether a tap in the player's control bar shows its options, where its work is begun, instead of switching it.
+    public func isTool(_ module: Module) -> Bool {
+        if case .script(let id) = module { scripts.isTool(id) } else { false }
     }
 
     // MARK: Switches

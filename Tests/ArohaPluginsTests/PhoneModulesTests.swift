@@ -21,7 +21,7 @@ import Testing
                          watching: .init(get: { [unowned self] in watching }, set: { [unowned self] in watching = $0 }),
                          scripts: .init(all: { [unowned self] in scripts.keys.sorted() }, isOn: { [unowned self] in scripts[$0] == true },
                                         set: { [unowned self] in scripts[$0] = $1 }, hasPage: { [unowned self] in scripts[$0] != nil && $0 == "page" },
-                                        worksInPlayer: { [unowned self] in scripts[$0] != nil && $0 != "page" }),
+                                        worksInPlayer: { [unowned self] in scripts[$0] != nil && $0 != "page" }, isTool: { $0 == "tool" }),
                          defaults: defaults)
         }
     }

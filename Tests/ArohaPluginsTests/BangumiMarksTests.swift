@@ -159,6 +159,14 @@ private final class FakeBangumi: URLProtocol, @unchecked Sendable {
         #expect(store.pending.isEmpty)
     }
 
+    @Test func aShowIsCollectedFromItsPage() async throws {
+        let store = try start(), before = store.detailRevision
+        FakeBangumi.state.withLock { $0.refusals = 1 }
+        #expect(await store.collect(3, as: .doing) != nil && store.detailRevision == before)
+        #expect(await store.collect(3, as: .doing) == nil && store.detailRevision != before)
+        #expect(changes == ["POST 3", "POST 3"] && FakeBangumi.state.withLock { $0.collected.contains(3) })
+    }
+
     /// What a library left open must not stand in front of a server's copy, and the user's first server stays the first.
     @Test func anOpenLibraryCopyIsNotAskedForItsSeason() {
         let library = LibraryIndex.accountPrefix + "1"

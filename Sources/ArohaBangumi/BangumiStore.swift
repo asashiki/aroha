@@ -295,6 +295,23 @@ public final class BangumiStore {
         }
     }
 
+    /// The user's own choice on a detail page; nil on success, else what went wrong.
+    public func collect(_ subject: Int, as kind: BangumiCollection) async -> String? {
+        guard let session = token, connected else { return "还没有连接 Bangumi" }
+        let outcome = await api.collect(subject: subject, as: kind)
+        guard session == token else { return nil }
+        switch outcome {
+        case .sent:
+            detailRevision &+= 1
+            // The list can take half a minute, which the page doesn't wait for.
+            Task { await reloadWatching() }
+            return nil
+        case .failed(401): return Self.refusedToken
+        case .failed(let code): return "没有改成，Bangumi 返回 HTTP \(code)"
+        case .unread, .offline, .outdated: return "没有改成，连不上 Bangumi"
+        }
+    }
+
     /// On activation: account check, 在看 list, the library index and queued marks, quietly.
     func silentRefresh() async {
         guard token != nil else { return }

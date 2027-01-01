@@ -526,6 +526,7 @@ private struct BangumiDetailPopover: View {
     @State private var candidate: BangumiSeriesInfo?
     @State private var checking = false
     @State private var error: String?
+    @State private var collecting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -570,6 +571,17 @@ private struct BangumiDetailPopover: View {
                     }
                     .buttonStyle(.plain)
                     .help("在 Bangumi 打开")
+                }
+
+                if bgm.connected {
+                    HStack {
+                        Text("追番状态").font(.system(size: FontSize.body)).foregroundStyle(Theme.Panel.ink.opacity(0.58))
+                        Spacer(minLength: 8)
+                        Menu(info.status ?? "加入追番") {
+                            ForEach(BangumiCollection.allCases, id: \.self) { kind in Button(kind.title) { collect(info.subject, as: kind) } }
+                        }
+                        .menuStyle(.borderlessButton).fixedSize().disabled(collecting)
+                    }
                 }
 
                 if item.kind != .movie {
@@ -677,6 +689,14 @@ private struct BangumiDetailPopover: View {
     private func progressLine(_ info: BangumiSeriesInfo) -> String {
         if let w = info.watched { return info.eps > 0 ? "\(info.status ?? "进度") \(w)/\(info.eps)" : "\(info.status ?? "进度") \(w)" }
         return info.eps > 0 ? "共 \(info.eps) 话" : ""
+    }
+
+    private func collect(_ subject: Int, as kind: BangumiCollection) {
+        collecting = true
+        Task {
+            error = await bgm.collect(subject, as: kind)
+            collecting = false
+        }
     }
 
     private func toggle(_ e: BangumiEpisode, subject: Int) {

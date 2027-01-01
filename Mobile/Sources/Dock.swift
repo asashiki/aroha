@@ -364,14 +364,15 @@ struct Dock: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         tiles
-                        OptionHeading("自带的模块")
+                        OptionHeading("已安装")
                         OptionBox {
-                            ForEach(PhoneModules.Module.own, id: \.self) { module in
-                                if module != PhoneModules.Module.own.first { OptionLine() }
+                            let all = modules.all
+                            ForEach(all, id: \.self) { module in
+                                if module != all.first { OptionLine() }
                                 row(module)
                             }
                         }
-                        ModuleStore { row($0, isInstalled: true) }
+                        ModuleStore()
                     }
                     .animation(Motion.edit, value: modules.all)
                     .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 18).id("top")
@@ -413,8 +414,8 @@ struct Dock: View {
         .foregroundStyle(Theme.Panel.text)
     }
 
-    /// One with options leads to them, any other is simply switched. One that was installed has its switch among them.
-    private func row(_ module: PhoneModules.Module, isInstalled: Bool = false) -> some View {
+    /// One with options leads to them, any other is simply switched.
+    private func row(_ module: PhoneModules.Module) -> some View {
         let isOn = modules.isOn(module)
         func act() { if module.hasOptions { shell.open(.module(module)) } else { shell.set(module, on: !isOn) } }
         return HStack(spacing: 10) {
@@ -425,7 +426,6 @@ struct Dock: View {
                     Text(module.about).font(.system(size: 12.5)).foregroundStyle(Theme.tertiaryText).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if isInstalled { Text(isOn ? "已安装" : "已关闭").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText) }
                 if module.hasOptions { Chevron() }
             }
             .frame(maxHeight: .infinity)
@@ -437,9 +437,7 @@ struct Dock: View {
                 })
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction(.default, act)
-            if !isInstalled {
-                Toggle(module.title, isOn: Binding(get: { isOn }, set: { shell.set(module, on: $0) })).toggleStyle(SwitchStyle(isBare: true))
-            }
+            Toggle(module.title, isOn: Binding(get: { isOn }, set: { shell.set(module, on: $0) })).toggleStyle(SwitchStyle(isBare: true))
         }
         .padding(.horizontal, 14).frame(height: 62)
     }

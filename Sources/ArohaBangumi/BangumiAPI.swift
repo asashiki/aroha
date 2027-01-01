@@ -41,6 +41,21 @@ public struct BangumiSeriesInfo: Equatable, Sendable {
     var year: Int? = nil
 }
 
+/// How a subject stands in the user's collection, with Bangumi's numbers.
+public enum BangumiCollection: Int, CaseIterable, Sendable {
+    case wish = 1, done, doing, onHold, dropped
+
+    public var title: String {
+        switch self {
+        case .wish: "想看"
+        case .done: "看过"
+        case .doing: "在看"
+        case .onHold: "搁置"
+        case .dropped: "抛弃"
+        }
+    }
+}
+
 /// One main-story episode of a subject and whether the user has it 看过.
 public struct BangumiEpisode: Identifiable, Hashable, Sendable {
     public var id: Int
@@ -187,7 +202,7 @@ public struct BangumiAPI: Sendable {
                                     year: (s["date"] as? String).flatMap { Int($0.prefix(4)) })
         if let u = user, let c = await json("/v0/users/\(u)/collections/\(sid)") {
             out.watched = c["ep_status"] as? Int
-            out.status = [1: "想看", 2: "看过", 3: "在看", 4: "搁置", 5: "抛弃"][c["type"] as? Int ?? 0]
+            out.status = (c["type"] as? Int).flatMap(BangumiCollection.init)?.title
         }
         return out
     }
@@ -266,6 +281,13 @@ public struct BangumiAPI: Sendable {
     /// `unread`: whether the subject is collected couldn't be read, which says nothing about the episodes. `outdated`: they
     /// aren't these any more.
     enum WriteOutcome: Sendable { case sent, failed(Int), unread(Int), offline, outdated }
+
+    /// Collects the subject, or changes how it is collected.
+    func collect(subject sid: Int, as kind: BangumiCollection) async -> WriteOutcome {
+        guard let (_, code) = try? await request("/v0/users/-/collections/\(sid)", method: "POST", body: ["type": kind.rawValue])
+        else { return .offline }
+        return (200..<300).contains(code) ? .sent : .failed(code)
+    }
 
     /// Marks episodes of one subject 看过, or clears the mark. Marking first collects the subject as 在看 when it isn't
     /// collected yet (never downgrades 看过); clearing never collects. `isStill` is asked right before anything is changed.

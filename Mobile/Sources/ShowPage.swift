@@ -1,3 +1,4 @@
+import ArohaBangumi
 import ArohaCore
 import ArohaDesign
 import ArohaPages
@@ -10,6 +11,8 @@ struct ShowPage: View {
     @State private var model: DetailModel
     @State private var look = ArtworkLook.plain
     @State private var isTextOpen = false
+    /// What Bangumi has on a season of it, or on the film.
+    @State private var subject: (season: String?, info: BangumiSeriesInfo)?
     @Environment(\.dismiss) private var dismiss
 
     init(item: MediaItem, season: String? = nil) {
@@ -69,6 +72,7 @@ struct ShowPage: View {
                   let found = await ArtworkLook.of(url) else { return }
             withAnimation(Motion.appear) { look = found }
         }
+        .task(id: subjectKey) { await findSubject() }
         .onReceive(NotificationCenter.default.publisher(for: .arohaPlaybackDidStop)) { _ in Task { await model.load() } }
         .onChange(of: PlayerModel.shared.request?.item?.ref) {
             // The next episode may have begun another season meanwhile.
@@ -141,9 +145,43 @@ struct ShowPage: View {
                     Button("从头播放", systemImage: "gobackward") { Shell.shared.play(target, resume: false) }
                 }
                 DownloadButton(item: item)
+                collecting
             } label: { circle("ellipsis") }
             .accessibilityLabel("更多")
         }
+    }
+
+    // MARK: 追番
+
+    private var subjectKey: String {
+        let store = BangumiStore.shared
+        return "\(PhoneModules.shared.isOn(.watching))#\(model.selectedSeason?.id ?? "")#\(model.item.providerIds.count)#\(store.user ?? "")#\(store.detailRevision)"
+    }
+
+    private func findSubject() async {
+        guard PhoneModules.shared.isOn(.watching) else { return }
+        let store = BangumiStore.shared, season = model.selectedSeason
+        await store.loadFromDiskAsync()
+        guard store.connected, let ref = await BangumiRefs.ref(for: model.item, selectedSeason: season),
+              let info = await store.info(ref), !Task.isCancelled else { return }
+        subject = (season?.id, info)
+    }
+
+    /// Only for the season on the page: another one is another subject.
+    @ViewBuilder private var collecting: some View {
+        if PhoneModules.shared.isOn(.watching), BangumiStore.shared.connected, let subject, subject.season == model.selectedSeason?.id {
+            let now = BangumiCollection.allCases.first { subject.info.status?.hasPrefix($0.title) == true }
+            Menu(now.map { "追番：\($0.title)" } ?? "加入追番", systemImage: "star.square.on.square") {
+                Picker("追番", selection: Binding<BangumiCollection?>(get: { now }, set: { if let kind = $0 { collect(subject.info.subject, as: kind) } })) {
+                    ForEach(BangumiCollection.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            }
+        }
+    }
+
+    private func collect(_ id: Int, as kind: BangumiCollection) {
+        Task { Shell.shared.message = await BangumiStore.shared.collect(id, as: kind) ?? "已在 Bangumi 标为「\(kind.title)」" }
     }
 
     private func circle(_ symbol: String) -> some View {

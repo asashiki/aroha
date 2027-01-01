@@ -91,7 +91,8 @@ struct PlayerPage: View {
             PlayerGestures(chrome: chrome, size: place.size, edge: place.edge)
             Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
             // In the part that the options leave.
-            PlayerState(chrome: chrome).frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
+            PlayerState(chrome: chrome).offset(y: isShown ? -place.lift : 0)
+                .frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
             ScrubTime(chrome: chrome)
             if !isAway { overlays(.hud) }
             if isShown {
@@ -143,6 +144,9 @@ private struct PlayerPlaces {
     var tools: Double { foot + 34 }
     /// The part of the screen, from its left, whose middle the subtitles take.
     var words: Double { 2 * edge + free }
+    /// How far the buttons in the middle move up beside the options: in less width the subtitles take more lines, which
+    /// would reach them on a phone.
+    var lift: Double { isSide && size.height < 500 ? 36 : 0 }
 }
 
 @MainActor @Observable
@@ -225,7 +229,7 @@ private struct PlayerControls: View {
                 row.frame(height: 44).padding(.bottom, place.tools)
             }
             .opacity(isScrubbing ? 0 : 1)
-            middle.opacity(isScrubbing ? 0 : 1)
+            middle.offset(y: -place.lift).opacity(isScrubbing ? 0 : 1)
             HStack(spacing: 12) {
                 time(chrome.scrub ?? model.position)
                 Timeline(chrome: chrome)
@@ -320,18 +324,24 @@ private struct PlayerControls: View {
 
     private func canLand(_ module: PhoneModules.Module) -> Bool { !modules.inPlayer.contains(module) && modules.inPlayer.count < PhoneModules.playerRoom }
 
-    /// A tap switches the module. Held it shows its options, and dragged off the bar it leaves.
+    /// A tap switches the module, or shows the options of one that has to be told to begin. Held, any shows its options,
+    /// and dragged off the bar it leaves.
     private func pin(_ module: PhoneModules.Module) -> some View {
         let isOn = modules.isOn(module)
-        func flip() {
-            Shell.shared.set(module, on: !isOn)
-            model.osdMessage = "\(module.title)\(isOn ? "关了" : "开了")"
-            chrome.touched()
+        func act() {
+            if modules.isTool(module) {
+                if !isOn { Shell.shared.set(module, on: true) }
+                chrome.toggle(.module(module))
+            } else {
+                Shell.shared.set(module, on: !isOn)
+                model.osdMessage = "\(module.title)\(isOn ? "关了" : "开了")"
+                chrome.touched()
+            }
         }
         return Mark(module.mark, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.45)).frame(width: 42, height: 44)
-            .overlay { TouchArea(tap: { _ in flip() }, hold: { chrome.carry(module, isFromBar: true, $0, $1, place) }) }
+            .overlay { TouchArea(tap: { _ in act() }, hold: { chrome.carry(module, isFromBar: true, $0, $1, place) }) }
             .accessibilityElement().accessibilityLabel(module.title).accessibilityValue(isOn ? "开" : "关").accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, flip)
+            .accessibilityAction(.default, act)
             .accessibilityAction(named: "选项") { chrome.open(module) }
     }
 
@@ -675,6 +685,13 @@ private struct SidePanel: View {
         OptionBox {
             let subtitle = model.tracks.first { $0.kind == .subtitle && $0.isSelected }
             OptionButton(title: "字幕和音轨", note: subtitle?.displayTitle ?? "没有显示字幕", leads: true) { chrome.show(.tracks) }
+            OptionLine()
+            let scale = model.subtitleStyle.scale
+            OptionSlider(title: "字幕大小", text: "\(Int((scale * 100).rounded()))%", value: Binding(get: { scale }, set: {
+                var style = model.subtitleStyle
+                style.scale = $0
+                model.setSubtitleStyle(style)
+            }), range: 0.5...2, step: 0.05)
         }
         OptionBox {
             OptionPick(title: "画面", choices: [(VideoZoomMode.fit, "适应"), (.fill, "铺满"), (.aspect16x9, "16:9"), (.aspect4x3, "4:3")],
