@@ -74,6 +74,8 @@ final class MpvEngine: @unchecked Sendable {
     private var traces: Set<String> = []
     private var isRefused = false
     private var lastErrorLine: String?
+    /// A film that ended with an error. mpv hands out its log after all events, so the reason is only known once the queue is empty.
+    private var failure: (error: Int32, wasLoaded: Bool)?
     private var pending: [String: MpvValue] = [:]
     private var pendingObserved: [(UInt64, String?)] = []
     private var lastFlush = DispatchTime(uptimeNanoseconds: 0)
@@ -595,12 +597,25 @@ final class MpvEngine: @unchecked Sendable {
         while let mpv, let event = mpv_wait_event(mpv, 0), event.pointee.event_id != MPV_EVENT_NONE {
             handle(event.pointee)
         }
+        reportFailure()
         if !pendingObserved.isEmpty {
             let batch = pendingObserved
             pendingObserved = []
             post(.observed(batch))
         }
         scheduleFlush()
+    }
+
+    private func reportFailure() {
+        guard let failure else { return }
+        self.failure = nil
+        let reason = Self.localized(Self.errorString(failure.error))
+        // Without a login of its own the film's address carries the sign-in, which can end.
+        let refusal = access?.login == nil ? "登录已失效，或者没有播放权限" : "用户名或密码不对，或者没有权限"
+        let message = isRefused ? refusal : lastErrorLine.map { "\(reason)（\($0)）" } ?? reason
+        Log.error("mpv", "file ended with an error: \(message)")
+        flush()
+        post(.endFile(error: message))
     }
 
     /// mpv repeats the addresses it was given. The login in them stays here.
@@ -632,6 +647,7 @@ final class MpvEngine: @unchecked Sendable {
             }
             complete(event.reply_userdata, event.error, value)
         case MPV_EVENT_START_FILE:
+            reportFailure()
             guard let data = event.data else { return }
             let entry = data.assumingMemoryBound(to: mpv_event_start_file.self).pointee.playlist_entry_id
             guard entry == requestedEntry else { return }
@@ -658,20 +674,15 @@ final class MpvEngine: @unchecked Sendable {
             let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
             guard end.playlist_entry_id == activeEntry else { return }
             activeEntry = nil
+            let wasLoaded = fileLoaded
             fileLoaded = false
             if end.reason == MPV_END_FILE_REASON_REDIRECT, end.playlist_insert_num_entries > 0 {
                 requestedEntry = end.playlist_insert_id
                 return
             }
             if end.reason == MPV_END_FILE_REASON_ERROR {
-                let reason = Self.localized(Self.errorString(end.error))
-                // Without a login of its own the film's address carries the sign-in, which can end.
-                let refusal = access?.login == nil ? "登录已失效，或者没有播放权限" : "用户名或密码不对，或者没有权限"
-                let message = isRefused ? refusal : lastErrorLine.map { "\(reason)（\($0)）" } ?? reason
-                Log.error("mpv", "file ended with an error: \(message)")
                 gate = nil
-                flush()
-                post(.endFile(error: message))
+                failure = (end.error, wasLoaded)
             } else if gate != nil {
                 gate = nil
                 flush()
@@ -681,11 +692,11 @@ final class MpvEngine: @unchecked Sendable {
                 post(.endFile(error: nil))
             }
         case MPV_EVENT_LOG_MESSAGE:
-            guard let data = event.data, activeEntry != nil else { return }
+            guard let data = event.data, activeEntry != nil || failure != nil else { return }
             let message = data.assumingMemoryBound(to: mpv_event_log_message.self).pointee
             let prefix = message.prefix.map(mpvString) ?? ""
             let text = FilmAccess.cleaned(message.text.map(mpvString) ?? "", of: traces).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !fileLoaded, text.contains("HTTP error 401") { isRefused = true }
+            if !(failure?.wasLoaded ?? fileLoaded), text.contains("HTTP error 401") { isRefused = true }
             let error = message.log_level.rawValue <= MPV_LOG_LEVEL_ERROR.rawValue
             // Stream URLs carry tokens: never into the message the player shows.
             if error { lastErrorLine = text.replacingOccurrences(of: #"[a-z]+://\S+"#, with: "<地址>", options: .regularExpression) }
