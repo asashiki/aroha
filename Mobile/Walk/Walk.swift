@@ -452,29 +452,31 @@ final class Walk: XCTestCase {
         screen.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.99))
             .press(forDuration: 0.3, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)))
         pause(3)
-        XCTAssertLessThan(app.windows.firstMatch.frame.width, 600, "the window didn't get smaller")
+        let window = app.windows.firstMatch.frame
+        XCTAssertLessThan(window.width, 600, "the window didn't get smaller")
         picture("80 small window, home")
         tap("媒体库")
         pause(2)
         picture("81 small window, libraries")
-        checkCorner(app.staticTexts["媒体库"].firstMatch)
+        checkCorner(app.staticTexts["媒体库"].firstMatch, of: window)
         button(startingWith: "动画").tap()
         pause(2)
         picture("82 small window, library")
-        checkCorner(app.buttons["返回"].firstMatch)
+        checkCorner(app.buttons["返回"].firstMatch, of: window)
         button(startingWith: "纸灯塔").tap()
         pause(2)
         picture("83 small window, show")
-        checkCorner(app.buttons["返回"].firstMatch)
+        checkCorner(app.buttons["返回"].firstMatch, of: window)
         app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch.tap()
         pause(4)
         pauseFilm()
         picture("84 small window, player")
-        checkCorner(app.buttons["返回"].firstMatch)
+        checkCorner(app.buttons["返回"].firstMatch, of: window)
     }
 
-    private func checkCorner(_ element: XCUIElement) {
-        let start = element.frame.minX - app.windows.firstMatch.frame.minX
+    /// `window`: where it was found at first. Over a film the first window is another one, at the edge of the screen.
+    private func checkCorner(_ element: XCUIElement, of window: CGRect) {
+        let start = element.frame.minX - window.minX
         print("WINDOW \(element.label) starts at \(start)")
         XCTAssertGreaterThanOrEqual(start, 60, "\(element.label) lies below the buttons of the window")
     }
