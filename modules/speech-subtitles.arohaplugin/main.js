@@ -343,9 +343,17 @@ aroha.onPlayback((event) => {
 
 const note = (value) => ({ type: "text", text: value, style: "small", tone: "secondary" });
 
+/** 用什么识别、要不要先下载模型。Aroha 2.4 和更早的版本没有 local，就不说。 */
+function way(local, code) {
+  if (local === undefined) return null;
+  if (!local) return "用「AI 服务」里填的在线服务识别";
+  return (code ? local.includes(code) : local.length > 0) ? "在本机识别，声音不上传" : "在本机识别，首次使用会下载约 40 MB 的模型";
+}
+
 function view() {
-  const { transcribe, download } = aroha.ai.status();
-  if (!transcribe) return note("未填写识别模型（设置 → AI 服务）");
+  const { transcribe, translate, download, local } = aroha.ai.status();
+  // 2.3 没有 translate，也还不能在本机识别。
+  if (!transcribe) return note(translate === undefined ? "未填写识别模型（设置 → AI 服务）" : "在「设置 → AI 服务」里把语音识别选成「本机识别」就能用，不用密钥");
   const running = job?.running === true, now = language();
   const mine = job && !running && job.language.value === now.value;
   const title = mine && job.finished ? "重新识别" : mine && job.heard.length ? "继续识别" : "识别";
@@ -360,7 +368,10 @@ function view() {
         note(words), { type: "spacer" },
         { type: "button", title: "取消", style: "more", symbol: "xmark", onTap: () => { stop(); redraw(); } },
       ] },
-    ] : { type: "button", title, symbol: "waveform", onTap: () => { start(mine && job.finished); } },
+    ] : [
+      { type: "button", title, symbol: "waveform", onTap: () => { start(mine && job.finished); } },
+      way(local, now.value) && note(way(local, now.value)),
+    ],
     problem && note(problem),
     job?.track && note(`音轨：${job.track}`),
   ] };

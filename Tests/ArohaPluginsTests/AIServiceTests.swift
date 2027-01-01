@@ -89,7 +89,7 @@ import Testing
         #expect(AISettings.load() == found && AISettings.load().key == "sk-shared")
     }
 
-    /// Without a service for speech this Mac does it. One that was filled in stays, and so does what was chosen.
+    /// Without a service for speech this Mac does it, whatever was chosen. One that was filled in stays, and so does the choice.
     @MainActor @Test func speechIsLocalUntilAServiceIsFilledIn() {
         defer { AISettings().save() }
         for model in ["", "large-v3"] {
@@ -101,7 +101,24 @@ import Testing
             #expect(found.isSpeechLocal == model.isEmpty && found.isFilledIn(.speech))
             found.isSpeechLocal.toggle()
             found.save()
-            #expect(AISettings.load() == found)
+            #expect(AISettings.load().isSpeechLocal)
+            #expect(model.isEmpty || AISettings.load() == found)
+        }
+    }
+
+    /// Deleting the key is enough to get back to what the device does itself, with every service that needs one.
+    @MainActor @Test func aDeletedKeyBringsBackTheDevice() {
+        defer { AISettings().save() }
+        for provider in AIProvider.offering(.speech) {
+            var settings = AISettings()
+            (settings.address, settings.key, settings.chatModel) = (provider.address, "sk-text", "m")
+            (settings.speechAddress, settings.speechKey) = (provider.address, "sk-speech")
+            settings.save()
+            #expect(AISettings.load() == settings, "\(provider.id)")
+            (settings.key, settings.speechKey) = (nil, nil)
+            settings.save()
+            let found = AISettings.load()
+            #expect(found.isSpeechLocal && found.isFilledIn(.speech) && found.isTextLocal == AISettings.canTranslateLocally, "\(provider.id)")
         }
     }
 

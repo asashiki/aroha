@@ -10,6 +10,8 @@ public struct AIProvider: Identifiable, Hashable, Sendable {
     public let speechModel: String?
     /// Its name for the newest Jev. nil: it has none.
     public let decisionModel: String?
+    /// Only the one at home does without.
+    public var needsKey: Bool { id != "ollama" }
 
     private init(_ id: String, _ name: String, _ address: String, speech: String? = nil, decision: String? = nil) {
         self.id = id; self.name = name; self.address = address; speechModel = speech; decisionModel = decision

@@ -72,6 +72,9 @@ public final class AIService: Sendable {
     /// Text goes to the translation of macOS and not to a service.
     public var translatesLocally: Bool { settings().isTextLocal }
 
+    /// The languages whose speech can be recognised on the device without a download. nil: a service does it.
+    public var localLanguages: [String]? { settings().isSpeechLocal ? local.languages : nil }
+
     /// 0...1 while the Mac's own recognition downloads a model.
     public var speechDownload: Double? { local.download }
 

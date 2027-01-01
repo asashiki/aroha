@@ -41,9 +41,10 @@ public struct AISettings: Sendable, Equatable {
             // Aroha 2.3.0 used one address and key for both unless told otherwise.
             (settings.speechAddress, settings.speechKey) = (settings.address, settings.key)
         }
-        // Whoever had filled in a service keeps it.
-        settings.isTextLocal = canTranslateLocally && Settings.bool(.aiLocalText, default: settings.endpoint(.chat) == nil)
-        settings.isSpeechLocal = Settings.bool(.aiLocalSpeech, default: settings.endpoint(.speech) == nil)
+        // Whoever had filled in a service keeps it. Without one, or with its key deleted, the device does it, whatever was
+        // chosen before: nothing would work otherwise.
+        settings.isTextLocal = canTranslateLocally && (settings.endpoint(.chat) == nil || Settings.bool(.aiLocalText, default: false))
+        settings.isSpeechLocal = settings.endpoint(.speech) == nil || Settings.bool(.aiLocalSpeech, default: false)
         return settings
     }
 
@@ -134,7 +135,7 @@ public struct AISettings: Sendable, Equatable {
         guard let base = Self.base(address.isEmpty ? AIProvider.openAI.address : address) else { return nil }
         let key = typed.key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // A service at home often has none.
-        if key.isEmpty, ["api.openai.com", "api.typesafe.ai"].contains(base.host) { return nil }
+        if key.isEmpty, AIProvider.of(base.absoluteString)?.needsKey == true { return nil }
         // It becomes a header.
         guard key.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return nil }
         return AIEndpoint(base: base, key: key.isEmpty ? nil : key, model: model)

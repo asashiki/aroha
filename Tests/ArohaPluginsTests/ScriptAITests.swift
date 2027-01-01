@@ -77,7 +77,7 @@ import Testing
         defer { web.stop() }
         let module = try await Module(AIServiceTests.service(web.address))
         defer { module.close() }
-        #expect(try await module.object("aroha.ai.status()") as? [String: Bool] == ["chat": true, "translate": false, "transcribe": true])
+        #expect(try await module.object("aroha.ai.status()") as? [String: Bool] == ["chat": true, "translate": false, "transcribe": true, "local": false])
         #expect(try await module.object(hello) as? [String: String] == ["text": "你好", "finish": "stop"])
         #expect(try await module.ask("aroha.ai.chat({ messages: \"hi\" })").hasPrefix("error: ai.chat"))
         #expect(try await module.ask("aroha.ai.chat()").hasPrefix("error: ai.chat"))
@@ -96,7 +96,7 @@ import Testing
         (settings.address, settings.key, settings.chatModel, settings.isTextLocal) = (web.address, "sk-secret", "m", true)
         let module = try await Module(AIService(settings: { [settings] in settings }))
         defer { module.close() }
-        #expect(try await module.object("aroha.ai.status()") as? [String: Bool] == ["chat": false, "translate": true, "transcribe": false])
+        #expect(try await module.object("aroha.ai.status()") as? [String: Bool] == ["chat": false, "translate": true, "transcribe": false, "local": false])
         #expect(try await module.ask(hello).hasPrefix("error: "))
         #expect(try await module.ask("aroha.ai.translate({ texts: [], to: \"ja\" })").hasPrefix("error: ai.translate"))
         // Text in that language already needs no session.
@@ -119,10 +119,25 @@ import Testing
         #expect(try await folder.ask(hello).hasPrefix("error: 只有"))
         folder.close()
         let onlySpeech = try await Module(service, uses: ["transcribe"])
-        #expect(try await onlySpeech.object("aroha.ai.status()") as? [String: Bool] == ["chat": false, "translate": false, "transcribe": true])
+        #expect(try await onlySpeech.object("aroha.ai.status()") as? [String: Bool] == ["chat": false, "translate": false, "transcribe": true, "local": false])
         #expect(try await onlySpeech.ask(hello).hasPrefix("error: "))
         onlySpeech.close()
         #expect(web.requests.count == 1)
+    }
+
+    @Test func aModuleKnowsWhichSpeechModelsAreHere() async throws {
+        let models = FileManager.default.temporaryDirectory.appendingPathComponent("aroha-models-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: models) }
+        var settings = AISettings()
+        settings.isSpeechLocal = true
+        let module = try await Module(AIService(settings: { [settings] in settings }, local: LocalSpeech(folder: models)), uses: ["transcribe"])
+        defer { module.close() }
+        let before = try await module.object("aroha.ai.status()")
+        #expect(before["transcribe"] as? Bool == true && before["local"] as? [String] == [])
+        let english = try #require(LocalSpeech.models.first { $0.languages.contains("en") })
+        try Data("x".utf8).write(to: models.appendingPathComponent(english.file.sha256))
+        #expect(try await module.object("aroha.ai.status()")["local"] as? [String] == ["en", "ru"])
     }
 
     @Test func transcribeAnswersInSecondsOfTheFilm() async throws {

@@ -44,6 +44,9 @@ public final class LocalSpeech: Sendable {
     /// 0...1 while a model is being downloaded.
     public var download: Double? { progress.withLock { $0 } }
 
+    /// The languages whose model is here.
+    var languages: [String] { Self.models.filter { PinnedDownload.isFetched($0.file, in: folder) }.flatMap(\.languages) }
+
     /// Bytes the models take up.
     public var size: Int64 {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []

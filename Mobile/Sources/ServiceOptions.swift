@@ -41,7 +41,8 @@ struct ServiceOptions: View {
         }
     }
     private var freeNote: String {
-        use == .chat ? "第一次翻译时，系统会问要不要下载语言包" : "第一次识别时下载模型，每种语言约 40 MB。声音不上传"
+        if use == .chat { return "第一次翻译时，系统会问要不要下载语言包" }
+        return modelSize > 0 ? "声音不上传" : "首次识别时下载模型，每种语言约 40 MB。声音不上传"
     }
     private var provider: String { isLocal ? Self.local : AIServiceDrafts.id(of: settings[use].address, for: use) }
 

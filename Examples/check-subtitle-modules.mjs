@@ -743,6 +743,23 @@ const checks = {
     assert.match(p.words(), /没有听到对白/);
   },
 
+  async "speech: says what recognises it, and when a model has to come first"() {
+    const p = new Player(speech);
+    assert.doesNotMatch(p.words(), /在本机识别|在线服务/, "an older Aroha doesn't tell");
+    p.status = { transcribe: true, translate: false, local: false };
+    assert.match(p.words(), /在线服务/);
+    p.status.local = [];
+    assert.match(p.words(), /在本机识别.*40 MB/);
+    p.status.local = ["en", "ru"];
+    assert.match(p.words(), /声音不上传/);
+    p.part("对白语言").onChange("ja");
+    assert.match(p.words(), /40 MB/, "the model of another language doesn't help");
+    p.status = { transcribe: false, translate: false };
+    assert.match(p.words(), /本机识别/);
+    p.status = { transcribe: false };
+    assert.match(p.words(), /未填写识别模型/, "2.3 can't do it itself");
+  },
+
   async "speech: a model being downloaded is shown, then what was heard"() {
     const p = new Player(speech), seen = [];
     p.hear = async ({ from }) => {

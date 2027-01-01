@@ -29,12 +29,16 @@ final class ScriptAI {
         watchFilm()
     }
 
-    /// `translate`: macOS does it, in place of `chat`. `download`: 0...1, only while a speech model is being downloaded.
+    /// `translate`: macOS does it, in place of `chat`. `local`: the languages the device can recognise without a download,
+    /// false when a service does it. `download`: 0...1, only while a speech model is being downloaded.
     var status: [String: Any] {
         var status: [String: Any] = ["chat": uses.contains("chat") && service.isReady(.chat),
                                      "translate": uses.contains("chat") && service.translatesLocally,
                                      "transcribe": uses.contains("transcribe") && service.isReady(.speech)]
-        if uses.contains("transcribe"), let download = service.speechDownload { status["download"] = download }
+        if uses.contains("transcribe") {
+            status["local"] = service.localLanguages.map { $0 as Any } ?? false
+            if let download = service.speechDownload { status["download"] = download }
+        }
         return status
     }
 

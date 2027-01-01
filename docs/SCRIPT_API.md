@@ -678,10 +678,10 @@ const files = await aroha.service.files();   // [{ path: "番名/Season 1/[字�
 ### 填好了没有
 
 ```js
-const { chat, translate, transcribe, download } = aroha.ai.status();   // chat 和 transcribe 填好了是 true
+const { chat, translate, transcribe, local, download } = aroha.ai.status();   // chat 和 transcribe 填好了是 true
 ```
 
-直接返回，不是 Promise。只说明填没填好，不保证能连上。用户选了系统翻译时 `translate` 是 `true`，`chat` 是 `false`；2.3.0 没有 `translate`。本机识别不用填，`transcribe` 一直是 `true`。`download` 只在下载本机识别模型时有，0–1。
+直接返回，不是 Promise。只说明填没填好，不保证能连上。用户选了系统翻译时 `translate` 是 `true`，`chat` 是 `false`；2.3.0 没有 `translate`。本机识别不用填，`transcribe` 一直是 `true`。`local` 说明语音在哪里识别：用在线服务时是 `false`，在本机时是已经下载好模型的语言，如 `["ja"]`，一个都没下载就是 `[]`；2.4.0 和更早的版本没有 `local`。`download` 只在下载本机识别模型时有，0–1。
 
 ### 对话
 
