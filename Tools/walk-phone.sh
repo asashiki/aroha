@@ -107,6 +107,13 @@ look_at_quitting() {
   { date; ps -o pid,ppid,stat,%cpu,time,command -p "$app" || echo "process $app is gone"; } >> "$out/quitting.txt" 2>&1
   sample "$app" 3 -mayDie -file "$out/quitting-$app.txt" > /dev/null 2>&1 || true
 }
+# What keeps the app busy while the recommendations are swiped through.
+sampler=""
+look_at_swipes() {
+  [[ -z "$sampler" ]] && grep -q '^SWIPE begins' "$out/walk.log" || return 0
+  sample "$(pgrep -nf '/Aroha\.app/Aroha')" 30 5 -mayDie -file "$out/swipes.txt" > /dev/null 2>&1 &
+  sampler=$!
+}
 # Whether every test passed. After a crash the tests that are left run anew, and can pass by themselves.
 has_passed() {
   grep -qE "^Test Suite '(All|Selected) tests' passed" "$out/walk.log" && ! grep -qE "' failed|Restarting after|error:" "$out/walk.log"
@@ -131,10 +138,12 @@ while kill -0 "$walk" 2> /dev/null; do
     break
   fi
   look_at_quitting
+  look_at_swipes
   sleep 2
 done
 status=0
 wait "$walk" 2> /dev/null || [[ -n "$passed" ]] || status=1
+if [[ -n "$sampler" ]]; then wait "$sampler" || true; fi
 grep -E 'error:|Test Case|TEST EXECUTE|^QUIT |^SWIPE |^SYSTEM ' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
 exit "$status"

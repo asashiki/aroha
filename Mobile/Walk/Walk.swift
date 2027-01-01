@@ -433,6 +433,9 @@ final class Walk: XCTestCase {
         pause(3)
         let feed = button(startingWith: "推荐：")
         XCTAssert(feed.waitForExistence(timeout: 20), "no recommendations")
+        // `Tools/walk-phone.sh` looks at what the app is doing from here on.
+        print("SWIPE begins")
+        pause(4)
         for round in 1...8 {
             let before = feed.label
             drag(from: (0.8, 0.3), to: (0.2, 0.3))
