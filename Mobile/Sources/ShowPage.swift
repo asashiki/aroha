@@ -14,6 +14,7 @@ struct ShowPage: View {
     /// What Bangumi has on a season of it, or on the film.
     @State private var subject: (season: String?, info: BangumiSeriesInfo)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.windowButtons) private var windowButtons
 
     init(item: MediaItem, season: String? = nil) {
         let model = DetailModel(item: item)
@@ -71,7 +72,7 @@ struct ShowPage: View {
                 }
                 .ignoresSafeArea()
             }
-            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.besideWindowButtons(fits: false).padding(.leading, isWide ? 30 : 14).padding(.top, 6) }
+            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.padding(.leading, max(isWide ? 30 : 14, windowButtons + 8)).padding(.top, 6) }
         }
         .task { await model.load() }
         .task(id: Self.backdrop(model.item, width: 100)) {

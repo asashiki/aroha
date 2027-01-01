@@ -15,10 +15,9 @@ extension View {
     /// settings. `cover` is how much of the panel's colour lies on it.
     func glass(_ shape: some InsettableShape, cover: Double = 0) -> some View { modifier(GlassLayer(shape: shape, cover: cover)) }
 
-    /// Beside the buttons that the system lays over the upper left corner of an iPad's window. With `fits` it gives up the
-    /// width, instead of moving as it is.
-    @ViewBuilder func besideWindowButtons(fits: Bool = true) -> some View {
-        if #available(iOS 26.0, *), Rotation.isPad { containerCornerOffset(.leading, sizeToFit: fits) } else { self }
+    /// Beside the buttons that the system lays over the upper left corner of an iPad's window, and as much narrower.
+    @ViewBuilder func besideWindowButtons() -> some View {
+        if #available(iOS 26.0, *), Rotation.isPad { containerCornerOffset(.leading, sizeToFit: true) } else { self }
     }
 
     /// Tells the titles within about those buttons. In a scroll view the system doesn't say where they are.

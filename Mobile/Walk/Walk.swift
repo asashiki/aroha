@@ -469,6 +469,11 @@ final class Walk: XCTestCase {
         pause(2)
         picture("83 small window, show")
         checkCorner(app.buttons["返回"].firstMatch)
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch.tap()
+        pause(4)
+        pauseFilm()
+        picture("84 small window, player")
+        checkCorner(app.buttons["返回"].firstMatch)
     }
 
     private func checkCorner(_ element: XCUIElement) {
