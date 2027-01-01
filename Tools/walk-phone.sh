@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Walks through the iPhone app in a new simulator, signed in to a stand-in server. Leaves a picture of every page and a film
 # of the walk in <folder>. "player" and "modules" only sign in and walk through those. "wide" goes through the pages on an iPad.
+# "swipes" only swipes through the recommendations of the home page.
 # "quits" only plays and quits again and again, and says how long each quit took.
 #   export AROHA_MPV_PATH=<folder from Tools/simulator-engine.py>
 #   Tools/walk-phone.sh boot <folder> [part]        if wanted: starts the simulator, which takes minutes, beside the other steps
 #   Tools/walk-phone.sh packages <folder>
 #   Tools/walk-phone.sh build <folder>
-#   Tools/walk-phone.sh walk <folder> [pages|player|modules|wide|quits] [device type]
+#   Tools/walk-phone.sh walk <folder> [pages|player|modules|wide|swipes|quits] [device type]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-step="${1:?usage: $0 boot|packages|build|walk <folder> [pages|player|modules|wide|quits] [device type]}"
+step="${1:?usage: $0 boot|packages|build|walk <folder> [pages|player|modules|wide|swipes|quits] [device type]}"
 mkdir -p "${2:?usage: $0 $step <folder>}"
 out="$(cd "$2" && pwd)"
 data=Mobile/.dd-walk
@@ -46,10 +47,11 @@ build)
   ;;
 walk)
   case "${3:-pages}" in
-  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/test{Quitting,PlayerAlone,ModulesAlone,WidePagesAlone,WidePlayerAlone}) ;;
+  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/test{Quitting,SwipesAlone,PlayerAlone,ModulesAlone,WidePagesAlone,WidePlayerAlone}) ;;
   player) tests=(-only-testing:ArohaMobileWalk/Walk/testPlayerAlone) ;;
   modules) tests=(-only-testing:ArohaMobileWalk/Walk/testModulesAlone) ;;
   wide) tests=(-only-testing:ArohaMobileWalk/Walk/testWide{Pages,Player}Alone) ;;
+  swipes) tests=(-only-testing:ArohaMobileWalk/Walk/testSwipesAlone) ;;
   quits) tests=(-only-testing:ArohaMobileWalk/Walk/testQuitting) ;;
   *) echo "no part $3" >&2; exit 2 ;;
   esac
@@ -131,6 +133,6 @@ while kill -0 "$walk" 2> /dev/null; do
 done
 status=0
 wait "$walk" 2> /dev/null || [[ -n "$passed" ]] || status=1
-grep -E 'error:|Test Case|TEST EXECUTE|^QUIT ' "$out/walk.log" || true
+grep -E 'error:|Test Case|TEST EXECUTE|^QUIT |^SWIPE ' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
 exit "$status"

@@ -1,3 +1,4 @@
+import ArohaCore
 import SwiftUI
 import UIKit
 
@@ -47,9 +48,14 @@ struct TouchArea: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let speed = pan.velocity(in: pan.view?.window)
-            return parent.mayDrag(CGSize(width: speed.x, height: speed.y))
+            guard let pan = recognizer as? UIPanGestureRecognizer else {
+                Log.debug("touch", "\(type(of: recognizer)) may begin")
+                return true
+            }
+            let speed = pan.velocity(in: pan.view?.window), moved = pan.translation(in: pan.view?.window)
+            let may = parent.mayDrag(CGSize(width: speed.x, height: speed.y))
+            Log.debug("touch", "pan on \(type(of: pan.view)) may begin: \(may), speed \(speed), moved \(moved)")
+            return may
         }
 
         private func phase(_ recognizer: UIGestureRecognizer) -> Phase? {
@@ -66,12 +72,16 @@ struct TouchArea: UIViewRepresentable {
         @objc func tapped(_ recognizer: UITapGestureRecognizer) { parent.tap?(recognizer.location(in: recognizer.view?.window)) }
 
         @objc func held(_ recognizer: UILongPressGestureRecognizer) {
-            if let phase = phase(recognizer) { parent.hold?(phase, recognizer.location(in: recognizer.view?.window)) }
+            if let phase = phase(recognizer) {
+                if phase != .moved { Log.debug("touch", "hold \(phase)") }
+                parent.hold?(phase, recognizer.location(in: recognizer.view?.window))
+            }
         }
 
         @objc func dragged(_ pan: UIPanGestureRecognizer) {
             guard let phase = phase(pan) else { return }
             let window = pan.view?.window, moved = pan.translation(in: window), speed = pan.velocity(in: window)
+            Log.debug("touch", "pan on \(type(of: pan.view)) \(phase), speed \(speed), moved \(moved)")
             parent.drag?(Drag(phase: phase, at: pan.location(in: window), moved: CGSize(width: moved.x, height: moved.y),
                               speed: CGSize(width: speed.x, height: speed.y)))
         }

@@ -426,6 +426,24 @@ final class Walk: XCTestCase {
         }
     }
 
+    /// Every swipe has to lead to the next recommendation.
+    func testSwipesAlone() {
+        continueAfterFailure = true
+        signIn()
+        pause(3)
+        let feed = button(startingWith: "推荐：")
+        XCTAssert(feed.waitForExistence(timeout: 20), "no recommendations")
+        for round in 1...8 {
+            let before = feed.label
+            drag(from: (0.8, 0.3), to: (0.2, 0.3))
+            pause(2)
+            let after = feed.label
+            print("SWIPE \(round): \(before) -> \(after)")
+            XCTAssertNotEqual(before, after, "swipe \(round) doesn't lead to the next recommendation")
+        }
+        picture("70 home, after the swipes")
+    }
+
     private func signIn() {
         tap("首页")
         tap("添加服务器")
