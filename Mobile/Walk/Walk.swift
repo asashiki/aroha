@@ -286,8 +286,10 @@ final class Walk: XCTestCase {
         test5Modules()
     }
 
-    /// An iPad: the bar at the left, the modules beside it, and options that leave the film's buttons where they are.
+    /// An iPad: the bar at the left, the modules beside it, and options that leave the film's buttons where they are. It goes
+    /// on after a fault, as few of its steps need the one before.
     func testWideAlone() {
+        continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
         pause(2)
         picture("50 wide, home without a server")
@@ -298,7 +300,7 @@ final class Walk: XCTestCase {
         tap("模块")
         pause(1)
         picture("52 wide, modules")
-        tap("弹幕")
+        button(startingWith: "弹幕").tap()
         pause(1)
         picture("53 wide, options of a module")
         tap("收起")
