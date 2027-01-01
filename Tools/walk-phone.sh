@@ -111,8 +111,8 @@ has_passed() {
   grep -qE "^Test Suite '(All|Selected) tests' passed" "$out/walk.log" && ! grep -qE "' failed|Restarting after|error:" "$out/walk.log"
 }
 passed=""
-# An app that never comes to rest makes the walk wait a minute for every step. One such wait alone can be the simulator,
-# which stands still now and then.
+# An app that never comes to rest makes the walk wait a minute for every step. A single such wait has passed by itself,
+# for a reason not known yet; the log lists it.
 while kill -0 "$walk" 2> /dev/null; do
   # Xcode goes on for minutes after the last test, for a result that nobody reads.
   if has_passed; then
