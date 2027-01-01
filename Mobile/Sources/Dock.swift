@@ -4,16 +4,19 @@ import ArohaPages
 import ArohaPluginSDK
 import SwiftUI
 
-/// The bottom bar. Slid along it changes pages, pulled up it opens into the modules: first the pages, which can be dragged
-/// into the bar, and pulled further everything. A module's options slide over the list, at the height they need.
+/// The bar with the pages. At the foot of a phone it is slid along to change pages, and pulled up it opens into the
+/// modules: first the pages, which can be dragged into the bar, and pulled further everything. In a wide window it stands
+/// at the left, and is pulled to the right. A module's options slide over the list, at the height they need.
 struct Dock: View {
+    let isWide: Bool
+
     private typealias Page = PhoneModules.Page
     private struct Lifted { let page: Page, isFromBar: Bool, start: CGPoint; var at: CGPoint, aim: Int?, hasMoved = false }
 
     private var shell: Shell { .shared }
     private var modules: PhoneModules { .shared }
 
-    /// Of what stands above the bar.
+    /// Of what stands above the bar. In a wide window, the width of what stands beside it.
     @State private var height = 0.0
     /// It is there, open or on its way.
     @State private var isThere = false
@@ -29,37 +32,33 @@ struct Dock: View {
     @State private var lifted: Lifted?
 
     private static let bar = 58.0, header = 60.0
+    /// In a wide window: the bar, its distance from the edge, one page in it, and what comes out beside it.
+    private static let rail = 72.0, edge = 16.0, cell = 62.0, drawer = 360.0
+
+    /// Options opened from a page have a place of their own in a wide window, below the button that opened them.
+    private var card: Shell.Panel? { isWide && shell.isPanelAlone && shell.level > 0 ? shell.panel : nil }
+    private var isDeep: Bool { shell.panel != nil && !shell.isPanelAlone }
 
     var body: some View {
         GeometryReader { space in
-            let width = space.size.width, open = min(max(height / 180, 0), 1), side = 14 - 6 * open
-            let barWidth = width - 94 + 78 * open, shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
-            let isAway = !shell.path.isEmpty || shell.isTucked && shell.level == 0 || shell.isPosing
-            ZStack(alignment: .bottomLeading) {
-                Theme.Artwork.shade.opacity(0.5 * open)
+            let width = space.size.width, open = min(max(height / 180, 0), 1)
+            let isAway = shell.isPosing || !isWide && (!shell.path.isEmpty || shell.isTucked && shell.level == 0)
+            ZStack(alignment: isWide ? .leading : .bottomLeading) {
+                Theme.Artwork.shade.opacity(0.5 * (card == nil ? open : 0.7))
                     .ignoresSafeArea()
                     .onTapGesture { shell.close() }
-                    .allowsHitTesting(open > 0.05)
-                VStack(spacing: 0) {
-                    ZStack(alignment: .top) { if isThere { panel(width: width - 16) } }
-                        .frame(height: max(height, 0), alignment: .top)
-                        .clipped()
-                        .opacity(min(max(open * 2.2 - 0.3, 0), 1))
-                        .allowsHitTesting(open > 0.5)
-                    slots(width: barWidth).frame(height: Self.bar)
-                }
-                .frame(width: barWidth)
-                .clipShape(shape)
-                .glass(shape, cover: 0.92 * open)
-                .padding(.leading, side).padding(.bottom, foot)
+                    .allowsHitTesting(open > 0.05 || card != nil)
+                if isWide { upright(open) } else { flat(width, open) }
                 search
                     .opacity(1 - min(1, open * 2.5)).allowsHitTesting(open < 0.1)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 14).padding(.bottom, foot)
+                    .padding(isWide ? .leading : .trailing, isWide ? Self.edge + (Self.rail - Self.bar) / 2 : 14).padding(.bottom, isWide ? Self.edge : foot)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWide ? .bottomLeading : .bottomTrailing)
+                if let card { self.card(card, space.size).transition(.scale(scale: 0.94, anchor: .topTrailing).combined(with: .opacity)) }
                 if let lifted { ghost(lifted) }
             }
-            .frame(width: width, height: space.size.height, alignment: .bottomLeading)
-            .offset(y: isAway ? 120 : 0).opacity(isAway ? 0 : 1).allowsHitTesting(!isAway)
+            .frame(width: width, height: space.size.height, alignment: isWide ? .leading : .bottomLeading)
+            .animation(Shell.drawerSpring, value: card)
+            .offset(x: isAway && isWide ? -120 : 0, y: isAway && !isWide ? 120 : 0).opacity(isAway ? 0 : 1).allowsHitTesting(!isAway)
             .animation(Shell.barSpring, value: isAway)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { room = $0 }
             .onChange(of: space.safeAreaInsets.bottom, initial: true) { foot = $1 > 0 ? 0 : 12 }
@@ -67,6 +66,50 @@ struct Dock: View {
         }
         .sensoryFeedback(.selection, trigger: lifted?.aim)
         .sensoryFeedback(.impact(weight: .medium), trigger: lifted != nil) { _, isLifted in isLifted }
+    }
+
+    private func flat(_ width: Double, _ open: Double) -> some View {
+        let barWidth = width - 94 + 78 * open, shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
+        return VStack(spacing: 0) {
+            ZStack(alignment: .top) { if isThere { panel(width: width - 16) } }
+                .frame(height: max(height, 0), alignment: .top)
+                .clipped()
+                .opacity(min(max(open * 2.2 - 0.3, 0), 1))
+                .allowsHitTesting(open > 0.5)
+            slots(length: barWidth).frame(height: Self.bar)
+        }
+        .frame(width: barWidth)
+        .clipShape(shape)
+        .glass(shape, cover: 0.92 * open)
+        .padding(.leading, 14 - 6 * open).padding(.bottom, foot)
+    }
+
+    /// The pages keep their places in the middle while the panel grows around them.
+    private func upright(_ open: Double) -> some View {
+        let low = length(slots.count), tall = tall, shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
+        return HStack(spacing: 0) {
+            slots(length: low).frame(width: Self.rail, height: low)
+            ZStack(alignment: .topLeading) { if isThere { panel(width: Self.drawer) } }
+                .frame(width: max(height, 0), height: tall, alignment: .topLeading)
+                .clipped()
+                .opacity(min(max(open * 2.2 - 0.3, 0), 1))
+                .allowsHitTesting(open > 0.5)
+        }
+        .frame(height: low + (tall - low) * open)
+        .clipShape(shape)
+        .glass(shape, cover: 0.92 * open)
+        .animation(Shell.panelSpring, value: tall)
+        .padding(.leading, Self.edge)
+    }
+
+    private func card(_ panel: Shell.Panel, _ size: CGSize) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return options(panel, Self.drawer)
+            .frame(width: Self.drawer, height: min(Self.header + optionsHeight + 22, size.height - 58 - Self.edge))
+            .clipShape(shape)
+            .glass(shape, cover: 0.92)
+            .padding(.top, 58).padding(.trailing, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
     private var search: some View {
@@ -84,6 +127,11 @@ struct Dock: View {
     // MARK: Heights
 
     private var most: Double { max(room.height - foot - Self.bar - 6, 100) }
+    /// Of the bar at the left, with so many places in it.
+    private func length(_ count: Int) -> Double { Double(count) * Self.cell + 10 }
+    /// Of the list beside it, and of what is shown there.
+    private var listTall: Double { max(min(720, room.height - 28), length(slots.count)) }
+    private var tall: Double { isDeep ? max(min(Self.header + optionsHeight + 24, room.height - 28), length(slots.count)) : listTall }
     /// Those in the bar are not shown here again.
     private var pages: [Page] {
         let all = [.home, .libraries, .settings] + modules.all.map(Page.module).filter(modules.opens), bar = modules.bar
@@ -92,9 +140,10 @@ struct Dock: View {
 
     private func target(_ level: Int) -> Double {
         guard level > 0 else { return 0 }
-        let rows = Double((pages.count + 3) / 4)
-        // The lower height shows the pages, and that something follows.
-        let need = shell.panel != nil ? Self.header + optionsHeight + 24 : level > 1 ? most : 140 + rows * 82
+        if isWide { return shell.isPanelAlone ? 0 : Self.drawer }
+        let pages = pages, rows = Double((pages.count + 3) / 4)
+        // The lower height shows the pages, and that something follows. With all of them in the bar it shows the modules.
+        let need = shell.panel != nil ? Self.header + optionsHeight + 24 : level > 1 || pages.isEmpty ? most : 140 + rows * 82
         return min(need, level > 1 ? most : most * 0.66)
     }
 
@@ -109,7 +158,11 @@ struct Dock: View {
         }
     }
 
+    /// How far a drag goes towards closing the panel.
+    private func closing(_ size: CGSize) -> Double { isWide ? -size.width : size.height }
+
     private func pulled(_ y: Double) {
+        guard card == nil else { return }
         if pull == nil {
             // Whatever was open before is on its way out.
             if shell.level == 0 { shell.forgetPanel() }
@@ -133,28 +186,30 @@ struct Dock: View {
         if target(level) == before { settle() }
     }
 
-    /// Pulls the panel down from the top of what it shows, and pushes the options off to the right.
+    /// Pushes the panel back from the top of what it shows, or from anywhere where it stands beside the bar, and the options
+    /// off to the right.
     private func pulling(_ width: Double) -> ScrollPull {
         ScrollPull { speed, isAtTop in
-            guard lifted == nil, shell.level > 0 else { return false }
-            return speed.width > abs(speed.height) ? shell.panel != nil && !shell.isPanelAlone : isAtTop && speed.height > abs(speed.width)
+            guard lifted == nil, shell.level > 0, card == nil else { return false }
+            if speed.width > abs(speed.height) { return isDeep }
+            return isWide ? -speed.width > abs(speed.height) : isAtTop && speed.height > abs(speed.width)
         } drag: { drag in
             switch drag.phase {
             case .began, .moved:
-                if pull == nil, push == nil, shell.panel != nil, !shell.isPanelAlone, abs(drag.speed.width) > abs(drag.speed.height) { push = 0 }
-                if push != nil { push = min(max(drag.moved.width, 0), width) } else { pulled(drag.moved.height) }
+                if pull == nil, push == nil, isDeep, drag.speed.width > abs(drag.speed.height) { push = 0 }
+                if push != nil { push = min(max(drag.moved.width, 0), width) } else { pulled(closing(drag.moved)) }
             case .ended, .cancelled:
                 if let push {
                     if push + drag.speed.width * 0.15 > width * 0.4 { shell.closePanel() }
                     withAnimation(Shell.panelSpring) { self.push = nil }
                 }
-                letGo(drag.speed.height)
+                letGo(closing(drag.speed))
             }
         }
     }
 
     private func pulled(by drag: TouchArea.Drag) {
-        if drag.phase == .began || drag.phase == .moved { pulled(drag.moved.height) } else { letGo(drag.speed.height) }
+        if drag.phase == .began || drag.phase == .moved { pulled(closing(drag.moved)) } else { letGo(closing(drag.speed)) }
     }
 
     // MARK: The bar
@@ -165,7 +220,7 @@ struct Dock: View {
     private var slots: [Slot] {
         guard let lifted, lifted.isFromBar || lifted.hasMoved else { return modules.bar.map(Slot.page) + [.modules] }
         var all = modules.bar.filter { $0 != lifted.page }.map(Slot.page)
-        if let aim = lifted.aim, all.count < PhoneModules.barRoom { all.insert(.gap, at: min(aim, all.count)) }
+        if let aim = lifted.aim, all.count < modules.window.barRoom { all.insert(.gap, at: min(aim, all.count)) }
         return all + [.modules]
     }
 
@@ -175,31 +230,33 @@ struct Dock: View {
         return .page(page)
     }
 
-    private func slots(width: Double) -> some View {
-        let all = slots, one = (width - 10) / Double(all.count), under = slide.map { index(at: $0, one, all.count) }
+    private func slots(length: Double) -> some View {
+        let all = slots, one = (length - 10) / Double(all.count), under = slide.map { index(at: $0, one, all.count) }
         let chosen = under ?? all.firstIndex { $0 == self.chosen }
-        let isFull = lifted != nil && !all.contains(.gap) && all.count > PhoneModules.barRoom
-        return ZStack(alignment: .leading) {
-            Capsule().fill(Theme.Panel.ink.opacity(slide == nil ? 0.13 : 0.2))
-                .overlay(Capsule().strokeBorder(Theme.Panel.ink.opacity(0.1), lineWidth: 0.5))
-                .frame(width: one, height: 48)
+        let isFull = lifted != nil && !all.contains(.gap) && all.count > modules.window.barRoom
+        let layout = isWide ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let mark = 5 + (slide.map { min(max($0 - 5 - one / 2, 0), length - 10 - one) } ?? one * Double(chosen ?? 0))
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.Panel.ink.opacity(slide == nil ? 0.13 : 0.2))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.Panel.ink.opacity(0.1), lineWidth: 0.5))
+                .frame(width: isWide ? Self.rail - 10 : one, height: isWide ? one - 4 : 48)
                 .scaleEffect(slide == nil ? 1 : 1.08)
-                .offset(x: 5 + (slide.map { min(max($0 - 5 - one / 2, 0), width - 10 - one) } ?? one * Double(chosen ?? 0)))
+                .offset(x: isWide ? 5 : mark, y: isWide ? mark + 2 : 5)
                 .opacity(chosen == nil || lifted != nil ? 0 : 1)
-            HStack(spacing: 0) {
+            layout {
                 ForEach(Array(all.enumerated()), id: \.element) { index, slot in
-                    self.slot(slot, isOn: index == chosen, isAimed: isFull && index == lifted?.aim).frame(width: one)
+                    self.slot(slot, isOn: index == chosen, isAimed: isFull && index == lifted?.aim).frame(width: isWide ? nil : one, height: isWide ? one : nil)
                 }
             }
-            .padding(.horizontal, 5)
+            .padding(isWide ? .vertical : .horizontal, 5)
         }
         .frame(maxHeight: .infinity)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: all)
         .animation(slide == nil ? .spring(response: 0.36, dampingFraction: 0.82) : nil, value: chosen)
         .overlay {
-            TouchArea(delay: 0.34, tap: { choose(all[index(at: $0.x - left, one, all.count)]) },
+            TouchArea(delay: 0.34, tap: { choose(all[index(at: along($0, all.count), one, all.count)]) },
                       hold: { phase, at in
-                          let slot = all[index(at: at.x - left, one, all.count)]
+                          let slot = all[index(at: along(at, all.count), one, all.count)]
                           if phase == .began {
                               if case .page(let page) = slot { lift(page, at, isFromBar: true) }
                           } else if lifted != nil { carry(phase, at) } else if phase == .ended { choose(slot) }
@@ -210,6 +267,8 @@ struct Dock: View {
     }
 
     private var left: Double { room.minX + 14 - 6 * min(max(height / 180, 0), 1) }
+    /// From the beginning of the bar, with so many places in it.
+    private func along(_ at: CGPoint, _ count: Int) -> Double { isWide ? at.y - room.midY + length(count) / 2 : at.x - left }
     private func index(at x: Double, _ one: Double, _ count: Int) -> Int { min(max(Int((x - 5) / one), 0), count - 1) }
 
     private func slot(_ slot: Slot, isOn: Bool, isAimed: Bool) -> some View {
@@ -252,18 +311,18 @@ struct Dock: View {
     }
 
     private func slid(_ drag: TouchArea.Drag, _ one: Double, _ all: [Slot]) {
-        let isSideways = abs(drag.moved.width) > abs(drag.moved.height)
+        let isAlong = isWide ? abs(drag.moved.height) > abs(drag.moved.width) : abs(drag.moved.width) > abs(drag.moved.height)
         switch drag.phase {
         case .began, .moved:
             if slide == nil, pull == nil {
-                if isSideways, shell.level == 0 { slide = drag.at.x - left } else if !isSideways { pulled(drag.moved.height) }
-            } else if slide != nil { slide = drag.at.x - left } else { pulled(drag.moved.height) }
+                if isAlong, shell.level == 0 { slide = along(drag.at, all.count) } else if !isAlong { pulled(closing(drag.moved)) }
+            } else if slide != nil { slide = along(drag.at, all.count) } else { pulled(closing(drag.moved)) }
         case .ended, .cancelled:
             if let slide {
                 if drag.phase == .ended { choose(all[index(at: slide, one, all.count)]) }
                 withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { self.slide = nil }
             }
-            letGo(drag.speed.height)
+            letGo(closing(drag.speed))
         }
     }
 
@@ -289,7 +348,7 @@ struct Dock: View {
                 if phase == .ended, now.hasMoved {
                     if let aim = now.aim { modules.put(now.page, at: aim) } else if now.isFromBar {
                         modules.takeOut(now.page)
-                        shell.message = "\(now.page.title)移出底栏了，在「模块」里还能找到"
+                        shell.message = "\(now.page.title)移出\(isWide ? "导航栏" : "底栏")了，在「模块」里还能找到"
                     }
                 }
                 lifted = nil
@@ -299,11 +358,12 @@ struct Dock: View {
 
     /// The place in the bar below the finger.
     private func aim(_ lifted: Lifted) -> Int? {
-        let width = room.width - 94 + 78 * min(max(height / 180, 0), 1), x = lifted.at.x - left
-        guard lifted.at.y > room.maxY - foot - Self.bar - 34, x > 0, x < width else { return nil }
-        let others = modules.bar.filter { $0 != lifted.page }.count, isFull = others >= PhoneModules.barRoom
-        let one = (width - 10) / Double(others + (isFull ? 1 : 2))
-        return min(max(Int((x - 5) / one), 0), isFull ? PhoneModules.barRoom - 1 : others)
+        let places = modules.window.barRoom, others = modules.bar.filter { $0 != lifted.page }.count, isFull = others >= places
+        let count = others + (isFull ? 1 : 2), x = along(lifted.at, count)
+        let end = isWide ? length(count) : room.width - 94 + 78 * min(max(height / 180, 0), 1)
+        let isNear = isWide ? lifted.at.x < room.minX + Self.edge + Self.rail + 20 : lifted.at.y > room.maxY - foot - Self.bar - 34
+        guard isNear, x > 0, x < end else { return nil }
+        return min(max(Int((x - 5) / ((end - 10) / Double(count))), 0), isFull ? places - 1 : others)
     }
 
     private func ghost(_ lifted: Lifted) -> some View {
@@ -318,23 +378,26 @@ struct Dock: View {
     // MARK: The panel
 
     private func panel(width: Double) -> some View {
-        let isDeep = shell.panel != nil
+        let tall = isWide ? tall : max(height, target(1))
         return ZStack(alignment: .top) {
             if !shell.isPanelAlone {
-                list(width).frame(height: max(height, target(1)))
+                list(width).frame(height: isWide ? listTall : tall)
                     .offset(x: isDeep ? -width * 0.3 + (push ?? 0) * 0.3 : 0).opacity(isDeep ? 0.4 : 1)
                     .accessibilityHidden(isDeep)
             }
-            if let panel = shell.panel {
-                options(panel, width).frame(height: max(height, target(1)))
+            if let panel = shell.panel, !isWide || isDeep {
+                options(panel, width).frame(height: tall)
                     .background { if !shell.isPanelAlone { Theme.Panel.surface.shadow(color: Theme.shadow.opacity(0.35), radius: 15, x: -7) } }
                     .offset(x: push ?? 0)
                     .transition(.move(edge: .trailing))
             }
-            Capsule().fill(Theme.Panel.ink.opacity(0.34)).frame(width: 36, height: 5).frame(width: 120, height: 24)
-                .overlay { TouchArea(tap: { _ in shell.level = shell.level > 1 ? 1 : 2 }, drag: pulled(by:)) }
-                .accessibilityElement().accessibilityLabel(shell.level > 1 ? "收拢" : "展开").accessibilityAddTraits(.isButton)
-                .accessibilityAction { shell.level = shell.level > 1 ? 1 : 2 }
+            // Beside the bar there is only one width.
+            if !isWide {
+                Capsule().fill(Theme.Panel.ink.opacity(0.34)).frame(width: 36, height: 5).frame(width: 120, height: 24)
+                    .overlay { TouchArea(tap: { _ in shell.level = shell.level > 1 ? 1 : 2 }, drag: pulled(by:)) }
+                    .accessibilityElement().accessibilityLabel(shell.level > 1 ? "收拢" : "展开").accessibilityAddTraits(.isButton)
+                    .accessibilityAction { shell.level = shell.level > 1 ? 1 : 2 }
+            }
         }
         .frame(width: width)
     }

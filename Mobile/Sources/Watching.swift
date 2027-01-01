@@ -27,7 +27,7 @@ struct WatchingPage: View {
             if bangumi.connected {
                 if !next.isEmpty {
                     ShelfTitle(title: "接下来看")
-                    Shelf { ForEach(next) { PosterTile(item: $0, width: 118, note: $0.nextNote) } }.padding(.bottom, 14)
+                    Shelf { ForEach(next) { PosterTile(item: $0, width: PosterTile.onShelf, note: $0.nextNote) } }.padding(.bottom, 14)
                 }
                 list
             } else {
@@ -74,6 +74,7 @@ struct WatchingPage: View {
                     Shell.shared.open(.module(.watching))
                 }
             }
+            .frame(maxWidth: Shell.shared.isWide ? 520 : .infinity)
             .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 14)
         }
     }
@@ -86,7 +87,7 @@ struct WatchingPage: View {
             ErrorBanner("媒体库暂时连不上") { Task { await index.refresh(force: true) } }.padding(.horizontal, 20).padding(.bottom, 12)
         }
         if !bangumi.watching.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 98, maximum: 160), spacing: 12, alignment: .top)], spacing: 18) {
+            LazyVGrid(columns: PosterGrid.columns, spacing: 18) {
                 ForEach(bangumi.watching) { SubjectTile(subject: $0) }
             }
             .padding(.horizontal, 20).padding(.top, 6)

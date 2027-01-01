@@ -219,7 +219,7 @@ struct ScriptModulePage: View {
             if let page {
                 page.content()
                     // The bottom bar lies over the end of the page.
-                    .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
+                    .safeAreaInset(edge: .bottom) { Color.clear.frame(height: Shell.shared.isWide ? 20 : 76) }
                     .environment(\.pageScrolled) { Shell.shared.scrolled(to: $0) }
                     .environment(\.pageCovered, isCovered || !Shell.shared.path.isEmpty)
             } else {
@@ -227,6 +227,7 @@ struct ScriptModulePage: View {
                 LoadingStateView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .besideBar()
         .scrollIndicators(.hidden)
         .background(PageBackground().ignoresSafeArea())
         .overlay(alignment: .topTrailing) {

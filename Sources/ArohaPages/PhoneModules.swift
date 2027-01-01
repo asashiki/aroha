@@ -52,7 +52,23 @@ public final class PhoneModules {
         }
     }
 
-    public static let barRoom = 3, playerRoom = 3
+    /// What a window has room for. Its size alone decides: an iPad app beside another is laid out like a phone's, and a phone
+    /// that unfolds like an iPad's.
+    public struct Window: Equatable, Sendable {
+        /// The bar stands at the left, and the modules come out beside it.
+        public let isWide: Bool
+        public let barRoom: Int, playerRoom: Int
+
+        public init(width: Double, height: Double) {
+            let least = min(width, height)
+            isWide = width >= 640 && height >= 480
+            // At the left it has to end above the search button. At the foot each page needs the width of its name.
+            barRoom = isWide ? min(max(Int((height - 182) / 62) - 1, 3), 7) : min(max(Int((least - 104) / 72) - 1, 3), 5)
+            playerRoom = least >= 480 ? 6 : 3
+        }
+    }
+
+    public var window = Window(width: 0, height: 0)
     static let barKey = "shell.bar", playerKey = "player.slots"
     static func key(_ module: Module) -> String { "module.\(module.id).on" }
 
@@ -145,7 +161,9 @@ public final class PhoneModules {
     // MARK: The bottom bar
 
     /// What stands before 模块. The page of a module that is off or gone is left out, and is back when that is.
-    public var bar: [Page] { Array(barPages.filter(opens).prefix(Self.barRoom)) }
+    public var bar: [Page] { Array(openPages.prefix(window.barRoom)) }
+    /// Also those that only a larger window has room for.
+    private var openPages: [Page] { barPages.filter(opens) }
 
     /// Whether there is a page to go to.
     public func opens(_ page: Page) -> Bool {
@@ -158,13 +176,14 @@ public final class PhoneModules {
         if case .module(let module) = page, !hasPage(module) { return }
         // Before the switch: a module that was in the bar earlier would come back and push another page out.
         var pages = bar.filter { $0 != page }
+        let more = openPages.dropFirst(window.barRoom).filter { $0 != page }
         if case .module(let module) = page, !isOn(module) { set(module, on: true) }
         let place = min(max(index ?? pages.count, 0), pages.count)
-        if pages.count < Self.barRoom { pages.insert(page, at: place) } else { pages[min(place, pages.count - 1)] = page }
-        keep(pages)
+        if pages.count < window.barRoom { pages.insert(page, at: place) } else { pages[min(place, pages.count - 1)] = page }
+        keep(pages + more)
     }
 
-    public func takeOut(_ page: Page) { keep(bar.filter { $0 != page }) }
+    public func takeOut(_ page: Page) { keep(openPages.filter { $0 != page }) }
 
     private func keep(_ pages: [Page]) {
         barPages = pages
@@ -174,17 +193,17 @@ public final class PhoneModules {
     // MARK: The player's control bar
 
     /// What the player's control bar holds. A module that is off stays there, dimmed: a tap switches it on.
-    public var inPlayer: [Module] { Array(playerModules.filter(worksInPlayer).prefix(Self.playerRoom)) }
+    public var inPlayer: [Module] { Array(playerModules.filter(worksInPlayer).prefix(window.playerRoom)) }
 
     /// False when there is no room left: nothing there gives way by itself.
     @discardableResult public func putInPlayer(_ module: Module) -> Bool {
         if inPlayer.contains(module) { return true }
-        guard worksInPlayer(module), inPlayer.count < Self.playerRoom else { return false }
+        guard worksInPlayer(module), inPlayer.count < window.playerRoom else { return false }
         keepInPlayer(inPlayer + [module])
         return true
     }
 
-    public func takeOutOfPlayer(_ module: Module) { keepInPlayer(inPlayer.filter { $0 != module }) }
+    public func takeOutOfPlayer(_ module: Module) { keepInPlayer(playerModules.filter { worksInPlayer($0) && $0 != module }) }
 
     private func keepInPlayer(_ modules: [Module]) {
         playerModules = modules

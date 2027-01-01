@@ -3,16 +3,30 @@ import ArohaDesign
 import ArohaPages
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Lies over a film, whose colours change all the time.
+    @Entry var isOverFilm = false
+}
+
 extension View {
-    /// Glass over a picture: the system's own where there is one. `cover` is how much of the panel's colour lies on it.
-    @ViewBuilder func glass(_ shape: some InsettableShape, cover: Double = 0) -> some View {
+    /// Glass over a picture: the system's own where there is one, so that it follows what is chosen for it in the system's
+    /// settings. `cover` is how much of the panel's colour lies on it.
+    func glass(_ shape: some InsettableShape, cover: Double = 0) -> some View { modifier(GlassLayer(shape: shape, cover: cover)) }
+}
+
+private struct GlassLayer<Outline: InsettableShape>: ViewModifier {
+    let shape: Outline
+    let cover: Double
+    @Environment(\.isOverFilm) private var isOverFilm
+
+    func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            background(Theme.Panel.surface.opacity(cover), in: shape)
-                // Some of its own colour, or a button turns red over a red coat.
-                .glassEffect(.regular.tint(Theme.Panel.surface.opacity(0.35)), in: shape)
+            content.background(Theme.Panel.surface.opacity(cover), in: shape)
+                // Over a film some of its own colour, or a button turns red over a red coat.
+                .glassEffect(isOverFilm ? .regular.tint(Theme.Panel.surface.opacity(0.35)) : .regular, in: shape)
                 .environment(\.colorScheme, .dark)
         } else {
-            background(Theme.Panel.surface.opacity(max(cover, 0.5)), in: shape)
+            content.background(Theme.Panel.surface.opacity(max(cover, 0.5)), in: shape)
                 .background(.ultraThinMaterial, in: shape)
                 .overlay(shape.strokeBorder(Theme.Panel.ink.opacity(0.12), lineWidth: 0.5))
                 .environment(\.colorScheme, .dark)
@@ -104,11 +118,14 @@ struct Shelf<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+        // It goes on below the bar of a wide window, up to the edge.
+        let inset = Shell.shared.inset
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: spacing) { content }.padding(.horizontal, 20)
+            LazyHStack(alignment: .top, spacing: spacing) { content }.padding(.leading, 20 + inset).padding(.trailing, 20)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .padding(.leading, -inset)
     }
 }
 
@@ -132,6 +149,9 @@ struct PosterTile: View {
     var width: Double?
     var note: String?
     @Environment(\.zoomSpace) private var zoom
+
+    /// As wide as it is on a shelf.
+    static var onShelf: Double { Shell.shared.isWide ? 142 : 118 }
 
     var body: some View {
         Button { Shell.shared.open(item) } label: {

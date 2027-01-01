@@ -93,17 +93,31 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-/// An iPhone shows pages upright and films on their side. An iPad turns as it is held.
+/// An iPhone shows pages upright and films on their side. An iPad turns as it is held, and so does a phone that unfolds to
+/// the size of one.
 @MainActor
 enum Rotation {
-    static let isFree = UIDevice.current.userInterfaceIdiom == .pad
-    fileprivate static var allowed: UIInterfaceOrientationMask = isFree ? .all : .portrait
+    private static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    private(set) static var isFree = isPad
+    private static var isFilm = false
+    fileprivate static var allowed: UIInterfaceOrientationMask { isFree ? .all : isFilm ? .landscape : .portrait }
 
     static func turn(wide: Bool) {
-        guard !isFree else { return }
-        allowed = wide ? .landscape : .portrait
+        isFilm = wide
+        update()
+    }
+
+    static func fit(isWide: Bool) {
+        guard !isPad, isFree != isWide else { return }
+        isFree = isWide
+        update()
+    }
+
+    private static func update() {
+        guard !isPad else { return }
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.windows.forEach { $0.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            guard !isFree else { continue }
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: allowed)) { Log.warn("shell", "turning failed: \($0.localizedDescription)") }
         }
     }

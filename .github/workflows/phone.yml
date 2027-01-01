@@ -3,15 +3,15 @@ name: Phone
 # Builds the iPhone app for the simulator and walks through its pages, signed in to a stand-in server. The pictures and a
 # film of the walk are kept with the run. Started by hand once a batch of changes is ready, as it takes a quarter of an hour:
 # gh workflow run phone.yml --ref <branch>
-# With "-f part=player" or "-f part=modules" it only signs in and walks through those. With "-f part=quits" it only plays and
-# quits again and again, and says how long each quit took.
+# With "-f part=player" or "-f part=modules" it only signs in and walks through those. With "-f part=wide" it goes through the
+# pages on an iPad. With "-f part=quits" it only plays and quits again and again, and says how long each quit took.
 on:
   workflow_dispatch:
     inputs:
       part:
         description: What to run
         type: choice
-        options: [pages, player, modules, quits]
+        options: [pages, player, modules, wide, quits]
         default: pages
 
 permissions:
@@ -29,10 +29,11 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
       AROHA_MPV_PATH: /Users/runner/work/mpv-build-simulator
+      PART: ${{ inputs.part }}
     steps:
       - uses: actions/checkout@v6
       # Beside the other steps, which take about as long.
-      - run: mkdir -p out && nohup bash Tools/walk-phone.sh boot out > out/boot.log 2>&1 &
+      - run: mkdir -p out && nohup bash Tools/walk-phone.sh boot out "$PART" > out/boot.log 2>&1 &
       - uses: actions/cache/restore@v6
         id: packages
         with:
@@ -49,8 +50,6 @@ jobs:
       - run: bash Tools/walk-phone.sh build out
       - run: brew install --quiet ffmpeg
       - run: bash Tools/walk-phone.sh walk out "$PART"
-        env:
-          PART: ${{ inputs.part }}
       # Apart from the film, which is many times larger and seldom looked at.
       - uses: actions/upload-artifact@v7
         if: always()

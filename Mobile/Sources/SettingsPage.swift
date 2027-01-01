@@ -12,50 +12,66 @@ struct SettingsPage: View {
 
     var body: some View {
         Page(title: "设置", needsServer: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                OptionHeading("首页")
-                OptionBox {
-                    OptionToggle(title: "推荐流", note: "关掉后，首页只留栏目", isOn: $shell.showsFeed)
-                    OptionLine()
-                    Group {
-                        OptionToggle(title: "自动滑动", note: "每 6 秒换一部，碰到就停", isOn: $shell.feedMoves)
-                        OptionLine()
-                        OptionToggle(title: "背景跟着剧照变色", isOn: $shell.takesColor)
-                    }
-                    .disabled(!shell.showsFeed).opacity(shell.showsFeed ? 1 : 0.35)
+            // Side by side where both are wide enough to read.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 0) { look }
+                    VStack(alignment: .leading, spacing: 0) { services }
                 }
-                OptionHeading("播放")
-                OptionBox {
-                    OptionToggle(title: "自动播放下一集", isOn: $playsNext)
-                    OptionLine()
-                    OptionToggle(title: "自动跳过片头", isOn: $skipsIntro)
-                    OptionLine()
-                    OptionToggle(title: "自动跳过片尾", isOn: $skipsCredits)
-                }
-                if ThemeState.shared.skins.count > 1 { skins }
-                OptionHeading("AI 服务")
-                OptionBox {
-                    OptionButton(title: AIService.Use.chat.title, note: "翻译字幕和弹幕", leads: true) { shell.open(.service(.chat)) }
-                    OptionLine()
-                    OptionButton(title: AIService.Use.speech.title, note: "把对白识别成字幕", leads: true) { shell.open(.service(.speech)) }
-                }
-                OptionHeading("片源")
-                OptionBox {
-                    ForEach(ServerManager.shared.accounts) { account in
-                        OptionButton(title: account.effectiveName, note: [account.kind.displayName, account.userName].compactMap { $0 }.joined(separator: " · "),
-                                     value: "退出登录") { leaving = account }
-                        OptionLine()
-                    }
-                    OptionButton(title: "添加服务器", leads: true) { shell.addsServer = true }
-                    OptionLine()
-                    OptionButton(title: "打开视频文件", leads: true) { shell.picksFile = true }
+                .frame(minWidth: 660, idealWidth: 660, maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 0) {
+                    look
+                    services
                 }
             }
-            .padding(.horizontal, 20).frame(maxWidth: 680)
+            .padding(.horizontal, 20)
         }
         .confirmationDialog("退出 \(leaving?.effectiveName ?? "")？", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                             titleVisibility: .visible, presenting: leaving) { account in
             Button("退出登录", role: .destructive) { ServerManager.shared.remove(account.id) }
+        }
+    }
+
+    @ViewBuilder private var look: some View {
+        OptionHeading("首页")
+        OptionBox {
+            OptionToggle(title: "推荐流", note: "关掉后，首页只留栏目", isOn: $shell.showsFeed)
+            OptionLine()
+            Group {
+                OptionToggle(title: "自动滑动", note: "每 6 秒换一部，碰到就停", isOn: $shell.feedMoves)
+                OptionLine()
+                OptionToggle(title: "背景跟着剧照变色", isOn: $shell.takesColor)
+            }
+            .disabled(!shell.showsFeed).opacity(shell.showsFeed ? 1 : 0.35)
+        }
+        OptionHeading("播放")
+        OptionBox {
+            OptionToggle(title: "自动播放下一集", isOn: $playsNext)
+            OptionLine()
+            OptionToggle(title: "自动跳过片头", isOn: $skipsIntro)
+            OptionLine()
+            OptionToggle(title: "自动跳过片尾", isOn: $skipsCredits)
+        }
+        if ThemeState.shared.skins.count > 1 { skins }
+    }
+
+    @ViewBuilder private var services: some View {
+        OptionHeading("AI 服务")
+        OptionBox {
+            OptionButton(title: AIService.Use.chat.title, note: "翻译字幕和弹幕", leads: true) { shell.open(.service(.chat)) }
+            OptionLine()
+            OptionButton(title: AIService.Use.speech.title, note: "把对白识别成字幕", leads: true) { shell.open(.service(.speech)) }
+        }
+        OptionHeading("片源")
+        OptionBox {
+            ForEach(ServerManager.shared.accounts) { account in
+                OptionButton(title: account.effectiveName, note: [account.kind.displayName, account.userName].compactMap { $0 }.joined(separator: " · "),
+                             value: "退出登录") { leaving = account }
+                OptionLine()
+            }
+            OptionButton(title: "添加服务器", leads: true) { shell.addsServer = true }
+            OptionLine()
+            OptionButton(title: "打开视频文件", leads: true) { shell.picksFile = true }
         }
     }
 

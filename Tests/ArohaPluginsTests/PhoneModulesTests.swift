@@ -110,4 +110,31 @@ import Testing
         phone.scripts = ["page": true, "tool": false]
         #expect(phone.launch().bar == modules.bar && phone.launch().inPlayer == [.script("tool")])
     }
+
+    @Test func theWindowDecidesWhatFits() {
+        typealias Window = PhoneModules.Window
+        for (width, height) in [(375.0, 667.0), (667, 375), (440, 956), (932, 430)] {
+            let phone = Window(width: width, height: height)
+            #expect(!phone.isWide && phone.barRoom == 3 && phone.playerRoom == 3)
+        }
+        let pad = Window(width: 1210, height: 834), upright = Window(width: 834, height: 1210), half = Window(width: 600, height: 834)
+        #expect(pad.isWide && pad.barRoom == 7 && pad.playerRoom == 6 && upright == pad)
+        #expect(!half.isWide && half.barRoom == 5 && half.playerRoom == 6)
+        #expect(Window(width: 900, height: 480).barRoom == 3)
+    }
+
+    @Test func aSmallerWindowKeepsWhatItHasNoRoomFor() throws {
+        let phone = try Phone(), modules = phone.launch(), large = PhoneModules.Window(width: 1210, height: 834), small = PhoneModules.Window(width: 375, height: 667)
+        phone.scripts = ["a": true, "b": true, "c": true, "d": true]
+        modules.window = large
+        for page in [PhoneModules.Page.settings, .module(.watching), .module(.downloads)] { modules.put(page) }
+        for id in ["a", "b", "c", "d"] { #expect(modules.putInPlayer(.script(id))) }
+        modules.window = small
+        #expect(modules.bar == [.home, .libraries, .settings] && modules.inPlayer == [.script("a"), .script("b"), .script("c")])
+        modules.put(.settings, at: 0)
+        modules.takeOutOfPlayer(.script("a"))
+        modules.window = large
+        #expect(modules.bar == [.settings, .home, .libraries, .module(.watching), .module(.downloads)])
+        #expect(modules.inPlayer == [.script("b"), .script("c"), .script("d")])
+    }
 }

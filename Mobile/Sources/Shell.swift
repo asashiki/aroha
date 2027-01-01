@@ -49,6 +49,12 @@ final class Shell {
     var isPosing = false
     @ObservationIgnored private var scrolled = 0.0
 
+    var isWide: Bool { PhoneModules.shared.window.isWide }
+    /// How much further in the pages begin, beside the bar of a wide window.
+    var inset: Double { isWide ? 84 : 0 }
+    /// Below the end of a page, for the bar at the foot of a phone.
+    var end: Double { isWide ? 36 : 110 }
+
     // The recommendations on the home page.
     var showsFeed: Bool { didSet { store("home.feed", showsFeed) } }
     var feedMoves: Bool { didSet { store("home.feedMoves", feedMoves) } }
@@ -160,6 +166,8 @@ extension View {
     func tucksBar(_ hasBar: Bool = true) -> some View {
         onGeometryChange(for: Double.self) { -$0.frame(in: .scrollView).minY } action: { if hasBar { Shell.shared.scrolled(to: $0) } }
     }
+    /// What goes up to the edge of the window leaves it out.
+    func besideBar() -> some View { padding(.leading, Shell.shared.inset) }
 }
 
 struct RootView: View {
@@ -208,7 +216,8 @@ private struct Pages: View {
 
     var body: some View {
         GeometryReader { space in
-            let isKept = isCovered && !Rotation.isFree && upright != .zero
+            let isKept = isCovered && !Rotation.isFree && upright != .zero, insets = space.safeAreaInsets
+            let window = PhoneModules.Window(width: space.size.width + insets.leading + insets.trailing, height: space.size.height + insets.top + insets.bottom)
             ZStack(alignment: .bottom) {
                 NavigationStack(path: $shell.path) {
                     page
@@ -218,9 +227,18 @@ private struct Pages: View {
                         }
                 }
                 .environment(\.zoomSpace, zoom)
-                Dock()
+                // Another bar, not the same one on its way to the other side.
+                Dock(isWide: shell.isWide).id(shell.isWide)
             }
             .frame(width: isKept ? upright.width : space.size.width, height: isKept ? upright.height : space.size.height)
+            .onChange(of: window, initial: true) { _, window in
+                if window.isWide != shell.isWide {
+                    shell.level = 0
+                    shell.forgetPanel()
+                }
+                PhoneModules.shared.window = window
+                Rotation.fit(isWide: window.isWide)
+            }
             .onChange(of: space.size, initial: true) { _, size in
                 if !isCovered, size.height > size.width || Rotation.isFree { upright = size }
             }
@@ -318,7 +336,7 @@ private struct MessageLabel: View {
                     .id(message)
             }
         }
-        .padding(.bottom, 96)
+        .padding(.bottom, shell.isWide ? 40 : 96)
         .allowsHitTesting(false)
         .animation(Motion.toast, value: shell.message)
         .task(id: shell.message) {

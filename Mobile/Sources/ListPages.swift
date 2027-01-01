@@ -10,8 +10,14 @@ struct PosterGrid: View {
     var note: (MediaItem) -> String? = { _ in nil }
     var reachedEnd: () -> Void = {}
 
+    /// Of covers, as many as fit, three on an iPhone.
+    static var columns: [GridItem] {
+        let isWide = Shell.shared.isWide
+        return [GridItem(.adaptive(minimum: isWide ? 128 : 98, maximum: isWide ? 180 : 160), spacing: isWide ? 16 : 12, alignment: .top)]
+    }
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 98, maximum: 160), spacing: 12, alignment: .top)], spacing: 18) {
+        LazyVGrid(columns: Self.columns, spacing: 18) {
             ForEach(items) { item in
                 PosterTile(item: item, note: note(item)).onAppear { if item.id == items.last?.id { reachedEnd() } }
             }
@@ -36,7 +42,8 @@ struct Page<Content: View>: View {
                 PageTitle(title: title, isPushed: isPushed)
                 if needsServer, ServerManager.shared.accounts.isEmpty { NoServer() } else { content }
             }
-            .padding(.bottom, 110)
+            .besideBar()
+            .padding(.bottom, Shell.shared.end)
             .tucksBar(!isPushed)
         }
         .scrollIndicators(.hidden)
@@ -64,7 +71,7 @@ struct ResumePage: View {
             if items.isEmpty {
                 EmptyStateView(symbol: "play.circle", title: "没有看到一半的").frame(height: 320)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 18) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Shell.shared.isWide ? 210 : 150), spacing: 12, alignment: .top)], spacing: 18) {
                     ForEach(items) { ResumeTile(item: $0, width: nil) }
                 }
                 .padding(.horizontal, 20).padding(.top, 6)
@@ -85,7 +92,7 @@ struct LibrariesPage: View {
                 if let error = store.errors[account.id], libraries.isEmpty {
                     ErrorBanner(error) { Task { await store.load(force: true) } }.padding(.horizontal, 20)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 14) { ForEach(libraries) { tile($0) } }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Shell.shared.isWide ? 210 : 150), spacing: 12)], spacing: 14) { ForEach(libraries) { tile($0) } }
                     .padding(.horizontal, 20).padding(.bottom, 14)
             }
         }
@@ -238,6 +245,7 @@ struct SearchPage: View {
             }
             .padding(.horizontal, 14).frame(height: 46)
             .background(Theme.onBackground.opacity(0.1), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .frame(maxWidth: Shell.shared.isWide ? 520 : .infinity)
             .padding(.horizontal, 20).padding(.bottom, 14)
             if isSearching { LoadingStateView().frame(height: 120) }
             if found.isEmpty, hasSearched, !isSearching { EmptyStateView(symbol: "magnifyingglass", title: "没有找到").frame(height: 240) }
@@ -278,7 +286,7 @@ struct DownloadsPage: View {
             if store.records.isEmpty {
                 EmptyStateView(symbol: "arrow.down.circle", title: "长按一集就能下载").frame(height: 320)
             } else {
-                LazyVStack(spacing: 0) { ForEach(store.records) { DownloadRow(record: $0) } }
+                LazyVStack(spacing: 0) { ForEach(store.records) { DownloadRow(record: $0) } }.frame(maxWidth: Shell.shared.isWide ? 720 : .infinity)
                 if store.records.contains(where: { $0.state == .downloading || $0.state == .queued }) {
                     Text("离开 Aroha 会暂停，回来后接着下").font(.system(size: 13)).foregroundStyle(Theme.tertiaryText)
                         .padding(.horizontal, 20).padding(.top, 10)

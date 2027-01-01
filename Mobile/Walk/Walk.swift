@@ -2,8 +2,8 @@ import XCTest
 
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
 /// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
-/// the pages of the next part. Those with a name that ends in "Alone" and `testQuitting` are run by themselves. Run by
-/// `Tools/walk-phone.sh`.
+/// the pages of the next part. Those with a name that ends in "Alone" and `testQuitting` are run by themselves, and
+/// `testWideAlone` on an iPad. Run by `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
@@ -53,6 +53,12 @@ final class Walk: XCTestCase {
         app.swipeUp()
         pause(1)
         picture("10 home, further down")
+        // With every page in the bar, what is installed comes first.
+        launch(["-shell.bar", "(home, libraries, settings)"])
+        tap("模块")
+        pause(1)
+        picture("10a modules, every page in the bar")
+        XCTAssert(app.switches["弹幕"].firstMatch.isHittable, "without pages the modules aren't shown")
     }
 
     func test2Show() {
@@ -278,6 +284,79 @@ final class Walk: XCTestCase {
     func testModulesAlone() {
         signIn()
         test5Modules()
+    }
+
+    /// An iPad: the bar at the left, the modules beside it, and options that leave the film's buttons where they are.
+    func testWideAlone() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        pause(2)
+        picture("50 wide, home without a server")
+        signIn()
+        pause(3)
+        picture("51 wide, home")
+        XCTAssertLessThan(app.buttons["模块"].firstMatch.frame.maxX, 100, "the bar isn't at the left")
+        tap("模块")
+        pause(1)
+        picture("52 wide, modules")
+        tap("弹幕")
+        pause(1)
+        picture("53 wide, options of a module")
+        tap("收起")
+        pause(1)
+        tap("编辑首页")
+        pause(1)
+        picture("54 wide, editing the home page")
+        tap("收起")
+        pause(1)
+        // Pulled out with a finger, and pushed back.
+        let home = app.buttons["首页"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        home.press(forDuration: 0.05, thenDragTo: home.withOffset(CGVector(dx: 260, dy: 0)))
+        XCTAssert(app.buttons["收起"].waitForExistence(timeout: 5), "the modules can't be pulled out")
+        home.withOffset(CGVector(dx: 200, dy: 0)).press(forDuration: 0.05, thenDragTo: home.withOffset(CGVector(dx: -40, dy: 0)))
+        XCTAssert(app.buttons["收起"].waitForNonExistence(timeout: 5), "the modules can't be pushed back")
+        launch(["-shell.bar", "(home, libraries, settings)"])
+        tap("模块")
+        pause(1)
+        picture("55 wide, every page in the bar")
+        tap("设置")
+        pause(1)
+        picture("56 wide, settings")
+        tap("媒体库")
+        pause(2)
+        picture("57 wide, libraries")
+        tap("动画")
+        pause(2)
+        picture("58 wide, library")
+        openShow()
+        pause(1)
+        picture("59 wide, show")
+        XCTAssert(app.buttons["首页"].firstMatch.isHittable, "the bar leaves beside a show")
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch.tap()
+        pause(4)
+        picture("60 wide, player")
+        let time = app.descendants(matching: .any).matching(identifier: "进度").firstMatch, width = time.frame.width
+        tap("模块")
+        pause(1)
+        picture("61 wide, player, modules")
+        XCTAssertEqual(time.frame.width, width, accuracy: 2, "the options push the timeline aside")
+        tap("弹幕")
+        pause(1)
+        picture("62 wide, player, options of a module")
+        XCUIDevice.shared.orientation = .portrait
+        pause(3)
+        picture("63 upright, player, options of a module")
+        tap("关闭")
+        pause(1)
+        picture("64 upright, player")
+        tap("返回")
+        pause(3)
+        picture("65 upright, show")
+        tap("首页")
+        pause(2)
+        picture("66 upright, home")
+        tap("模块")
+        pause(1)
+        picture("67 upright, modules")
     }
 
     private func install(_ name: String) {

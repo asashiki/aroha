@@ -9,8 +9,8 @@ import MediaPlayer
 import SwiftUI
 
 /// The film keeps the whole screen. Playing sits in the middle, everything else in small pieces of glass along the edges,
-/// and options come in from the right, while the buttons and the subtitles move over. While the film is in the small
-/// window the page stays, unseen, because it holds the layer that window shows.
+/// and options come in from the right: over the lower corner where there is room, and on a phone beside the buttons, which
+/// move over. While the film is in the small window the page stays, unseen, because it holds the layer that window shows.
 struct PlayerPage: View {
     private var model: PlayerModel { .shared }
     private var isAway: Bool { model.isPictureInPicture }
@@ -22,7 +22,8 @@ struct PlayerPage: View {
             let size = CGSize(width: space.size.width + insets.leading + insets.trailing, height: space.size.height + insets.top + insets.bottom)
             // A phone is still turning.
             let fits = size.width > size.height || Rotation.isFree
-            let place = PlayerPlaces(size: size, edge: max(16, insets.leading, insets.trailing), foot: insets.bottom > 0 ? 18 : 8, isSide: chrome.isSide)
+            let isRoomy = min(size.width, size.height) >= 480
+            let place = PlayerPlaces(size: size, edge: max(isRoomy ? 24 : 16, insets.leading, insets.trailing), foot: isRoomy || insets.bottom > 0 ? 18 : 8, isSide: chrome.isSide)
             let isShown = fits && chrome.isShown && !chrome.isLocked
             layers(place, isShown: isShown)
                 .frame(width: size.width, height: size.height)
@@ -30,7 +31,7 @@ struct PlayerPage: View {
                 .onChange(of: Lift(isShown: isShown && !isAway, height: size.height), initial: true) { _, lift in
                     model.setControlsOverlayVisible(lift.isShown, windowHeight: lift.height)
                 }
-                .onChange(of: Room(width: isShown && chrome.isSide && !isAway ? place.words : nil, size: size)) { _, room in
+                .onChange(of: Room(width: isShown && place.words < size.width && !isAway ? place.words : nil, size: size)) { _, room in
                     model.setSubtitleRoom(room.width, of: room.size)
                 }
         }
@@ -41,7 +42,7 @@ struct PlayerPage: View {
         .statusBarHidden(!isAway)
         .persistentSystemOverlays(isAway ? .automatic : .hidden)
         .defersSystemGestures(on: isAway ? [] : .all)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .dark).environment(\.isOverFilm, true)
         .task(id: chrome.idleKey(isPlaying: model.phase == .playing && !model.isPaused)) {
             guard chrome.hidesByItself, model.phase == .playing, !model.isPaused else { return }
             // The walk through the pages finds a button too slowly for the four seconds.
@@ -92,7 +93,7 @@ struct PlayerPage: View {
             Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
             // In the part that the options leave.
             PlayerState(chrome: chrome).offset(y: isShown ? -place.lift : 0)
-                .frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
+                .frame(width: isShown && place.isSqueezed ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
             ScrubTime(chrome: chrome)
             if !isAway { overlays(.hud) }
             if isShown {
@@ -109,7 +110,7 @@ struct PlayerPage: View {
             }
             // Beside the options and below the title, which it would cover there.
             PlayerMessage(chrome: chrome).padding(.top, isShown && chrome.isSide ? 52 : 0)
-                .frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: isShown ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading)
             if let lifted = chrome.lifted {
                 Mark(lifted.module.mark, size: 24).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52)
                     .background(Theme.surfaceHigh.opacity(0.96), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
@@ -136,17 +137,35 @@ private struct PlayerPlaces {
     let foot: Double
     let isSide: Bool
 
+    /// The options lie above the buttons and the timeline, and nothing has to move over. Only a phone on its side is too low
+    /// for that.
+    private var isOver: Bool { isSide && (min(size.width, size.height) >= 480 || size.height > size.width) }
+    var isSqueezed: Bool { isSide && !isOver }
+
     /// From the right edge to the options.
     var right: Double { max(12, edge - 16) }
-    /// What the buttons have when options are open, and without.
-    var free: Double { size.width - edge - (isSide ? right + Self.side + 16 : edge) }
+    /// What the buttons have when they moved over, and without.
+    var free: Double { size.width - edge - (isSqueezed ? right + Self.side + 16 : edge) }
     /// Below the buttons over the timeline.
     var tools: Double { foot + 34 }
+    /// Left of the options.
+    private var beside: Double { size.width - right - Self.side - 16 }
     /// The part of the screen, from its left, whose middle the subtitles take.
-    var words: Double { 2 * edge + free }
+    var words: Double { isSqueezed ? 2 * edge + free : isOver && beside >= 260 ? beside : size.width }
     /// How far the buttons in the middle move up beside the options: in less width the subtitles take more lines, which
     /// would reach them on a phone.
-    var lift: Double { isSide && size.height < 500 ? 36 : 0 }
+    var lift: Double { isSqueezed && size.height < 500 ? 36 : 0 }
+
+    /// Below the options.
+    var lower: Double { isOver ? tools + 54 : 12 }
+    /// How high the options may be. They leave the buttons in the middle free, and a film that is too narrow for the
+    /// subtitles beside them.
+    var most: Double {
+        if !isOver { return size.height - 24 }
+        if size.width / 2 + 130 < beside { return size.height - lower - 68 }
+        if beside >= 260 { return size.height / 2 - 48 - lower }
+        return max(200, (size.height - size.width * 9 / 16) / 2 - lower - 12)
+    }
 }
 
 @MainActor @Observable
@@ -254,7 +273,7 @@ private struct PlayerControls: View {
             }
             .foregroundStyle(Theme.Panel.text).shadow(color: Theme.Panel.shade.opacity(0.45), radius: 2)
             .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
-            if !chrome.isSide {
+            if !place.isSqueezed {
                 HStack(spacing: 0) {
                     if model.canPictureInPicture { button("小窗", .window) { model.togglePictureInPicture() } }
                     button("锁定", .lock) {
@@ -308,7 +327,7 @@ private struct PlayerControls: View {
                 .caps()
             }
             Spacer(minLength: 0)
-            if !chrome.isSide {
+            if !place.isSqueezed {
                 HStack(spacing: 0) {
                     button("截图", .camera) { Task { await Album.keepScreenshot() } }
                     SpeedButton(chrome: chrome)
@@ -322,7 +341,7 @@ private struct PlayerControls: View {
         }
     }
 
-    private func canLand(_ module: PhoneModules.Module) -> Bool { !modules.inPlayer.contains(module) && modules.inPlayer.count < PhoneModules.playerRoom }
+    private func canLand(_ module: PhoneModules.Module) -> Bool { !modules.inPlayer.contains(module) && modules.inPlayer.count < modules.window.playerRoom }
 
     /// A tap switches the module, or shows the options of one that has to be told to begin. Held, any shows its options,
     /// and dragged off the bar it leaves.
@@ -501,7 +520,7 @@ private struct PlayerPanels: View {
             }
             if chrome.isSide, let panel = chrome.panel {
                 SidePanel(chrome: chrome, panel: panel, place: place)
-                    .padding(.trailing, place.right).padding(.vertical, 12)
+                    .padding(.trailing, place.right).padding(.top, 12).padding(.bottom, place.lower)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity.combined(with: .offset(x: 28)))
             }
@@ -588,8 +607,8 @@ private struct SidePanel: View {
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             .scrollDisabled(chrome.lifted != nil).scrollDismissesKeyboard(.immediately)
-            // As high as its content, up to the whole screen. The keyboard covers the lower part of the search.
-            .frame(height: panel == .danmakuSearch ? place.size.height - 24 - 46 : min(height, place.size.height - 24 - 46))
+            // As high as its content, up to what there is room for. The keyboard covers the lower part of the search.
+            .frame(height: max(0, panel == .danmakuSearch ? place.most - 46 : min(height, place.most - 46)))
             .id(panel)
         }
         .frame(width: PlayerPlaces.side)
@@ -677,7 +696,8 @@ private struct SidePanel: View {
                 .padding(.horizontal, 12).frame(height: 46)
             }
         }
-        Text(modules.inPlayer.count >= PhoneModules.playerRoom ? "画面左下角最多放 \(PhoneModules.playerRoom) 个，按住能拖走" : "常用的按住，拖到画面左下角")
+        let room = modules.window.playerRoom
+        Text(modules.inPlayer.count >= room ? "画面左下角最多放 \(room) 个，按住能拖走" : "常用的按住，拖到画面左下角")
             .font(.system(size: 12)).foregroundStyle(Theme.Panel.text.opacity(0.6)).padding(.horizontal, 4)
     }
 

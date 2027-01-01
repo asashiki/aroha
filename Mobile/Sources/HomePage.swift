@@ -24,11 +24,11 @@ struct HomePage: View {
                     } else if awaitsFeed {
                         LoadingStateView().frame(width: space.size.width, height: height)
                     } else {
-                        PageTitle(title: "首页").padding(.top, space.safeAreaInsets.top)
+                        PageTitle(title: "首页").padding(.top, space.safeAreaInsets.top).besideBar()
                     }
-                    if ServerManager.shared.accounts.isEmpty { NoServer() } else { shelves }
+                    Group { if ServerManager.shared.accounts.isEmpty { NoServer() } else { shelves } }.besideBar()
                 }
-                .padding(.bottom, 110)
+                .padding(.bottom, shell.end)
                 .tucksBar()
                 .background {
                     // Pulled down, the picture fills the phone. Pushed up, it goes back.
@@ -97,7 +97,7 @@ struct HomePage: View {
             let items = home.merged(.nextUp)
             if !items.isEmpty {
                 ShelfTitle(title: shelf.title) { shell.go(.page(.module(.watching))) }
-                Shelf { ForEach(items) { PosterTile(item: $0, width: 118, note: $0.nextNote) } }.padding(.bottom, 14)
+                Shelf { ForEach(items) { PosterTile(item: $0, width: PosterTile.onShelf, note: $0.nextNote) } }.padding(.bottom, 14)
             }
         case .libraries:
             let all = libraries
@@ -109,7 +109,7 @@ struct HomePage: View {
             let items = PhoneHome.latest(libraries.map(\.items))
             if !items.isEmpty {
                 ShelfTitle(title: shelf.title) { shell.path.append(.items(shelf.title, items)) }
-                Shelf { ForEach(items.prefix(20)) { PosterTile(item: $0, width: 118) } }.padding(.bottom, 14)
+                Shelf { ForEach(items.prefix(20)) { PosterTile(item: $0, width: PosterTile.onShelf) } }.padding(.bottom, 14)
             }
         }
     }
@@ -320,7 +320,8 @@ private struct FeedHero: View {
                 .frame(height: 110).frame(maxHeight: .infinity, alignment: .top)
             Group {
                 FeedWords(at: stage.at, items: items, width: width).padding(.bottom, 34)
-                FeedDots(at: stage.at, waited: runs ? waited : 1, count: items.count).padding(.bottom, 12)
+                FeedDots(at: stage.at, waited: runs ? waited : 1, count: items.count)
+                    .frame(width: max(0, width - (shell.isWide ? 208 : 0)), alignment: shell.isWide ? .leading : .center).padding(.bottom, 12)
             }
             .opacity(max(0, 1 - pull * 1.8))
             Text("长按保存　上滑收起").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.Artwork.ink)
@@ -440,6 +441,7 @@ private struct FeedPictures: View, @MainActor Animatable {
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+        .overlay { ArtworkShade().opacity(1 - min(fills, 1)) }
         .mask {
             LinearGradient(stops: [.init(color: .black, location: 0.52), .init(color: .black.opacity(0.72), location: 0.68),
                                    .init(color: .black.opacity(0.2), location: 0.84), .init(color: .clear, location: 0.95)],
@@ -491,7 +493,7 @@ private struct FeedWords: View, @MainActor Animatable {
                 if abs(d) < 1 {
                     let drift = d * width * 0.1, edge = d * width - 24 - drift
                     ShowWords(item: item, says: true)
-                        .frame(width: width - 48)
+                        .wordsPlace(in: width)
                         .clipShape(Between(left: d > 0 ? edge : -30, right: d < 0 ? edge + width : width))
                         .offset(x: drift)
                 }

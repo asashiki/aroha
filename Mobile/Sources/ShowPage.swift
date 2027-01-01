@@ -23,33 +23,40 @@ struct ShowPage: View {
 
     var body: some View {
         let item = model.item.current
+        let isWide = Shell.shared.isWide
         GeometryReader { space in
             let height = min(max((space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom) * 0.7, 400), 600) * 0.78
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     cover(item, size: CGSize(width: space.size.width, height: height))
-                    actions(item).padding(.horizontal, 20).padding(.top, 16)
-                    if let text = item.overview, !text.isEmpty {
-                        Text(text)
-                            .font(.system(size: 14)).lineSpacing(5).foregroundStyle(Theme.secondaryText)
-                            .lineLimit(isTextOpen ? nil : 2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture { withAnimation(Motion.expand) { isTextOpen.toggle() } }
-                            .padding(.horizontal, 20).padding(.top, 14)
+                    Group {
+                        actions(item).padding(.horizontal, 20).padding(.top, 16)
+                        if let text = item.overview, !text.isEmpty {
+                            Text(text)
+                                .font(.system(size: 14)).lineSpacing(5).foregroundStyle(Theme.secondaryText)
+                                .lineLimit(isTextOpen ? nil : 2)
+                                .frame(maxWidth: isWide ? 680 : .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .onTapGesture { withAnimation(Motion.expand) { isTextOpen.toggle() } }
+                                .padding(.horizontal, 20).padding(.top, 14)
+                        }
+                        if let error = model.error ?? model.episodesError {
+                            ErrorBanner(error) { Task { await model.load() } }.padding(.horizontal, 20).padding(.top, 14)
+                        }
                     }
-                    if let error = model.error ?? model.episodesError {
-                        ErrorBanner(error) { Task { await model.load() } }.padding(.horizontal, 20).padding(.top, 14)
+                    .besideBar()
+                    if model.hasEpisodes { Episodes(model: model, width: space.size.width, side: 20 + Shell.shared.inset, tint: look.tint) }
+                    Group {
+                        // What installed modules have to say about it.
+                        let sections = PluginHost.shared.detailSections.compactMap { section in section.content(item).map { (id: section.id, view: $0) } }
+                        ForEach(sections, id: \.id) { $0.view.padding(.horizontal, 20).padding(.top, 20) }
+                            .environment(\.detailSeason, model.selectedSeason)
+                        if !model.similar.isEmpty {
+                            ShelfTitle(title: "相似作品").padding(.top, 14)
+                            Shelf { ForEach(model.similar) { PosterTile(item: $0, width: PosterTile.onShelf) } }
+                        }
                     }
-                    if model.hasEpisodes { Episodes(model: model, width: space.size.width, tint: look.tint) }
-                    // What installed modules have to say about it.
-                    let sections = PluginHost.shared.detailSections.compactMap { section in section.content(item).map { (id: section.id, view: $0) } }
-                    ForEach(sections, id: \.id) { $0.view.padding(.horizontal, 20).padding(.top, 20) }
-                        .environment(\.detailSeason, model.selectedSeason)
-                    if !model.similar.isEmpty {
-                        ShelfTitle(title: "相似作品").padding(.top, 14)
-                        Shelf { ForEach(model.similar) { PosterTile(item: $0, width: 118) } }
-                    }
+                    .besideBar()
                 }
                 .padding(.bottom, 34)
             }
@@ -64,7 +71,7 @@ struct ShowPage: View {
                 }
                 .ignoresSafeArea()
             }
-            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.padding(.leading, 14).padding(.top, 6) }
+            .overlay(alignment: .topLeading) { RoundButton(.back, "返回") { dismiss() }.padding(.leading, isWide ? 30 : 14).padding(.top, 6) }
         }
         .task { await model.load() }
         .task(id: Self.backdrop(model.item, width: 100)) {
@@ -93,6 +100,7 @@ struct ShowPage: View {
         ZStack(alignment: .bottom) {
             FocusedArtwork(Self.backdrop(item, width: size.width), focus: look.focus)
                 .frame(width: size.width, height: size.height)
+                .overlay { ArtworkShade() }
                 .mask {
                     LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .black.opacity(0.66), location: 0.66),
                                            .init(color: .clear, location: 0.97)], startPoint: .top, endPoint: .bottom)
@@ -101,7 +109,7 @@ struct ShowPage: View {
                     let y = proxy.frame(in: .scrollView).minY
                     return content.scaleEffect(y > 0 ? 1 + y / size.height : 1, anchor: .top).offset(y: y > 0 ? -y : -y * 0.38)
                 }
-            ShowWords(item: item, says: false).frame(width: size.width - 48).padding(.bottom, 4)
+            ShowWords(item: item, says: false).wordsPlace(in: size.width).padding(.bottom, 4)
         }
         .frame(width: size.width, height: size.height)
     }
@@ -120,7 +128,7 @@ struct ShowPage: View {
                     Text(label(current)).font(.system(size: 16, weight: .semibold)).monospacedDigit()
                 }
                 .foregroundStyle(Theme.onAccent)
-                .frame(maxWidth: .infinity).frame(height: 50)
+                .frame(maxWidth: Shell.shared.isWide ? 250 : .infinity).frame(height: 50)
                 .background(Theme.accent)
                 .overlay(alignment: .bottomLeading) {
                     if let progress = current?.shownProgress {
@@ -204,17 +212,18 @@ struct ShowWords: View {
     @State private var hasNoLogo = false
 
     var body: some View {
-        VStack(spacing: 0) {
+        let isWide = Shell.shared.isWide
+        VStack(alignment: isWide ? .leading : .center, spacing: 0) {
             if !hasNoLogo, let logo = ServerManager.shared.client(item.ref.serverId)?.imageURL(for: item, kind: .logo, maxWidth: 800) {
                 ArtworkLogo(url: logo, failed: $hasNoLogo)
-                    .frame(maxWidth: 270, maxHeight: 88)
+                    .frame(maxWidth: isWide ? 340 : 270, maxHeight: isWide ? 120 : 88, alignment: isWide ? .bottomLeading : .center)
                     .fixedSize(horizontal: false, vertical: true)
                     .shadow(color: Theme.Artwork.shade.opacity(0.45), radius: 7, y: 2)
                     .accessibilityLabel(item.title)
             } else {
                 Text(item.title)
-                    .font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.Artwork.ink)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    .font(.system(size: isWide ? 38 : 30, weight: .bold)).foregroundStyle(Theme.Artwork.ink)
+                    .multilineTextAlignment(isWide ? .leading : .center).lineLimit(2).minimumScaleFactor(0.7)
                     .shadow(color: Theme.Artwork.shade.opacity(0.45), radius: 7, y: 2)
             }
             HStack(spacing: 10) {
@@ -232,8 +241,27 @@ struct ShowWords: View {
             if says, let text = item.overview {
                 Text(text)
                     .font(.system(size: 13)).lineSpacing(4).foregroundStyle(Theme.secondaryText)
-                    .multilineTextAlignment(.center).lineLimit(2).padding(.top, 7)
+                    .multilineTextAlignment(isWide ? .leading : .center).lineLimit(2).padding(.top, 7)
             }
+        }
+    }
+
+    /// In the middle of a phone. In a wide window they begin where the page does.
+    @ViewBuilder func wordsPlace(in width: Double) -> some View {
+        if Shell.shared.isWide {
+            frame(maxWidth: 480, alignment: .leading).padding(.leading, Shell.shared.inset - 4).frame(width: max(0, width - 48), alignment: .leading)
+        } else {
+            frame(width: max(0, width - 48))
+        }
+    }
+}
+
+/// Behind the words at the left of a wide picture.
+struct ArtworkShade: View {
+    var body: some View {
+        if Shell.shared.isWide {
+            LinearGradient(stops: [.init(color: Theme.Artwork.shade.opacity(0.5), location: 0), .init(color: .clear, location: 0.58)], startPoint: .leading, endPoint: .trailing)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -243,6 +271,8 @@ struct ShowWords: View {
 private struct Episodes: View {
     let model: DetailModel
     let width: Double
+    /// From the left edge to the first episode.
+    let side: Double
     let tint: SIMD3<Double>
     @State private var showsCells = false
     /// The episode at the front of the strip.
@@ -276,7 +306,7 @@ private struct Episodes: View {
                         withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { showsCells.toggle() }
                     }
                 }
-                .padding(.leading, 20).padding(.trailing, 10).padding(.top, 8).frame(height: 56)
+                .padding(.leading, side).padding(.trailing, 10).padding(.top, 8).frame(height: 56)
                 if episodes.isEmpty {
                     if model.loadingEpisodes || model.loadingItem { LoadingStateView().frame(height: Self.size.height) }
                 } else if showsCells {
@@ -334,7 +364,7 @@ private struct Episodes: View {
     }
 
     private func strip(_ episodes: [MediaItem]) -> some View {
-        let count = episodes.count, end = max(0, Double(count) * Self.step - 10 + 40 - width)
+        let count = episodes.count, side = side, end = max(0, Double(count) * Self.step - 10 + side + 20 - width)
         /// The place in the strip, in episodes. Its end belongs to the last one, although that never reaches the front.
         @Sendable func position(_ offset: Double) -> Double {
             let last = min(max(1 - (end - offset) / Self.step, 0), 1)
@@ -345,15 +375,15 @@ private struct Episodes: View {
                 ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
                     EpisodeTile(episode: episode, size: Self.size)
                         .visualEffect { content, proxy in
-                            let offset = 20 + Double(index) * Self.step - proxy.frame(in: .scrollView(axis: .horizontal)).minX
+                            let offset = side + Double(index) * Self.step - proxy.frame(in: .scrollView(axis: .horizontal)).minX
                             let away = min(abs(Double(index) - position(offset)), 1)
                             return content.scaleEffect(1 - away * 0.08, anchor: .leading).brightness(-away * 0.12)
                         }
                         .id(episode.id)
                 }
             }
-            .padding(.horizontal, 20)
-            .frame(width: Double(count) * Self.step - 10 + 40, alignment: .leading)
+            .padding(.leading, side).padding(.trailing, 20)
+            .frame(width: Double(count) * Self.step - 10 + side + 20, alignment: .leading)
             // Scrolling to a cover goes by a guess while the lazy stack hasn't loaded it. The mark's place is exact.
             .background(alignment: .topLeading) {
                 Color.clear.frame(width: 1, height: 1).id(Self.mark).padding(.leading, Double(aim.index) * Self.step)
@@ -379,7 +409,8 @@ private struct Episodes: View {
     }
 
     private func cells(_ episodes: [MediaItem], now: Int) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+        let columns = Shell.shared.isWide ? [GridItem(.adaptive(minimum: 84), spacing: 8)] : Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+        return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(Array(episodes.enumerated()), id: \.element.id) { index, episode in
                 let isSeen = episode.current.user.played, shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 Button { Shell.shared.play(episode) } label: {
@@ -398,7 +429,7 @@ private struct Episodes: View {
                 .accessibilityLabel("第 \(episode.index ?? index + 1) 集" + (isSeen ? "，看过" : ""))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.leading, side).padding(.trailing, 20)
     }
 }
 
