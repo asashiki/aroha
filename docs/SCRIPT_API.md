@@ -274,7 +274,7 @@ aroha.pages.add({ id: "week", title: "时间表", symbol: "calendar" }, async (p
 |---|---|
 | `page.show(draw)` | 显示内容。`draw` 是函数，返回一个零件或数组。内容不随宽度变化时，也可以直接传零件 |
 | `page.redraw()` | 用上次的 `draw` 重画 |
-| `page.width` | 内容区的宽度，已去掉页边距，按 20 向下取整 |
+| `page.width` | 内容区的宽度，已去掉页边距，Mac 上按 20 向下取整。小屏 iPhone 上是 335 |
 | `page.isOpen` | 页面是不是正在显示。被播放器或详情页盖住时是 `false` |
 | `page.scrollTo(id)` | 滚到这个 `id` 的零件。刚显示或重画过，就等画好再滚 |
 

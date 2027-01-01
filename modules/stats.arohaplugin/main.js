@@ -88,23 +88,27 @@ function share(range, data, chart) {
   });
 }
 
+/** 手机上一根柱子下面放不下「12 月」。 */
+const brief = (labels) => labels.map((label, i) => (labels.length > 12 && label.endsWith("月") && i % 3 ? "" : label.replace(" 月", "")));
+
 function view(page, range, data) {
   const chart = bars(range, data.byDay);
   const go = (steps) => () => { back += steps; return refresh(page); };
-  const empty = !data.minutes;
-  const header = { type: "row", gap: 14, children: [
-    { type: "picker", selected: unit, options: [["week", "周"], ["month", "月"], ["year", "年"], ["all", "全部"]].map(([value, label]) => ({ value, label })),
-      onChange: (value) => {
-        unit = value;
-        back = 0;
-        aroha.settings.set("unit", unit);
-        return refresh(page);
-      } },
-    { type: "spacer" },
+  const empty = !data.minutes, phone = page.width < 480;
+  const units = { type: "picker", selected: unit, options: [["week", "周"], ["month", "月"], ["year", "年"], ["all", "全部"]].map(([value, label]) => ({ value, label })),
+    onChange: (value) => {
+      unit = value;
+      back = 0;
+      aroha.settings.set("unit", unit);
+      return refresh(page);
+    } };
+  const steps = [
     unit !== "all" && { type: "button", style: "plain", symbol: "chevron.left", label: "往前", disabled: !data.first || parse(data.first) >= range.from, onTap: go(1) },
     text(range.title, "label", "primary", { bold: true }),
-    unit !== "all" && { type: "button", style: "plain", symbol: "chevron.right", label: "往后", disabled: back === 0, onTap: go(-1) },
-    { type: "button", style: "plain", symbol: "square.and.arrow.up", label: "分享", disabled: empty, onTap: () => share(range, data, chart) }] };
+    unit !== "all" && { type: "button", style: "plain", symbol: "chevron.right", label: "往后", disabled: back === 0, onTap: go(-1) }];
+  const sharing = { type: "button", style: "plain", symbol: "square.and.arrow.up", label: "分享", disabled: empty, onTap: () => share(range, data, chart) };
+  const header = phone ? { type: "column", gap: unit === "all" ? 16 : 10, children: [{ type: "row", children: [units, { type: "spacer" }, sharing] }, { type: "row", gap: 10, children: steps }] }
+    : { type: "row", gap: 14, children: [units, { type: "spacer" }, steps, sharing] };
   if (empty) {
     return [header, { type: "empty", symbol: "chart.bar", title: data.first ? "这段时间没有观看记录" : "还没有观看记录", text: data.first ? null : "看过的片子会出现在这里" }];
   }
@@ -112,12 +116,13 @@ function view(page, range, data) {
   const watched = `${data.days} 天里看了 ${data.works.length} 部作品` + (data.episodes ? `，共 ${data.episodes} 集` : "");
   const top = { type: "column", gap: 20, grow: true, children: [
     text("看得最多", "heading"), { type: "column", gap: 18, children: data.works.slice(0, 5).map((w) => ranked(w, data.works[0].minutes)) }] };
-  const when = { type: "column", gap: 20, children: [
-    text("常看时段", "heading"), { type: "clock", hours: data.byHour, text: peak(data.byHour), caption: "最常看" }] };
+  const clock = { type: "clock", hours: data.byHour, text: peak(data.byHour), caption: "最常看" };
+  const when = { type: "column", gap: 20, grow: phone, children: [
+    text("常看时段", "heading"), phone ? { type: "row", gap: 0, children: [{ type: "spacer" }, clock, { type: "spacer" }] } : clock] };
   const started = data.first && parse(data.first);
   return [header, { type: "column", gap: 32, children: [
     { type: "column", gap: 4, children: [{ type: "duration", minutes: data.minutes }, text(watched, "body", "secondary")] },
-    { type: "bars", ...chart },
+    { type: "bars", ...chart, labels: phone ? brief(chart.labels) : chart.labels },
     { type: page.width >= 760 ? "row" : "column", gap: page.width >= 760 ? 72 : 36, align: page.width >= 760 ? "top" : "start", children: [top, when] },
     started > range.from && started <= range.to && unit !== "all" && text(`从 ${spoken(started)}开始记录`, "small", "tertiary")] }];
 }

@@ -4,7 +4,7 @@
   "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
   "symbol": "chart.bar.xaxis",
   "tint": "#E8A23D",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "apiVersion": 1,
   "minAppVersion": "2.3.0",
   "requires": ["settings", "fetch", "pages", "cache"],

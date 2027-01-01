@@ -47,7 +47,7 @@
         "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
         "symbol": "chart.bar.xaxis",
         "tint": "#E8A23D",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "apiVersion": 1,
         "minAppVersion": "2.3.0",
         "requires": [
@@ -71,7 +71,7 @@
         "config": []
       },
       "path": "modules/ratings.arohaplugin",
-      "sha256": "29ed3e5be6f0a20756c57cf02e180a2971a876789a1a51c41345b49e50074ca4"
+      "sha256": "1a38dad3dda6b0700160a027de8154a4c9d0a5ea8abd452c129e6d386cd6778b"
     },
     {
       "manifest": {
@@ -80,7 +80,7 @@
         "summary": "一周番剧播出时间，在追的排在前面",
         "symbol": "calendar",
         "tint": "#7C93F2",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "apiVersion": 1,
         "requires": [
           "settings",
@@ -110,7 +110,7 @@
         ]
       },
       "path": "modules/schedule.arohaplugin",
-      "sha256": "4b2ccf1f21d3af1f0db3a11a2fe95d10c27ddf528ca51ee0c6005a4b6f68f404"
+      "sha256": "ee09a16899c8cd43eb22eb5adc9552ddd0522e4a50e7b31451a00b89fc8dca95"
     },
     {
       "manifest": {
@@ -119,7 +119,7 @@
         "summary": "看了什么、看了多久，还能生成分享图",
         "symbol": "chart.bar",
         "tint": "#E9A94B",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "apiVersion": 1,
         "requires": [
           "settings",
@@ -136,7 +136,7 @@
         "config": []
       },
       "path": "modules/stats.arohaplugin",
-      "sha256": "f018791b8361422f332cb1f44a0f3ca71630e7207ff61de696bc31e7c9b77281"
+      "sha256": "f0378f0c75bb17aef3bb84ddfafa6a4808218d36ecdebedb73a739eadb72a4dd"
     }
   ]
 }

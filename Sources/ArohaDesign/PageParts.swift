@@ -339,7 +339,8 @@ private struct PagePartView: View {
                 .accessibilityElement(children: ["column", "row", "picker", "week", "select", "switch"].contains(part.type) ? .contain : .ignore)
                 .accessibilityLabel(label)
         } else {
-            framed
+            // Or a spacer beside it takes half of the room: names shrink to dots, days move together.
+            framed.layoutPriority(part.type == "picker" || part.type == "week" ? 1 : 0)
         }
     }
 
@@ -543,7 +544,7 @@ private struct PageDay: View {
             }
             .frame(height: 4)
         }
-        .frame(width: 54)
+        .frame(minWidth: 34, idealWidth: 54, maxWidth: 54)
         .contentShape(Rectangle())
     }
 }
@@ -651,28 +652,33 @@ private struct PageBars: View {
     var body: some View {
         let top = max(values.compactMap { $0 }.max() ?? 0, 1)
         let peak = values.firstIndex(of: top)
-        HStack(alignment: .bottom, spacing: values.count > 12 ? 8 : 18) {
-            ForEach(values.indices, id: \.self) { i in
-                VStack(spacing: 8) {
-                    Group {
-                        if let value = values[i] {
-                            RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                                .fill(i == peak ? Theme.accent : Theme.surfaceHighest)
-                                .frame(height: value <= 0 ? 3 : max(8, height * value / top))
-                        } else {
-                            RoundedRectangle(cornerRadius: 1.5).fill(Theme.surfaceHigh.opacity(0.6)).frame(height: 3)
+        GeometryReader { space in
+            // A month on a phone: bars, not hairlines.
+            let spacing = min(values.count > 12 ? 8 : 18, space.size.width / CGFloat(max(values.count, 1)) * 0.35)
+            HStack(alignment: .bottom, spacing: spacing) {
+                ForEach(values.indices, id: \.self) { i in
+                    VStack(spacing: 8) {
+                        Group {
+                            if let value = values[i] {
+                                RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                                    .fill(i == peak ? Theme.accent : Theme.surfaceHighest)
+                                    .frame(height: value <= 0 ? 3 : max(8, height * value / top))
+                            } else {
+                                RoundedRectangle(cornerRadius: 1.5).fill(Theme.surfaceHigh.opacity(0.6)).frame(height: 3)
+                            }
+                        }
+                        .frame(maxWidth: 44)
+                        .frame(height: height, alignment: .bottom)
+                        Color.clear.frame(height: 12).overlay {
+                            Text(i < labels.count ? labels[i] : "").font(.system(size: 10.5, weight: .medium)).monospacedDigit()
+                                .foregroundStyle(Theme.tertiaryText).fixedSize()
                         }
                     }
-                    .frame(maxWidth: 44)
-                    .frame(height: height, alignment: .bottom)
-                    Color.clear.frame(height: 12).overlay {
-                        Text(i < labels.count ? labels[i] : "").font(.system(size: 10.5, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(Theme.tertiaryText).fixedSize()
-                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
         }
+        .frame(height: height + 20)
     }
 }
 

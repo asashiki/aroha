@@ -76,11 +76,12 @@ const open = (w) => aroha.open({ subject: w.id, url: `https://bgm.tv/subject/${w
 const count = (n) => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)} 万` : String(n));
 const own = ({ max }, [value]) => (max === 10 ? value.toFixed(1) : String(value));
 
-/** `year` 是这张榜单的年份。作品不是那一年的（元旦前一天开播），就把年份写出来。 */
-function facts(w, year) {
+/** `year` 是这张榜单的年份。作品不是那一年的（元旦前一天开播），就把年份写出来。手机上三部并排，一行写不下，日期另起一行。 */
+function facts(w, year, narrow) {
   const [y, m, d] = w.date.split("-").map(Number);
   const when = mode === "top" ? String(y) : `${y === Number(year) ? "" : `${y} 年 `}${m} 月${mode === "year" ? "" : ` ${d} 日`}`;
-  return [w.type, when, w.eps && `${w.eps} 集`].filter(Boolean).join(" · ");
+  const eps = w.eps && `${w.eps} 集`;
+  return (narrow ? [[w.type, eps], [when]] : [[w.type, when, eps]]).map((line) => text(line.filter(Boolean).join(" · "), "small", "tertiary", { lines: 1 }));
 }
 
 /** 排序用的分数，写出来就是主要的那一个。 */
@@ -107,26 +108,29 @@ function scale(w, more) {
 
 function leader(w, place, width, beside, year) {
   const first = main();
+  const narrow = width < 150;
   const lines = [[first.key, first.name, first.of(w), null], ...index.sources.map((s) => [s.id, s.name, w.scores[s.id] && own(s, w.scores[s.id]), w.scores[s.id]?.[1]])]
-    .filter(([, , value]) => value).map(([key, name, value, votes]) => ({ type: "row", gap: 6, align: "baseline", children: [
-      text(name, "small", isMain(key) ? "primary" : "tertiary", { bold: isMain(key), lines: 1 }),
-      votes && text(people(votes), "small", "tertiary", { lines: 1 }), { type: "spacer" },
-      text(value, "heading", tone(key), note(w, key))] }));
+    .filter(([, , value]) => value).map(([key, name, value, votes]) => {
+      const names = [text(name, "small", isMain(key) ? "primary" : "tertiary", { bold: isMain(key), lines: 1 }), votes && text(people(votes), "small", "tertiary", { lines: 1 })];
+      // 手机上一行放不下网站、人数和分数，人数写在网站下面。
+      return { type: "row", gap: 6, align: narrow ? "center" : "baseline", children: [
+        narrow ? { type: "column", gap: 1, children: names } : names, { type: "spacer" }, text(value, "heading", tone(key), note(w, key))] };
+    });
   const words = { type: "column", gap: 10, ...(beside ? { grow: true } : { width }), children: [
     { type: "column", gap: 3, children: [
       text(String(place), "number", "primary"),
       text(w.title, "heading", "primary", { lines: 2 }),
-      text(facts(w, year), "small", "tertiary", { lines: 1 })] },
-    sort === "apart" && scale(w), { type: "column", gap: 5, children: lines }] };
+      facts(w, year, narrow)] },
+    sort === "apart" && scale(w), { type: "column", gap: narrow ? 8 : 5, children: lines }] };
   return { type: beside ? "row" : "column", gap: beside ? 18 : 10, align: beside ? "top" : "start", width, label: spoken(w, place), onTap: () => open(w), children: [
     { type: "poster", image: w.image, width: beside ? Math.min(180, Math.floor(width * 0.44)) : width }, words] };
 }
 
 function table(list, from, width, year) {
-  const wide = width >= 640, first = main(), sites = index.sources.filter((s) => list.some((w) => w.scores[s.id]));
+  const wide = width >= 640, phone = width < 480, first = main(), sites = index.sources.filter((s) => list.some((w) => w.scores[s.id]));
   const columns = [[first.key, first.name], ...sites.map((s) => [s.id, s.name])];
   // 宽的时候数字列跟着变宽，不然片名和分数隔得太远。
-  const column = width >= 1100 ? Math.floor((width * 0.47) / columns.length) - 12 : 72;
+  const column = width >= 1100 ? Math.floor((width * 0.47) / columns.length) - 12 : phone ? 36 : 72;
   const strip = sort === "apart" && width >= 880 ? Math.min(360, Math.floor((width - 120 - (column + 12) * columns.length) * 0.5)) : 0;
   // 数字靠右，最后一列正好和页面右边对齐。
   const right = (children) => ({ type: "column", gap: 0, width: column, align: "end", children });
@@ -135,17 +139,17 @@ function table(list, from, width, year) {
   const cell = (w, key) => {
     const site = index.sources.find((s) => s.id === key), score = site ? w.scores[key] : first.of(w);
     if (score === undefined) return right([text("–", "title", "tertiary")]);
-    return right([text(site ? own(site, score) : score, "title", tone(key), note(w, key)), site && text(people(score[1]), "small", "tertiary", { lines: 1 })]);
+    return right([text(site ? own(site, score) : score, "title", tone(key), note(w, key)), site && !phone && text(people(score[1]), "small", "tertiary", { lines: 1 })]);
   };
   // 窄窗口里各家排成一行小字，分数和人数都在。
-  const small = (w) => ({ type: "row", gap: 14, children: index.sources.filter((s) => w.scores[s.id]).map((s) => ({ type: "column", gap: 1, children: [
+  const small = (w) => ({ type: "row", gap: phone ? 8 : 14, children: index.sources.filter((s) => w.scores[s.id]).map((s) => ({ type: "column", gap: 1, children: [
     text(`${s.name} ${own(s, w.scores[s.id])}`, "small", tone(s.id), { bold: isMain(s.id), lines: 1, ...note(w, s.id) }),
     text(people(w.scores[s.id][1]), "small", "tertiary", { lines: 1 })] })) });
-  const row = (w, i) => ({ type: "row", gap: 12, label: spoken(w, from + i), onTap: () => open(w), children: [
-    text(String(from + i), "heading", "tertiary", { width: 32 }),
-    { type: "poster", image: w.image, width: wide ? 44 : 56 },
+  const row = (w, i) => ({ type: "row", gap: phone ? 10 : 12, label: spoken(w, from + i), onTap: () => open(w), children: [
+    text(String(from + i), "heading", "tertiary", { width: phone ? 22 : 32 }),
+    { type: "poster", image: w.image, width: wide ? 44 : phone ? 48 : 56 },
     { type: "column", gap: wide ? 4 : 5, grow: true, children: [
-      text(w.title, "body", "primary", { bold: true, lines: 2 }), text(facts(w, year), "small", "tertiary", { lines: 1 }), !wide && small(w)] },
+      text(w.title, "body", "primary", { bold: true, lines: 2 }), facts(w, year), !wide && small(w)] },
     strip > 0 && scale(w, { width: strip }),
     wide ? columns.map(([key]) => cell(w, key)) : cell(w, sites.some((s) => s.id === sort) ? sort : first.key)] });
   return [head, { type: "column", gap: 18, children: list.map(row) }];
@@ -155,7 +159,7 @@ function board(page, now) {
   const all = works(now), list = ranked(all), width = page.width;
   if (!list.length) return { type: "empty", symbol: "chart.bar.xaxis", title: index.sources.some((s) => s.id === sort) && all.some((w) => w.total !== undefined)
     ? `${index.sources.find((s) => s.id === sort).name} 还没有足够的评分` : "还没有足够的评分" };
-  const beside = width >= 900, space = beside ? 36 : 20, column = Math.floor((width - 2 * space) / 3);
+  const beside = width >= 900, space = beside ? 36 : width < 480 ? 14 : 20, column = Math.floor((width - 2 * space) / 3);
   const visible = list.slice(0, Math.min(shown, LENGTH)), rest = Math.min(list.length, LENGTH) - visible.length;
   const missing = all.length - list.length;
   return [
@@ -192,7 +196,7 @@ function view(page) {
   const ready = works(now);
   return [
     page.width >= 760 ? { type: "row", gap: 14, children: [times, steps, { type: "spacer" }, orders] }
-      : { type: "column", gap: 12, children: [{ type: "row", gap: 14, children: [times, { type: "spacer" }, steps] }, orders] },
+      : { type: "column", gap: 12, children: [{ type: "row", gap: 14, children: [times, { type: "spacer" }, steps && { type: "row", gap: 6, children: steps }] }, orders] },
     ready ? board(page, now) : failed ? retry(page) : { type: "button", style: "plain", title: "正在读取", busy: true },
     { type: "row", gap: 14, children: [
       text(`${failed ? "暂时连不上 aroha.win，" : ""}更新于 ${day.getMonth() + 1} 月 ${day.getDate()} 日`, "small", "tertiary", { grow: true }),

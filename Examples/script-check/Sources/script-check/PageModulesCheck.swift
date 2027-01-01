@@ -426,7 +426,7 @@ private func expected(_ records: [Watched], unit: String, back: Int) -> Expected
     await redrawn(stats) { stats.appear(width: 1180) }
     expect("both show content after being switched on", weekOn.content != nil && stats.content != nil, "\(weekOn.error ?? "") \(stats.error ?? "")")
 
-    try directory.publish(["schedule", "stats"], version: "1.0.1")
+    try directory.publish(["schedule", "stats"], version: "99.0")
     await catalog.refresh()
     let onScreen = ids.map(page)
     await catalog.updateInstalled()

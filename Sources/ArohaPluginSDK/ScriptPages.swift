@@ -202,7 +202,13 @@ final class ScriptPage: Identifiable {
 
     /// false: still the same width as far as the script can tell.
     private func measure(_ container: CGFloat) -> Bool {
-        let room = ownWidth ?? (Double(container - 2 * margin) / 20).rounded(.down) * 20
+        #if os(macOS)
+        let step = 20.0
+        #else
+        // No window to drag, and every point counts on a phone.
+        let step = 1.0
+        #endif
+        let room = ownWidth ?? (Double(container - 2 * margin) / step).rounded(.down) * step
         guard room > 0, room != width else { return false }
         width = room
         return true

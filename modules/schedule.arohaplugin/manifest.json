@@ -4,7 +4,7 @@
   "summary": "一周番剧播出时间，在追的排在前面",
   "symbol": "calendar",
   "tint": "#7C93F2",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "apiVersion": 1,
   "requires": ["settings", "fetch", "pages"],
   "access": ["library"],
