@@ -1321,7 +1321,8 @@ struct StorageSettings: View {
 // MARK: - 7. About
 
 public enum UpdateCheckStatus: Equatable, Sendable {
-    case idle, checking, current, noUpdate, updating, waiting, failed(String)
+    /// `ready`: downloaded, and installed when the app quits.
+    case idle, checking, current, noUpdate, updating, waiting, ready, failed(String)
 }
 
 @MainActor public protocol UpdateSettings: AnyObject, Sendable {
@@ -1382,7 +1383,7 @@ struct AboutSettings: View {
                 .padding(14)
                 if let updates {
                     ArohaHairline()
-                    SettingsRow("自动更新", subtitle: "播放期间不重启。") {
+                    SettingsRow("自动更新", subtitle: "在后台下载，退出应用时安装。") {
                         Toggle("", isOn: Binding(get: { updates.automaticChecks }, set: { updates.automaticChecks = $0 }))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     }
@@ -1430,6 +1431,8 @@ private struct UpdateCheckControl: View {
                 Text("正在更新…")
             case .waiting:
                 Text("已下载，退出播放后更新")
+            case .ready:
+                Text("已下载，退出应用时更新")
             case .failed(let reason):
                 Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.error)
                 Text("更新失败").help(reason)
@@ -1437,7 +1440,7 @@ private struct UpdateCheckControl: View {
             if updates.status == .checking {
                 Button("取消") { updates.cancelCheck() }
             } else if updates.status != .updating && updates.status != .waiting {
-                Button(retry ? "重试" : "检查更新") { updates.check() }
+                Button(updates.status == .ready ? "立即更新" : retry ? "重试" : "检查更新") { updates.check() }
                     .disabled(!updates.available)
             }
         }

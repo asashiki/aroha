@@ -4,6 +4,7 @@ import Observation
 import Sparkle
 
 /// Sparkle owns validation, downloads and installation. All check/update feedback lives in About.
+/// A downloaded update waits until the app quits. Only one the user asked for restarts it.
 @MainActor @Observable
 final class AppUpdates: NSObject, UpdateSettings, SPUUpdaterDelegate, SPUUserDriver {
     static let shared = AppUpdates()
@@ -12,6 +13,8 @@ final class AppUpdates: NSObject, UpdateSettings, SPUUpdaterDelegate, SPUUserDri
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var cancelHandler: (() -> Void)?
     @ObservationIgnored private var deferred: Task<Void, Never>?
+    /// Whether the update under way was asked for.
+    @ObservationIgnored private var isAskedFor = false
     private(set) var status: UpdateCheckStatus = .idle
     private var canCheck = false
     private var checks = false
@@ -88,11 +91,12 @@ final class AppUpdates: NSObject, UpdateSettings, SPUUpdaterDelegate, SPUUserDri
             reply(.dismiss)
             return
         }
-        status = .updating
+        isAskedFor = state.userInitiated
         if state.stage == .installing {
             // A resumed install skips showReady(toInstallAndRelaunch:).
-            installWhenIdle { reply(.install) }
+            finish(reply)
         } else {
+            status = .updating
             reply(.install)
         }
     }
@@ -109,15 +113,20 @@ final class AppUpdates: NSObject, UpdateSettings, SPUUpdaterDelegate, SPUUserDri
         }
     }
 
-    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        installWhenIdle { reply(.install) }
+    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) { finish(reply) }
+
+    /// Dismissed, the update is installed when the app quits.
+    private func finish(_ reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        if isAskedFor { return installWhenIdle { reply(.install) } }
+        status = .ready
+        reply(.dismiss)
     }
 
     // Automatic downloads bypass SPUUserDriver's update-found and ready callbacks.
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock install: @escaping () -> Void) -> Bool {
-        installWhenIdle(install)
-        return true
+        status = .ready
+        return false
     }
 
     func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
