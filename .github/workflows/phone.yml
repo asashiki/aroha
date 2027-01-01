@@ -51,9 +51,19 @@ jobs:
       - run: bash Tools/walk-phone.sh walk out "$PART"
         env:
           PART: ${{ inputs.part }}
+      # Apart from the film, which is many times larger and seldom looked at.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: phone-pages
-          path: out
+          path: |
+            out
+            !out/walk.mp4
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-film
+          path: out/walk.mp4
+          if-no-files-found: ignore
           retention-days: 7
