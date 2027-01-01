@@ -1,3 +1,4 @@
+import ArohaBangumi
 import Foundation
 import ArohaCore
 

@@ -1,3 +1,4 @@
+import ArohaBangumi
 import ArohaCore
 import ArohaDanmaku
 import ArohaDesign
@@ -11,7 +12,9 @@ extension PhoneModules {
             DanmakuStore.shared.enabled = $0
             PluginHost.shared.danmaku = $0 ? DanmakuStore.shared : nil
         }),
-        scripts: .init(all: { PluginHost.shared.entries.map(\.id) }, isOn: { PluginHost.shared.isEnabled($0) }, set: { PluginHost.shared.setEnabled($0, $1) },
+        watching: .init(get: { PluginHost.shared.isEnabled(BangumiStore.pluginId) }, set: { PluginHost.shared.setEnabled(BangumiStore.pluginId, $0) }),
+        scripts: .init(all: { PluginHost.shared.entries.filter { $0.folder != nil }.map(\.id) },
+                       isOn: { PluginHost.shared.isEnabled($0) }, set: { PluginHost.shared.setEnabled($0, $1) },
                        hasPage: { needs($0, ["pages"]) },
                        worksInPlayer: { needs($0, ["subtitles", "player.buttons", "menu", "overlay.text", "markers", "tracks"]) }))
 
@@ -50,7 +53,7 @@ struct Mark: View {
     var about: String {
         switch self {
         case .danmaku: "在画面上显示大家发的弹幕"
-        case .watching: "在追的番，接下来看哪一集"
+        case .watching: "连接 Bangumi，看完自动同步"
         case .downloads: "存到本机，没网也能看"
         case .favorites: "点过爱心的剧和电影"
         case .script(let id): PluginHost.shared.manifest(id)?.summary ?? ""
@@ -68,7 +71,7 @@ struct Mark: View {
     }
 
     /// Whether there is more to it than being on or off. An installed one can also be removed.
-    var hasOptions: Bool { self != .watching && self != .favorites }
+    var hasOptions: Bool { self != .favorites }
 }
 
 @MainActor extension PhoneModules.Page {
@@ -246,7 +249,8 @@ struct ModuleOptions: View {
                              isOn: Binding(get: { usesCellular }, set: { usesCellular = $0; DownloadsStore.shared.allow(cellular: $0) }))
             }
         case .script(let id): ScriptOptions(id: id, isInPlayer: search != nil)
-        case .watching, .favorites: EmptyView()
+        case .watching: BangumiOptions()
+        case .favorites: EmptyView()
         }
     }
 }

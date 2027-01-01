@@ -27,6 +27,7 @@ struct ArohaMobileApp: App {
         _ = player.addRequestRewriter { downloads.local($0) }
         PluginHost.shared.danmaku = danmaku.enabled ? danmaku : nil
         // Before the first page: the bar may begin with one of them.
+        PluginHost.shared.register(WatchingModule.self)
         ScriptPlugins.discover()
         Task { await PluginHost.shared.activateEnabled() }
     }

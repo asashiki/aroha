@@ -8,7 +8,7 @@ import Testing
     private final class Phone {
         let domain = "phone-modules-test-" + UUID().uuidString
         let defaults: UserDefaults
-        var danmaku = false
+        var danmaku = false, watching = false
 
         init() throws { defaults = try #require(UserDefaults(suiteName: domain)) }
         deinit { defaults.removePersistentDomain(forName: domain) }
@@ -18,6 +18,7 @@ import Testing
 
         @MainActor func launch() -> PhoneModules {
             PhoneModules(danmaku: .init(get: { [unowned self] in danmaku }, set: { [unowned self] in danmaku = $0 }),
+                         watching: .init(get: { [unowned self] in watching }, set: { [unowned self] in watching = $0 }),
                          scripts: .init(all: { [unowned self] in scripts.keys.sorted() }, isOn: { [unowned self] in scripts[$0] == true },
                                         set: { [unowned self] in scripts[$0] = $1 }, hasPage: { [unowned self] in scripts[$0] != nil && $0 == "page" },
                                         worksInPlayer: { [unowned self] in scripts[$0] != nil && $0 != "page" }),

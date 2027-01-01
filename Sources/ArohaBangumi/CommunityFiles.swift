@@ -1,7 +1,8 @@
+import ArohaCore
 import Foundation
 
 /// v1's files under `~/Library/Application Support/Aroha` (same folder as `ArohaPaths.appSupport`), so Bangumi tokens and
-/// maps carry over. Foundation only (also compiled standalone by the net checks).
+/// maps carry over.
 enum CommunityFiles {
     static var dir: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -23,6 +24,7 @@ enum CommunityFiles {
         guard let value, !value.isEmpty else { try? FileManager.default.removeItem(at: u); return }
         try Data(value.utf8).write(to: u, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: u.path)
+        ArohaPaths.keepOutOfBackups(u)
     }
 
     static func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {

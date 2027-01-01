@@ -3,12 +3,12 @@ import Foundation
 /// What the user chose: one service for text, one for speech, one for decisions. The addresses and models are ordinary
 /// settings; the keys are only in `Credentials`.
 public struct AISettings: Sendable, Equatable {
-    /// Text is translated by macOS itself. As with speech, the service below is kept.
+    /// Text is translated by the system itself. As with speech, the service below is kept.
     public var isTextLocal = false
     public var address = ""
     public var key: String?
     public var chatModel = ""
-    /// Speech is recognised on this Mac. The service below is kept for when it is chosen again.
+    /// Speech is recognised on the device. The service below is kept for when it is chosen again.
     public var isSpeechLocal = false
     public var speechAddress = ""
     public var speechKey: String?
@@ -20,12 +20,6 @@ public struct AISettings: Sendable, Equatable {
 
     public init() {}
 
-    #if os(macOS)
-    /// Whether the app has an engine for speech.
-    public static let canTranscribeLocally = true
-    #else
-    public static let canTranscribeLocally = false
-    #endif
     /// Whether this system can translate.
     public static var canTranslateLocally: Bool { if #available(macOS 15, iOS 18, *) { true } else { false } }
 
@@ -49,7 +43,7 @@ public struct AISettings: Sendable, Equatable {
         }
         // Whoever had filled in a service keeps it.
         settings.isTextLocal = canTranslateLocally && Settings.bool(.aiLocalText, default: settings.endpoint(.chat) == nil)
-        settings.isSpeechLocal = canTranscribeLocally && Settings.bool(.aiLocalSpeech, default: settings.endpoint(.speech) == nil)
+        settings.isSpeechLocal = Settings.bool(.aiLocalSpeech, default: settings.endpoint(.speech) == nil)
         return settings
     }
 

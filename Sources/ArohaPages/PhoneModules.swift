@@ -56,7 +56,7 @@ public final class PhoneModules {
     static let barKey = "shell.bar", playerKey = "player.slots"
     static func key(_ module: Module) -> String { "module.\(module.id).on" }
 
-    /// 弹幕 keeps its switch with its other settings.
+    /// 弹幕 and 追番 keep theirs elsewhere.
     public struct Switch {
         let get: @MainActor () -> Bool, set: @MainActor (Bool) -> Void
         public init(get: @escaping @MainActor () -> Bool, set: @escaping @MainActor (Bool) -> Void) { self.get = get; self.set = set }
@@ -78,16 +78,18 @@ public final class PhoneModules {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let danmaku: Switch
+    @ObservationIgnored private let watching: Switch
     @ObservationIgnored private let scripts: Scripts
     private var on: Set<Module>
     private var barPages: [Page]
     private var playerModules: [Module]
 
-    public init(danmaku: Switch, scripts: Scripts, defaults: UserDefaults = .standard) {
+    public init(danmaku: Switch, watching: Switch, scripts: Scripts, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.danmaku = danmaku
+        self.watching = watching
         self.scripts = scripts
-        on = Set([.watching, .downloads, .favorites].filter { defaults.bool(forKey: Self.key($0)) })
+        on = Set([.downloads, .favorites].filter { defaults.bool(forKey: Self.key($0)) })
         barPages = defaults.stringArray(forKey: Self.barKey)?.compactMap(Page.init) ?? [.home, .libraries]
         playerModules = (defaults.stringArray(forKey: Self.playerKey) ?? []).compactMap(Module.init)
     }
@@ -115,6 +117,7 @@ public final class PhoneModules {
     public func isOn(_ module: Module) -> Bool {
         switch module {
         case .danmaku: danmaku.get()
+        case .watching: watching.get()
         case .script(let id): scripts.isOn(id)
         default: on.contains(module)
         }
@@ -123,6 +126,7 @@ public final class PhoneModules {
     public func set(_ module: Module, on isOn: Bool) {
         switch module {
         case .danmaku: danmaku.set(isOn)
+        case .watching: watching.set(isOn)
         case .script(let id): scripts.set(id, isOn)
         default:
             if isOn { on.insert(module) } else { on.remove(module) }

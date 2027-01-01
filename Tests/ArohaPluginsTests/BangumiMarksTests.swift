@@ -1,6 +1,7 @@
 import Foundation
 import os
 import Testing
+@testable import ArohaBangumi
 @testable import ArohaCore
 @testable import ArohaPlugins
 

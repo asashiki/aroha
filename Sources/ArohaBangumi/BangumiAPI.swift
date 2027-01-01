@@ -4,17 +4,17 @@ import Foundation
 // compiles it standalone against the real API with the stored token.
 
 /// A subject on the user's 在看 list.
-struct BangumiSubject: Identifiable, Hashable, Sendable, Codable {
-    var id: Int
+public struct BangumiSubject: Identifiable, Hashable, Sendable, Codable {
+    public var id: Int
     var name: String
     var nameCN: String
-    var image: String?
-    var eps: Int
-    var watched: Int
+    public var image: String?
+    public var eps: Int
+    public var watched: Int
     var score: Double?
     /// First air date, "2024-04-08".
     var date: String? = nil
-    var display: String { nameCN.isEmpty ? name : nameCN }
+    public var display: String { nameCN.isEmpty ? name : nameCN }
 }
 
 extension BangumiSubject {
@@ -30,28 +30,28 @@ extension BangumiSubject {
 }
 
 /// The series' state on Bangumi as the detail page shows it.
-struct BangumiSeriesInfo: Equatable, Sendable {
-    var subject: Int
-    var title: String
-    var score: Double?
-    var rank: Int?
-    var eps: Int
-    var watched: Int?
-    var status: String?
+public struct BangumiSeriesInfo: Equatable, Sendable {
+    public var subject: Int
+    public var title: String
+    public var score: Double?
+    public var rank: Int?
+    public var eps: Int
+    public var watched: Int?
+    public var status: String?
     var year: Int? = nil
 }
 
 /// One main-story episode of a subject and whether the user has it 看过.
-struct BangumiEpisode: Identifiable, Hashable, Sendable {
-    var id: Int
+public struct BangumiEpisode: Identifiable, Hashable, Sendable {
+    public var id: Int
     /// Number shown: within the subject, or the series-wide one when Bangumi has no other.
-    var ep: Int
+    public var ep: Int
     /// The number within the subject as Bangumi sends it.
     var number: Int?
     /// The number across the whole series (a second season can start at 29).
     var sort: Double?
-    var name: String
-    var watched: Bool
+    public var name: String
+    public var watched: Bool
     var aired: Date? = nil
 }
 
@@ -63,7 +63,7 @@ enum BangumiResult<T: Sendable>: Sendable {
     case offline(String, timedOut: Bool)
 }
 
-struct BangumiAPI: Sendable {
+public struct BangumiAPI: Sendable {
     static let base = "https://api.bgm.tv"
     static let ua = "aroha/0.2 (https://aroha.win)"
     var token: String?
@@ -132,7 +132,7 @@ struct BangumiAPI: Sendable {
     }
 
     /// Anime only, like the 在看 list: a novel or live-action entry of the same title must not be linked to a season.
-    func subject(_ sid: Int) async -> BangumiSubject? {
+    public func subject(_ sid: Int) async -> BangumiSubject? {
         guard let j = await json("/v0/subjects/\(sid)"), j["type"] as? Int == 2 else { return nil }
         return BangumiSubject(json: j)
     }
@@ -177,7 +177,7 @@ struct BangumiAPI: Sendable {
     }
 
     /// Score, rank, episode count; the user's progress and status when `user` is given.
-    func info(subject sid: Int, user: String?) async -> BangumiSeriesInfo? {
+    public func info(subject sid: Int, user: String?) async -> BangumiSeriesInfo? {
         guard let s = await json("/v0/subjects/\(sid)") else { return nil }
         let rating = s["rating"] as? [String: Any]
         var out = BangumiSeriesInfo(subject: sid, title: Self.title(s),
@@ -246,7 +246,7 @@ struct BangumiAPI: Sendable {
     }
 
     /// Main-story episodes without any user state.
-    func publicEpisodes(subject sid: Int) async -> [BangumiEpisode]? {
+    public func publicEpisodes(subject sid: Int) async -> [BangumiEpisode]? {
         guard let list = try? await rows("/v0/episodes?subject_id=\(sid)&type=0") else { return nil }
         return list.compactMap { Self.episode($0, watched: false) }
     }
@@ -299,7 +299,7 @@ struct BangumiAPI: Sendable {
 
     /// A Bangumi title split into the series' name and its season: 「幼女战记 第二季」→ (幼女战记, 2), 「… 2nd Season」,
     /// 「…Ⅱ」, 「… Season 3」; anything else is season 1.
-    static func splitSeason(_ title: String) -> (String, Int) {
+    public static func splitSeason(_ title: String) -> (String, Int) {
         let cn = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10]
         let roman = ["Ⅱ": 2, "Ⅲ": 3, "Ⅳ": 4, "Ⅴ": 5, "II": 2, "III": 3, "IV": 4]
         let t = title.trimmingCharacters(in: .whitespaces)

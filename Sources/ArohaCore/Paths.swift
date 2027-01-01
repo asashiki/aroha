@@ -16,12 +16,8 @@ public enum ArohaPaths {
     }()
     /// Per-user 0700 folder of 0600 token files (v1 layout). A phone's stay out of its backups.
     public static let credentials: URL = {
-        var folder = ensure(appSupport.appendingPathComponent("credentials", isDirectory: true), mode: 0o700)
-        #if os(iOS)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? folder.setResourceValues(values)
-        #endif
+        let folder = ensure(appSupport.appendingPathComponent("credentials", isDirectory: true), mode: 0o700)
+        keepOutOfBackups(folder)
         return folder
     }()
     /// Installed script plugins (`.arohaplugin` folders).
@@ -37,6 +33,15 @@ public enum ArohaPaths {
         return base.appendingPathComponent("Aroha", isDirectory: true)
         #endif
     }()
+
+    /// For a phone's backups. A Mac's are the user's own business.
+    public static func keepOutOfBackups(_ folder: URL) {
+        #if os(iOS)
+        var folder = folder, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        #endif
+    }
 
     @discardableResult
     public static func ensure(_ url: URL, mode: Int? = nil) -> URL {

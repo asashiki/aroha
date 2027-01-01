@@ -1,4 +1,5 @@
 import SwiftUI
+import ArohaBangumi
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
@@ -117,39 +118,6 @@ struct BangumiSheet: View {
             saving = false
             if error == nil { token = "" }
         }
-    }
-}
-
-// MARK: Opening a subject in the library
-
-@MainActor
-enum BangumiOpen {
-    /// Opens the library series of a subject on its season: in the copy the user picked, else in the first that is certain.
-    /// A season not settled within ~4 s (unsure, blocked by an older link, or the server slow or failing) is never guessed:
-    /// the series opens, even for `play`, and the user picks.
-    static func open(_ s: BangumiSubject, hit explicitHit: BangumiLibraryIndex.Hit? = nil, play: Bool = false) async -> String? {
-        let index = BangumiLibraryIndex.shared
-        if index.entries.isEmpty { await index.refresh() }
-        let hits = index.matches(s)
-        guard let first = explicitHit ?? BangumiLibraryIndex.certain(hits).first ?? hits.first else { return "媒体库里没有「\(s.display)」" }
-        let copy: (hit: BangumiLibraryIndex.Hit, season: String)? = await withTaskGroup(of: (BangumiLibraryIndex.Hit, String)?.self) { g in
-            g.addTask {
-                guard let hit = explicitHit else { return await BangumiStore.shared.copy(of: s) }
-                return await index.season(for: hit, subject: s).map { (hit, $0.id) }
-            }
-            g.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
-            let first = await g.next() ?? nil
-            g.cancelAll()
-            return first
-        }
-        let hit = copy?.hit ?? first
-        if play, let season = copy?.season { return await CommunityNav.playNext(serverId: hit.serverId, seriesId: hit.series, seasonId: season) }
-        CommunityNav.open(serverId: hit.serverId, itemId: hit.series, seasonId: copy?.season)
-        return nil
-    }
-
-    static func serverName(_ serverId: String) -> String {
-        ServerManager.shared.accounts.first { $0.id == serverId }?.effectiveName ?? serverId
     }
 }
 

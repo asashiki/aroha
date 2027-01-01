@@ -22,18 +22,39 @@ struct ServiceOptions: View {
     @State private var models: [String] = []
     @State private var note: (text: String, isGood: Bool)?
     @State private var task: Task<Void, Never>?
+    /// Bytes the models for recognising speech take up.
+    @State private var modelSize = LocalSpeech.shared.size
 
-    private var isLocal: Bool { use == .chat && settings.isTextLocal }
+    private var isLocal: Bool {
+        switch use {
+        case .chat: settings.isTextLocal
+        case .speech: settings.isSpeechLocal
+        case .decision: false
+        }
+    }
+    /// What the phone can do itself.
+    private var free: [(value: String, name: String)] {
+        switch use {
+        case .chat: AISettings.canTranslateLocally ? [(Self.local, "系统翻译（免费）")] : []
+        case .speech: [(Self.local, "本机识别（免费）")]
+        case .decision: []
+        }
+    }
+    private var freeNote: String {
+        use == .chat ? "第一次翻译时，系统会问要不要下载语言包" : "第一次识别时下载模型，每种语言约 40 MB。声音不上传"
+    }
     private var provider: String { isLocal ? Self.local : AIServiceDrafts.id(of: settings[use].address, for: use) }
 
     var body: some View {
         let offered = AIProvider.offering(use).map { (value: $0.id, name: $0.name) } + [(value: AIServiceDrafts.other, name: "其他（填写地址）")]
-        let free = use == .chat && AISettings.canTranslateLocally ? [(value: Self.local, name: "系统翻译（免费）")] : []
         VStack(alignment: .leading, spacing: 12) {
             OptionBox {
-                OptionMenu(title: "服务商", note: isLocal ? "第一次翻译时，系统会问要不要下载语言包" : nil, choices: free + offered,
+                OptionMenu(title: "服务商", note: isLocal ? freeNote : nil, choices: free + offered,
                            chosen: Binding(get: { provider }, set: { change(to: $0) }))
-                if !isLocal { fields }
+                if !isLocal { fields } else if use == .speech, modelSize > 0 {
+                    OptionLine()
+                    OptionButton(title: "删除模型", note: "已下载 " + modelSize.formatted(.byteCount(style: .file)), action: removeModels)
+                }
             }
             if !isLocal {
                 OptionBox {
@@ -81,9 +102,14 @@ struct ServiceOptions: View {
 
     private func change(to id: String) {
         put {
-            if use == .chat { $0.isTextLocal = id == Self.local }
+            if use == .chat { $0.isTextLocal = id == Self.local } else if use == .speech { $0.isSpeechLocal = id == Self.local }
             if id != Self.local { drafts.change(&$0[use], to: id, for: use) }
         }
+    }
+
+    private func removeModels() {
+        if (try? LocalSpeech.shared.removeModels()) == nil { Shell.shared.message = "没能删除，请稍后再试" }
+        modelSize = LocalSpeech.shared.size
     }
 
     private func stop() {

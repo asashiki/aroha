@@ -228,9 +228,9 @@ final class Walk: XCTestCase {
         picture("38 player, translating subtitles")
         tap("返回模块")
         tap("语音识别字幕")
-        // A phone has no recogniser of its own, and no service is filled in here.
-        let advice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '未填写识别模型'")).firstMatch
-        XCTAssert(advice.waitForExistence(timeout: 10), "the module doesn't say what it needs")
+        // Nothing has to be filled in: the phone recognises it itself.
+        let begin = app.buttons["识别"].firstMatch
+        XCTAssert(begin.waitForExistence(timeout: 10), "the phone can't recognise speech by itself")
         picture("39 player, recognising speech")
         tap("关闭")
         tap("返回")
@@ -283,7 +283,7 @@ final class Walk: XCTestCase {
 
     /// From the shows being watched, not through the libraries.
     private func openShow() {
-        launch(["-module.watching.on", "YES", "-shell.bar", "(home, libraries, watching)"])
+        launch(["-plugin.aroha.bangumi.enabled", "YES", "-shell.bar", "(home, libraries, watching)"])
         tap("追番")
         let show = button(startingWith: "纸灯塔")
         XCTAssert(show.waitForExistence(timeout: 20), "the show isn't among those being watched")

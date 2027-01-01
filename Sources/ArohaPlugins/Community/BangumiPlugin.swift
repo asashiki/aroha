@@ -1,4 +1,5 @@
 import SwiftUI
+import ArohaBangumi
 import ArohaCore
 import ArohaPluginSDK
 
@@ -28,30 +29,6 @@ final class BangumiPlugin: BuiltinPlugin {
             default: nil
             }
         })
-        context.add(Watchlist(id: "aroha.bangumi.watching", works: { bgm.followed }, episodes: { await bgm.episodeCount($0) },
-                              locate: { await bgm.locate($0) }, noteWatched: { await bgm.noteWatched($0) },
-                              linkCopies: { await bgm.linkCopies(of: $0) }))
-
-        // Finished in Aroha, or marked by hand. On disk first; sending must not hold up the next one.
-        let changes = WorkStore.shared.watchChanges()
-        context.task { [weak context] in
-            for await change in changes {
-                guard change.isManual || settings.bool("autoMark", default: true) else { continue }
-                await bgm.queue(change)
-                context?.task { await bgm.flushPending() }
-            }
-        }
-
-        // Preload disk caches off MainActor, quiet refresh, then retry queued marks every five minutes while on.
-        context.task {
-            await bgm.loadFromDiskAsync()
-            await BangumiLibraryIndex.shared.loadFromDiskAsync()
-            await bgm.silentRefresh()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(300))
-                if Task.isCancelled { break }
-                await bgm.flushPending()
-            }
-        }
+        bgm.run(in: context)
     }
 }

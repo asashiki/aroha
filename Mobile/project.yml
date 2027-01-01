@@ -54,6 +54,8 @@ targets:
         product: ArohaDanmaku
       - package: Aroha
         product: ArohaPluginSDK
+      - package: Aroha
+        product: ArohaBangumi
   # Tools/walk-phone.sh
   ArohaMobileWalk:
     type: bundle.ui-testing

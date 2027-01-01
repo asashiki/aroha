@@ -7,15 +7,15 @@ import ArohaCore
 /// adding or changing a server immediately re-indexes across all servers.
 /// Disk decoding, index construction, and per-subject matches are cached/backgrounded so 追番 opens instantaneously.
 @MainActor @Observable
-final class BangumiLibraryIndex {
-    static let shared = BangumiLibraryIndex()
+public final class BangumiLibraryIndex {
+    public static let shared = BangumiLibraryIndex()
 
-    struct Entry: Codable, Hashable, Sendable { let id: String; let name: String; let original: String?; let year: Int?; var serverId: String? }
+    public struct Entry: Codable, Hashable, Sendable { let id: String; let name: String; let original: String?; let year: Int?; var serverId: String? }
     private struct Stored: Codable, Sendable { let date: Date; let entries: [Entry]; let serverIds: [String]? }
 
-    private(set) var entries: [Entry] = []
-    private(set) var loading = false
-    private(set) var failed = false
+    public private(set) var entries: [Entry] = []
+    public private(set) var loading = false
+    public private(set) var failed = false
     @ObservationIgnored private var keys: [String: [Entry]] = [:]
     @ObservationIgnored private var indexedServerIds: Set<String> = []
     @ObservationIgnored private var loaded = false
@@ -58,7 +58,7 @@ final class BangumiLibraryIndex {
     }
 
     /// Loads `emby_anime_index.json` and builds the normalized lookup table off `@MainActor`.
-    func loadFromDiskAsync() async {
+    public func loadFromDiskAsync() async {
         guard !loaded else { return }
         let file = Self.file
         let result = await Task.detached(priority: .userInitiated) { () -> (entries: [Entry], serverIds: Set<String>, keys: [String: [Entry]])? in
@@ -81,7 +81,7 @@ final class BangumiLibraryIndex {
     }
 
     /// Re-indexes immediately when servers were added/changed, or when the stored index is older than 12 hours / forced.
-    func refresh(force: Bool = false) async {
+    public func refresh(force: Bool = false) async {
         await loadFromDiskAsync()
         let clients = ServerManager.shared.allClients
         guard !clients.isEmpty else {
@@ -163,7 +163,7 @@ final class BangumiLibraryIndex {
 
     /// A name with its season mark taken out wherever it sits (「无职转生 第三季 ～…～」, "無職転生Ⅲ ～…～"), normalised,
     /// and the season the mark said.
-    nonisolated static func seasonless(_ s: String) -> (key: String, season: Int?) {
+    public nonisolated static func seasonless(_ s: String) -> (key: String, season: Int?) {
         var t = s
         var season: Int?
         for p in seasonPatterns {
@@ -176,17 +176,17 @@ final class BangumiLibraryIndex {
     }
 
     /// Letters and digits only, lower-cased, full-width folded: 「幼女战记！」and "幼女战记" are one name.
-    nonisolated static func norm(_ s: String) -> String {
+    public nonisolated static func norm(_ s: String) -> String {
         let folded = s.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? s
         return String(folded.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 
     /// `linked`: already known to be this subject, as opposed to a name that matches.
-    struct Hit: Hashable, Sendable { var serverId: String; var series: String; var season: Int; var linked = false }
+    public struct Hit: Hashable, Sendable { public var serverId: String; public var series: String; var season: Int; var linked = false }
 
     /// All servers that hold a copy of this Bangumi subject, ordered by `ServerManager.shared.accounts`.
     /// Memoized per `(indexGeneration, accountOrder, link revisions)` so SwiftUI grid renders in O(1).
-    func matches(_ s: BangumiSubject) -> [Hit] {
+    public func matches(_ s: BangumiSubject) -> [Hit] {
         let bgm = BangumiStore.shared
         let accounts = ServerManager.shared.accounts
         let sig = "\(indexGeneration)|\(bgm.legacyGeneration)|\(WorkStore.shared.aliasRevision)|\(accounts.map(\.id).joined(separator: ","))"
@@ -282,7 +282,7 @@ final class BangumiLibraryIndex {
 
     /// Opening a card commits its resolved season. Merely rendering the grid must never
     /// write guessed bindings or turn an ambiguous subtitle into a season-one match.
-    func season(for hit: Hit, subject: BangumiSubject) async -> (number: Int, id: String)? {
+    public func season(for hit: Hit, subject: BangumiSubject) async -> (number: Int, id: String)? {
         guard let client = ServerManager.shared.client(hit.serverId) else { return nil }
         // Side by side: a slow server must answer both within the wait of whoever opens the card.
         async let providerIds = hit.linked ? nil : client.seriesProviderIds(hit.series)
@@ -325,9 +325,9 @@ final class BangumiLibraryIndex {
 
 /// Builds `BangumiSeriesRef`s from library items (series / season / episode / movie), with the series' provider ids.
 @MainActor
-enum BangumiRefs {
+public enum BangumiRefs {
     /// A series-level provider ID is only meaningful for the first season.
-    static func ref(for item: MediaItem, selectedSeason: MediaItem? = nil) async -> BangumiSeriesRef? {
+    public static func ref(for item: MediaItem, selectedSeason: MediaItem? = nil) async -> BangumiSeriesRef? {
         let serverId = item.ref.serverId
         let client = ServerManager.shared.client(serverId)
         switch item.kind {

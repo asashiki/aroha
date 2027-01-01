@@ -7,6 +7,7 @@
 //   ArohaPages     what the pages of the Mac and the phone show: home, libraries, detail, item actions, downloads; no views
 //   ArohaDanmaku   comments over the film: matching, settings, the layer that draws them
 //   ArohaPluginSDK plugin protocol, manifest, host, contribution slots, JavaScriptCore script plugins
+//   ArohaBangumi   Bangumi for the Mac and the phone: the account, the 在看 list, matching, sending what was watched; no views
 //   ArohaUI        app shell, browsing, detail, search, settings, modules centre, player screen
 //   ArohaPlugins   built-in plugins (quality, filters, danmaku, Bangumi, pre-interpolation, watch together, ...)
 //   ArohaVoice     voice between friends who watch together (LiveKit's build of WebRTC); imports nothing of Aroha
@@ -34,6 +35,7 @@ let package = Package(
         .library(name: "ArohaPages", targets: ["ArohaPages"]),
         .library(name: "ArohaDanmaku", targets: ["ArohaDanmaku"]),
         .library(name: "ArohaPluginSDK", targets: ["ArohaPluginSDK"]),
+        .library(name: "ArohaBangumi", targets: ["ArohaBangumi"]),
         .library(name: "ArohaUI", targets: ["ArohaUI"]),
         .library(name: "ArohaPlugins", targets: ["ArohaPlugins"]),
         .library(name: "ArohaVoice", targets: ["ArohaVoice"]),
@@ -46,11 +48,10 @@ let package = Package(
         .package(url: "https://github.com/livekit/webrtc-xcframework", exact: "150.7871.10"),
     ],
     targets: [
-        // Speech recognition on this Mac. The source of this build, with the changes for subtitles, is the branch `aroha`.
-        .binaryTarget(name: "CTinyASR", url: "https://github.com/asashiki/tinyasr/releases/download/aroha-2/CTinyASR.xcframework.zip",
-                      checksum: "fbd53c8a71da95fda61d6de979daaf9ffe739c069d77dc9be3465e1241674e05"),
-        .target(name: "ArohaCore", dependencies: [.target(name: "CTinyASR", condition: .when(platforms: [.macOS]))],
-                linkerSettings: [.linkedLibrary("sqlite3")]),
+        // Speech recognition on the device. The source of this build, with the changes for subtitles, is the branch `aroha`.
+        .binaryTarget(name: "CTinyASR", url: "https://github.com/asashiki/tinyasr/releases/download/aroha-3/CTinyASR.xcframework.zip",
+                      checksum: "b6e025c82f8bd39a209b227be986ab0b3c84a561c6aa41e7e6b97e63b3c9fef8"),
+        .target(name: "ArohaCore", dependencies: ["CTinyASR"], linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "ArohaDesign", dependencies: [
             "ArohaCore",
             .product(name: "Nuke", package: "Nuke"),
@@ -63,17 +64,18 @@ let package = Package(
         .target(name: "ArohaPages", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
         .target(name: "ArohaDanmaku", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .target(name: "ArohaPluginSDK", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
+        .target(name: "ArohaBangumi", dependencies: ["ArohaCore", "ArohaPlayer", "ArohaPluginSDK"]),
         .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK"]),
         .target(name: "ArohaControl"),
         .executableTarget(name: "aroha-cli", dependencies: ["ArohaControl"]),
-        .target(name: "ArohaPlugins", dependencies: ["ArohaCore", "ArohaDanmaku", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice", "ArohaControl"]),
+        .target(name: "ArohaPlugins", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaDanmaku", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice", "ArohaControl"]),
         .target(name: "ArohaVoice", dependencies: [.product(name: "LiveKitWebRTC", package: "webrtc-xcframework")]),
         // Headless checks against a real server / mpv (no UI): `swift run aroha-probe <command>`.
         .executableTarget(name: "aroha-probe", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .testTarget(name: "ArohaCoreTests", dependencies: ["ArohaCore"]),
         .testTarget(name: "ArohaUITests", dependencies: ["ArohaUI", "ArohaPluginSDK", "ArohaPlayer"]),
         .testTarget(name: "ArohaPluginsTests",
-                    dependencies: ["ArohaPlugins", "ArohaDanmaku", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaCore", "ArohaVoice", "ArohaControl"]),
+                    dependencies: ["ArohaPlugins", "ArohaBangumi", "ArohaDanmaku", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaCore", "ArohaVoice", "ArohaControl"]),
         .testTarget(name: "ArohaVoiceTests", dependencies: ["ArohaVoice"]),
     ],
     swiftLanguageModes: [.v6]

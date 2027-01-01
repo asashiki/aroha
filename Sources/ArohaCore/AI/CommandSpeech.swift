@@ -1,8 +1,7 @@
-#if os(macOS)
 import CTinyASR
 import Foundation
 
-/// Recognises single short utterances on this Mac, with the model kept in memory between them. Chinese only, as are the
+/// Recognises single short utterances on the device, with the model kept in memory between them. Chinese only, as are the
 /// phrases of the actions.
 public actor CommandSpeech {
     private final class Models: @unchecked Sendable {
@@ -52,4 +51,3 @@ public actor CommandSpeech {
         return .engine
     }
 }
-#endif

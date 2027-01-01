@@ -34,6 +34,7 @@ flowchart TD
 | ArohaControl | 应用和 `aroha` 命令行工具之间的约定，不引用其他模块 |
 | ArohaPlayer | libmpv 封装、视频画面、播放状态、进度回报、读取字幕和对白。libmpv 只在自己的串行队列上调用，不占用主线程 |
 | ArohaPluginSDK | 模块协议、模块清单、扩展位置、脚本运行环境 |
+| ArohaBangumi | Bangumi 的账号、在看列表、条目匹配和进度同步，Mac 和手机共用，不含界面 |
 | ArohaUI | 主窗口、首页、媒体库、详情、搜索、设置、模块页，以及单独的播放窗口 |
 | ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载、一起看、终端与 Agent 控制、语音口令 |
 | App/ | 装配以上模块，接入应用内更新 |
@@ -44,9 +45,9 @@ flowchart TD
 
 读整条字幕和识别对白不经过 libmpv：ArohaPlayer 里的 `FilmSubtitles` 和 `FilmAudio` 用 FFmpeg 另开连接读影片。播放器缓冲不够时它们先停下，另开的连接不带播放会话的编号，也不上报进度。
 
-AI 服务是 ArohaCore 里的 `AIService`，支持 OpenAI 和接口相同的服务。模块通过它提问，拿不到地址和密钥。识别语音还可以由本机完成，见 `LocalSpeech`：引擎是 [TinyASR](https://github.com/asashiki/tinyasr/tree/aroha)，随应用一起编译，模型在第一次用到时从它的 Release 下载并核对 sha256。
+AI 服务是 ArohaCore 里的 `AIService`，支持 OpenAI 和接口相同的服务。模块通过它提问，拿不到地址和密钥。识别语音还可以由本机完成，Mac 和手机都行，见 `LocalSpeech`：引擎是 [TinyASR](https://github.com/asashiki/tinyasr/tree/aroha)，随应用一起编译，模型在第一次用到时从它的 Release 下载并核对 sha256。
 
-翻译还可以交给 macOS 15 起自带的翻译，见 ArohaPluginSDK 里的 `SystemTranslation`。系统只把翻译会话交给窗口里的视图，也由它询问要不要下载语言包，所以窗口里放着一个 `SystemTranslationHost`，请求排队逐个处理。
+翻译还可以交给 macOS 15 和 iOS 18 起自带的翻译，见 ArohaPluginSDK 里的 `SystemTranslation`。系统只把翻译会话交给窗口里的视图，也由它询问要不要下载语言包，所以窗口里放着一个 `SystemTranslationHost`，请求排队逐个处理。
 
 影片在自己的窗口里播放（`PlayerWindow`），主窗口照常可用，关掉它也不影响播放。所有影片共用这一个窗口，关掉它就停止播放；音乐仍在主窗口底部播放。`SystemTranslationHost`、一起看的邀请等只能有一份的界面，放片时在播放窗口，其余时候在主窗口。模块的快捷键如果是给影片用的，要先确认按键来自 `PlayerModel.window`。
 

@@ -1,3 +1,4 @@
+import ArohaBangumi
 import Foundation
 import Testing
 @testable import ArohaCore

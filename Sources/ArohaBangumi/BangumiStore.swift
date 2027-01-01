@@ -8,13 +8,13 @@ import ArohaPluginSDK
 /// progress of a series, and episodes marked 看过 (or cleared) as they are in Aroha — through a persisted retry queue, so
 /// a mark made while offline or while bgm.tv is down still lands later. Which subject a season is lives in `WorkStore`.
 @MainActor @Observable
-final class BangumiStore {
-    static let pluginId = "aroha.bangumi"
-    static let shared = BangumiStore()
+public final class BangumiStore {
+    public static let pluginId = "aroha.bangumi"
+    public static let shared = BangumiStore()
 
     /// Last account that checked out, from disk (`bangumi_user.json`), so a Bangumi outage doesn't read as signed out.
-    var user: String?
-    var nickname: String?
+    public private(set) var user: String?
+    public private(set) var nickname: String?
     /// The last account confirmed. Unlike `user` it outlives an expired token and a disconnect, so marks waiting for it
     /// never reach another account. nil: none ever was.
     private var lastUser: String?
@@ -22,18 +22,18 @@ final class BangumiStore {
     private var isTokenNew = false
     /// Whom new marks are for; nil until that is known.
     private var account: String? { isTokenNew ? nil : lastUser }
-    var userError: String?
-    var checking = false
+    public private(set) var userError: String?
+    public private(set) var checking = false
     /// The 在看 list, from disk at once (`watching_cache.json`, fallback `bangumi_watching.json`) until a fresh one comes.
-    var watching: [BangumiSubject] = []
+    public private(set) var watching: [BangumiSubject] = []
     /// `watching` is something Bangumi answered, now or earlier, so an empty one means nothing is being watched.
-    private(set) var hasWatching = false
-    var loadingWatching = false
-    var watchingError: String?
-    var lastSync: String?
+    public private(set) var hasWatching = false
+    public private(set) var loadingWatching = false
+    public private(set) var watchingError: String?
+    public private(set) var lastSync: String?
     /// Marks waiting to be sent (offline, bgm.tv down).
     private(set) var pending: [PendingMark] = []
-    var pendingCount: Int { token == nil ? 0 : pending.filter(isMine).count }
+    public var pendingCount: Int { token == nil ? 0 : pending.filter(isMine).count }
 
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var flushing = false
@@ -42,7 +42,7 @@ final class BangumiStore {
     @ObservationIgnored private var watchingRequest = 0
     /// The load under way. It belongs to no view, and everyone who asks meanwhile waits for it.
     @ObservationIgnored private var watchingLoad: Task<Void, Never>?
-    private(set) var detailRevision = 0
+    public private(set) var detailRevision = 0
     /// v1 links that name no server ("<seriesId>#<season>", "<seriesId>"); `WorkStore` reads the others itself.
     @ObservationIgnored private var legacyMap: [String: Int] = [:]
     @ObservationIgnored private(set) var legacyPlaces: [Int: [(series: String, season: Int)]] = [:]
@@ -51,14 +51,14 @@ final class BangumiStore {
 
     /// The token file, read once (rewritten only by `updateToken` / `disconnect`).
     @ObservationIgnored private var tokenCache: String??
-    var token: String? {
+    public var token: String? {
         if let t = tokenCache { return t }
         let t = CommunityFiles.readSecret("bangumi_token")
         tokenCache = .some(t)
         return t
     }
-    var connected: Bool { user != nil }
-    var api: BangumiAPI { BangumiAPI(token: token, web: web) }
+    public var connected: Bool { user != nil }
+    public var api: BangumiAPI { BangumiAPI(token: token, web: web) }
 
     @ObservationIgnored private let works: WorkStore
     @ObservationIgnored private let web: URLSession
@@ -86,7 +86,7 @@ final class BangumiStore {
     }
 
     /// Reads disk caches off `@MainActor` so opening 追番 never stalls the UI thread.
-    func loadFromDiskAsync() async {
+    public func loadFromDiskAsync() async {
         guard !loaded else { return }
         let snap = await Task.detached(priority: .userInitiated) { () -> (String?, SavedUser?, [BangumiSubject]?, [PendingMark], [String: Int]) in
             let tok = CommunityFiles.readSecret("bangumi_token")
@@ -109,7 +109,7 @@ final class BangumiStore {
 
     private static let refusedToken = "令牌无效或已过期，请重新生成"
 
-    func refreshUser() async {
+    public func refreshUser() async {
         await loadFromDiskAsync()
         guard let sessionToken = token else { user = nil; userError = nil; return }
         checking = true
@@ -160,7 +160,7 @@ final class BangumiStore {
     }
 
     /// Saves the token and checks it; nil on success, else what went wrong.
-    func updateToken(_ t: String) async -> String? {
+    public func updateToken(_ t: String) async -> String? {
         loadFromDisk()
         let new = t.trimmingCharacters(in: .whitespacesAndNewlines), isSame = new == token
         tokenCache = nil
@@ -195,7 +195,7 @@ final class BangumiStore {
         watchingError = nil
     }
 
-    func disconnect() {
+    public func disconnect() {
         loadFromDisk()
         clearSession()
         try? CommunityFiles.writeSecret("bangumi_token", nil)
@@ -248,7 +248,7 @@ final class BangumiStore {
 
     /// 在看 (type 3) anime; a failure keeps the list shown and says why. `force` skips the five minutes a fresh list
     /// stands, never the load already under way.
-    func loadWatching(force: Bool = false) async {
+    public func loadWatching(force: Bool = false) async {
         if let running = watchingLoad { return await running.value }
         if !force, Date().timeIntervalSince(lastWatchingFetch) < 300 { return }
         watchingRequest &+= 1
@@ -401,18 +401,18 @@ final class BangumiStore {
     }
 
     /// The user's own choice for this season.
-    func correct(_ ref: BangumiSeriesRef, to info: BangumiSeriesInfo) async {
+    public func correct(_ ref: BangumiSeriesRef, to info: BangumiSeriesInfo) async {
         guard link(ref, subject: info.subject, origin: .manual, title: info.title) else { return }
         await relinked()
     }
 
-    func undoCorrection(_ ref: BangumiSeriesRef) async {
+    public func undoCorrection(_ ref: BangumiSeriesRef) async {
         guard works.undoCorrection(ref.place) else { return }
         await relinked()
     }
 
     /// 不是这部: the season becomes its own work, without a subject, until corrected or undone.
-    func split(_ ref: BangumiSeriesRef) async {
+    public func split(_ ref: BangumiSeriesRef) async {
         guard works.split(ref.place) != nil else { return }
         await relinked()
     }
@@ -461,7 +461,7 @@ final class BangumiStore {
         return match(s, episode: episode)?.subject
     }
 
-    func info(_ s: BangumiSeriesRef) async -> BangumiSeriesInfo? {
+    public func info(_ s: BangumiSeriesRef) async -> BangumiSeriesInfo? {
         guard let sid = await subject(s, episode: nil) else { return nil }
         if token != nil, user == nil { await refreshUser() }
         if let info = await api.info(subject: sid, user: user) {
@@ -520,14 +520,14 @@ final class BangumiStore {
     }
 
     /// The subject's episodes for the detail page.
-    func episodes(subject: Int) async -> [BangumiEpisode] {
+    public func episodes(subject: Int) async -> [BangumiEpisode] {
         if connected, let session = token, let list = await listing(subject, Pass(session: session)).episodes { return list }
         return await api.publicEpisodes(subject: subject) ?? []
     }
 
     /// Feeds the account's 看过 marks of a season into the shared watched state. A library season can hold several
     /// subjects (TMDB often joins them), so follow on for as long as it has later episodes.
-    func noteWatched(_ ref: BangumiSeriesRef, subject: Int) async {
+    public func noteWatched(_ ref: BangumiSeriesRef, subject: Int) async {
         guard connected, ref.isFilm != true, let session = token else { return }
         let pass = Pass(session: session)
         guard var last = await listing(subject, pass).episodes?.compactMap(\.sort).max(),
@@ -791,7 +791,7 @@ final class BangumiStore {
     }
 
     /// Drain new arrivals too, but don't spin on a failed mark.
-    func flushPending() async {
+    public func flushPending() async {
         guard !flushing, let session = token, !pending.isEmpty else { return }
         flushing = true
         attempted.removeAll()
@@ -959,7 +959,7 @@ final class BangumiStore {
     }
 
     /// Marks one episode directly (detail page grid): on Bangumi, in Aroha, and on the server the page is about.
-    func toggleEpisode(subject sid: Int, episode: BangumiEpisode, ref: BangumiSeriesRef) async -> Bool {
+    public func toggleEpisode(subject sid: Int, episode: BangumiEpisode, ref: BangumiSeriesRef) async -> Bool {
         guard let owner = user, let session = token, savedSubject(ref).map({ $0 == sid }) ?? true else { return false }
         let watched = !episode.watched
         guard case .sent = await api.setEpisodes(subject: sid, ids: [episode.id], watched: watched, user: owner),
@@ -996,16 +996,16 @@ final class BangumiStore {
 }
 
 extension BangumiEpisode {
-    var chapter: BangumiChapter { BangumiChapter(id: id, ep: number, sort: sort, isMain: true, aired: aired) }
+    public var chapter: BangumiChapter { BangumiChapter(id: id, ep: number, sort: sort, isMain: true, aired: aired) }
 }
 
 /// What Bangumi matching needs to know about a library series (and season).
-struct BangumiSeriesRef: Codable, Hashable, Sendable {
+public struct BangumiSeriesRef: Codable, Hashable, Sendable {
     var serverId: String
     var seriesId: String
     var series: String
     var original: String?
-    var season: Int
+    public var season: Int
     var year: Int?
     /// The server's Bangumi provider id of the series, when it has one.
     var bangumiId: String?
@@ -1016,7 +1016,7 @@ struct BangumiSeriesRef: Codable, Hashable, Sendable {
     /// A film: `seriesId` is the film itself and `season` means nothing.
     var isFilm: Bool? = nil
 
-    var place: WorkPlace { WorkPlace(server: serverId, series: seriesId, season: isFilm == true ? nil : season) }
+    public var place: WorkPlace { WorkPlace(server: serverId, series: seriesId, season: isFilm == true ? nil : season) }
 
     /// The library item `WorkStore` looks up, with only what identifies it.
     func item(episode: Int? = nil) -> MediaItem {

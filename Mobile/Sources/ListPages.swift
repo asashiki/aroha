@@ -48,27 +48,6 @@ struct Page<Content: View>: View {
     }
 }
 
-struct WatchingPage: View {
-    private var home: HomeModel { .shared }
-
-    var body: some View {
-        let next = home.merged(.nextUp)
-        Page(title: "追番") {
-            if next.isEmpty {
-                if home.anyLoading || !home.everLoaded {
-                    LoadingStateView().frame(height: 240)
-                } else {
-                    EmptyStateView(symbol: "play.square.stack", title: "没有等着看的下一集").frame(height: 320)
-                }
-            } else {
-                PosterGrid(items: next, note: \.nextNote)
-            }
-        }
-        .refreshable { await home.load(force: true) }
-        .task { await home.load(force: false, silent: home.everLoaded) }
-    }
-}
-
 struct ItemsPage: View {
     let title: String
     let items: [MediaItem]

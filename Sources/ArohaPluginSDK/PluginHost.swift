@@ -337,7 +337,9 @@ public final class PluginHost {
     /// The user's own switch. A takedown leaves it alone, so the module comes back as it was.
     func isSwitchedOn(_ id: String) -> Bool {
         _ = settingsVersion
-        if let v = UserDefaults.standard.object(forKey: enabledKey(id)) as? Bool { return v }
+        let defaults = UserDefaults.standard, key = enabledKey(id)
+        // A launch argument (`-plugin.<id>.enabled YES`) arrives as text, which `bool(forKey:)` understands.
+        if defaults.object(forKey: key) != nil { return defaults.bool(forKey: key) }
         return manifest(id)?.enabledByDefault ?? false
     }
 
