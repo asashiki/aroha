@@ -46,6 +46,7 @@ final class Walk: XCTestCase {
         drag(from: (0.5, 0.75), to: (0.5, 0.3))
         pause(1)
         tap("编辑首页")
+        XCTAssert(app.buttons["收起"].waitForExistence(timeout: 20), "the options of the home page don't open")
         pause(1)
         picture("09 home, editing")
         tap("收起")
@@ -139,7 +140,8 @@ final class Walk: XCTestCase {
         let field = app.textFields.firstMatch
         type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "葬送的芙莉莲\n", into: field)
         let work = button(startingWith: "葬送的芙莉莲")
-        let isFound = work.waitForExistence(timeout: 30)
+        // Longer than the request may take, so that the picture shows an answer or what went wrong.
+        let isFound = work.waitForExistence(timeout: 45)
         picture("21a player, searching danmaku")
         guard isFound else { print("DANMAKU none found"); return tap("返回弹幕") }
         work.tap()

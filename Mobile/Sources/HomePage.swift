@@ -269,12 +269,13 @@ final class FeedStage {
     @ObservationIgnored private var pullStart = 0.0
 
     func pulled(_ drag: TouchArea.Drag, room: Double) {
-        switch drag.phase {
-        case .began, .moved:
-            if drag.phase == .began { pullStart = pull }
+        if drag.phase == .began { pullStart = pull }
+        // Also as the finger leaves: on a busy phone the last stretch comes only with that.
+        if drag.phase != .cancelled {
             let raw = pullStart + drag.moved.height / room
             set(raw > 1 ? 1 + (raw - 1) * 0.1 : max(0, raw))
-        case .ended, .cancelled:
+        }
+        if drag.phase == .ended || drag.phase == .cancelled {
             settle(pull + drag.speed.height / room * 0.15 > (pullStart < 0.5 ? 0.35 : 0.75) ? 1 : 0)
         }
     }
@@ -383,7 +384,11 @@ private struct FeedHero: View {
             stage.isDragged = true
             stage.at = start
         case .moved: stage.at = start - drag.moved.width / width
-        case .ended, .cancelled: ended(drag.phase == .ended ? drag.speed.width : 0)
+        case .ended:
+            // On a busy phone the last stretch comes only as the finger leaves.
+            stage.at = start - drag.moved.width / width
+            ended(drag.speed.width)
+        case .cancelled: ended(0)
         }
     }
 
