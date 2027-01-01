@@ -106,19 +106,13 @@ look_at_quitting() {
   { date; ps -o pid,ppid,stat,%cpu,time,command -p "$app" || echo "process $app is gone"; } >> "$out/quitting.txt" 2>&1
   sample "$app" 3 -mayDie -file "$out/quitting-$app.txt" > /dev/null 2>&1 || true
 }
-# What keeps the app busy while the recommendations are swiped through.
-sampler=""
-look_at_swipes() {
-  [[ -z "$sampler" ]] && grep -q '^SWIPE begins' "$out/walk.log" || return 0
-  sample "$(pgrep -nf '/Aroha\.app/Aroha')" 30 5 -mayDie -file "$out/swipes.txt" > /dev/null 2>&1 &
-  sampler=$!
-}
 # Whether every test passed. After a crash the tests that are left run anew, and can pass by themselves.
 has_passed() {
   grep -qE "^Test Suite '(All|Selected) tests' passed" "$out/walk.log" && ! grep -qE "' failed|Restarting after|error:" "$out/walk.log"
 }
 passed=""
-# An app that never comes to rest makes the walk wait 100 s for everything it looks for. What the app is doing says more.
+# An app that never comes to rest makes the walk wait a minute for every step. One such wait alone can be the simulator,
+# which stands still now and then.
 while kill -0 "$walk" 2> /dev/null; do
   # Xcode goes on for minutes after the last test, for a result that nobody reads.
   if has_passed; then
@@ -126,23 +120,17 @@ while kill -0 "$walk" 2> /dev/null; do
     kill -KILL "$walk" 2> /dev/null || true
     break
   fi
-  if grep -qE 'idle notification not received|Timed out while evaluating' "$out/walk.log"; then
-    app="$(pgrep -nf '/Aroha\.app/Aroha' || true)"
-    if [[ -n "$app" ]]; then
-      ps -o pid,%cpu,rss,time -p "$app"
-      sample "$app" 5 -mayDie -file "$out/stuck.txt" > /dev/null 2>&1 || true
-    fi
-    echo "the app is stuck, see stuck.txt"
+  if grep -q 'Timed out while evaluating' "$out/walk.log" || [[ "$(grep -c 'idle notification not received' "$out/walk.log")" -ge 3 ]]; then
+    ps -o pid,%cpu,rss,time -p "$(pgrep -nf '/Aroha\.app/Aroha' || echo 0)" || true
+    echo "the app is stuck"
     kill "$walk" 2> /dev/null || true
     break
   fi
   look_at_quitting
-  look_at_swipes
   sleep 2
 done
 status=0
 wait "$walk" 2> /dev/null || [[ -n "$passed" ]] || status=1
-if [[ -n "$sampler" ]]; then wait "$sampler" || true; fi
-grep -E 'error:|Test Case|TEST EXECUTE|^QUIT |^SWIPE |^WINDOW ' "$out/walk.log" || true
+grep -E 'error:|Test Case|TEST EXECUTE|idle notification not received|^QUIT |^SWIPE |^WINDOW ' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
 exit "$status"
