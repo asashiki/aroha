@@ -31,6 +31,8 @@ jobs:
       AROHA_MPV_PATH: /Users/runner/work/mpv-build-simulator
     steps:
       - uses: actions/checkout@v6
+      # Beside the other steps, which take about as long.
+      - run: mkdir -p out && nohup bash Tools/walk-phone.sh boot out > out/boot.log 2>&1 &
       - uses: actions/cache/restore@v6
         id: packages
         with:

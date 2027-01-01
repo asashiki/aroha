@@ -3,18 +3,27 @@
 # of the walk in <folder>. "player" only signs in and walks through the player. "quits" only plays and quits again and again,
 # and says how long each quit took.
 #   export AROHA_MPV_PATH=<folder from Tools/simulator-engine.py>
+#   Tools/walk-phone.sh boot <folder>        if wanted: starts the simulator, which takes minutes, beside the other steps
 #   Tools/walk-phone.sh packages <folder>
 #   Tools/walk-phone.sh build <folder>
 #   Tools/walk-phone.sh walk <folder> [pages|player|quits] [device type]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-step="${1:?usage: $0 packages|build|walk <folder> [pages|player|quits] [device type]}"
+step="${1:?usage: $0 boot|packages|build|walk <folder> [pages|player|quits] [device type]}"
 mkdir -p "${2:?usage: $0 $step <folder>}"
 out="$(cd "$2" && pwd)"
 data=Mobile/.dd-walk
 project=(-project Mobile/ArohaMobile.xcodeproj -scheme ArohaMobile -derivedDataPath "$data")
 
 case "$step" in
+boot)
+  mkdir -p "$data"
+  phone="$(xcrun simctl create "Aroha walk" "iPhone SE (3rd generation)")"
+  echo "$phone" > "$data/phone"
+  xcrun simctl bootstatus "$phone" -b > /dev/null
+  echo "the simulator is up after $SECONDS s"
+  exit 0
+  ;;
 packages)
   xcodegen="$(./Tools/install_xcodegen.sh ~/.cache)"
   (cd Mobile && "$xcodegen" generate --quiet)
@@ -56,7 +65,12 @@ trap finish EXIT
 
 python3 Tools/standin-emby.py "$work/standin" 8096 > "$out/server.log" 2>&1 &
 server=$!
-phone="$(xcrun simctl create "Aroha walk" "${4:-iPhone SE (3rd generation)}")"
+if [[ -z "${4:-}" && -s "$data/phone" ]]; then
+  phone="$(cat "$data/phone")"
+  rm "$data/phone"
+else
+  phone="$(xcrun simctl create "Aroha walk" "${4:-iPhone SE (3rd generation)}")"
+fi
 xcrun simctl bootstatus "$phone" -b > /dev/null
 echo "the simulator is up after $SECONDS s"
 curl -fs --retry 120 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8096/System/Info/Public
@@ -85,8 +99,19 @@ look_at_quitting() {
   { date; ps -o pid,ppid,stat,%cpu,time,command -p "$app" || echo "process $app is gone"; } >> "$out/quitting.txt" 2>&1
   sample "$app" 3 -mayDie -file "$out/quitting-$app.txt" > /dev/null 2>&1 || true
 }
+# Whether every test passed. After a crash the tests that are left run anew, and can pass by themselves.
+has_passed() {
+  grep -qE "^Test Suite '(All|Selected) tests' passed" "$out/walk.log" && ! grep -qE "' failed|Restarting after|error:" "$out/walk.log"
+}
+passed=""
 # An app that never comes to rest makes the walk wait 100 s for everything it looks for. What the app is doing says more.
 while kill -0 "$walk" 2> /dev/null; do
+  # Xcode goes on for minutes after the last test, for a result that nobody reads.
+  if has_passed; then
+    passed=yes
+    kill -KILL "$walk" 2> /dev/null || true
+    break
+  fi
   if grep -qE 'idle notification not received|Timed out while evaluating' "$out/walk.log"; then
     app="$(pgrep -nf '/Aroha\.app/Aroha' || true)"
     if [[ -n "$app" ]]; then
@@ -101,7 +126,7 @@ while kill -0 "$walk" 2> /dev/null; do
   sleep 2
 done
 status=0
-wait "$walk" || status=1
+wait "$walk" 2> /dev/null || [[ -n "$passed" ]] || status=1
 grep -E 'error:|Test Case|TEST EXECUTE|^QUIT ' "$out/walk.log" || true
 echo "the walk is over after $SECONDS s"
 exit "$status"
