@@ -382,8 +382,8 @@ struct Dock: View {
         return ZStack(alignment: .top) {
             if !shell.isPanelAlone {
                 list(width).frame(height: isWide ? listTall : tall)
-                    // Below the options it is invisible, not only hidden from VoiceOver, which still found its buttons. It shows while they are pushed away.
-                    .offset(x: isDeep ? -width * 0.3 + (push ?? 0) * 0.3 : 0).opacity(!isDeep ? 1 : push == nil ? 0 : 0.4)
+                    .offset(x: isDeep ? -width * 0.3 + (push ?? 0) * 0.3 : 0).opacity(isDeep ? 0.4 : 1)
+                    .accessibilityHidden(isDeep)
             }
             if let panel = shell.panel, !isWide || isDeep {
                 options(panel, width).frame(height: tall)
@@ -408,7 +408,8 @@ struct Dock: View {
             if goesBack { headButton(.back, "返回模块") { shell.closePanel() } }
             Text(title).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.Panel.text).lineLimit(1).accessibilityAddTraits(.isHeader).allowsHitTesting(false)
             Spacer(minLength: 0)
-            headButton(.close, "收起") { shell.close() }
+            // The list below a module's options has none: hidden and even invisible, it was still found instead of theirs.
+            if goesBack || !isDeep { headButton(.close, "收起") { shell.close() } }
         }
         .padding(.leading, goesBack ? 6 : 20).padding(.trailing, 8).padding(.top, 8)
         .frame(height: Self.header)
