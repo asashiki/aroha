@@ -131,7 +131,7 @@ node aroha/Tools/build-catalog.mjs --module 你的模块文件夹
 | `access` | 否 | 要读取的记录，见下文。不写就读不到 |
 | `service` | 否 | 要用到的程序，见下文。只给官方模块 `aroha.anirss` 用 |
 | `ai` | 否 | 要用的 AI 服务，见下文。只给官方模块用 |
-| `platforms` | 否 | 只支持部分平台时才写：`macos` `ios` `android` `windows` `linux` |
+| `platforms` | 否 | 只支持部分平台时才写：`macos` `ios` `android` `windows` `linux`。iPhone 和 iPad 都算 `ios`；用到 `service` 或 `video.filters` 的模块只在 macOS 上提供，不用写 |
 | `minAppVersion` | 否 | 需要的最低 Aroha 版本，如 `2.1.0` |
 | `author` | 否 | 作者名，最多 100 个字符。非官方区显示仓库所有者 |
 | `homepageURL` | 否 | https 主页。非官方区固定为仓库地址 |

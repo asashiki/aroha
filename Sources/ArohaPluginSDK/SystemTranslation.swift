@@ -5,9 +5,9 @@ import SwiftUI
 @preconcurrency import Translation
 import ArohaCore
 
-/// The translation that is part of macOS 15 and later: free, and the text stays on this Mac.
+/// The translation that is part of macOS 15, iOS 18 and later: free, and the text stays on this device.
 ///
-/// macOS hands out its session only to a view in a window, which also shows the question whether to download a language.
+/// The system hands out its session only to a view in a window, which also shows the question whether to download a language.
 /// So requests wait here, and `SystemTranslationHost` works them off one after the other.
 @MainActor @Observable
 final class SystemTranslation {
@@ -26,7 +26,13 @@ final class SystemTranslation {
 
     /// `texts` in `to`, in the same order.
     func translate(_ texts: [String], from: String, to: String) async throws -> [String] {
-        guard #available(macOS 15, *) else { throw ScriptLibrary.Failure("系统翻译需要 macOS 15 或更新的版本") }
+        guard #available(macOS 15, iOS 18, *) else {
+            #if os(macOS)
+            throw ScriptLibrary.Failure("系统翻译需要 macOS 15 或更新的版本")
+            #else
+            throw ScriptLibrary.Failure("系统翻译需要 iOS 18 或更新的版本")
+            #endif
+        }
         let status = await LanguageAvailability().status(from: .init(identifier: from), to: .init(identifier: to))
         guard status != .unsupported else { throw ScriptLibrary.Failure("系统翻译不支持这两种语言，请到「设置 → AI 服务」换一个文本模型") }
         let id = Place()
@@ -48,7 +54,7 @@ final class SystemTranslation {
         requests.remove(at: index).done.resume(with: result)
     }
 
-    /// The language most of `text` is in, as macOS names it. nil: can't be told.
+    /// The language most of `text` is in, as the system names it. nil: can't be told.
     nonisolated static func language(of text: String) -> String? {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
@@ -65,7 +71,7 @@ public struct SystemTranslationHost: View {
     public init() {}
 
     public var body: some View {
-        if #available(macOS 15, *), let request = SystemTranslation.shared.requests.first {
+        if #available(macOS 15, iOS 18, *), let request = SystemTranslation.shared.requests.first {
             Color.clear
                 .translationTask(source: .init(identifier: request.from), target: .init(identifier: request.to)) { session in
                     await Self.answer(request, session)
@@ -74,7 +80,7 @@ public struct SystemTranslationHost: View {
         }
     }
 
-    @available(macOS 15, *) @MainActor
+    @available(macOS 15, iOS 18, *) @MainActor
     private static func answer(_ request: SystemTranslation.Request, _ session: TranslationSession) async {
         do {
             SystemTranslation.shared.end(request.id, .success(try await translations(of: request.texts, session)))
@@ -87,7 +93,7 @@ public struct SystemTranslationHost: View {
     }
 
     /// Not on the main actor: neither the session nor its requests may be handed from one to the other.
-    @available(macOS 15, *)
+    @available(macOS 15, iOS 18, *)
     nonisolated private static func translations(of texts: [String], _ session: TranslationSession) async throws -> [String] {
         // Asks the user when a language isn't there yet.
         try await session.prepareTranslation()

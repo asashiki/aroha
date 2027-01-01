@@ -3,6 +3,7 @@ import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
+import ArohaPluginSDK
 import AVFoundation
 import SwiftUI
 
@@ -24,6 +25,10 @@ struct ArohaMobileApp: App {
         _ = player.addObserver { danmaku.follow($0) }
         downloads.load()
         _ = player.addRequestRewriter { downloads.local($0) }
+        PluginHost.shared.danmaku = danmaku.enabled ? danmaku : nil
+        // Before the first page: the bar may begin with one of them.
+        ScriptPlugins.discover()
+        Task { await PluginHost.shared.activateEnabled() }
     }
 
     var body: some Scene {

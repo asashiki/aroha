@@ -20,8 +20,14 @@ public struct AISettings: Sendable, Equatable {
 
     public init() {}
 
-    /// Whether this macOS can translate.
-    public static var canTranslateLocally: Bool { if #available(macOS 15, *) { true } else { false } }
+    #if os(macOS)
+    /// Whether the app has an engine for speech.
+    public static let canTranscribeLocally = true
+    #else
+    public static let canTranscribeLocally = false
+    #endif
+    /// Whether this system can translate.
+    public static var canTranslateLocally: Bool { if #available(macOS 15, iOS 18, *) { true } else { false } }
 
     private static let keyName = "ai.key", speechKeyName = "ai.speechKey", decisionKeyName = "ai.decisionKey"
 
@@ -43,7 +49,7 @@ public struct AISettings: Sendable, Equatable {
         }
         // Whoever had filled in a service keeps it.
         settings.isTextLocal = canTranslateLocally && Settings.bool(.aiLocalText, default: settings.endpoint(.chat) == nil)
-        settings.isSpeechLocal = Settings.bool(.aiLocalSpeech, default: settings.endpoint(.speech) == nil)
+        settings.isSpeechLocal = canTranscribeLocally && Settings.bool(.aiLocalSpeech, default: settings.endpoint(.speech) == nil)
         return settings
     }
 
@@ -91,6 +97,26 @@ public struct AISettings: Sendable, Equatable {
     public var knownSpeechModel: String? { AIProvider.of(speechAddress)?.speechModel }
     /// The same for decisions.
     public var knownDecisionModel: String? { AIProvider.of(decisionAddress)?.decisionModel }
+
+    /// What is filled in for one use.
+    public struct Service: Sendable, Equatable {
+        public var address: String, key: String?, model: String
+        public init(address: String, key: String?, model: String) { self.address = address; self.key = key; self.model = model }
+    }
+
+    public subscript(use: AIService.Use) -> Service {
+        get {
+            let typed = typed(use)
+            return Service(address: typed.address, key: typed.key, model: typed.model)
+        }
+        set {
+            switch use {
+            case .chat: (address, key, chatModel) = (newValue.address, newValue.key, newValue.model)
+            case .speech: (speechAddress, speechKey, speechModel) = (newValue.address, newValue.key, newValue.model)
+            case .decision: (decisionAddress, decisionKey, decisionModel) = (newValue.address, newValue.key, newValue.model)
+            }
+        }
+    }
 
     private func typed(_ use: AIService.Use) -> (address: String, key: String?, model: String, known: String?) {
         switch use {

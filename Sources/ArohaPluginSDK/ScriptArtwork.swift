@@ -1,4 +1,5 @@
-import AppKit
+import CoreGraphics
+import Foundation
 import ImageIO
 import ArohaCore
 import ArohaDesign
@@ -8,8 +9,8 @@ import ArohaDesign
 final class ScriptArtwork: PageArtwork {
     private let site: @MainActor (URL) async -> Data?
     private let places: @MainActor (String) -> [WorkPlace]
-    private let cache = NSCache<NSString, NSImage>()
-    private var loading: [String: Task<NSImage?, Never>] = [:]
+    private let cache = NSCache<NSString, PlatformImage>()
+    private var loading: [String: Task<PlatformImage?, Never>] = [:]
     private var isClosed = false
 
     /// `site` downloads through the plugin's own rules; `places` tells where a work is.
@@ -18,15 +19,15 @@ final class ScriptArtwork: PageArtwork {
         cache.totalCostLimit = 64 << 20
     }
 
-    func cached(_ image: PageImage, width: CGFloat) -> NSImage? { cache.object(forKey: Self.key(image, Self.pixels(width)) as NSString) }
+    func cached(_ image: PageImage, width: CGFloat) -> PlatformImage? { cache.object(forKey: Self.key(image, Self.pixels(width)) as NSString) }
 
     /// Goes on when the view that asked has scrolled away: it will probably be back.
-    func load(_ image: PageImage, width: CGFloat) async -> NSImage? {
+    func load(_ image: PageImage, width: CGFloat) async -> PlatformImage? {
         if let ready = cached(image, width: width) { return ready }
         let pixels = Self.pixels(width), key = Self.key(image, pixels)
         if let running = loading[key] { return await running.value }
         guard !isClosed else { return nil }
-        let task = Task { [weak self] () -> NSImage? in
+        let task = Task { [weak self] () -> PlatformImage? in
             let picture = await self?.fetch(image, pixels)
             self?.loading[key] = nil
             if let picture { self?.cache.setObject(picture.image, forKey: key as NSString, cost: picture.bytes) }
@@ -54,13 +55,13 @@ final class ScriptArtwork: PageArtwork {
     /// Few sizes, so that nearly equal widths share a picture.
     private static func pixels(_ width: CGFloat) -> Int { [64, 128, 320, 480, 640].first { CGFloat($0) >= width * 2 } ?? 1080 }
 
-    private func fetch(_ image: PageImage, _ pixels: Int) async -> (image: NSImage, bytes: Int)? {
+    private func fetch(_ image: PageImage, _ pixels: Int) async -> (image: PlatformImage, bytes: Int)? {
         let decoded = switch image {
         case .site(let url): await decode(await download { await self.site(url) }, pixels)
         case .work(let work): await poster(work, pixels)
         }
         guard let picture = decoded, !isClosed else { return nil }
-        return (NSImage(cgImage: picture, size: .zero), picture.bytesPerRow * picture.height)
+        return (PlatformImage(picture), picture.bytesPerRow * picture.height)
     }
 
     private func decode(_ data: Data?, _ pixels: Int) async -> CGImage? {
@@ -135,6 +136,17 @@ final class ScriptArtwork: PageArtwork {
     /// Hands the place on.
     private func leave() {
         if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
+    }
+}
+
+extension PlatformImage {
+    /// A point for every pixel, unless a Mac is told how large it is.
+    convenience init(_ picture: CGImage, size: CGSize = .zero) {
+        #if os(macOS)
+        self.init(cgImage: picture, size: size)
+        #else
+        self.init(cgImage: picture)
+        #endif
     }
 }
 

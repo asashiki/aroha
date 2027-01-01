@@ -24,10 +24,14 @@ public final class PhoneHome {
         hidden = HomeModel.decodeHidden(defaults.string(forKey: SettingKey.homeHiddenSections.rawValue) ?? "")
     }
 
-    public func isHidden(_ shelf: Shelf) -> Bool { hidden.contains(shelf.rawValue) }
+    public func isHidden(_ shelf: Shelf) -> Bool { isHidden(shelf.rawValue) }
+    public func set(_ shelf: Shelf, hidden isHidden: Bool) { set(shelf.rawValue, hidden: isHidden) }
 
-    public func set(_ shelf: Shelf, hidden isHidden: Bool) {
-        if isHidden { hidden.insert(shelf.rawValue) } else { hidden.remove(shelf.rawValue) }
+    /// By the name under which it is kept, for the shelves of modules.
+    public func isHidden(_ id: String) -> Bool { hidden.contains(id) }
+
+    public func set(_ id: String, hidden isHidden: Bool) {
+        if isHidden { hidden.insert(id) } else { hidden.remove(id) }
         defaults.set(HomeModel.encodeHidden(hidden), forKey: SettingKey.homeHiddenSections.rawValue)
     }
 

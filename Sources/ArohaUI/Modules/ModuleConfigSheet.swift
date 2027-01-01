@@ -202,13 +202,12 @@ struct ConfigForm: View {
                 }
             }
         case .number:
-            let step = f.step ?? 1
-            let v = clamp(s.double(f.key), f)
+            let v = f.clamped(s.double(f.key))
             HStack {
                 label(f)
                 Spacer()
-                Text(formatted(v, step: step)).font(.callout.monospacedDigit()).foregroundStyle(Theme.secondaryText)
-                Stepper("", value: Binding(get: { v }, set: { s.set(f.key, clamp($0, f)) }), step: step).labelsHidden()
+                Text(f.text(v, step: 1)).font(.callout.monospacedDigit()).foregroundStyle(Theme.secondaryText)
+                Stepper("", value: Binding(get: { v }, set: { s.set(f.key, f.clamped($0)) }), step: f.step ?? 1).labelsHidden()
             }
         case .choice:
             HStack {
@@ -221,18 +220,17 @@ struct ConfigForm: View {
                 .fixedSize()
             }
         case .slider:
-            let step = f.step
-            let v = clamp(s.double(f.key), f)
+            let v = f.clamped(s.double(f.key))
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     label(f)
                     Spacer()
-                    Text(formatted(v, step: step ?? 0.1))
+                    Text(f.text(v, step: 0.1))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(Theme.secondaryText)
                 }
                 ArohaSlider(value: Binding(get: { v }, set: { s.set(f.key, $0) }),
-                            in: (f.min ?? 0)...(f.max ?? 1), step: step)
+                            in: (f.min ?? 0)...(f.max ?? 1), step: f.step)
             }
         }
     }
@@ -244,15 +242,6 @@ struct ConfigForm: View {
                 Text(h).font(.system(size: FontSize.footnote)).foregroundStyle(Theme.tertiaryText).fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    /// Also applied on read: an older version may have stored a number `Int` cannot hold.
-    private func clamp(_ v: Double, _ f: ConfigField) -> Double {
-        min(max(v.isNaN ? 0 : v, f.min ?? -1e12, -1e12), f.max ?? 1e12, 1e12)
-    }
-
-    private func formatted(_ v: Double, step: Double) -> String {
-        step >= 1 ? String(Int(v.rounded())) : String(format: "%.2f", v)
     }
 }
 

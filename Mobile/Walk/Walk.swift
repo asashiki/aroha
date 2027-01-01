@@ -2,7 +2,8 @@ import XCTest
 
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
 /// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
-/// the pages of the next part. `testPlayerAlone` and `testQuitting` are run by themselves. Run by `Tools/walk-phone.sh`.
+/// the pages of the next part. Those with a name that ends in "Alone" and `testQuitting` are run by themselves. Run by
+/// `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
@@ -172,6 +173,69 @@ final class Walk: XCTestCase {
         type("灯塔", into: app.textFields.firstMatch)
         pause(3)
         picture("27 search")
+    }
+
+    /// Modules from the real list on aroha.win, with what their pages get from the internet.
+    func test5Modules() {
+        let pages = ["番剧时间表", "动画评分排行", "观看统计"]
+        launch()
+        tap("模块")
+        tap("展开")
+        XCTAssert(app.buttons["安装" + pages[0]].waitForExistence(timeout: 30), "the list of modules doesn't come")
+        XCTAssertFalse(app.buttons["安装自动追番"].exists || app.buttons["安装动漫滤镜"].exists, "a module for the Mac alone is offered")
+        picture("28 modules to install")
+        for name in pages + ["AniSkip 片头片尾"] { install(name) }
+        // It uses the AI service, so it says what it does first.
+        tap("安装字幕翻译")
+        pause(1)
+        picture("29 before installing")
+        install("字幕翻译")
+        pause(1)
+        picture("30 modules installed")
+        tap("收拢")
+        pause(1)
+        picture("31 modules, pages of installed ones")
+        for (index, name) in pages.enumerated() {
+            if index > 0 { tap("模块") }
+            tap(name)
+            pause(8)
+            picture("\(32 + index) \(name)")
+            app.swipeUp()
+            pause(1)
+            picture("\(32 + index)a \(name), further down")
+            app.swipeDown()
+            pause(1)
+        }
+        tap("选项")
+        pause(1)
+        picture("35 options of an installed module")
+        tap("卸载")
+        tap("卸载")
+        pause(1)
+        XCTAssert(app.buttons["首页"].waitForExistence(timeout: 5), "the page of the removed module stays")
+        picture("36 after removing it")
+        openShow()
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*(播放|继续)第 \\d+ 集")).firstMatch.tap()
+        pause(4)
+        tap("模块")
+        pause(1)
+        picture("37 player, installed modules")
+        tap("字幕翻译")
+        pause(3)
+        picture("38 player, translating subtitles")
+        tap("关闭")
+        tap("返回")
+    }
+
+    func testModulesAlone() {
+        signIn()
+        test5Modules()
+    }
+
+    private func install(_ name: String) {
+        tap("安装" + name)
+        let button = app.buttons["安装" + name]
+        XCTAssert(button.waitForNonExistence(timeout: 30), "\(name) isn't installed")
     }
 
     /// Whether the app always leaves soon after a film. Now and then it took a minute, so it is tried many times.

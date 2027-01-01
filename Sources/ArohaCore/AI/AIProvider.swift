@@ -53,3 +53,30 @@ public struct AIProvider: Identifiable, Hashable, Sendable {
         return (all + [typeSafe]).first { $0.address == base.absoluteString }
     }
 }
+
+/// What was filled in for each service, while the page with them is open. A key never moves on to another service.
+public struct AIServiceDrafts {
+    public static let other = "other"
+    private static let otherAddress = "https://"
+    private var kept: [String: AISettings.Service] = [:]
+
+    public init() {}
+
+    /// The service behind an address, `other` for one that isn't in the list.
+    public static func id(of address: String, for use: AIService.Use) -> String {
+        AIProvider.of(address).flatMap { AIProvider.offering(use).contains($0) ? $0.id : nil } ?? other
+    }
+
+    public mutating func change(_ service: inout AISettings.Service, to id: String, for use: AIService.Use) {
+        let current = Self.id(of: service.address, for: use)
+        guard id != current else { return }
+        kept[current] = service
+        service = kept[id] ?? .init(address: AIProvider.offering(use).first { $0.id == id }?.address ?? Self.otherAddress, key: nil, model: "")
+    }
+
+    /// An empty address stands for OpenAI, so the field never gets empty. A whole address may be pasted behind what is left.
+    public static func address(typed text: String) -> String {
+        if text.isEmpty { return otherAddress }
+        return text.hasPrefix(otherAddress + "http") ? String(text.dropFirst(otherAddress.count)) : text
+    }
+}

@@ -4,11 +4,27 @@ import Observation
 /// What can be switched on in the phone's app, and which of it the bottom bar and the player's control bar hold.
 @MainActor @Observable
 public final class PhoneModules {
-    public enum Module: String, CaseIterable, Sendable {
+    public enum Module: Hashable, Sendable {
         case danmaku, watching, downloads, favorites
+        /// One that was installed, by the id in its manifest.
+        case script(String)
 
-        /// The others work inside the player and have a button there.
-        public var hasPage: Bool { self != .danmaku }
+        /// Those that are part of the app.
+        public static let own: [Module] = [.danmaku, .watching, .downloads, .favorites]
+
+        var id: String {
+            switch self {
+            case .danmaku: "danmaku"
+            case .watching: "watching"
+            case .downloads: "downloads"
+            case .favorites: "favorites"
+            case .script(let id): "script:" + id
+            }
+        }
+
+        init?(id: String) {
+            if let own = Self.own.first(where: { $0.id == id }) { self = own } else if id.hasPrefix("script:") { self = .script(String(id.dropFirst(7))) } else { return nil }
+        }
     }
 
     /// A page the bottom bar can hold. 模块 always stands at its end and is not one of them.
@@ -20,7 +36,7 @@ public final class PhoneModules {
             case .home: "home"
             case .libraries: "libraries"
             case .settings: "settings"
-            case .module(let module): module.rawValue
+            case .module(let module): module.id
             }
         }
 
@@ -30,7 +46,7 @@ public final class PhoneModules {
             case "libraries": self = .libraries
             case "settings": self = .settings
             default:
-                guard let module = Module(rawValue: id) else { return nil }
+                guard let module = Module(id: id) else { return nil }
                 self = .module(module)
             }
         }
@@ -38,7 +54,7 @@ public final class PhoneModules {
 
     public static let barRoom = 3, playerRoom = 3
     static let barKey = "shell.bar", playerKey = "player.slots"
-    static func key(_ module: Module) -> String { "module.\(module.rawValue).on" }
+    static func key(_ module: Module) -> String { "module.\(module.id).on" }
 
     /// 弹幕 keeps its switch with its other settings.
     public struct Switch {
@@ -46,45 +62,88 @@ public final class PhoneModules {
         public init(get: @escaping @MainActor () -> Bool, set: @escaping @MainActor (Bool) -> Void) { self.get = get; self.set = set }
     }
 
+    /// What was installed, and what each of it is made for. The switches are kept where the modules are.
+    public struct Scripts {
+        public var all: @MainActor () -> [String]
+        public var isOn: @MainActor (String) -> Bool
+        public var set: @MainActor (String, Bool) -> Void
+        public var hasPage: @MainActor (String) -> Bool
+        public var worksInPlayer: @MainActor (String) -> Bool
+
+        public init(all: @escaping @MainActor () -> [String], isOn: @escaping @MainActor (String) -> Bool, set: @escaping @MainActor (String, Bool) -> Void,
+                    hasPage: @escaping @MainActor (String) -> Bool, worksInPlayer: @escaping @MainActor (String) -> Bool) {
+            self.all = all; self.isOn = isOn; self.set = set; self.hasPage = hasPage; self.worksInPlayer = worksInPlayer
+        }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let danmaku: Switch
+    @ObservationIgnored private let scripts: Scripts
     private var on: Set<Module>
     private var barPages: [Page]
-    /// What the player's control bar holds. A module that is off stays there, dimmed: a tap switches it on.
-    public private(set) var inPlayer: [Module]
+    private var playerModules: [Module]
 
-    public init(danmaku: Switch, defaults: UserDefaults = .standard) {
+    public init(danmaku: Switch, scripts: Scripts, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.danmaku = danmaku
-        on = Set(Module.allCases.filter { $0 != .danmaku && defaults.bool(forKey: Self.key($0)) })
+        self.scripts = scripts
+        on = Set([.watching, .downloads, .favorites].filter { defaults.bool(forKey: Self.key($0)) })
         barPages = defaults.stringArray(forKey: Self.barKey)?.compactMap(Page.init) ?? [.home, .libraries]
-        inPlayer = Array((defaults.stringArray(forKey: Self.playerKey) ?? []).compactMap(Module.init).filter { !$0.hasPage }.prefix(Self.playerRoom))
+        playerModules = (defaults.stringArray(forKey: Self.playerKey) ?? []).compactMap(Module.init)
+    }
+
+    public var all: [Module] { Module.own + scripts.all().map(Module.script) }
+
+    public func hasPage(_ module: Module) -> Bool {
+        switch module {
+        case .danmaku: false
+        case .watching, .downloads, .favorites: true
+        case .script(let id): scripts.hasPage(id)
+        }
+    }
+
+    public func worksInPlayer(_ module: Module) -> Bool {
+        switch module {
+        case .danmaku: true
+        case .watching, .downloads, .favorites: false
+        case .script(let id): scripts.worksInPlayer(id)
+        }
     }
 
     // MARK: Switches
 
-    public func isOn(_ module: Module) -> Bool { module == .danmaku ? danmaku.get() : on.contains(module) }
+    public func isOn(_ module: Module) -> Bool {
+        switch module {
+        case .danmaku: danmaku.get()
+        case .script(let id): scripts.isOn(id)
+        default: on.contains(module)
+        }
+    }
 
     public func set(_ module: Module, on isOn: Bool) {
-        guard module != .danmaku else { return danmaku.set(isOn) }
-        if isOn { on.insert(module) } else { on.remove(module) }
-        defaults.set(isOn, forKey: Self.key(module))
+        switch module {
+        case .danmaku: danmaku.set(isOn)
+        case .script(let id): scripts.set(id, isOn)
+        default:
+            if isOn { on.insert(module) } else { on.remove(module) }
+            defaults.set(isOn, forKey: Self.key(module))
+        }
     }
 
     // MARK: The bottom bar
 
-    /// What stands before 模块. The page of a module that is off is left out, and is back when it is switched on.
+    /// What stands before 模块. The page of a module that is off or gone is left out, and is back when that is.
     public var bar: [Page] { Array(barPages.filter(opens).prefix(Self.barRoom)) }
 
     /// Whether there is a page to go to.
     public func opens(_ page: Page) -> Bool {
-        if case .module(let module) = page { module.hasPage && isOn(module) } else { true }
+        if case .module(let module) = page { hasPage(module) && isOn(module) } else { true }
     }
 
     /// Puts a page into the bar, or moves it there. In a full bar it takes the place of the one at `index`, or of the last.
     /// A module that is off is switched on by it.
     public func put(_ page: Page, at index: Int? = nil) {
-        if case .module(let module) = page, !module.hasPage { return }
+        if case .module(let module) = page, !hasPage(module) { return }
         // Before the switch: a module that was in the bar earlier would come back and push another page out.
         var pages = bar.filter { $0 != page }
         if case .module(let module) = page, !isOn(module) { set(module, on: true) }
@@ -102,10 +161,13 @@ public final class PhoneModules {
 
     // MARK: The player's control bar
 
+    /// What the player's control bar holds. A module that is off stays there, dimmed: a tap switches it on.
+    public var inPlayer: [Module] { Array(playerModules.filter(worksInPlayer).prefix(Self.playerRoom)) }
+
     /// False when there is no room left: nothing there gives way by itself.
     @discardableResult public func putInPlayer(_ module: Module) -> Bool {
         if inPlayer.contains(module) { return true }
-        guard !module.hasPage, inPlayer.count < Self.playerRoom else { return false }
+        guard worksInPlayer(module), inPlayer.count < Self.playerRoom else { return false }
         keepInPlayer(inPlayer + [module])
         return true
     }
@@ -113,7 +175,7 @@ public final class PhoneModules {
     public func takeOutOfPlayer(_ module: Module) { keepInPlayer(inPlayer.filter { $0 != module }) }
 
     private func keepInPlayer(_ modules: [Module]) {
-        inPlayer = modules
-        defaults.set(modules.map(\.rawValue), forKey: Self.playerKey)
+        playerModules = modules
+        defaults.set(modules.map(\.id), forKey: Self.playerKey)
     }
 }

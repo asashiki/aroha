@@ -14,9 +14,12 @@ extension ScriptPlugin {
     }
     private static let maxBody = 1 << 20
 
+    #if os(macOS)
     private var service: AniRssService? { usesService && jsContext != nil ? context?.host.service : nil }
+    #endif
 
     func installService(_ def: (String, Any) -> Void) {
+        #if os(macOS)
         let status: @convention(block) () -> String? = { [weak self] in
             MainActor.assumeIsolated { self?.service.map { Self.string(Self.object($0.status)) } }
         }
@@ -61,6 +64,23 @@ extension ScriptPlugin {
             MainActor.assumeIsolated { self?.play(Self.json(Self.text(file)) as? [String: Any] ?? [:]) }
         }
         def("servicePlay", play)
+        #else
+        let status: @convention(block) () -> String? = { nil }
+        def("serviceStatus", status)
+        let call: @convention(block) (JSValue, JSValue, JSValue, JSValue, JSValue, JSValue) -> Void = { [weak self] _, _, _, _, _, reject in
+            MainActor.assumeIsolated { if let self { self.call(reject, [self.noService]) } }
+        }
+        def("serviceCall", call)
+        let files: @convention(block) (JSValue, JSValue) -> Void = { [weak self] _, reject in
+            MainActor.assumeIsolated { if let self { self.call(reject, [self.noService]) } }
+        }
+        def("serviceFiles", files)
+        let refuse: @convention(block) (JSValue) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { if let self { self.refuse(self.noService) } }
+        }
+        def("serviceAct", refuse)
+        def("servicePlay", refuse)
+        #endif
 
         let watched: @convention(block) (JSValue, JSValue, JSValue) -> Void = { [weak self] subjects, resolve, reject in
             MainActor.assumeIsolated {
@@ -78,6 +98,7 @@ extension ScriptPlugin {
         def("watched", watched)
     }
 
+    #if os(macOS)
     /// Calls the page functions again when the service has news. Ends with the script.
     func watchService(_ service: AniRssService) {
         let seen = service.status
@@ -115,6 +136,7 @@ extension ScriptPlugin {
         object["notice"] = s.notice ?? NSNull() as Any
         return object
     }
+    #endif
 
     private static func string(_ object: Any) -> String {
         (try? JSONSerialization.data(withJSONObject: object)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
@@ -125,6 +147,7 @@ extension ScriptPlugin {
         return Int(exactly: number.doubleValue)
     }
 
+    #if os(macOS)
     /// ani-rss requests these as they are, from this Mac. Without the check a script could use it to reach the local
     /// network, which `aroha.fetch` refuses.
     func checkAddresses(_ name: String, _ body: Data?) throws {
@@ -197,4 +220,5 @@ extension ScriptPlugin {
             }
         }
     }
+    #endif
 }

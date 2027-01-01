@@ -2,6 +2,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
+import ArohaPluginSDK
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,7 +15,7 @@ enum Place: Hashable {
 
 /// Pages that open over the one the bottom bar leads to.
 enum Route: Hashable {
-    case show(MediaItem)
+    case show(MediaItem, season: String? = nil)
     case library(Library)
     case items(String, [MediaItem])
     case resume
@@ -35,7 +36,7 @@ final class Shell {
     @ObservationIgnored private var borrowed: URL?
 
     // The panel that is pulled up from the bottom bar.
-    enum Panel: Hashable { case module(PhoneModules.Module), editHome, editLibraries }
+    enum Panel: Hashable { case module(PhoneModules.Module), install(CatalogPlugin), service(AIService.Use), editHome, editLibraries }
     /// 0: only the bar, 1: the pages, 2: everything.
     var level = 0
     /// What slid over the list of the modules.
@@ -176,9 +177,19 @@ struct RootView: View {
             MessageLabel()
         }
         .background(Theme.background.ignoresSafeArea())
+        .background { SystemTranslationHost() }
         .animation(Motion.chrome, value: isCovered)
         .onChange(of: isCovered) { _, isCovered in Rotation.turn(wide: isCovered) }
         .task(id: ServerManager.shared.accounts.map(\.id)) { await LibraryStore.shared.load() }
+        .onChange(of: PluginHost.shared.toast) { _, toast in
+            guard let toast else { return }
+            shell.message = toast
+            PluginHost.shared.toast = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: LibraryLocation.openRequest)) { note in
+            guard let info = note.userInfo, let server = info["serverId"] as? String, let item = info["itemId"] as? String else { return }
+            shell.path.append(.show(MediaItem(ref: ItemRef(serverId: server, itemId: item), kind: .unknown, title: ""), season: info["seasonId"] as? String))
+        }
     }
 }
 
@@ -243,13 +254,14 @@ private struct Pages: View {
         case .page(.module(.downloads)): DownloadsPage()
         // It has no page.
         case .page(.module(.danmaku)): HomePage()
+        case .page(.module(.script(let id))): ScriptModulePage(id: id).id(id)
         case .search: SearchPage()
         }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
-        case .show(let item): ShowPage(item: item).zoomed(from: item.id, in: zoom)
+        case .show(let item, let season): ShowPage(item: item, season: season).zoomed(from: item.id, in: zoom)
         case .library(let library): LibraryPage(library: library)
         case .items(let title, let items): ItemsPage(title: title, items: items)
         case .resume: ResumePage()

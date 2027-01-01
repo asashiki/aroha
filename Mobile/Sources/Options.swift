@@ -2,19 +2,48 @@ import ArohaCore
 import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
+import ArohaPluginSDK
 import SwiftUI
 
 extension PhoneModules {
-    static let shared = PhoneModules(danmaku: .init(get: { DanmakuStore.shared.enabled }, set: { DanmakuStore.shared.enabled = $0 }))
+    static let shared = PhoneModules(
+        danmaku: .init(get: { DanmakuStore.shared.enabled }, set: {
+            DanmakuStore.shared.enabled = $0
+            PluginHost.shared.danmaku = $0 ? DanmakuStore.shared : nil
+        }),
+        scripts: .init(all: { PluginHost.shared.entries.map(\.id) }, isOn: { PluginHost.shared.isEnabled($0) }, set: { PluginHost.shared.setEnabled($0, $1) },
+                       hasPage: { needs($0, ["pages"]) },
+                       worksInPlayer: { needs($0, ["subtitles", "player.buttons", "menu", "overlay.text", "markers", "tracks"]) }))
+
+    /// By the manifest, because a script that has yet to start hasn't added anything.
+    private static func needs(_ id: String, _ any: Set<String>) -> Bool { !any.isDisjoint(with: PluginHost.shared.manifest(id)?.requires ?? []) }
 }
 
-extension PhoneModules.Module {
+extension DanmakuStore: @retroactive DanmakuText {}
+
+/// The app's own icons are drawn, those of installed modules are the system's.
+struct Mark: View {
+    enum Kind { case own(Glyph.Kind), system(String) }
+    let kind: Kind
+    let size: Double
+    init(_ kind: Kind, size: Double) { self.kind = kind; self.size = size }
+
+    var body: some View {
+        switch kind {
+        case .own(let glyph): Glyph(glyph, size: size)
+        case .system(let name): Image(systemName: name).resizable().scaledToFit().fontWeight(.medium).padding(size * 0.09).frame(width: size, height: size)
+        }
+    }
+}
+
+@MainActor extension PhoneModules.Module {
     var title: String {
         switch self {
         case .danmaku: "弹幕"
         case .watching: "追番"
         case .downloads: "下载"
         case .favorites: "收藏"
+        case .script(let id): PluginHost.shared.manifest(id)?.name ?? "模块"
         }
     }
 
@@ -24,23 +53,25 @@ extension PhoneModules.Module {
         case .watching: "在追的番，接下来看哪一集"
         case .downloads: "存到本机，没网也能看"
         case .favorites: "点过爱心的剧和电影"
+        case .script(let id): PluginHost.shared.manifest(id)?.summary ?? ""
         }
     }
 
-    var glyph: Glyph.Kind {
+    var mark: Mark.Kind {
         switch self {
-        case .danmaku: .danmaku
-        case .watching: .watching
-        case .downloads: .downloads
-        case .favorites: .favorites
+        case .danmaku: .own(.danmaku)
+        case .watching: .own(.watching)
+        case .downloads: .own(.downloads)
+        case .favorites: .own(.favorites)
+        case .script(let id): .system(PluginHost.shared.manifest(id)?.symbol ?? "puzzlepiece.extension")
         }
     }
 
-    /// Whether there is more to it than being on or off.
-    var hasOptions: Bool { self == .danmaku || self == .downloads }
+    /// Whether there is more to it than being on or off. An installed one can also be removed.
+    var hasOptions: Bool { self != .watching && self != .favorites }
 }
 
-extension PhoneModules.Page {
+@MainActor extension PhoneModules.Page {
     var title: String {
         switch self {
         case .home: "首页"
@@ -50,12 +81,12 @@ extension PhoneModules.Page {
         }
     }
 
-    var glyph: Glyph.Kind {
+    var mark: Mark.Kind {
         switch self {
-        case .home: .home
-        case .libraries: .library
-        case .settings: .settings
-        case .module(let module): module.glyph
+        case .home: .own(.home)
+        case .libraries: .own(.library)
+        case .settings: .own(.settings)
+        case .module(let module): module.mark
         }
     }
 }
@@ -82,7 +113,7 @@ struct OptionLine: View {
     var body: some View { Theme.Panel.ink.opacity(0.09).frame(height: 0.5) }
 }
 
-private struct OptionTitle: View {
+struct OptionTitle: View {
     let title: String
     var note: String?
     @Environment(\.hasLowRows) private var isLow
@@ -111,13 +142,14 @@ struct OptionToggle: View {
 
 struct OptionPick<Choice: Hashable>: View {
     let title: String
+    var note: String?
     let choices: [(value: Choice, name: String)]
     @Binding var chosen: Choice
     @Environment(\.hasLowRows) private var isLow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            OptionTitle(title: title)
+            OptionTitle(title: title, note: note)
             HStack(spacing: 0) {
                 ForEach(choices, id: \.value) { choice in
                     let isOn = choice.value == chosen
@@ -214,6 +246,7 @@ struct ModuleOptions: View {
             Text(module.about).font(.system(size: 14)).foregroundStyle(Theme.secondaryText).padding(.horizontal, 6)
             OptionBox { OptionToggle(title: "开启", isOn: Binding(get: { isOn }, set: { Shell.shared.set(module, on: $0) })) }
             own.opacity(isOn ? 1 : 0.35).disabled(!isOn).animation(Motion.appear, value: isOn)
+            if case .script(let id) = module, search == nil { ScriptRemoval(id: id) }
         }
     }
 
@@ -250,6 +283,7 @@ struct ModuleOptions: View {
                 OptionToggle(title: "使用蜂窝网络", note: "关掉后，只在 Wi-Fi 下载",
                              isOn: Binding(get: { usesCellular }, set: { usesCellular = $0; DownloadsStore.shared.allow(cellular: $0) }))
             }
+        case .script(let id): ScriptOptions(id: id, isInPlayer: search != nil)
         case .watching, .favorites: EmptyView()
         }
     }
@@ -403,12 +437,28 @@ struct HomeOptions: View {
             SortBox(rows: home.order.filter(\.isOffered).map { .init(id: $0.rawValue, title: $0.title, isOn: !home.isHidden($0)) },
                     arrange: { home.arrange($0.compactMap(PhoneHome.Shelf.init)) },
                     set: { id, isOn in if let shelf = PhoneHome.Shelf(rawValue: id) { home.set(shelf, hidden: !isOn) } })
+            let added = PluginHost.shared.homeShelves
+            if !added.isEmpty {
+                OptionHeading("模块的栏目")
+                OptionBox {
+                    ForEach(added) { shelf in
+                        if shelf.id != added.first?.id { OptionLine() }
+                        OptionToggle(title: shelf.title ?? PhoneModules.Module.script(shelf.pluginId).title,
+                                     isOn: Binding(get: { !home.isHidden(shelf.phoneKey) }, set: { home.set(shelf.phoneKey, hidden: !$0) }))
+                    }
+                }
+            }
             if !ServerManager.shared.accounts.isEmpty {
                 OptionHeading("显示哪些媒体库")
                 LibraryOptions()
             }
         }
     }
+}
+
+extension HomeShelf {
+    /// Named as on the Mac.
+    var phoneKey: String { "plugin:" + id }
 }
 
 extension PhoneHome.Shelf {

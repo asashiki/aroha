@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import ArohaCore
 import ArohaDesign
@@ -89,3 +90,4 @@ struct ServiceConnectSheet: View {
         }
     }
 }
+#endif

@@ -3,6 +3,7 @@ import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
+import ArohaPluginSDK
 import AVFoundation
 import MediaPlayer
 import SwiftUI
@@ -76,12 +77,16 @@ struct PlayerPage: View {
         ZStack {
             PlayerVideoView()
             // Below the title while that is there.
-            if !isAway { FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0) }
+            if !isAway {
+                FilmDanmaku(chrome: chrome, drop: isShown ? 56 : 0)
+                overlays(.belowControls)
+            }
             PlayerGestures(chrome: chrome, size: place.size, edge: place.edge)
             Shades().opacity(isShown ? 1 : 0).allowsHitTesting(false)
             // In the part that the options leave.
             PlayerState().frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading).zIndex(1)
             ScrubTime(chrome: chrome)
+            if !isAway { overlays(.hud) }
             if isShown {
                 PlayerControls(chrome: chrome, place: place).transition(.opacity)
                 PlayerPanels(chrome: chrome, place: place)
@@ -98,11 +103,18 @@ struct PlayerPage: View {
             PlayerMessage(chrome: chrome).padding(.top, isShown && chrome.isSide ? 52 : 0)
                 .frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading)
             if let lifted = chrome.lifted {
-                Glyph(lifted.module.glyph, size: 24).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52)
+                Mark(lifted.module.mark, size: 24).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52)
                     .background(Theme.surfaceHigh.opacity(0.96), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
                     .shadow(color: Theme.shadow.opacity(0.5), radius: 17, y: 14)
                     .position(x: lifted.at.x, y: lifted.at.y - 32).allowsHitTesting(false).accessibilityHidden(true)
             }
+        }
+    }
+
+    /// What installed modules draw over the film.
+    private func overlays(_ layer: PlayerOverlay.Layer) -> some View {
+        ForEach(PluginHost.shared.playerOverlays.filter { $0.layer == layer }) { overlay in
+            overlay.content(model).allowsHitTesting(overlay.interactive)
         }
     }
 }
@@ -307,7 +319,7 @@ private struct PlayerControls: View {
             model.osdMessage = "\(module.title)\(isOn ? "关了" : "开了")"
             chrome.touched()
         }
-        return Glyph(module.glyph, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.45)).frame(width: 42, height: 44)
+        return Mark(module.mark, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.45)).frame(width: 42, height: 44)
             .overlay { TouchArea(tap: { _ in flip() }, hold: { chrome.carry(module, isFromBar: true, $0, $1, place) }) }
             .accessibilityElement().accessibilityLabel(module.title).accessibilityValue(isOn ? "开" : "关").accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, flip)
@@ -626,12 +638,14 @@ private struct SidePanel: View {
 
     @ViewBuilder private var list: some View {
         OptionBox {
-            ForEach(PhoneModules.Module.allCases.filter { !$0.hasPage }, id: \.self) { module in
+            let all = modules.all.filter(modules.worksInPlayer)
+            ForEach(all, id: \.self) { module in
+                if module != all.first { OptionLine() }
                 let isOn = modules.isOn(module)
                 HStack(spacing: 10) {
                     HStack(spacing: 11) {
-                        Glyph(module.glyph, size: 18).opacity(isOn ? 1 : 0.5)
-                        Text(module.title).font(.system(size: 15, weight: .medium))
+                        Mark(module.mark, size: 18).opacity(isOn ? 1 : 0.5)
+                        Text(module.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                         Spacer(minLength: 0)
                         if module.hasOptions { Chevron() }
                     }

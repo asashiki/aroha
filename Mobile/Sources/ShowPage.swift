@@ -2,6 +2,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPages
 import ArohaPlayer
+import ArohaPluginSDK
 import SwiftUI
 
 /// A show or a film.
@@ -11,7 +12,11 @@ struct ShowPage: View {
     @State private var isTextOpen = false
     @Environment(\.dismiss) private var dismiss
 
-    init(item: MediaItem) { _model = State(initialValue: DetailModel(item: item)) }
+    init(item: MediaItem, season: String? = nil) {
+        let model = DetailModel(item: item)
+        model.seasonId = season
+        _model = State(initialValue: model)
+    }
 
     var body: some View {
         let item = model.item.current
@@ -34,6 +39,10 @@ struct ShowPage: View {
                         ErrorBanner(error) { Task { await model.load() } }.padding(.horizontal, 20).padding(.top, 14)
                     }
                     if model.hasEpisodes { Episodes(model: model, width: space.size.width, tint: look.tint) }
+                    // What installed modules have to say about it.
+                    let sections = PluginHost.shared.detailSections.compactMap { section in section.content(item).map { (id: section.id, view: $0) } }
+                    ForEach(sections, id: \.id) { $0.view.padding(.horizontal, 20).padding(.top, 20) }
+                        .environment(\.detailSeason, model.selectedSeason)
                     if !model.similar.isEmpty {
                         ShelfTitle(title: "相似作品").padding(.top, 14)
                         Shelf { ForEach(model.similar) { PosterTile(item: $0, width: 118) } }

@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 @preconcurrency import JavaScriptCore
 import Observation
@@ -62,9 +61,17 @@ extension ScriptPlugin {
         return (id, title, context)
     }
 
-    private func symbol(_ name: String?) -> String {
-        name.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 } ?? manifest.symbol
+    /// The system's symbol of that name, if it has one.
+    static func known(_ symbol: String?) -> String? {
+        symbol.flatMap { name in
+            #if os(macOS)
+            NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? nil : name
+            #else
+            UIImage(systemName: name) == nil ? nil : name
+            #endif
+        }
     }
+    private func symbol(_ name: String?) -> String { Self.known(name) ?? manifest.symbol }
 
     private func addButton(_ id: String?, _ title: String?, _ symbol: String?, _ fn: JSValue, hasPanel: Bool) {
         guard let (id, title, context) = checked(id, title, "button:", capability: "player.buttons", longest: 6,
@@ -82,7 +89,7 @@ extension ScriptPlugin {
     private func addShelf(_ id: String?, _ title: String?, isBlock: Bool, _ event: JSValue) {
         guard let (id, title, context) = checked(id, title, "home:", capability: "home", longest: 20,
                                                  taken: embedded.map(\.id).filter { $0.hasPrefix("home:") }, most: Self.maxShelves) else { return }
-        let page = makePage(id, event, margin: Dimens().screenPadding, keeps: keeps)
+        let page = makePage(id, event, margin: PageView.shelfMargin, keeps: keeps)
         embedded.append(page)
         let manifest = manifest, artwork = artwork, host = context.host
         context.add(HomeShelf(id: "\(manifest.id).\(id.dropFirst("home:".count))", title: title, order: 200) {
@@ -190,6 +197,7 @@ struct ScriptShelfView: View {
     let artwork: ScriptArtwork
     let host: PluginHost
     @Environment(\.dimens) private var dimens
+    private var margin: CGFloat { PageView.shelfMargin }
 
     /// The script had nothing to show.
     private var isEmpty: Bool { page.error == nil && page.content?.parts.isEmpty == true }
@@ -201,8 +209,8 @@ struct ScriptShelfView: View {
                     Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.onBackground).lineLimit(1)
                     if page.content == nil, page.error == nil { ProgressView().controlSize(.small) }
                 }
-                .padding(.horizontal, dimens.screenPadding)
-                ScriptPlaceError(page: page).padding(.horizontal, dimens.screenPadding)
+                .padding(.horizontal, margin)
+                ScriptPlaceError(page: page).padding(.horizontal, margin)
                 if let shown = page.content { parts(shown) }
             }
         }
@@ -215,11 +223,11 @@ struct ScriptShelfView: View {
     @ViewBuilder private func parts(_ shown: ScriptPage.Content) -> some View {
         let items = PageItems(shown.parts) { page.send(shown.revision, $0, $1) }
         if isBlock {
-            VStack(alignment: .leading, spacing: 10) { items }.padding(.horizontal, dimens.screenPadding)
+            VStack(alignment: .leading, spacing: 10) { items }.padding(.horizontal, margin)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: dimens.gutter) { items }
-                    .padding(.horizontal, dimens.screenPadding)
+                    .padding(.horizontal, margin)
                     .padding(.vertical, 4)
             }
         }
@@ -282,7 +290,7 @@ struct ScriptPlayerButton: View {
         .help(title)
         .accessibilityLabel(title)
         .popover(isPresented: $isOpen, arrowEdge: .top) {
-            if let page { ScriptPanelView(page: page, artwork: artwork).padding(14).frostedPanel(cornerRadius: Radius.panel) }
+            if let page { ScriptPanelView(page: page, artwork: artwork).padding(14).frostedPanel(cornerRadius: Radius.panel).presentationCompactAdaptation(.popover) }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("aroha.player.dismissIdlePopovers"))) { _ in isOpen = false }
         .onChange(of: isOpen) { _, isOpen in PlayerModel.shared.holdControls(id, isOpen) }

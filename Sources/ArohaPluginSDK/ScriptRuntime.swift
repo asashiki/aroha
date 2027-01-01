@@ -221,19 +221,23 @@ final class ScriptPlugin: ArohaPlugin {
         if lastError == nil, !filters.isEmpty {
             context.host.videoFilters.append(contentsOf: filters)
         }
+        #if os(macOS)
         if usesService {
             isUsingService = true
             context.host.useService(manifest.id, true)
             watchService(context.host.service)
         }
+        #endif
         Log.info(tag, "script loaded")
     }
 
     func deactivate() {
+        #if os(macOS)
         if isUsingService {
             isUsingService = false
             context?.host.useService(manifest.id, false)
         }
+        #endif
         ai?.close()
         ai = nil
         pages.forEach { $0.close() }
@@ -794,7 +798,7 @@ final class ScriptPlugin: ArohaPlugin {
         }
         let page = makePage(id, event)
         pages.append(page)
-        let known = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 }
+        let known = Self.known(symbol)
         let manifest = manifest, artwork = artwork, host = context.host, usesService = usesService
         context.add(SidebarPage(id: "\(manifest.id).\(id)", title: title, symbol: known ?? manifest.symbol, order: 200) {
             // An update keeps the id of the page but not the page. Without its own identity the new one would never be opened.

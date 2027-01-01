@@ -89,6 +89,14 @@ public struct ConfigField: Codable, Sendable, Hashable, Identifiable {
         self.key = key; self.title = title; self.type = type; self.defaultValue = defaultValue; self.help = help
         self.options = options; self.min = min; self.max = max; self.step = step
     }
+
+    /// Also for what was stored: an older version may have left a number `Int` cannot hold.
+    public func clamped(_ value: Double) -> Double { Swift.min(Swift.max(value.isNaN ? 0 : value, min ?? -1e12, -1e12), max ?? 1e12, 1e12) }
+
+    /// As it is shown. `step`: of a field that names none.
+    public func text(_ value: Double, step fallback: Double) -> String {
+        (step ?? fallback) >= 1 ? String(Int(value.rounded())) : String(format: "%.2f", value)
+    }
 }
 
 /// A plugin. Built-in plugins are Swift classes registered with `PluginHost.register(_:)`; script plugins

@@ -1,4 +1,3 @@
-import AppKit
 import Observation
 import SwiftUI
 import ArohaCore
@@ -296,7 +295,9 @@ struct ScriptPageView: View {
         .onChange(of: refresh) { page.reload() }
         .background {
             if manifest.access?.isEmpty == false { ScriptRecordChanges(page: page, manifest: manifest, host: host) }
+            #if os(macOS)
             if usesService { ServiceConnect(service: host.service) }
+            #endif
         }
         .sheet(isPresented: Binding(get: { page.shared != nil }, set: { if !$0 { page.shared = nil } })) {
             if let card = page.shared { ShareSheet(card: card, artwork: artwork) { page.shared = nil } }
@@ -320,7 +321,11 @@ struct ScriptPageView: View {
 
     /// Scroll bars that are always shown take their room from the page.
     private static var scroller: CGFloat {
+        #if os(macOS)
         NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        #else
+        0
+        #endif
     }
 
     @ViewBuilder private var content: some View {

@@ -33,6 +33,12 @@ struct SettingsPage: View {
                     OptionToggle(title: "自动跳过片尾", isOn: $skipsCredits)
                 }
                 if ThemeState.shared.skins.count > 1 { skins }
+                OptionHeading("AI 服务")
+                OptionBox {
+                    OptionButton(title: AIService.Use.chat.title, note: "翻译字幕和弹幕", leads: true) { shell.open(.service(.chat)) }
+                    OptionLine()
+                    OptionButton(title: AIService.Use.speech.title, note: "把对白识别成字幕", leads: true) { shell.open(.service(.speech)) }
+                }
                 OptionHeading("片源")
                 OptionBox {
                     ForEach(ServerManager.shared.accounts) { account in

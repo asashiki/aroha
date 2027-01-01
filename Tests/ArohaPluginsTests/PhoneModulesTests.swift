@@ -13,14 +13,21 @@ import Testing
         init() throws { defaults = try #require(UserDefaults(suiteName: domain)) }
         deinit { defaults.removePersistentDomain(forName: domain) }
 
+        /// Installed, and whether it is on. A "page" has one, anything else works in the player.
+        var scripts: [String: Bool] = [:]
+
         @MainActor func launch() -> PhoneModules {
-            PhoneModules(danmaku: .init(get: { [unowned self] in danmaku }, set: { [unowned self] in danmaku = $0 }), defaults: defaults)
+            PhoneModules(danmaku: .init(get: { [unowned self] in danmaku }, set: { [unowned self] in danmaku = $0 }),
+                         scripts: .init(all: { [unowned self] in scripts.keys.sorted() }, isOn: { [unowned self] in scripts[$0] == true },
+                                        set: { [unowned self] in scripts[$0] = $1 }, hasPage: { [unowned self] in scripts[$0] != nil && $0 == "page" },
+                                        worksInPlayer: { [unowned self] in scripts[$0] != nil && $0 != "page" }),
+                         defaults: defaults)
         }
     }
 
     @Test func aNewPhoneHasEverythingOff() throws {
         let phone = try Phone(), modules = phone.launch()
-        #expect(PhoneModules.Module.allCases.allSatisfy { !modules.isOn($0) })
+        #expect(modules.all == PhoneModules.Module.own && modules.all.allSatisfy { !modules.isOn($0) })
         #expect(modules.bar == [.home, .libraries] && modules.inPlayer.isEmpty)
     }
 
@@ -88,5 +95,18 @@ import Testing
         #expect(modules.inPlayer == [.danmaku] && phone.launch().inPlayer == [.danmaku])
         modules.takeOutOfPlayer(.danmaku)
         #expect(phone.launch().inPlayer.isEmpty)
+    }
+
+    @Test func anInstalledModuleKeepsItsPlaceWhileItIsGone() throws {
+        let phone = try Phone()
+        phone.scripts = ["page": false, "tool": true]
+        let modules = phone.launch()
+        modules.put(.module(.script("page")), at: 0)
+        #expect(phone.scripts["page"] == true && modules.bar == [.module(.script("page")), .home, .libraries])
+        #expect(!modules.putInPlayer(.script("page")) && modules.putInPlayer(.script("tool")))
+        phone.scripts = [:]
+        #expect(phone.launch().bar == [.home, .libraries] && phone.launch().inPlayer.isEmpty)
+        phone.scripts = ["page": true, "tool": false]
+        #expect(phone.launch().bar == modules.bar && phone.launch().inPlayer == [.script("tool")])
     }
 }

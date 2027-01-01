@@ -15,7 +15,11 @@ struct AppInfo: Sendable {
     static let current = AppInfo(platform: platform,
                                  version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
 
-    func runs(_ m: PluginManifest) -> Bool { m.platforms?.contains(platform) != false }
+    /// What only a Mac has: programs beside the app, and the engine that the filters are for.
+    private static let macOnly: Set = ["service", "video.filters"]
+    func runs(_ m: PluginManifest) -> Bool {
+        m.platforms?.contains(platform) != false && (platform == "macos" || m.service == nil && Self.macOnly.isDisjoint(with: m.requires ?? []))
+    }
 
     /// nil when this app can run the module.
     func unsupportedReason(_ m: PluginManifest) -> String? {

@@ -1,5 +1,7 @@
+import ArohaCore
 import ArohaDesign
 import ArohaPages
+import ArohaPluginSDK
 import SwiftUI
 
 /// The bottom bar. Slid along it changes pages, pulled up it opens into the modules: first the pages, which can be dragged
@@ -84,7 +86,7 @@ struct Dock: View {
     private var most: Double { max(room.height - foot - Self.bar - 6, 100) }
     /// Those in the bar are not shown here again.
     private var pages: [Page] {
-        let all = [.home, .libraries, .settings] + PhoneModules.Module.allCases.map(Page.module).filter(modules.opens), bar = modules.bar
+        let all = [.home, .libraries, .settings] + modules.all.map(Page.module).filter(modules.opens), bar = modules.bar
         return all.filter { !bar.contains($0) }
     }
 
@@ -213,8 +215,8 @@ struct Dock: View {
     private func slot(_ slot: Slot, isOn: Bool, isAimed: Bool) -> some View {
         VStack(spacing: 3) {
             switch slot {
-            case .page(let page): icon(page.glyph, page.title)
-            case .modules: icon(.modules, "模块")
+            case .page(let page): icon(page.mark, page.title)
+            case .modules: icon(.own(.modules), "模块")
             case .gap: RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.Panel.ink.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).padding(.vertical, 7).padding(.horizontal, 4)
             }
         }
@@ -232,9 +234,9 @@ struct Dock: View {
         }
     }
 
-    @ViewBuilder private func icon(_ glyph: Glyph.Kind, _ title: String) -> some View {
-        Glyph(glyph, size: 22)
-        Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+    @ViewBuilder private func icon(_ mark: Mark.Kind, _ title: String) -> some View {
+        Mark(mark, size: 22)
+        Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
     }
 
     private func choose(_ slot: Slot) {
@@ -364,12 +366,14 @@ struct Dock: View {
                         tiles
                         OptionHeading("已有的模块")
                         OptionBox {
-                            ForEach(PhoneModules.Module.allCases, id: \.self) { module in
-                                if module != PhoneModules.Module.allCases.first { OptionLine() }
+                            ForEach(modules.all, id: \.self) { module in
+                                if module != modules.all.first { OptionLine() }
                                 row(module)
                             }
                         }
+                        ModuleStore()
                     }
+                    .animation(Motion.edit, value: modules.all)
                     .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 18).id("top")
                     .background(pulling(width))
                 }
@@ -403,8 +407,8 @@ struct Dock: View {
 
     private func tile(_ page: Page) -> some View {
         VStack(spacing: 8) {
-            Glyph(page.glyph, size: 24)
-            Text(page.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Mark(page.mark, size: 24)
+            Text(page.title).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(Theme.Panel.text)
     }
@@ -415,10 +419,10 @@ struct Dock: View {
         func act() { if module.hasOptions { shell.open(.module(module)) } else { shell.set(module, on: !isOn) } }
         return HStack(spacing: 10) {
             HStack(spacing: 13) {
-                Glyph(module.glyph, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.5))
+                Mark(module.mark, size: 22).foregroundStyle(Theme.Panel.text.opacity(isOn ? 1 : 0.5))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(module.title).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Panel.text)
-                    Text(module.about).font(.system(size: 12.5)).foregroundStyle(Theme.tertiaryText)
+                    Text(module.title).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Panel.text).lineLimit(1)
+                    Text(module.about).font(.system(size: 12.5)).foregroundStyle(Theme.tertiaryText).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if module.hasOptions { Chevron() }
@@ -427,7 +431,7 @@ struct Dock: View {
             .overlay {
                 TouchArea(tap: { _ in act() }, hold: { phase, at in
                     if phase == .began {
-                        if module.hasPage { lift(.module(module), at, isFromBar: false) }
+                        if modules.hasPage(module) { lift(.module(module), at, isFromBar: false) }
                     } else if lifted != nil { carry(phase, at) } else if phase == .ended { act() }
                 })
             }
@@ -444,6 +448,8 @@ struct Dock: View {
                 Group {
                     switch panel {
                     case .module(let module): ModuleOptions(module: module)
+                    case .install(let plugin): InstallOptions(plugin: plugin)
+                    case .service(let use): ServiceOptions(use: use)
                     case .editHome: HomeOptions()
                     case .editLibraries: LibraryOptions()
                     }
@@ -460,6 +466,8 @@ struct Dock: View {
     private func title(_ panel: Shell.Panel) -> String {
         switch panel {
         case .module(let module): module.title
+        case .install(let plugin): plugin.manifest.name
+        case .service(let use): use.title
         case .editHome: "编辑首页"
         case .editLibraries: "编辑媒体库"
         }

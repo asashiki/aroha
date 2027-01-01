@@ -196,6 +196,11 @@ public extension EnvironmentValues {
     }
 }
 
+public extension EnvironmentValues {
+    /// Told how far a page of a module is scrolled.
+    @Entry var pageScrolled: (@MainActor (Double) -> Void)?
+}
+
 // MARK: - Page
 
 /// A request to bring a part into view. The token tells two requests for the same part apart.
@@ -206,12 +211,19 @@ public struct PageScroll: Equatable, Sendable {
 }
 
 public struct PageView: View {
+    #if os(macOS)
     /// Left and right of the content, not part of `page.width`.
     public static let margin: CGFloat = 32
+    /// The same on the home page.
+    public static let shelfMargin = Dimens().screenPadding
+    #else
+    public static let margin: CGFloat = 20, shelfMargin: CGFloat = 20
+    #endif
 
     private let parts: [PagePart]
     private let scroll: PageScroll?
     private let send: (Int, String?) -> Void
+    @Environment(\.pageScrolled) private var scrolled
 
     public init(_ parts: [PagePart], scroll: PageScroll? = nil, send: @escaping (Int, String?) -> Void) {
         self.parts = parts; self.scroll = scroll; self.send = send
@@ -221,6 +233,7 @@ public struct PageView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 PageStack(parts, send: send)
+                    .onGeometryChange(for: Double.self) { -$0.frame(in: .scrollView).minY } action: { scrolled?($0) }
             }
             // `initial`: the script may ask for it together with its first content.
             .onChange(of: scroll, initial: true) { _, scroll in

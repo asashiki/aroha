@@ -213,12 +213,14 @@ public final class PluginHost {
     @ObservationIgnored private let protocols: [AnyClass]
     @ObservationIgnored let openURL: @MainActor (URL) -> Void
 
+    #if os(macOS)
     /// The program that modules with a `service` share. Made when the first of them starts.
     @ObservationIgnored public private(set) lazy var service = makeService()
     @ObservationIgnored private let makeService: @MainActor () -> AniRssService
     @ObservationIgnored private var serviceUsers: Set<String> = []
     /// Sites besides `hosts` that the service may be sent to. Only a check has any, for a feed on this Mac.
     @ObservationIgnored let feeds: Set<Origin>
+    #endif
     @ObservationIgnored private let allowsLocalServices: Bool
     /// The AI service from the settings, another one in a check.
     @ObservationIgnored let ai: AIService
@@ -235,6 +237,7 @@ public final class PluginHost {
         #endif
     }()
 
+    #if os(macOS)
     init(startMarker: URL = ArohaPaths.plugins.appendingPathComponent("starting"), resolver: HostResolver = .system,
          protocols: [AnyClass] = [], openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
          service: @escaping @MainActor () -> AniRssService = { .shared }, feeds: Set<Origin> = [],
@@ -243,6 +246,17 @@ public final class PluginHost {
         self.startMarker = startMarker; self.resolver = resolver; self.protocols = protocols; self.openURL = openURL
         makeService = service; self.feeds = feeds; self.allowsLocalServices = allowsLocalServices; self.ai = ai; self.caches = caches
     }
+    #else
+    private init() {
+        startMarker = ArohaPaths.plugins.appendingPathComponent("starting")
+        resolver = .system
+        protocols = []
+        openURL = { UIApplication.shared.open($0) }
+        allowsLocalServices = Self.isDevelopment
+        ai = .shared
+        caches = ArohaPaths.caches.appendingPathComponent("Modules", isDirectory: true)
+    }
+    #endif
 
     /// The one place that decides whether a module gets the `service` it names: only the official one, as it came from the
     /// catalog. An id proves nothing, any folder can claim it. `receipt` nil: a folder of the user's.
@@ -263,6 +277,7 @@ public final class PluginHost {
         entries.first { $0.id == id }.map { allowsService($0.manifest, $0.receipt) } ?? false
     }
 
+    #if os(macOS)
     /// Called by the modules that get it. It runs while any of them is on.
     func useService(_ id: String, _ on: Bool) {
         let wasUsed = !serviceUsers.isEmpty
@@ -270,6 +285,7 @@ public final class PluginHost {
         guard wasUsed == serviceUsers.isEmpty else { return }
         if on { service.attach() } else { service.detach() }
     }
+    #endif
 
     // MARK: Registration
     public func register<P: BuiltinPlugin>(_ type: P.Type, config: (@MainActor () -> PluginConfigView?)? = nil) {
@@ -437,13 +453,17 @@ public final class PluginHost {
         guard canUninstall(id), let folder = entries.first(where: { $0.id == id })?.folder else { return false }
         do { try FileManager.default.removeItem(at: folder) }
         catch { return false }
+        #if os(macOS)
         let usedService = usesService(id)
+        #endif
         deactivate(id)
         let cache = ScriptCache.folder(of: id, in: caches)
         ScriptCache.queue.async { try? FileManager.default.removeItem(at: cache) }
         entries.removeAll { $0.id == id && $0.manifest.kind == .script }
+        #if os(macOS)
         // The program goes with the last module that gets it. One that only claims to need it doesn't count.
         if usedService, !entries.contains(where: { usesService($0.id) }) { Task { await service.uninstall() } }
+        #endif
         return true
     }
 

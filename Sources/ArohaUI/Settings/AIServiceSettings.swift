@@ -82,9 +82,7 @@ struct AIServiceSettings: View {
 
 /// One service: whose it is, its key and its model.
 private struct AIServiceFields: View {
-    /// What was filled in for a service, kept while the page is open. A key never moves on to another service.
-    private struct Entry { var address: String, key: String?, model: String }
-    private static let local = "local", other = "other", otherAddress = "https://"
+    private static let local = "local", other = AIServiceDrafts.other
 
     let use: AIService.Use
     @Binding var address: String
@@ -95,14 +93,14 @@ private struct AIServiceFields: View {
     let example: String
     let outcome: AIServiceSettings.Outcome?
 
-    @State private var entries: [String: Entry] = [:]
+    @State private var drafts = AIServiceDrafts()
     @State private var models: [String] = []
     @State private var problem: String?
     @State private var search: Task<Void, Never>?
 
     private var providers: [AIProvider] { AIProvider.offering(use) }
     /// The service that is filled in, also while this Mac does it.
-    private var service: String { AIProvider.of(address).flatMap { providers.contains($0) ? $0.id : nil } ?? Self.other }
+    private var service: String { AIServiceDrafts.id(of: address, for: use) }
     private var provider: String { isLocal?.wrappedValue == true ? Self.local : service }
 
     var body: some View {
@@ -139,7 +137,7 @@ private struct AIServiceFields: View {
     @ViewBuilder private var online: some View {
         if provider == Self.other {
             field("地址") {
-                TextField("服务地址", text: Binding(get: { address }, set: { address = Self.typed($0) }), prompt: Text("https://api.example.com/v1"))
+                TextField("服务地址", text: Binding(get: { address }, set: { address = AIServiceDrafts.address(typed: $0) }), prompt: Text("https://api.example.com/v1"))
             }
             ArohaHairline()
         }
@@ -216,16 +214,10 @@ private struct AIServiceFields: View {
 
     private func change(to id: String) {
         isLocal?.wrappedValue = id == Self.local
-        guard id != Self.local, id != service else { return }
-        entries[service] = Entry(address: address, key: key, model: model)
-        let next = entries[id] ?? Entry(address: providers.first { $0.id == id }?.address ?? Self.otherAddress, key: nil, model: "")
-        (address, key, model) = (next.address, next.key, next.model)
-    }
-
-    /// An empty address stands for OpenAI, so the field never gets empty. A whole address may be pasted behind what is left.
-    private static func typed(_ text: String) -> String {
-        if text.isEmpty { return otherAddress }
-        return text.hasPrefix(otherAddress + "http") ? String(text.dropFirst(otherAddress.count)) : text
+        guard id != Self.local else { return }
+        var service = AISettings.Service(address: address, key: key, model: model)
+        drafts.change(&service, to: id, for: use)
+        (address, key, model) = (service.address, service.key, service.model)
     }
 
     private func forgetModels() {

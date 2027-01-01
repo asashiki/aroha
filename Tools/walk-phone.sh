@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Walks through the iPhone app in a new simulator, signed in to a stand-in server. Leaves a picture of every page and a film
-# of the walk in <folder>. "player" only signs in and walks through the player. "quits" only plays and quits again and again,
+# of the walk in <folder>. "player" and "modules" only sign in and walk through those. "quits" only plays and quits again and again,
 # and says how long each quit took.
 #   export AROHA_MPV_PATH=<folder from Tools/simulator-engine.py>
 #   Tools/walk-phone.sh boot <folder>        if wanted: starts the simulator, which takes minutes, beside the other steps
 #   Tools/walk-phone.sh packages <folder>
 #   Tools/walk-phone.sh build <folder>
-#   Tools/walk-phone.sh walk <folder> [pages|player|quits] [device type]
+#   Tools/walk-phone.sh walk <folder> [pages|player|modules|quits] [device type]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-step="${1:?usage: $0 boot|packages|build|walk <folder> [pages|player|quits] [device type]}"
+step="${1:?usage: $0 boot|packages|build|walk <folder> [pages|player|modules|quits] [device type]}"
 mkdir -p "${2:?usage: $0 $step <folder>}"
 out="$(cd "$2" && pwd)"
 data=Mobile/.dd-walk
@@ -44,8 +44,9 @@ build)
   ;;
 walk)
   case "${3:-pages}" in
-  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/testQuitting -skip-testing:ArohaMobileWalk/Walk/testPlayerAlone) ;;
+  pages) tests=(-skip-testing:ArohaMobileWalk/Walk/test{Quitting,PlayerAlone,ModulesAlone}) ;;
   player) tests=(-only-testing:ArohaMobileWalk/Walk/testPlayerAlone) ;;
+  modules) tests=(-only-testing:ArohaMobileWalk/Walk/testModulesAlone) ;;
   quits) tests=(-only-testing:ArohaMobileWalk/Walk/testQuitting) ;;
   *) echo "no part $3" >&2; exit 2 ;;
   esac

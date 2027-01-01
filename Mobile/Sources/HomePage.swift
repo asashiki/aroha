@@ -1,6 +1,7 @@
 import ArohaCore
 import ArohaDesign
 import ArohaPages
+import ArohaPluginSDK
 import SwiftUI
 
 struct HomePage: View {
@@ -76,10 +77,12 @@ struct HomePage: View {
         }
         if !home.everLoaded { LoadingStateView().frame(height: 200) }
         let offered = PhoneHome.shared.order.filter(\.isOffered), shown = offered.filter { !PhoneHome.shared.isHidden($0) }
-        if shown.isEmpty {
+        let added = PluginHost.shared.homeShelves.filter { !PhoneHome.shared.isHidden($0.phoneKey) }
+        if shown.isEmpty, added.isEmpty {
             Text("首页栏目都收起来了").font(.system(size: 15)).foregroundStyle(Theme.tertiaryText).frame(maxWidth: .infinity).padding(.vertical, 40)
         }
         ForEach(shown, id: \.self) { shelf($0) }
+        ForEach(added) { shelf in if let view = shelf.content() { view.padding(.vertical, 10) } }
     }
 
     @ViewBuilder private func shelf(_ shelf: PhoneHome.Shelf) -> some View {
