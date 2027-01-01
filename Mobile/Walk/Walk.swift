@@ -86,20 +86,29 @@ final class Walk: XCTestCase {
         pause(1)
         picture("17 player, controls gone")
         tapFilm()
-        for (label, name) in [("字幕和音轨", "18 player, tracks"), ("模块", "19 player, modules")] {
-            tap(label)
-            pause(1)
-            picture(name)
-            if label != "模块" { tap("关闭") }
-        }
-        tap("弹幕")
-        pause(1)
-        picture("20 player, options of a module")
-        tap("返回模块")
-        tap("关闭")
         tap("更多")
         pause(1)
-        picture("21 player, more")
+        picture("18 player, more")
+        button(startingWith: "字幕和音轨").tap()
+        pause(1)
+        picture("19 player, tracks")
+        tap("关闭")
+        tap("模块")
+        pause(1)
+        picture("20 player, modules")
+        tap("弹幕")
+        app.switches["开启"].firstMatch.tap()
+        pause(1)
+        picture("21 player, options of a module")
+        findDanmaku()
+        tap("返回模块")
+        // Held and dragged to the lower left, where it stays as a button of its own.
+        button(startingWith: "弹幕").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.84)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        pause(1)
+        picture("21c player, a module put on the film")
+        XCTAssert(app.buttons.matching(identifier: "弹幕").allElementsBoundByIndex.contains { $0.frame.midX < app.frame.width / 3 },
+                  "the module didn't land at the lower left")
         tap("关闭")
         tap("倍速")
         pause(1)
@@ -110,6 +119,23 @@ final class Walk: XCTestCase {
         pause(3)
         picture("23 show, after playing")
         try checkReports()
+    }
+
+    /// Danmaku of a real work over the made-up film. They come from the internet, so that none found is no fault.
+    private func findDanmaku() {
+        button(startingWith: "搜索弹幕").tap()
+        let field = app.textFields.firstMatch
+        type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "葬送的芙莉莲\n", into: field)
+        let work = button(startingWith: "葬送的芙莉莲")
+        let isFound = work.waitForExistence(timeout: 30)
+        picture("21a player, searching danmaku")
+        guard isFound else { print("DANMAKU none found"); return tap("返回弹幕") }
+        work.tap()
+        let episode = button(startingWith: "第1话")
+        guard episode.waitForExistence(timeout: 5) else { print("DANMAKU no first episode"); return tap("返回弹幕") }
+        episode.tap()
+        pause(8)
+        picture("21b player, danmaku")
     }
 
     func test4DownloadsAndSearch() {

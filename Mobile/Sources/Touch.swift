@@ -48,7 +48,7 @@ struct TouchArea: UIViewRepresentable {
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let speed = pan.velocity(in: nil)
+            let speed = pan.velocity(in: pan.view?.window)
             return parent.mayDrag(CGSize(width: speed.x, height: speed.y))
         }
 
@@ -62,16 +62,17 @@ struct TouchArea: UIViewRepresentable {
             }
         }
 
-        @objc func tapped(_ recognizer: UITapGestureRecognizer) { parent.tap?(recognizer.location(in: nil)) }
+        // The window by name: with nil, places are those of the upright phone, also while a film lies on its side.
+        @objc func tapped(_ recognizer: UITapGestureRecognizer) { parent.tap?(recognizer.location(in: recognizer.view?.window)) }
 
         @objc func held(_ recognizer: UILongPressGestureRecognizer) {
-            if let phase = phase(recognizer) { parent.hold?(phase, recognizer.location(in: nil)) }
+            if let phase = phase(recognizer) { parent.hold?(phase, recognizer.location(in: recognizer.view?.window)) }
         }
 
         @objc func dragged(_ pan: UIPanGestureRecognizer) {
             guard let phase = phase(pan) else { return }
-            let moved = pan.translation(in: nil), speed = pan.velocity(in: nil)
-            parent.drag?(Drag(phase: phase, at: pan.location(in: nil), moved: CGSize(width: moved.x, height: moved.y),
+            let window = pan.view?.window, moved = pan.translation(in: window), speed = pan.velocity(in: window)
+            parent.drag?(Drag(phase: phase, at: pan.location(in: window), moved: CGSize(width: moved.x, height: moved.y),
                               speed: CGSize(width: speed.x, height: speed.y)))
         }
     }

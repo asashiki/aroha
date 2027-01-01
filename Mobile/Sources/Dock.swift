@@ -82,7 +82,11 @@ struct Dock: View {
     // MARK: Heights
 
     private var most: Double { max(room.height - foot - Self.bar - 6, 100) }
-    private var pages: [Page] { [.home, .libraries, .settings] + PhoneModules.Module.allCases.map(Page.module).filter(modules.opens) }
+    /// Those in the bar are not shown here again.
+    private var pages: [Page] {
+        let all = [.home, .libraries, .settings] + PhoneModules.Module.allCases.map(Page.module).filter(modules.opens), bar = modules.bar
+        return all.filter { !bar.contains($0) }
+    }
 
     private func target(_ level: Int) -> Double {
         guard level > 0 else { return 0 }

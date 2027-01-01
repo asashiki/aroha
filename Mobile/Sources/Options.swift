@@ -203,6 +203,8 @@ struct SwitchStyle: ToggleStyle {
 /// The same among the modules and in the player.
 struct ModuleOptions: View {
     let module: PhoneModules.Module
+    /// Leads to the search for danmaku, where a film plays.
+    var search: (() -> Void)?
     @AppStorage(DownloadsStore.cellularKey) private var usesCellular = false
     private var danmaku: DanmakuStore { .shared }
 
@@ -219,6 +221,15 @@ struct ModuleOptions: View {
         switch module {
         case .danmaku:
             @Bindable var danmaku = danmaku
+            if danmaku.status != .idle {
+                OptionBox {
+                    OptionButton(title: "重新加载", note: danmaku.statusLine) { danmaku.reload() }.disabled(danmaku.status == .loading)
+                    if let search {
+                        OptionLine()
+                        OptionButton(title: "搜索弹幕", note: "没匹配上或不对，自己选", leads: true, action: search)
+                    }
+                }
+            }
             OptionBox {
                 OptionPick(title: "显示区域", choices: [(0.25, "1/4 屏"), (0.5, "半屏"), (0.75, "3/4 屏"), (1, "全屏")], chosen: $danmaku.area)
                 OptionLine()
@@ -234,9 +245,6 @@ struct ModuleOptions: View {
                 OptionLine()
                 OptionToggle(title: "隐藏彩色弹幕", isOn: $danmaku.hideColored)
             }
-            if danmaku.hasProblem {
-                OptionBox { OptionButton(title: "重新加载", note: danmaku.statusLine) { danmaku.reload() } }
-            }
         case .downloads:
             OptionBox {
                 OptionToggle(title: "使用蜂窝网络", note: "关掉后，只在 Wi-Fi 下载",
@@ -244,6 +252,55 @@ struct ModuleOptions: View {
             }
         case .watching, .favorites: EmptyView()
         }
+    }
+}
+
+/// Finds the danmaku by hand: first the work, then the episode.
+struct DanmakuSearch: View {
+    let done: () -> Void
+    @Bindable private var danmaku = DanmakuStore.shared
+    @State private var opened: Int?
+
+    init(done: @escaping () -> Void) { self.done = done }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Glyph(.search, size: 18).foregroundStyle(Theme.tertiaryText)
+            TextField("片名", text: $danmaku.searchText).font(.system(size: 15)).foregroundStyle(Theme.Panel.text)
+                .submitLabel(.search).autocorrectionDisabled().onSubmit(find)
+            if danmaku.searching { ProgressView().controlSize(.small) }
+        }
+        .padding(.horizontal, 12).frame(height: 42)
+        .background(Theme.Panel.ink.opacity(0.09), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .task { if danmaku.results.isEmpty, !danmaku.searching { find() } }
+        if let error = danmaku.searchError { Text(error).font(.system(size: 13)).foregroundStyle(Theme.warning).padding(.horizontal, 4) }
+        ForEach(danmaku.results) { work in
+            OptionBox {
+                OptionButton(title: Self.name(work), value: "\(work.episodes.count) 集", leads: opened != work.id) {
+                    withAnimation(Motion.appear) { opened = opened == work.id ? nil : work.id }
+                }
+                if opened == work.id {
+                    LazyVStack(spacing: 0) {
+                        ForEach(work.episodes) { episode in
+                            OptionLine()
+                            OptionButton(title: episode.title) {
+                                danmaku.choose(anime: work, episode: episode)
+                                done()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func find() {
+        opened = nil
+        danmaku.runSearch()
+    }
+
+    private static func name(_ work: DanmakuRelay.Anime) -> String {
+        work.title.replacingOccurrences(of: "from dandan", with: "").trimmingCharacters(in: .whitespaces)
     }
 }
 

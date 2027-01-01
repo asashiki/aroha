@@ -33,6 +33,7 @@ struct PlayerPage: View {
                     model.setSubtitleRoom(room.width, of: room.size)
                 }
         }
+        .ignoresSafeArea(.keyboard)
         .background(Theme.Panel.backdrop.ignoresSafeArea())
         .background(SystemVolume.Host().frame(width: 1, height: 1).opacity(0.01))
         .opacity(isAway ? 0 : 1).allowsHitTesting(!isAway).accessibilityHidden(isAway)
@@ -53,6 +54,14 @@ struct PlayerPage: View {
         .onChange(of: model.request?.item?.ref) {
             chrome.scrub = nil
             chrome.show(nil)
+        }
+        .onChange(of: DanmakuStore.shared.status) { _, status in
+            switch status {
+            case .loaded(let count, _): model.osdMessage = count > 0 ? "\(count) 条弹幕" : "这一集还没有弹幕"
+            case .notMatched: model.osdMessage = "没匹配到弹幕，可以在「模块」的弹幕里搜索"
+            case .failed: model.osdMessage = "弹幕没加载出来，可以在「模块」的弹幕里重试"
+            case .idle, .loading, .off: break
+            }
         }
         .onDisappear {
             model.setControlsOverlayVisible(false)
@@ -117,7 +126,7 @@ private struct PlayerPlaces {
 
 @MainActor @Observable
 final class PlayerChrome {
-    enum Panel: Hashable { case speed, tracks, modules, module(PhoneModules.Module), more }
+    enum Panel: Hashable { case speed, dial, more, tracks, modules, module(PhoneModules.Module), danmakuSearch }
     struct Lifted { let module: PhoneModules.Module, isFromBar: Bool, start: CGPoint; var at: CGPoint, isOverBar = false }
 
     var isShown = true
@@ -135,7 +144,8 @@ final class PlayerChrome {
     @ObservationIgnored private var toggled = Date.distantPast
 
     /// The options, which take the right side. The speeds only take the place of some buttons.
-    var isSide: Bool { panel != nil && panel != .speed }
+    var isSide: Bool { panel != nil && !isSpeed }
+    var isSpeed: Bool { panel == .speed || panel == .dial }
 
     func touched() { touches += 1 }
 
@@ -203,8 +213,7 @@ private struct PlayerControls: View {
         .animation(Motion.appear, value: isScrubbing)
         .frame(width: place.free).padding(.leading, place.edge)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Closing the options puts the buttons back at once, so that none slides away under a finger.
-        .animation(chrome.isSide ? Motion.sidebar : nil, value: chrome.isSide)
+        .animation(Motion.sidebar, value: chrome.isSide)
     }
 
     private var title: some View {
@@ -274,14 +283,14 @@ private struct PlayerControls: View {
             Spacer(minLength: 0)
             if !chrome.isSide {
                 HStack(spacing: 0) {
-                    button("字幕和音轨", .subtitle) { chrome.toggle(.tracks) }.opacity(model.selectedSubtitle == nil ? 0.45 : 1)
+                    button("截图", .camera) { Task { await Album.keepScreenshot() } }
                     SpeedButton(chrome: chrome)
                     button("模块", .modules) { chrome.toggle(.modules) }
                     button("更多", .more) { chrome.toggle(.more) }
                 }
                 .caps()
-                // The speeds lie over them. The button stays, since the finger that slides through the speeds is still on it.
-                .opacity(chrome.panel == .speed ? 0.011 : 1).accessibilityHidden(chrome.panel == .speed)
+                // The speeds lie over them. The button stays, since the finger that turns the dial is still on it.
+                .opacity(chrome.isSpeed ? 0.011 : 1).accessibilityHidden(chrome.isSpeed)
             }
         }
     }
@@ -347,15 +356,15 @@ private extension View {
     func caps() -> some View { padding(.horizontal, 5).frame(height: 44).glass(Capsule()) }
 }
 
-private let speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+private let speeds = [0.75, 1, 1.25, 1.5, 2]
 
 private func rate(_ speed: Double) -> String { speed.formatted(.number.precision(.fractionLength(0...2))) }
 
-/// A tap shows the speeds. Held, the finger slides through them, and they close when it lets go.
+/// A tap shows a few speeds. Held, it becomes a dial that follows the finger, and that closes when it lets go.
 private struct SpeedButton: View {
     let chrome: PlayerChrome
     private var model: PlayerModel { .shared }
-    @State private var start: (x: Double, index: Int)?
+    @State private var start: (x: Double, speed: Double)?
 
     var body: some View {
         // Not a group, whose parts would each have a touch area of their own.
@@ -373,12 +382,14 @@ private struct SpeedButton: View {
     private func slid(_ phase: TouchArea.Phase, _ at: CGPoint) {
         switch phase {
         case .began:
-            start = (Double(at.x), speeds.firstIndex { abs($0 - model.speed) < 0.01 } ?? 2)
+            start = (Double(at.x), model.speed)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            chrome.show(.speed)
+            chrome.show(.dial)
         case .moved:
             guard let start else { return }
-            let speed = speeds[min(max(start.index + Int(((at.x - start.x) / 14).rounded()), 0), speeds.count - 1)]
+            let range = SpeedDial.range, moved = (Double(at.x) - start.x) / SpeedDial.width
+            let wanted = start.speed + moved * (range.upperBound - range.lowerBound)
+            let speed = (min(max(wanted, range.lowerBound), range.upperBound) * 20).rounded() / 20
             if speed != model.speed { model.setSpeed(speed) }
         case .ended, .cancelled:
             start = nil
@@ -449,8 +460,8 @@ private struct PlayerPanels: View {
 
     var body: some View {
         ZStack {
-            if chrome.panel == .speed {
-                SpeedRow(chrome: chrome).frame(width: min(380, place.free))
+            if chrome.isSpeed {
+                ZStack { if chrome.panel == .dial { SpeedDial() } else { SpeedRow(chrome: chrome).frame(width: 290) } }
                     .padding(.trailing, place.edge).padding(.bottom, place.tools - 5)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity.combined(with: .offset(y: 8)))
@@ -462,6 +473,28 @@ private struct PlayerPanels: View {
                     .transition(.opacity.combined(with: .offset(x: 28)))
             }
         }
+    }
+}
+
+/// Any speed, while the finger that held the button slides.
+private struct SpeedDial: View {
+    static let width = 240.0, range = 0.5...3.0
+    private var model: PlayerModel { .shared }
+
+    var body: some View {
+        let range = Self.range, part = (min(max(model.speed, range.lowerBound), range.upperBound) - range.lowerBound) / (range.upperBound - range.lowerBound)
+        HStack(spacing: 14) {
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.Panel.ink.opacity(0.22))
+                Capsule().fill(Theme.Panel.text).frame(width: max(8, Self.width * part))
+            }
+            .frame(width: Self.width, height: 8)
+            Text(verbatim: rate(model.speed) + "×").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(Theme.Panel.text)
+                .frame(width: 56, alignment: .trailing)
+        }
+        .padding(.horizontal, 18).frame(height: 54).glass(Capsule(), cover: 0.5)
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .sensoryFeedback(.selection, trigger: Int((model.speed * 4).rounded(.down)))
     }
 }
 
@@ -509,7 +542,7 @@ private struct SidePanel: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                if case .module = panel { head(.back, "返回模块") { chrome.show(.modules) }.padding(.leading, -14) }
+                if let back { head(.back, back.label) { chrome.show(back.panel) }.padding(.leading, -14) }
                 Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.Panel.text).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 head(.close, "关闭") { chrome.show(nil) }
@@ -521,9 +554,9 @@ private struct SidePanel: View {
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
-            .scrollDisabled(chrome.lifted != nil)
-            // As high as its content, up to the whole screen.
-            .frame(height: min(height, place.size.height - 24 - 46))
+            .scrollDisabled(chrome.lifted != nil).scrollDismissesKeyboard(.immediately)
+            // As high as its content, up to the whole screen. The keyboard covers the lower part of the search.
+            .frame(height: panel == .danmakuSearch ? place.size.height - 24 - 46 : min(height, place.size.height - 24 - 46))
             .id(panel)
         }
         .frame(width: PlayerPlaces.side)
@@ -537,12 +570,23 @@ private struct SidePanel: View {
             .buttonStyle(PressStyle(scale: 0.88)).accessibilityLabel(label)
     }
 
+    /// Where the arrow beside the title leads.
+    private var back: (label: String, panel: PlayerChrome.Panel)? {
+        switch panel {
+        case .module: ("返回模块", .modules)
+        case .danmakuSearch: ("返回弹幕", .module(.danmaku))
+        case .tracks: ("返回更多", .more)
+        case .modules, .more, .speed, .dial: nil
+        }
+    }
+
     private var title: String {
         switch panel {
         case .tracks: "字幕和音轨"
         case .modules: "模块"
         case .module(let module): module.title
-        case .more, .speed: "更多"
+        case .danmakuSearch: "搜索弹幕"
+        case .more, .speed, .dial: "更多"
         }
     }
 
@@ -550,8 +594,9 @@ private struct SidePanel: View {
         switch panel {
         case .tracks: tracks
         case .modules: list
-        case .module(let module): ModuleOptions(module: module)
-        case .more, .speed: more
+        case .module(let module): ModuleOptions(module: module) { chrome.show(.danmakuSearch) }
+        case .danmakuSearch: DanmakuSearch { chrome.show(.module(.danmaku)) }
+        case .more, .speed, .dial: more
         }
     }
 
@@ -603,21 +648,13 @@ private struct SidePanel: View {
 
     @ViewBuilder private var more: some View {
         OptionBox {
+            let subtitle = model.tracks.first { $0.kind == .subtitle && $0.isSelected }
+            OptionButton(title: "字幕和音轨", note: subtitle?.displayTitle ?? "没有显示字幕", leads: true) { chrome.show(.tracks) }
+        }
+        OptionBox {
             OptionPick(title: "画面", choices: [(VideoZoomMode.fit, "适应"), (.fill, "铺满"), (.aspect16x9, "16:9"), (.aspect4x3, "4:3")],
                        chosen: Binding(get: { model.videoZoomMode }, set: { model.setVideoZoomMode($0) }))
         }
-        Button {
-            chrome.show(nil)
-            Task { await Album.keepScreenshot() }
-        } label: {
-            HStack(spacing: 8) {
-                Glyph(.camera, size: 20)
-                Text("截图").font(.system(size: 15, weight: .medium))
-            }
-            .foregroundStyle(Theme.Panel.text).frame(maxWidth: .infinity).frame(height: 46)
-            .background(Theme.Panel.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)).contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
         OptionBox {
             OptionToggle(title: "自动跳过片头", isOn: $skipsIntro)
             OptionLine()
