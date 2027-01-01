@@ -3,6 +3,37 @@
   "plugins": [
     {
       "manifest": {
+        "id": "aroha.translate",
+        "name": "字幕翻译",
+        "summary": "把字幕翻译成别的语言，可以显示双语",
+        "symbol": "character.bubble",
+        "tint": "#5B8DEF",
+        "version": "1.0.1",
+        "apiVersion": 1,
+        "minAppVersion": "2.3.0",
+        "requires": [
+          "settings",
+          "playback",
+          "subtitles",
+          "danmaku",
+          "cache",
+          "ai"
+        ],
+        "ai": [
+          "chat"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "字幕",
+        "homepageURL": "https://aroha.win/",
+        "config": []
+      },
+      "path": "modules/subtitle-translate.arohaplugin",
+      "sha256": "0d2caf7cd58720edab204a4ccb705d6b87906b49f0bff140c3908e6859f5ab25"
+    },
+    {
+      "manifest": {
         "id": "aroha.anirss",
         "name": "自动追番",
         "summary": "订阅番剧，自动下载新集",
@@ -39,96 +70,6 @@
       },
       "path": "modules/anirss.arohaplugin",
       "sha256": "57c655099c0f4db3e0eca3175b47b806d66a57ae7f6413d68c1ac7413e0d9125"
-    },
-    {
-      "manifest": {
-        "id": "aroha.aniskip",
-        "name": "AniSkip 片头片尾",
-        "summary": "在「更多」开启自动跳过。片源缺少片头或片尾标记时，按本季 MAL 编号和集号查询。",
-        "symbol": "forward.end.alt",
-        "tint": "#97979F",
-        "version": "1.1.0",
-        "apiVersion": 1,
-        "requires": [
-          "settings",
-          "fetch",
-          "markers"
-        ],
-        "hosts": [
-          "api.aniskip.com"
-        ],
-        "author": "Aroha",
-        "kind": "script",
-        "enabledByDefault": true,
-        "category": "工具",
-        "homepageURL": "https://www.aniskip.com/",
-        "config": [
-          {
-            "key": "mappings",
-            "title": "补充或纠正本季的 MyAnimeList 编号",
-            "type": "text",
-            "defaultValue": "",
-            "help": "没有 MAL 编号时可手动指定，如「进击的巨人#1=16498」。使用媒体库的完整系列名和季号，多季用分号分隔。"
-          }
-        ]
-      },
-      "path": "modules/aniskip.arohaplugin",
-      "sha256": "7f4800f7410f8f7ddb04df5520f607194c0800a5456620b321b769b49655863c"
-    },
-    {
-      "manifest": {
-        "id": "aroha.filters",
-        "name": "动漫滤镜",
-        "summary": "开启「Aroha 超分与补帧」后，在「画面 → 滤镜」里选择赛璐璐或油画。",
-        "symbol": "camera.filters",
-        "tint": "#F29E4D",
-        "version": "1.0.0",
-        "apiVersion": 1,
-        "requires": [
-          "video.filters"
-        ],
-        "author": "Aroha",
-        "kind": "script",
-        "enabledByDefault": true,
-        "category": "画质",
-        "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/filters.arohaplugin",
-        "config": []
-      },
-      "path": "modules/filters.arohaplugin",
-      "sha256": "e01d3ff0ab6cef9004b42aa75b91f439a8ff4c2ca43768cded997ee532f8ba95"
-    },
-    {
-      "manifest": {
-        "id": "aroha.ratings",
-        "name": "动画评分排行",
-        "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
-        "symbol": "chart.bar.xaxis",
-        "tint": "#E8A23D",
-        "version": "1.0.1",
-        "apiVersion": 1,
-        "minAppVersion": "2.3.0",
-        "requires": [
-          "settings",
-          "fetch",
-          "pages",
-          "cache"
-        ],
-        "hosts": [
-          "aroha.win",
-          "bgm.tv",
-          "lain.bgm.tv",
-          "anilist.co",
-          "myanimelist.net"
-        ],
-        "author": "Aroha",
-        "kind": "script",
-        "enabledByDefault": true,
-        "category": "追番",
-        "homepageURL": "https://aroha.win/",
-        "config": []
-      },
-      "path": "modules/ratings.arohaplugin",
-      "sha256": "1a38dad3dda6b0700160a027de8154a4c9d0a5ea8abd452c129e6d386cd6778b"
     },
     {
       "manifest": {
@@ -201,6 +142,96 @@
     },
     {
       "manifest": {
+        "id": "aroha.ratings",
+        "name": "动画评分排行",
+        "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
+        "symbol": "chart.bar.xaxis",
+        "tint": "#E8A23D",
+        "version": "1.0.1",
+        "apiVersion": 1,
+        "minAppVersion": "2.3.0",
+        "requires": [
+          "settings",
+          "fetch",
+          "pages",
+          "cache"
+        ],
+        "hosts": [
+          "aroha.win",
+          "bgm.tv",
+          "lain.bgm.tv",
+          "anilist.co",
+          "myanimelist.net"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "追番",
+        "homepageURL": "https://aroha.win/",
+        "config": []
+      },
+      "path": "modules/ratings.arohaplugin",
+      "sha256": "1a38dad3dda6b0700160a027de8154a4c9d0a5ea8abd452c129e6d386cd6778b"
+    },
+    {
+      "manifest": {
+        "id": "aroha.aniskip",
+        "name": "AniSkip 片头片尾",
+        "summary": "在「更多」开启自动跳过。片源缺少片头或片尾标记时，按本季 MAL 编号和集号查询。",
+        "symbol": "forward.end.alt",
+        "tint": "#97979F",
+        "version": "1.1.0",
+        "apiVersion": 1,
+        "requires": [
+          "settings",
+          "fetch",
+          "markers"
+        ],
+        "hosts": [
+          "api.aniskip.com"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "工具",
+        "homepageURL": "https://www.aniskip.com/",
+        "config": [
+          {
+            "key": "mappings",
+            "title": "补充或纠正本季的 MyAnimeList 编号",
+            "type": "text",
+            "defaultValue": "",
+            "help": "没有 MAL 编号时可手动指定，如「进击的巨人#1=16498」。使用媒体库的完整系列名和季号，多季用分号分隔。"
+          }
+        ]
+      },
+      "path": "modules/aniskip.arohaplugin",
+      "sha256": "7f4800f7410f8f7ddb04df5520f607194c0800a5456620b321b769b49655863c"
+    },
+    {
+      "manifest": {
+        "id": "aroha.filters",
+        "name": "动漫滤镜",
+        "summary": "开启「Aroha 超分与补帧」后，在「画面 → 滤镜」里选择赛璐璐或油画。",
+        "symbol": "camera.filters",
+        "tint": "#F29E4D",
+        "version": "1.0.0",
+        "apiVersion": 1,
+        "requires": [
+          "video.filters"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "画质",
+        "homepageURL": "https://github.com/asashiki/aroha/tree/main/modules/filters.arohaplugin",
+        "config": []
+      },
+      "path": "modules/filters.arohaplugin",
+      "sha256": "e01d3ff0ab6cef9004b42aa75b91f439a8ff4c2ca43768cded997ee532f8ba95"
+    },
+    {
+      "manifest": {
         "id": "aroha.stats",
         "name": "观看统计",
         "summary": "看了什么、看了多久，还能生成分享图",
@@ -224,37 +255,6 @@
       },
       "path": "modules/stats.arohaplugin",
       "sha256": "f0378f0c75bb17aef3bb84ddfafa6a4808218d36ecdebedb73a739eadb72a4dd"
-    },
-    {
-      "manifest": {
-        "id": "aroha.translate",
-        "name": "字幕翻译",
-        "summary": "把字幕翻译成别的语言，可以显示双语",
-        "symbol": "character.bubble",
-        "tint": "#5B8DEF",
-        "version": "1.0.1",
-        "apiVersion": 1,
-        "minAppVersion": "2.3.0",
-        "requires": [
-          "settings",
-          "playback",
-          "subtitles",
-          "danmaku",
-          "cache",
-          "ai"
-        ],
-        "ai": [
-          "chat"
-        ],
-        "author": "Aroha",
-        "kind": "script",
-        "enabledByDefault": true,
-        "category": "字幕",
-        "homepageURL": "https://aroha.win/",
-        "config": []
-      },
-      "path": "modules/subtitle-translate.arohaplugin",
-      "sha256": "0d2caf7cd58720edab204a4ccb705d6b87906b49f0bff140c3908e6859f5ab25"
     }
   ]
 }

@@ -43,7 +43,9 @@ struct ModulesPage: View {
     // An unofficial module's category is unreviewed text, so it never becomes a chip of its own.
     private var categories: [String] {
         let source = tab == 0 ? host.entries.map(\.manifest) : catalog.plugins.map(\.manifest) + planned
-        return ["全部"] + Set(source.map(\.category)).sorted()
+        // In the order of the list, which has the best first.
+        var seen: Set<String> = []
+        return ["全部"] + source.map(\.category).filter { seen.insert($0).inserted }
     }
 
     /// The linked module when it is listed in the lower, unofficial grid.

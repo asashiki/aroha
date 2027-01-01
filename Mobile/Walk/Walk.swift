@@ -198,6 +198,13 @@ final class Walk: XCTestCase {
         install("语音识别字幕")
         pause(1)
         picture("30 modules installed")
+        // They stay where they were, among the others of their kind.
+        tap("字幕分类")
+        pause(1)
+        XCTAssert(button(startingWith: "字幕翻译").exists, "an installed module left its kind")
+        XCTAssertFalse(button(startingWith: "AniSkip").exists, "a module of another kind is shown")
+        picture("30a modules of one kind")
+        tap("全部分类")
         tap("收拢")
         pause(1)
         picture("31 modules, pages of installed ones")

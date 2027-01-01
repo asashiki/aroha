@@ -275,6 +275,9 @@ public final class PluginCatalog {
 
     public func unsupportedReason(_ plugin: CatalogPlugin) -> String? { app.unsupportedReason(plugin.manifest) }
 
+    /// Whether an installed module is somebody else's. The lists may no longer have it.
+    public func isUnofficial(_ id: String) -> Bool { host.entries.first { $0.id == id }?.receipt?.catalogSource != nil }
+
     /// nil: installs with one click.
     public func consent(for plugin: CatalogPlugin) -> InstallConsent? {
         (plugin.source != nil || plugin.manifest.ai != nil) && host.manifest(plugin.id) == nil ? InstallConsent(plugin: plugin) : nil

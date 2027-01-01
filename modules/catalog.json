@@ -42,39 +42,6 @@
     },
     {
       "manifest": {
-        "id": "aroha.ratings",
-        "name": "动画评分排行",
-        "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
-        "symbol": "chart.bar.xaxis",
-        "tint": "#E8A23D",
-        "version": "1.0.1",
-        "apiVersion": 1,
-        "minAppVersion": "2.3.0",
-        "requires": [
-          "settings",
-          "fetch",
-          "pages",
-          "cache"
-        ],
-        "hosts": [
-          "aroha.win",
-          "bgm.tv",
-          "lain.bgm.tv",
-          "anilist.co",
-          "myanimelist.net"
-        ],
-        "author": "Aroha",
-        "kind": "script",
-        "enabledByDefault": true,
-        "category": "追番",
-        "homepageURL": "https://aroha.win/",
-        "config": []
-      },
-      "path": "modules/ratings.arohaplugin",
-      "sha256": "1a38dad3dda6b0700160a027de8154a4c9d0a5ea8abd452c129e6d386cd6778b"
-    },
-    {
-      "manifest": {
         "id": "aroha.schedule",
         "name": "番剧时间表",
         "summary": "一周番剧播出时间，在追的排在前面",
@@ -111,6 +78,39 @@
       },
       "path": "modules/schedule.arohaplugin",
       "sha256": "e57988dd67f2c2cbe34ca289c7eaaeec7884c26400ed77a6343ef60a103c2a47"
+    },
+    {
+      "manifest": {
+        "id": "aroha.ratings",
+        "name": "动画评分排行",
+        "summary": "对比 Bangumi、AniList 和 MAL 对每季动画的评分",
+        "symbol": "chart.bar.xaxis",
+        "tint": "#E8A23D",
+        "version": "1.0.1",
+        "apiVersion": 1,
+        "minAppVersion": "2.3.0",
+        "requires": [
+          "settings",
+          "fetch",
+          "pages",
+          "cache"
+        ],
+        "hosts": [
+          "aroha.win",
+          "bgm.tv",
+          "lain.bgm.tv",
+          "anilist.co",
+          "myanimelist.net"
+        ],
+        "author": "Aroha",
+        "kind": "script",
+        "enabledByDefault": true,
+        "category": "追番",
+        "homepageURL": "https://aroha.win/",
+        "config": []
+      },
+      "path": "modules/ratings.arohaplugin",
+      "sha256": "1a38dad3dda6b0700160a027de8154a4c9d0a5ea8abd452c129e6d386cd6778b"
     },
     {
       "manifest": {

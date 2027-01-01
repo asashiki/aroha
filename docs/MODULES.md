@@ -233,7 +233,7 @@ open -a Aroha --args --allow-local-services
 2. 执行 `node Tools/build-catalog.mjs`，把两份生成的目录一起提交。
 3. 提 [Pull Request](https://github.com/asashiki/aroha/compare)，写明用途、许可证、访问哪些网站、读取哪些记录、发送什么数据、怎么测试。
 
-合并后随官网发布，以后每次更新也走这个流程。
+合并后随官网发布，以后每次更新也走这个流程。模块在应用里的先后由维护者在 `Tools/build-catalog.mjs` 的 `order` 里决定，没写的排在最后。
 
 Aroha 2.0.4 到 2.0.8 仍会读取官方目录，但不认识 `hosts`、`access`、`service`、`ai`、`platforms` 和 `minAppVersion`。官方模块不能靠这几个字段挡住旧版。`requires` 可以：写上旧版没有的能力，如 `pages`，旧版就装不了。
 

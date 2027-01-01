@@ -9,42 +9,103 @@ import SwiftUI
 
 // MARK: - To install
 
-/// Below the modules that are there: those that can be had.
-struct ModuleStore: View {
+/// When the lists were last asked for.
+@MainActor private var storeAsked = Date.distantPast
+
+/// Below the modules that are part of the app: all others by kind. An installed one keeps its place among them.
+struct ModuleStore<Installed: View>: View {
+    @ViewBuilder let installed: (PhoneModules.Module) -> Installed
+    /// Nil: all kinds.
+    @State private var chosen: String?
     private var catalog: PluginCatalog { .shared }
-    /// When the lists were last asked for.
-    private static var asked = Date.distantPast
+
+    private struct Item: Identifiable {
+        let manifest: PluginManifest
+        /// Nil: it is installed.
+        var offer: CatalogPlugin?
+        var id: String { manifest.id }
+    }
 
     var body: some View {
-        let official = offered(catalog.plugins), others = offered(catalog.community)
+        let mine = PluginHost.shared.entries.filter { $0.folder != nil }.map(\.manifest)
+        // Installed, but the lists are not there yet or no longer have it.
+        let listed = Set((catalog.plugins + catalog.community).map(\.id)), rest = mine.filter { !listed.contains($0.id) }
+        let official = items(catalog.plugins, mine, rest.filter { !catalog.isUnofficial($0.id) })
+        let others = items(catalog.community, mine, rest.filter { catalog.isUnofficial($0.id) })
+        let kinds = kinds(official), kind = chosen.flatMap { kinds.contains($0) ? $0 : nil }
         VStack(alignment: .leading, spacing: 0) {
-            if !official.isEmpty { list("可以安装", official) }
-            if !others.isEmpty { list("其他人做的", others) }
+            if !official.isEmpty {
+                OptionHeading("可以安装")
+                if kinds.count > 1 { chips(kinds, kind) }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                box(official, kind)
+                if others.contains(where: { kind == nil || $0.manifest.category == kind }) {
+                    OptionHeading("其他人做的")
+                    box(others, kind)
+                }
+            }
+            // As high as all of them: with a short kind the chips would otherwise slip away from under the finger.
+            .frame(minHeight: Double(official.count + others.count) * 62, alignment: .top)
             if catalog.plugins.isEmpty {
                 if catalog.isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 26)
                 } else if let error = catalog.error {
-                    OptionHeading("可以安装")
-                    OptionBox { OptionButton(title: "重试", note: error) { Task { await catalog.refresh() } } }
+                    if official.isEmpty { OptionHeading("可以安装") }
+                    OptionBox { OptionButton(title: "重试", note: error) { Task { await catalog.refresh() } } }.padding(.top, official.isEmpty ? 0 : 12)
                 }
             }
         }
+        .animation(Motion.edit, value: mine.map(\.id))
         .task {
-            guard Date().timeIntervalSince(Self.asked) > 600 || catalog.plugins.isEmpty else { return }
-            Self.asked = Date()
+            guard Date().timeIntervalSince(storeAsked) > 600 || catalog.plugins.isEmpty else { return }
+            storeAsked = Date()
             await catalog.refresh()
             await catalog.updateInstalled()
         }
     }
 
-    private func offered(_ plugins: [CatalogPlugin]) -> [CatalogPlugin] { plugins.filter { [.available, .unsupported].contains(catalog.status($0)) } }
+    private func items(_ plugins: [CatalogPlugin], _ mine: [PluginManifest], _ rest: [PluginManifest]) -> [Item] {
+        plugins.map { plugin in Item(manifest: plugin.manifest, offer: mine.contains { $0.id == plugin.id } ? nil : plugin) } + rest.map { Item(manifest: $0) }
+    }
 
-    @ViewBuilder private func list(_ title: String, _ plugins: [CatalogPlugin]) -> some View {
-        OptionHeading(title)
-        OptionBox {
-            ForEach(plugins) { plugin in
-                if plugin.id != plugins.first?.id { OptionLine() }
-                row(plugin)
+    /// In the order of the list, which has the best first.
+    private func kinds(_ items: [Item]) -> [String] {
+        var seen: Set<String> = []
+        return items.map(\.manifest.category).filter { seen.insert($0).inserted }
+    }
+
+    private func chips(_ kinds: [String], _ kind: String?) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                chip("全部", isOn: kind == nil) { chosen = nil }
+                ForEach(kinds, id: \.self) { name in chip(name, isOn: kind == name) { chosen = name } }
+            }
+            .padding(.horizontal, 14)
+        }
+        .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .padding(.horizontal, -14).padding(.top, -6).padding(.bottom, 4)
+    }
+
+    private func chip(_ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).font(.system(size: 13, weight: .medium)).foregroundStyle(isOn ? Theme.onAccent : Theme.Panel.text.opacity(0.76))
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(isOn ? Theme.accent : Theme.Panel.ink.opacity(0.08), in: Capsule())
+                // More to touch than there is to see.
+                .frame(height: 40).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel(name + "分类").accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    @ViewBuilder private func box(_ items: [Item], _ kind: String?) -> some View {
+        let shown = items.filter { kind == nil || $0.manifest.category == kind }
+        if !shown.isEmpty {
+            OptionBox {
+                ForEach(shown) { item in
+                    if item.id != shown.first?.id { OptionLine() }
+                    if let plugin = item.offer { row(plugin) } else { installed(.script(item.id)) }
+                }
             }
         }
     }
