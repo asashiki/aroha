@@ -94,7 +94,9 @@ struct PlayerPage: View {
                 RoundButton(.unlock, "解锁") { withAnimation(Motion.chrome) { (chrome.isLocked, chrome.isShown, chrome.offersUnlock) = (false, true, false) } }
                     .padding(.leading, place.edge).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
             }
-            PlayerMessage(chrome: chrome)
+            // Beside the options and below the title, which it would cover there.
+            PlayerMessage(chrome: chrome).padding(.top, isShown && chrome.isSide ? 52 : 0)
+                .frame(width: isShown && chrome.isSide ? place.words : place.size.width).frame(maxWidth: .infinity, alignment: .leading)
             if let lifted = chrome.lifted {
                 Glyph(lifted.module.glyph, size: 24).foregroundStyle(Theme.Panel.text).frame(width: 52, height: 52)
                     .background(Theme.surfaceHigh.opacity(0.96), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
