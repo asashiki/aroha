@@ -190,6 +190,9 @@ final class Walk: XCTestCase {
         pause(1)
         picture("29 before installing")
         install("字幕翻译")
+        tap("安装语音识别字幕")
+        pause(1)
+        install("语音识别字幕")
         pause(1)
         picture("30 modules installed")
         tap("收拢")
@@ -223,6 +226,12 @@ final class Walk: XCTestCase {
         tap("字幕翻译")
         pause(3)
         picture("38 player, translating subtitles")
+        tap("返回模块")
+        tap("语音识别字幕")
+        // A phone has no recogniser of its own, and no service is filled in here.
+        let advice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '未填写识别模型'")).firstMatch
+        XCTAssert(advice.waitForExistence(timeout: 10), "the module doesn't say what it needs")
+        picture("39 player, recognising speech")
         tap("关闭")
         tap("返回")
     }
