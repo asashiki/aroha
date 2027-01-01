@@ -5,14 +5,15 @@ name: Phone
 # gh workflow run phone.yml --ref <branch>
 # With "-f part=player" or "-f part=modules" it only signs in and walks through those. With "-f part=wide" it goes through the
 # pages on an iPad. With "-f part=swipes" it only swipes through the recommendations of the home page. With "-f part=quits" it
-# only plays and quits again and again, and says how long each quit took.
+# only plays and quits again and again, and says how long each quit took. With "-f part=system" it changes the look of the
+# system's glass and the size of the window, on an iPad.
 on:
   workflow_dispatch:
     inputs:
       part:
         description: What to run
         type: choice
-        options: [pages, player, modules, wide, swipes, quits]
+        options: [pages, player, modules, wide, swipes, system, quits]
         default: pages
 
 permissions:

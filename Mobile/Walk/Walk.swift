@@ -444,6 +444,47 @@ final class Walk: XCTestCase {
         picture("70 home, after the swipes")
     }
 
+    /// What the system changes about the app: the look of its glass, and the size of its window on an iPad.
+    func testSystemWideAlone() {
+        continueAfterFailure = true
+        signIn()
+        pause(3)
+        picture("80 glass as it comes")
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        for name in ["Display & Brightness", "Liquid Glass", "Tinted"] {
+            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            for _ in 0..<4 where !(row.waitForExistence(timeout: 3) && row.isHittable) { settings.swipeUp() }
+            guard row.exists, row.isHittable else {
+                print("SYSTEM no \(name)")
+                break
+            }
+            row.tap()
+            print("SYSTEM found \(name)")
+            pause(1)
+        }
+        picture("81 glass in the settings")
+        app.activate()
+        pause(3)
+        picture("82 glass tinted")
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        print("SYSTEM window before \(app.windows.firstMatch.frame)")
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.99))
+            .press(forDuration: 0.3, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)))
+        pause(3)
+        print("SYSTEM window after \(app.windows.firstMatch.frame)")
+        picture("83 small window, home")
+        tap("媒体库")
+        pause(2)
+        picture("84 small window, libraries")
+        button(startingWith: "动画").tap()
+        pause(2)
+        picture("85 small window, library")
+        button(startingWith: "纸灯塔").tap()
+        pause(2)
+        picture("86 small window, show")
+    }
+
     private func signIn() {
         tap("首页")
         tap("添加服务器")
