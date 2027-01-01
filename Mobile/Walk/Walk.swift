@@ -2,7 +2,7 @@ import XCTest
 
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
 /// part signs in for the others. Each part starts the app anew and ends at its first fault, so that one fault doesn't hide
-/// the pages of the next part. `testQuitting` is run by itself. Run by `Tools/walk-phone.sh`.
+/// the pages of the next part. `testPlayerAlone` and `testQuitting` are run by themselves. Run by `Tools/walk-phone.sh`.
 @MainActor
 final class Walk: XCTestCase {
     private static let server = "http://127.0.0.1:8096"
@@ -110,6 +110,10 @@ final class Walk: XCTestCase {
         XCTAssert(app.buttons.matching(identifier: "弹幕").allElementsBoundByIndex.contains { $0.frame.midX < app.frame.width / 3 },
                   "the module didn't land at the lower left")
         tap("关闭")
+        // Held, it turns into a dial, which only the film shows.
+        let speed = app.buttons["倍速"].firstMatch, middle = speed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.8, thenDragTo: middle.withOffset(CGVector(dx: 50, dy: 0)), withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertNotEqual(speed.value as? String, "1", "the speed doesn't follow the finger")
         tap("倍速")
         pause(1)
         picture("22 player, speeds")
@@ -136,6 +140,11 @@ final class Walk: XCTestCase {
         episode.tap()
         pause(8)
         picture("21b player, danmaku")
+    }
+
+    func testPlayerAlone() throws {
+        signIn()
+        try test3Player()
     }
 
     func test4DownloadsAndSearch() {

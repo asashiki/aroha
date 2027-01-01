@@ -3,14 +3,15 @@ name: Phone
 # Builds the iPhone app for the simulator and walks through its pages, signed in to a stand-in server. The pictures and a
 # film of the walk are kept with the run. Started by hand once a batch of changes is ready, as it takes a quarter of an hour:
 # gh workflow run phone.yml --ref <branch>
-# With "-f part=quits" it only plays and quits again and again, and says how long each quit took.
+# With "-f part=player" it only signs in and walks through the player. With "-f part=quits" it only plays and quits again
+# and again, and says how long each quit took.
 on:
   workflow_dispatch:
     inputs:
       part:
         description: What to run
         type: choice
-        options: [pages, quits]
+        options: [pages, player, quits]
         default: pages
 
 permissions:
