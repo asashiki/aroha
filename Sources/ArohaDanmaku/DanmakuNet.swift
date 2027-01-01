@@ -61,6 +61,7 @@ public enum DanmakuRelay {
         var errorDescription: String? {
             switch self {
             case .badURL: return "弹幕服务地址无效"
+            case .http(429): return "弹幕服务现在太忙，过一会儿再试"
             case .http(let c): return "弹幕服务返回 HTTP \(c)"
             case .offline(let m): return "连不上弹幕服务：\(m)"
             }
@@ -239,6 +240,16 @@ enum DanmakuTitleMatch {
 
     private static let extraWords = ["剧场版", "劇場版", "ova", "oad", "特别篇", "特別篇", "总集篇", "總集篇", "movie"]
 
+    /// Translations of one title often differ in a single character (加油中村君, 加油吧中村君). A number tells works apart.
+    static func isNearly(_ a: String, _ b: String) -> Bool {
+        guard min(a.count, b.count) >= 5, abs(a.count - b.count) <= 1 else { return false }
+        let start = zip(a, b).prefix { $0 == $1 }.count
+        let x = a.dropFirst(start), y = b.dropFirst(start)
+        let end = zip(x.reversed(), y.reversed()).prefix { $0 == $1 }.count
+        let left = [x.dropLast(end), y.dropLast(end)]
+        return left.allSatisfy { $0.count <= 1 && !$0.contains(where: \.isNumber) }
+    }
+
     static func score(title: String, type: String, keyword: String, season: Int, movie: Bool) -> Int? {
         let kw = Self.season(of: keyword).core
         let (s, core) = Self.season(of: title)
@@ -247,6 +258,7 @@ enum DanmakuTitleMatch {
         if core == kw { score = 100 }
         else if core.hasPrefix(kw) || kw.hasPrefix(core) { score = 55 }
         else if core.contains(kw) { score = 40 }
+        else if isNearly(core, kw) { score = 80 }
         else { return nil }
         if !movie {
             if season <= 1 { score += s == nil || s == 1 ? 30 : -50 }
