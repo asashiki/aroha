@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 /// The field editor in a window that is never ordered in. Nothing here goes through the system's input source.
 @MainActor

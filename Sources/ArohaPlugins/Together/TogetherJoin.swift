@@ -2,6 +2,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
+import ArohaTogether
 
 /// "加入一起看？"
 struct TogetherJoin: View {

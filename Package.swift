@@ -8,6 +8,7 @@
 //   ArohaDanmaku   comments over the film: matching, settings, the layer that draws them
 //   ArohaPluginSDK plugin protocol, manifest, host, contribution slots, JavaScriptCore script plugins
 //   ArohaBangumi   Bangumi for the Mac and the phone: the account, the 在看 list, matching, sending what was watched; no views
+//   ArohaTogether  watching together for the Mac and the phone: the room, finding its episode, talking (Mac only); no views
 //   ArohaUI        app shell, browsing, detail, search, settings, modules centre, player screen
 //   ArohaPlugins   built-in plugins (quality, filters, danmaku, Bangumi, pre-interpolation, watch together, ...)
 //   ArohaVoice     voice between friends who watch together (LiveKit's build of WebRTC); imports nothing of Aroha
@@ -36,6 +37,7 @@ let package = Package(
         .library(name: "ArohaDanmaku", targets: ["ArohaDanmaku"]),
         .library(name: "ArohaPluginSDK", targets: ["ArohaPluginSDK"]),
         .library(name: "ArohaBangumi", targets: ["ArohaBangumi"]),
+        .library(name: "ArohaTogether", targets: ["ArohaTogether"]),
         .library(name: "ArohaUI", targets: ["ArohaUI"]),
         .library(name: "ArohaPlugins", targets: ["ArohaPlugins"]),
         .library(name: "ArohaVoice", targets: ["ArohaVoice"]),
@@ -65,17 +67,19 @@ let package = Package(
         .target(name: "ArohaDanmaku", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .target(name: "ArohaPluginSDK", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
         .target(name: "ArohaBangumi", dependencies: ["ArohaCore", "ArohaPlayer", "ArohaPluginSDK"]),
+        .target(name: "ArohaTogether", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaPlayer", "ArohaPluginSDK",
+                                                      .target(name: "ArohaVoice", condition: .when(platforms: [.macOS]))]),
         .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK"]),
         .target(name: "ArohaControl"),
         .executableTarget(name: "aroha-cli", dependencies: ["ArohaControl"]),
-        .target(name: "ArohaPlugins", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaDanmaku", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice", "ArohaControl"]),
+        .target(name: "ArohaPlugins", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaDanmaku", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaTogether", "ArohaVoice", "ArohaControl"]),
         .target(name: "ArohaVoice", dependencies: [.product(name: "LiveKitWebRTC", package: "webrtc-xcframework")]),
         // Headless checks against a real server / mpv (no UI): `swift run aroha-probe <command>`.
         .executableTarget(name: "aroha-probe", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .testTarget(name: "ArohaCoreTests", dependencies: ["ArohaCore"]),
         .testTarget(name: "ArohaUITests", dependencies: ["ArohaUI", "ArohaPluginSDK", "ArohaPlayer"]),
         .testTarget(name: "ArohaPluginsTests",
-                    dependencies: ["ArohaPlugins", "ArohaBangumi", "ArohaDanmaku", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaCore", "ArohaVoice", "ArohaControl"]),
+                    dependencies: ["ArohaPlugins", "ArohaBangumi", "ArohaDanmaku", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaCore", "ArohaTogether", "ArohaVoice", "ArohaControl"]),
         .testTarget(name: "ArohaVoiceTests", dependencies: ["ArohaVoice"]),
     ],
     swiftLanguageModes: [.v6]

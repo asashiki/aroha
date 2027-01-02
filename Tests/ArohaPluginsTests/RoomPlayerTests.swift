@@ -3,6 +3,7 @@ import Testing
 @testable import ArohaCore
 @testable import ArohaPlayer
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 /// Files "Show - 01.mkv" and so on: a minute of silence that mpv really plays, without a window and without sound.
 @MainActor enum TestFilms {

@@ -3,6 +3,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
+import ArohaTogether
 
 /// Over the film while in a room: faces and microphone, notices, waiting, reconnecting.
 struct TogetherOverlay: View {

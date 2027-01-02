@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 /// Escape in the join window, in a window that is never ordered in. Each case runs both ways a key can travel:
 /// `equivalentsFirst` offers it as a key equivalent before the first responder, as the application does for a real

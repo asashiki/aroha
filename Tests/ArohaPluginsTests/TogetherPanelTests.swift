@@ -5,6 +5,7 @@ import Testing
 import ArohaCore
 import ArohaDesign
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 @MainActor struct TogetherPanelTests {
     /// A positive shift puts my picture further into the film, so I see each scene before the friends do.

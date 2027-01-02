@@ -3,6 +3,7 @@ import Testing
 @testable import ArohaPlayer
 @testable import ArohaPlugins
 @testable import ArohaPluginSDK
+@testable import ArohaTogether
 
 extension SharedPlayerTests {
     @MainActor @Suite struct TogetherEndsTests {

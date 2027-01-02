@@ -1,56 +1,67 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Observation
 import ArohaCore
 import ArohaPlayer
 import ArohaPluginSDK
 
-/// The room this Mac is in, for every view of the module.
+/// The room this device is in, for every view of the module.
 @MainActor @Observable
-final class TogetherRoom {
-    static let shared = TogetherRoom()
-    static let pluginID = "aroha.watch-together"
-    static let limit = 4
+public final class TogetherRoom {
+    public static let shared = TogetherRoom()
+    public static let pluginID = "aroha.watch-together"
+    public static let limit = 4
 
-    struct Notice: Identifiable, Equatable {
-        let id: Int
-        let text: String
+    public struct Notice: Identifiable, Equatable {
+        public let id: Int
+        public let text: String
     }
 
-    enum Lookup: Equatable {
+    public enum Lookup: Equatable {
         case searching
         case ask(TogetherCandidate)
         case missing(WatchMedia)
     }
 
     /// nil while alone. Views read members, chat, state, phase, asksToSkip, missing and offset from it.
-    private(set) var party: WatchParty?
-    private(set) var voice: TogetherVoice?
+    public private(set) var party: WatchParty?
+    /// Always nil on the phone, which cannot talk yet.
+    public private(set) var voice: TogetherVoice?
     /// One line at a time in the notice place; it goes away by itself.
-    private(set) var notice: Notice?
+    public private(set) var notice: Notice?
     /// Set while the room's episode is not open here and something has to happen.
-    private(set) var lookup: Lookup?
+    public private(set) var lookup: Lookup?
     /// Whose connection broke a moment ago. Most are back within seconds, on the same seat.
     private(set) var away: [WatchParty.Member] = []
 
-    var isPanelOpen = false {
+    public var isPanelOpen = false {
         didSet { if isPanelOpen != oldValue { PlayerModel.shared.holdControls("aroha.together.panel", isPanelOpen) } }
     }
-    var isTyping = false
+    public var isTyping = false
     /// The conversation next to the bar, while no film is on screen.
-    var isChatOpen = false
+    public var isChatOpen = false
     /// A link was opened: the join window shows while this is set.
-    var invitation: WatchInvite?
+    public var invitation: WatchInvite?
 
     @ObservationIgnored let settings = PluginSettings(pluginId: TogetherRoom.pluginID)
     /// Tests stand in for the network and the clipboard here.
     @ObservationIgnored var makeParty: @MainActor (WatchInvite, String, any WatchPlayer) -> WatchParty = {
         WatchParty(invite: $0, name: $1, player: $2)
     }
+    #if os(macOS)
     @ObservationIgnored var makeVoice: TogetherVoice.Factory = TogetherVoice.component
     @ObservationIgnored var copyText: (String) -> Void = {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString($0, forType: .string)
     }
+    #else
+    @ObservationIgnored var copyText: (String) -> Void = { UIPasteboard.general.string = $0 }
+    #endif
+    /// The window where a file is picked for the room, if the app has one, is no longer needed.
+    @ObservationIgnored public var closeFileChooser: @MainActor () -> Void = {}
     @ObservationIgnored private var player: RoomPlayer?
     @ObservationIgnored private var search: Task<Void, Never>?
     /// Counts searches, so that one that is over cannot say anything any more.
@@ -69,32 +80,39 @@ final class TogetherRoom {
     @ObservationIgnored private var lost = 0
     @ObservationIgnored private var film: WatchMedia?
 
-    var isInRoom: Bool { party != nil }
+    public var isInRoom: Bool { party != nil }
     /// In a room, and no film on screen.
-    var showsBar: Bool { isInRoom && !(PlayerModel.shared.isActive && !PlayerModel.shared.isAudioOnly) }
+    public var showsBar: Bool { isInRoom && !(PlayerModel.shared.isActive && !PlayerModel.shared.isAudioOnly) }
 
     /// Everyone to show, by seat, also those who are only away.
-    var people: [WatchParty.Member] {
+    public var people: [WatchParty.Member] {
         let here = (party?.members ?? []).filter { !isAway($0.seat) }
         return away.isEmpty ? here : (here + away).sorted { $0.seat < $1.seat }
     }
-    func isAway(_ seat: Int) -> Bool { away.contains { $0.seat == seat } }
+    public func isAway(_ seat: Int) -> Bool { away.contains { $0.seat == seat } }
 
     // MARK: Settings
 
     /// What friends see. Set it when editing ends, not with every key.
-    var name: String {
-        get { settings.string("name").flatMap { $0.isEmpty ? nil : $0 } ?? NSFullUserName() }
+    public var name: String {
+        get { settings.string("name").flatMap { $0.isEmpty ? nil : $0 } ?? Self.ownName }
         set {
             settings.set("name", newValue.trimmingCharacters(in: .whitespacesAndNewlines))
             party?.name = name
         }
     }
+    private static var ownName: String {
+        #if os(macOS)
+        NSFullUserName()
+        #else
+        UIDevice.current.name
+        #endif
+    }
     /// Until a room was made or joined once.
-    var needsName: Bool { !settings.bool("named") }
+    public var needsName: Bool { !settings.bool("named") }
 
     /// `host` or `host:port`; empty = the public server.
-    var server: String {
+    public var server: String {
         get { settings.string("server") ?? "" }
         set { settings.set("server", newValue.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
@@ -102,7 +120,7 @@ final class TogetherRoom {
     // MARK: Coming and going
 
     /// True when it was a link to a room, good or broken.
-    func open(_ url: URL) -> Bool {
+    public func open(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "aroha", url.host()?.lowercased() == "watch" else { return false }
         if let invite = WatchInvite(url.absoluteString) {
             if party?.invite == invite { returnToFilm() } else { invitation = invite }
@@ -113,7 +131,7 @@ final class TogetherRoom {
     }
 
     /// Makes the room if there is none, shares what is playing, and copies the link.
-    func copyInvitation() {
+    public func copyInvitation() {
         let isNew = party == nil
         if isNew {
             guard let invite = server.isEmpty ? WatchInvite() : WatchInvite(host: server) else {
@@ -129,7 +147,7 @@ final class TogetherRoom {
         PluginHost.shared.toast = "邀请链接已复制"
     }
 
-    func join(_ invite: WatchInvite) {
+    public func join(_ invite: WatchInvite) {
         invitation = nil
         if party?.invite == invite { return }
         leave()
@@ -140,14 +158,13 @@ final class TogetherRoom {
 
     private func enter(_ invite: WatchInvite) {
         if needsName {
-            // Kept from now on, also when the account of this Mac is renamed.
+            // Kept from now on, also when the account or the device is renamed.
             let own = name
             name = own
             settings.set("named", true)
         }
         let player = RoomPlayer()
         let party = makeParty(invite, name, player)
-        let voice = TogetherVoice(party: party, component: makeVoice)
         player.party = party
         player.describe = { TogetherMatch.media(for: $0) }
         player.describeFile = { TogetherMatch.media(forFile: $0) }
@@ -157,7 +174,9 @@ final class TogetherRoom {
         party.onOperation = { [weak self] in self?.tell($0, $1, $2) }
         self.player = player
         self.party = party
-        self.voice = voice
+        #if os(macOS)
+        voice = TogetherVoice(party: party, component: makeVoice)
+        #endif
         known = nil
         lost = 0
         film = nil
@@ -173,9 +192,11 @@ final class TogetherRoom {
 
     /// The one way out: by the button, when the room has ended, into another room, with the module and with the app.
     /// Closing the voice is what shuts the microphone; the end of the connection alone would leave it open for a while.
-    func leave() {
+    public func leave() {
         guard let party else { return }
+        #if os(macOS)
         voice?.close()
+        #endif
         // Lets go of the player.
         party.leave()
         player?.detach()
@@ -254,7 +275,7 @@ final class TogetherRoom {
         search = nil
         candidates = []
         lookup = nil
-        TogetherFileChooser.close()
+        closeFileChooser()
     }
 
     /// Nil when the room has moved on from what is being asked about: an old answer must not pull everyone back.
@@ -263,19 +284,19 @@ final class TogetherRoom {
         return room
     }
 
-    func accept(_ candidate: TogetherCandidate) {
+    public func accept(_ candidate: TogetherCandidate) {
         guard let media = asking else { return endLookup() }
         show(media, candidate.item)
     }
 
     /// The next candidate, then `.missing`.
-    func reject() {
+    public func reject() {
         guard let media = asking else { return endLookup() }
         askNext(media)
     }
 
     /// `media`: what the file was picked for. The room may have moved on while the file window was open.
-    func chooseFile(_ url: URL, for media: WatchMedia? = nil) {
+    public func chooseFile(_ url: URL, for media: WatchMedia? = nil) {
         guard let room = party?.state?.media else { return }
         if let media, !media.isSame(as: room) {
             PluginHost.shared.toast = "大家已经换到别的一集了"
@@ -285,26 +306,26 @@ final class TogetherRoom {
         player?.show(room, file: url)
     }
 
-    func onlyChat() {
+    public func onlyChat() {
         endLookup()
         player?.giveUp()
         if showsBar { isChatOpen = true }
     }
 
-    func returnToFilm() { player?.returnToFilm() }
+    public func returnToFilm() { player?.returnToFilm() }
 
     /// The room has an episode to go to. After "先只聊天" this brings the question back.
-    var canReturnToFilm: Bool { party?.state != nil && lookup == nil }
+    public var canReturnToFilm: Bool { party?.state != nil && lookup == nil }
 
     // MARK: "和朋友对不上？"
 
     /// +0.1 puts my copy 0.1 s further into the film, so I see a scene sooner than my friends.
-    func shift(by seconds: Double) {
+    public func shift(by seconds: Double) {
         guard let party else { return }
         party.offset = min(max(((party.offset + seconds) * 10).rounded() / 10, -60), 60)
     }
 
-    func resetShift() { party?.offset = 0 }
+    public func resetShift() { party?.offset = 0 }
 
     // MARK: Notices
 

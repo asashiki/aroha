@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import ArohaCore
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 /// Answers from arrays; `hangs` never answers, whether or not it is cancelled.
 private final class FakeClient: MediaServerClient, @unchecked Sendable {

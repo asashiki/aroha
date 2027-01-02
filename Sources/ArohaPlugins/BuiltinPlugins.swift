@@ -1,6 +1,7 @@
 import ArohaControl
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 
 /// Registers every built-in plugin (in importance order) and the Discover roadmap modules with the host.
 public enum BuiltinPlugins {
@@ -17,6 +18,7 @@ public enum BuiltinPlugins {
         // 6. Watching together. Its links and its window work while it is off, so they are not the plugin's own.
         host.register(TogetherPlugin.self, config: { PluginConfigView { TogetherSettingsView() } })
         host.urlHandlers = [{ TogetherRoom.shared.open($0) }]
+        TogetherRoom.shared.closeFileChooser = { TogetherFileChooser.close() }
         host.windowOverlays = [
             WindowOverlay(id: "aroha.quality.hint") { QualityHintView() },
             WindowOverlay(id: "aroha.together.window") { TogetherWindow() },

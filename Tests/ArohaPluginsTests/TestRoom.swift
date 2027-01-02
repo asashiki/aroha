@@ -4,6 +4,7 @@ import Testing
 @testable import ArohaCore
 @testable import ArohaPlayer
 @testable import ArohaPlugins
+@testable import ArohaTogether
 @testable import ArohaVoice
 
 /// Everything that uses the one player or the one session runs here, one test after the other.

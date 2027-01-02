@@ -3,6 +3,7 @@ import Testing
 @testable import ArohaCore
 @testable import ArohaPlayer
 @testable import ArohaPlugins
+@testable import ArohaTogether
 @testable import ArohaVoice
 
 /// The phrases of the player, and those of the window and the modules, which aren't there without them.

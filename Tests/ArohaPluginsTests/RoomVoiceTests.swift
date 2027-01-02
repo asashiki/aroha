@@ -4,6 +4,7 @@ import Testing
 @testable import ArohaCore
 @testable import ArohaPlayer
 @testable import ArohaPlugins
+@testable import ArohaTogether
 @_spi(Check) @testable import ArohaVoice
 
 /// The app's room with the real voice component on `VoiceCheckAudio`: no device, no sound, no permission prompt,

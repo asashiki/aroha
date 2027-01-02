@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Observation
 import ArohaCore
@@ -29,15 +30,15 @@ extension VoiceChat: VoiceComponent {}
 
 /// Talking in a room. The only file of the app that knows the voice component.
 @MainActor @Observable
-final class TogetherVoice {
-    enum Microphone: Equatable { case off, asking, on, denied, failed }
-    enum Link: Equatable { case connecting, connected, unreachable }
+public final class TogetherVoice {
+    public enum Microphone: Equatable { case off, asking, on, denied, failed }
+    public enum Link: Equatable { case connecting, connected, unreachable }
     /// `volume` is 0...2, 1 = unchanged.
-    struct Person: Equatable { var link: Link; var isSpeaking: Bool; var volume: Double }
-    enum Ducking: String, CaseIterable { case off, light, strong }
-    struct Device: Identifiable, Equatable { let id: String; let name: String }
+    public struct Person: Equatable { public var link: Link; public var isSpeaking: Bool; public var volume: Double }
+    public enum Ducking: String, CaseIterable { case off, light, strong }
+    public struct Device: Identifiable, Equatable { public let id: String; public let name: String }
     /// A Bluetooth output the viewer has told us about.
-    struct Output: Codable, Identifiable, Equatable { let id: String; let name: String; var isHeadphones: Bool }
+    public struct Output: Codable, Identifiable, Equatable { public let id: String; public let name: String; public var isHeadphones: Bool }
 
     /// Makes the component out of the three ways it reaches the outside.
     typealias Factory = @MainActor (_ send: @escaping @Sendable (_ signal: String, _ seat: Int) -> Void,
@@ -45,7 +46,7 @@ final class TogetherVoice {
                                     _ duck: @escaping @Sendable (_ decibels: Double) -> Void) -> any VoiceComponent
 
     /// Only the app declares what the microphone is for. A test process or a command line tool does not.
-    static var mayRecord: Bool { Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil }
+    public static var mayRecord: Bool { Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil }
 
     /// The real component. It opens the microphone, so tests pass their own to `init`, and outside the app it stops.
     static func component(send: @escaping @Sendable (_ signal: String, _ seat: Int) -> Void,
@@ -126,7 +127,7 @@ final class TogetherVoice {
     // MARK: For the views
 
     /// By seat, without this member.
-    var people: [Int: Person] {
+    public var people: [Int: Person] {
         var people: [Int: Person] = [:]
         for (seat, person) in chat.people {
             let link: Link = switch person.link {
@@ -139,7 +140,7 @@ final class TogetherVoice {
         return people
     }
 
-    var microphone: Microphone {
+    public var microphone: Microphone {
         switch chat.microphone {
         case .off: .off
         case .asking: .asking
@@ -150,28 +151,28 @@ final class TogetherVoice {
     }
 
     /// This member is speaking.
-    var isSpeaking: Bool { chat.isSpeaking }
+    public var isSpeaking: Bool { chat.isSpeaking }
 
     /// "“AirPods” 是耳机吗？" From the press of the microphone on, over a device macOS cannot tell and nobody answered for.
-    var asksAboutOutput: Device? {
+    public var asksAboutOutput: Device? {
         guard [.on, .asking].contains(chat.microphone), let output = chat.unsureOutput else { return nil }
         return Device(id: output.id, name: output.name)
     }
 
-    func toggleMicrophone() { chat.setMicrophone(![.on, .asking].contains(chat.microphone)) }
+    public func toggleMicrophone() { chat.setMicrophone(![.on, .asking].contains(chat.microphone)) }
 
     /// Back to off from a refused or broken microphone, so that the card about it goes away.
-    func dismissProblem() {
+    public func dismissProblem() {
         if [.denied, .failed].contains(chat.microphone) { chat.setMicrophone(false) }
     }
 
-    func answerOutput(isHeadphones: Bool) {
+    public func answerOutput(isHeadphones: Bool) {
         guard let output = chat.unsureOutput else { return }
         Self.outputs = Self.outputs.filter { $0.id != output.id } + [Output(id: output.id, name: output.name, isHeadphones: isHeadphones)]
         chat.setOutput(output.id, isHeadphones: isHeadphones)
     }
 
-    func setVolume(_ volume: Double, for seat: Int) {
+    public func setVolume(_ volume: Double, for seat: Int) {
         let volume = min(max(volume, 0), 2)
         volumes[seat] = volume
         chat.setVolume(volume, for: seat)
@@ -181,27 +182,31 @@ final class TogetherVoice {
 
     private static let settings = PluginSettings(pluginId: TogetherRoom.pluginID)
 
-    static var ducking: Ducking {
+    public static var ducking: Ducking {
         get { settings.string("ducking").flatMap(Ducking.init) ?? .light }
         set { settings.set("ducking", newValue.rawValue) }
     }
 
     /// nil = automatic. A device that is not among `microphones()` counts as nil.
-    static var microphoneID: String? {
+    public static var microphoneID: String? {
         get { settings.string("microphone").flatMap { $0.isEmpty ? nil : $0 } }
         set { settings.set("microphone", newValue) }
     }
 
-    static func microphones() -> [Device] { VoiceChat.microphones().map { Device(id: $0.id, name: $0.name) } }
+    public static func microphones() -> [Device] { VoiceChat.microphones().map { Device(id: $0.id, name: $0.name) } }
 
     /// Every answer to "是耳机吗？" so far. Devices belong to this Mac: `SettingsBackup` takes only `SettingKey` along.
-    private(set) static var outputs: [Output] {
+    public private(set) static var outputs: [Output] {
         get { settings.string("outputs").flatMap { try? JSONDecoder().decode([Output].self, from: Data($0.utf8)) } ?? [] }
         set { settings.set("outputs", (try? JSONEncoder().encode(newValue)).map { String(decoding: $0, as: UTF8.self) }) }
     }
 
-    static func setOutput(_ id: String, isHeadphones: Bool) {
+    public static func setOutput(_ id: String, isHeadphones: Bool) {
         outputs = outputs.map { $0.id == id ? Output(id: id, name: $0.name, isHeadphones: isHeadphones) : $0 }
         TogetherRoom.shared.voice?.chat.setOutput(id, isHeadphones: isHeadphones)
     }
 }
+#else
+/// Nobody can make one: the voice component would add 13 MB to the phone's app, which does not use it yet.
+public enum TogetherVoice {}
+#endif

@@ -4,6 +4,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 
 /// The button on the control bar.
 struct TogetherControl: View {

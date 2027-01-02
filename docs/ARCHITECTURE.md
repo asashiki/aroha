@@ -35,6 +35,7 @@ flowchart TD
 | ArohaPlayer | libmpv 封装、视频画面、播放状态、进度回报、读取字幕和对白。libmpv 只在自己的串行队列上调用，不占用主线程 |
 | ArohaPluginSDK | 模块协议、模块清单、扩展位置、脚本运行环境 |
 | ArohaBangumi | Bangumi 的账号、在看列表、条目匹配和进度同步，Mac 和手机共用，不含界面 |
+| ArohaTogether | 一起看的房间、找同一集，Mac 和手机共用，不含界面。连麦控制只编进 Mac，免得手机包多 13 MB |
 | ArohaUI | 主窗口、首页、媒体库、详情、搜索、设置、模块页，以及单独的播放窗口 |
 | ArohaPlugins | 内置模块：超分与补帧、弹幕、Bangumi 追番、离线预补帧、离线下载、一起看、终端与 Agent 控制、语音口令 |
 | App/ | 装配以上模块，接入应用内更新 |

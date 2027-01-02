@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import ArohaPlugins
+@testable import ArohaTogether
 
 @Suite struct TogetherOverlayTests {
     private let me = TogetherPerson(seat: 1, name: "阿明", isMe: true, isMuted: true)

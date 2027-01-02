@@ -3,6 +3,7 @@ import ArohaCore
 import ArohaDesign
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 
 /// 一起看 (off by default).
 @MainActor

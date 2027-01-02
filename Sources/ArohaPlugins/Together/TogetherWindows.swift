@@ -1,5 +1,6 @@
 import AppKit
 import ArohaPlayer
+import ArohaTogether
 
 /// Leaves the room when the last window of the app itself closes: the pages and the film. With Settings still open the
 /// app does not quit, and nothing would be left to close the microphone with.

@@ -2,6 +2,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPluginSDK
+import ArohaTogether
 
 /// The module's settings.
 struct TogetherSettingsView: View {

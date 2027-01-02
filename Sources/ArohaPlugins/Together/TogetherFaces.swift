@@ -1,6 +1,7 @@
 import SwiftUI
 import ArohaCore
 import ArohaDesign
+import ArohaTogether
 
 /// One member as the corner, the panel and the bar show them.
 struct TogetherPerson: Identifiable, Equatable {

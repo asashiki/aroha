@@ -3,6 +3,7 @@ import Observation
 import ArohaCore
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 import ArohaVoice
 
 /// 语音口令: listens while something is open, and does what the phrases of `PlayerActions` stand for.

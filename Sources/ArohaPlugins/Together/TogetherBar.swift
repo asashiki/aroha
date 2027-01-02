@@ -2,6 +2,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
+import ArohaTogether
 
 /// Bottom right of the window while in a room without a film on screen.
 struct TogetherBar: View {

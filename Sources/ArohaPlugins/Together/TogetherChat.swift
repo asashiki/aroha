@@ -4,6 +4,7 @@ import SwiftUI
 import ArohaCore
 import ArohaDesign
 import ArohaPlayer
+import ArohaTogether
 
 private let ink = Theme.Panel.text
 
@@ -130,13 +131,6 @@ final class ChatRecent {
             self?.ids.subtract(new)
         }
     }
-}
-
-/// What is typed and not sent, kept while the field is closed. A new room starts empty.
-@MainActor @Observable
-final class ChatDraft {
-    static let shared = ChatDraft()
-    var text = ""
 }
 
 // MARK: - Views of plain values

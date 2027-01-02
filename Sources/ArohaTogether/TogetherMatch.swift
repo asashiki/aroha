@@ -2,7 +2,7 @@ import ArohaBangumi
 import Foundation
 import ArohaCore
 
-struct TogetherCandidate: Equatable { let item: MediaItem; let title: String; let source: String }
+public struct TogetherCandidate: Sendable, Equatable { public let item: MediaItem; public let title: String; public let source: String }
 
 /// How friends with different libraries tell that they watch the same episode.
 @MainActor enum TogetherMatch {
