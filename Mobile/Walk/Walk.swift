@@ -494,7 +494,8 @@ final class Walk: XCTestCase {
         picture("90 together, options without a room")
         tap("收起")
         let friend = Friend(name: "小夏", episode: WatchMedia(title: "纸灯塔", episode: 2))
-        XCTAssert(wait(20) { friend.party.state != nil }, "the friend doesn't get into the room")
+        // A simulator that has just started can take longer to check a certificate than the ten seconds an attempt has.
+        XCTAssert(wait(90) { friend.party.state != nil }, "the friend doesn't get into the room")
         // Not `app.open`: that starts the app anew, without its launch arguments.
         XCUIDevice.shared.system.open(friend.party.invite.appURL)
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
