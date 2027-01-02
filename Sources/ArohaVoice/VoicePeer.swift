@@ -200,7 +200,7 @@ final class VoicePeer: NSObject, LKRTCPeerConnectionDelegate, @unchecked Sendabl
     private func sendDescription() {
         guard !isDescribed, let sdp = connection?.localDescription?.sdp else { return }
         isDescribed = true
-        report(.described(isLoopbackOnly ? Self.loopbackOnly(sdp) : sdp))
+        report(.described(Self.inFullQuality(isLoopbackOnly ? Self.loopbackOnly(sdp) : sdp)))
     }
 
     private func takeEarlyCandidates() {
@@ -236,7 +236,17 @@ final class VoicePeer: NSObject, LKRTCPeerConnectionDelegate, @unchecked Sendabl
             }
             voice += row + "\r\n"
         }
-        return sections == 1 ? voice : nil
+        return sections == 1 ? inFullQuality(voice) : nil
+    }
+
+    /// Asks whoever reads it to send 64 kbit/s. WebRTC would take about half of that for one voice, and it sounds dull.
+    /// Done to what is sent and to what arrives, so that it also works with a friend whose app does not ask.
+    private static func inFullQuality(_ sdp: String) -> String {
+        let rows = sdp.components(separatedBy: "\r\n")
+        guard let opus = rows.first(where: { $0.hasPrefix("a=rtpmap:") && $0.contains(" opus/") }) else { return sdp }
+        let format = "a=fmtp:" + opus.dropFirst("a=rtpmap:".count).prefix { $0 != " " } + " "
+        return rows.map { $0.hasPrefix(format) && !$0.contains("maxaveragebitrate") ? $0 + ";maxaveragebitrate=64000" : $0 }
+            .joined(separator: "\r\n")
     }
 
     private static func loopbackOnly(_ sdp: String) -> String {

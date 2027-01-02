@@ -396,6 +396,24 @@ import Testing
         room.close()
     }
 
+    /// WebRTC's own choice for one voice is about 26 kbit/s.
+    @Test func voicesAreSentInFullQuality() async throws {
+        let room = Room()
+        let anna = room.enter(1, tone: nil), ben = room.enter(2, tone: nil)
+        for person in [anna, ben] { person.chat.setMicrophone(true) }
+        try await until { ben.sound.level(from: 1) > 0.0015 && anna.sound.level(from: 2) > 0.0015 }
+        func received() async -> [Double] {
+            await [ben.chat.statistics(of: 1)["bytesReceived"] ?? 0, anna.chat.statistics(of: 2)["bytesReceived"] ?? 0]
+        }
+        let before = await received(), start = ContinuousClock.now
+        try await pause(3)
+        let after = await received(), seconds = (ContinuousClock.now - start) / .seconds(1)
+        let rates = zip(before, after).map { ($1 - $0) * 8 / seconds / 1000 }
+        print("voices: \(rates.map { Int($0) }) kbit/s")
+        #expect(rates.allSatisfy { $0 > 50 })
+        room.close()
+    }
+
     @Test func whatOtherProgramsMaySendDoesNoHarm() async throws {
         let room = Room()
         room.addsNonsense = true
