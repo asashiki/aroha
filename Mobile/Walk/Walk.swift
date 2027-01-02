@@ -495,8 +495,14 @@ final class Walk: XCTestCase {
         tap("收起")
         let friend = Friend(name: "小夏", episode: WatchMedia(title: "纸灯塔", episode: 2))
         XCTAssert(wait(20) { friend.party.state != nil }, "the friend doesn't get into the room")
-        app.open(friend.party.invite.appURL)
-        XCTAssert(app.buttons["加入"].waitForExistence(timeout: 15), "the link doesn't open")
+        // Not `app.open`: that starts the app anew, without its launch arguments.
+        XCUIDevice.shared.system.open(friend.party.invite.appURL)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+        for _ in 0..<15 where !app.buttons["加入"].exists {
+            ["Open", "打开"].map { system[$0] }.first(where: \.exists)?.tap()
+            pause(1)
+        }
+        XCTAssert(app.buttons["加入"].exists, "the link doesn't open")
         pause(1)
         picture("91 together, invitation")
         tap("加入")

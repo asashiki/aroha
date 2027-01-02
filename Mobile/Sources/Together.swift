@@ -42,7 +42,8 @@ private struct Faces: View {
         if people.isEmpty {
             Glyph(.together, size: 22).foregroundStyle(Theme.Panel.text)
         } else {
-            HStack(spacing: -6) { ForEach(people) { $0.face(size: 27) } }
+            // The earlier face lies on top: its badge is where the next one begins.
+            HStack(spacing: -6) { ForEach(Array(people.enumerated()), id: \.element.id) { $0.element.face(size: 27).zIndex(-Double($0.offset)) } }
                 .accessibilityElement(children: .ignore).accessibilityLabel("一起看，\(people.count) 人")
         }
     }
@@ -160,6 +161,7 @@ private struct FieldRow: View {
     let save: (String) -> Void
     @State private var draft: String?
     @FocusState private var isFocused: Bool
+    @Environment(\.hasLowRows) private var isLow
 
     var body: some View {
         let text = draft ?? value
@@ -170,10 +172,10 @@ private struct FieldRow: View {
                     .multilineTextAlignment(.trailing).submitLabel(.done).autocorrectionDisabled().textInputAutocapitalization(.never)
                     .focused($isFocused).accessibilityLabel(title)
             }
-            .font(.system(size: 15)).foregroundStyle(Theme.Panel.text)
+            .font(.system(size: isLow ? 15 : 16)).foregroundStyle(Theme.Panel.text)
             if let mistake = mistake(text) { Text(mistake).font(.system(size: 12)).foregroundStyle(Theme.warning) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 46)
+        .padding(.horizontal, isLow ? 12 : 14).padding(.vertical, 6).frame(minHeight: isLow ? 46 : 52)
         .contentShape(Rectangle()).onTapGesture { isFocused = true }
         .onChange(of: isFocused) { if !isFocused { commit() } }
         .onDisappear(perform: commit)
@@ -202,6 +204,7 @@ struct TogetherOptions: View {
     let isInPlayer: Bool
     @State private var ducking = TogetherVoice.ducking
     @State private var outputs = TogetherVoice.outputs
+    @Environment(\.hasLowRows) private var isLow
     private var room: TogetherRoom { .shared }
 
     var body: some View {
@@ -259,7 +262,7 @@ struct TogetherOptions: View {
     private func row(_ person: TogetherPerson) -> some View {
         HStack(spacing: 10) {
             person.face(size: 28)
-            Text(person.isMe ? "\(person.name)（我）" : person.displayName).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.Panel.text).lineLimit(1)
+            Text(person.isMe ? "\(person.name)（我）" : person.displayName).font(.system(size: isLow ? 15 : 16, weight: .medium)).foregroundStyle(Theme.Panel.text).lineLimit(1)
             Spacer(minLength: 4)
             if let hint = hint(person) {
                 Text(hint).font(.system(size: 12)).foregroundStyle(Theme.tertiaryText).fixedSize()
@@ -269,7 +272,7 @@ struct TogetherOptions: View {
                     .frame(width: 92).accessibilityLabel("\(person.displayName)的音量")
             }
         }
-        .padding(.horizontal, 12).frame(height: 46)
+        .padding(.horizontal, isLow ? 12 : 14).frame(height: isLow ? 46 : 52)
     }
 
     private func hint(_ person: TogetherPerson) -> String? {
@@ -289,7 +292,7 @@ struct TogetherOptions: View {
             step("minus", "画面晚 0.1 秒", -0.1)
             step("plus", "画面早 0.1 秒", 0.1)
         }
-        .padding(.leading, 12).padding(.trailing, 8).frame(height: 56)
+        .padding(.leading, isLow ? 12 : 14).padding(.trailing, 8).frame(height: 56)
     }
 
     private func step(_ symbol: String, _ label: String, _ seconds: Double) -> some View {
