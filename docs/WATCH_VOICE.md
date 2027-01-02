@@ -120,7 +120,7 @@ a=fmtp:111 minptime=10;useinbandfec=1
 2. 音频段**从一开始就是 `sendrecv`，两边都是**，不管麦克风开没开。回答的一方要在设置好对方的描述**之后**、生成回答**之前**，把方向设成 `sendrecv`，因为大多数库默认给出 `recvonly`。
 3. **开关麦克风不发信号，也不重新协商。** 换掉发送端的音轨就行：开麦放上麦克风，闭麦放空（浏览器里是 `sender.replaceTrack(track)` 和 `replaceTrack(null)`）。要显示谁闭了麦，用房间的 `status`。
 4. 一条连接只协商一次。不做 ICE restart，不换描述；要改什么，就发起一次新的尝试。
-5. 必须支持 Opus。其他编码可以留在描述里。Opus 的 `a=fmtp` 行加上 `maxaveragebitrate=64000`，请对方每秒发 64 kbit；对方的描述里没写，就当作写了。WebRTC 默认只发约 26 kbit，人声会发闷。
+5. 必须支持 Opus。其他编码可以留在描述里。Opus 的 `a=fmtp` 行加上 `maxaveragebitrate=128000`，请对方每秒发 128 kbit；对方的描述里没写，就当作写了。WebRTC 默认只发约 26 kbit，人声会发闷。
 6. 捆绑用 `max-bundle`，RTCP 必须复用，不用 TCP 候选。
 7. 描述里最好有自己音轨的 `a=ssrc`，闭麦时也写上，如果库做得到。没有也能连上、能说话，只是第一次开口时，开头可能晚到或者丢掉一点。
 

@@ -410,7 +410,7 @@ import Testing
         let after = await received(), seconds = (ContinuousClock.now - start) / .seconds(1)
         let rates = zip(before, after).map { ($1 - $0) * 8 / seconds / 1000 }
         print("voices: \(rates.map { Int($0) }) kbit/s")
-        #expect(rates.allSatisfy { $0 > 50 })
+        #expect(rates.allSatisfy { $0 > 100 })
         room.close()
     }
 
