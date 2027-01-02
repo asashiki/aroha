@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import ImageIO
 import Testing
@@ -319,5 +320,47 @@ import Testing
             #expect(!metadata.embed(in: file))
             #expect(try Data(contentsOf: file) == data)
         }
+    }
+
+    @Test func offMainActorDrawPreservesAnamorphicAspectAndCompositesSubtitle() async throws {
+        func makeBGRA(width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8) throws -> CVPixelBuffer {
+            var buffer: CVPixelBuffer?
+            let status = CVPixelBufferCreate(
+                kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA,
+                [kCVPixelBufferCGImageCompatibilityKey: true, kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary,
+                &buffer
+            )
+            let pb = try #require(status == kCVReturnSuccess ? buffer : nil)
+            CVPixelBufferLockBaseAddress(pb, [])
+            defer { CVPixelBufferUnlockBaseAddress(pb, []) }
+            let stride = CVPixelBufferGetBytesPerRow(pb)
+            let base = try #require(CVPixelBufferGetBaseAddress(pb)).assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                let row = base.advanced(by: y * stride)
+                for x in 0..<width {
+                    let p = row.advanced(by: x * 4)
+                    p[0] = b; p[1] = g; p[2] = r; p[3] = 255
+                }
+            }
+            return pb
+        }
+
+        let video = try makeBGRA(width: 144, height: 108, r: 20, g: 40, b: 200)
+        CVBufferSetAttachment(
+            video, kCVImageBufferPixelAspectRatioKey,
+            [kCVImageBufferPixelAspectRatioHorizontalSpacingKey: 4,
+             kCVImageBufferPixelAspectRatioVerticalSpacingKey: 3] as CFDictionary,
+            .shouldPropagate
+        )
+        let subtitle = try makeBGRA(width: 96, height: 24, r: 250, g: 250, b: 250)
+        let shown = FrameCapture.Shown(
+            video: video,
+            subtitles: [(subtitle, CGRect(x: 48, y: 12, width: 96, height: 24))],
+            place: CGRect(x: 0, y: 0, width: 192, height: 108)
+        )
+        let rendered = await Task.detached(priority: .userInitiated) { FrameCapture.draw(shown) }.value
+        let frame = try #require(rendered)
+        #expect(frame.video.width == 192 && frame.video.height == 108)
+        #expect(frame.subtitled?.width == 192 && frame.subtitled?.height == 108)
     }
 }

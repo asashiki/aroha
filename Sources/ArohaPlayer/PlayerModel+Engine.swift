@@ -249,7 +249,9 @@ public extension PlayerModel {
             for delay in [0, 16, 32, 48] {
                 if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
                 guard !Task.isCancelled, self.engine === engine, session.loadToken == token else { return nil }
-                if let frame = FrameCapture.capture(displayLayer: engine.surface.renderLayer) { return frame }
+                let frame = await FrameCapture.captureAsync(displayLayer: engine.surface.renderLayer)
+                guard !Task.isCancelled, self.engine === engine, session.loadToken == token else { return nil }
+                if let frame { return frame }
             }
         }
         guard let frame = await captureRawFrame(includeSubtitles: includeSubtitles),

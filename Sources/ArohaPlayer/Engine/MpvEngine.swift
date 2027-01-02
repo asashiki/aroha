@@ -428,11 +428,12 @@ final class MpvEngine: @unchecked Sendable {
 
     private func captureFromDisplayLayer(includeSubtitles: Bool, completion: @escaping @Sendable (UncheckedBox<CGImage?>) -> Void) {
         DispatchQueue.main.async { [surface] in
-            let image = MainActor.assumeIsolated {
-                UncheckedBox(FrameCapture.image(displayLayer: surface.renderLayer, includeSubtitles: includeSubtitles))
+            let shown = MainActor.assumeIsolated {
+                FrameCapture.shown(displayLayer: surface.renderLayer, collectSubtitles: includeSubtitles)
             }
             DispatchQueue.global(qos: .userInitiated).async {
-                completion(image)
+                let frame = shown.flatMap(FrameCapture.draw)
+                completion(UncheckedBox(frame.map { $0.subtitled ?? $0.video }))
             }
         }
     }

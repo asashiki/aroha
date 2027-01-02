@@ -16,17 +16,36 @@ public struct ScreenshotFrame: Sendable {
 /// layer (another sample buffer layer beside the display layer) over it, as `screenshot subtitles` would.
 @MainActor
 enum FrameCapture {
+    /// What is on the screen, not drawn yet.
+    struct Shown: @unchecked Sendable {
+        let video: CVPixelBuffer
+        let subtitles: [(CVPixelBuffer, CGRect)]
+        /// Of the display layer.
+        let place: CGRect
+        var width: Int { CVPixelBufferGetWidth(video) }
+    }
+
     static func image(displayLayer layer: CALayer, includeSubtitles: Bool) -> CGImage? {
         guard let frame = capture(displayLayer: layer, collectSubtitles: includeSubtitles) else { return nil }
         return frame.subtitled ?? frame.video
     }
 
     static func capture(displayLayer layer: CALayer, collectSubtitles: Bool = true) -> ScreenshotFrame? {
+        shown(displayLayer: layer, collectSubtitles: collectSubtitles).flatMap(draw)
+    }
+
+    static func captureAsync(displayLayer layer: CALayer, collectSubtitles: Bool = true) async -> ScreenshotFrame? {
+        guard let shown = shown(displayLayer: layer, collectSubtitles: collectSubtitles) else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            draw(shown)
+        }.value
+    }
+
+    static func shown(displayLayer layer: CALayer, collectSubtitles: Bool = true) -> Shown? {
         guard #available(macOS 14.4, *),
               let displayLayer = layer as? AVSampleBufferDisplayLayer,
               let buffer = displayLayer.sampleBufferRenderer.displayedPixelBuffer()
         else { return nil }
-        // Retain all displayed buffers before any expensive Core Image conversion.
         var subtitles: [(CVPixelBuffer, CGRect)] = []
         if collectSubtitles, let space = displayLayer.superlayer {
             for case let overlay as AVSampleBufferDisplayLayer in (space.sublayers ?? []) + (displayLayer.sublayers ?? []) {
@@ -35,15 +54,20 @@ enum FrameCapture {
                 subtitles.append((bitmap, overlay.convert(overlay.bounds, to: space)))
             }
         }
+        return Shown(video: buffer, subtitles: subtitles, place: displayLayer.frame)
+    }
+
+    nonisolated static func draw(_ shown: Shown) -> ScreenshotFrame? {
+        let buffer = shown.video, subtitles = shown.subtitles
         guard let frame = image(buffer) else { return nil }
         let size = displaySize(buffer)
         guard let drawing = CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            space: sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ) else { return nil }
         drawing.draw(frame, in: CGRect(origin: .zero, size: size))
         guard let video = drawing.makeImage() else { return nil }
-        let picture = AVMakeRect(aspectRatio: size, insideRect: displayLayer.frame)
+        let picture = AVMakeRect(aspectRatio: size, insideRect: shown.place)
         guard !subtitles.isEmpty, !picture.isEmpty else { return ScreenshotFrame(video: video, subtitled: nil) }
         let scale = CGSize(width: size.width / picture.width, height: size.height / picture.height)
         for (bitmap, rect) in subtitles {
@@ -58,10 +82,16 @@ enum FrameCapture {
         return ScreenshotFrame(video: video, subtitled: drawing.makeImage())
     }
 
-    private static func image(_ buffer: CVPixelBuffer) -> CGImage? {
-        context.createCGImage(CIImage(cvPixelBuffer: buffer), from: CGRect(
-            x: 0, y: 0, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)
-        ))
+    private nonisolated static func image(_ buffer: CVPixelBuffer) -> CGImage? {
+        // Tone-map HDR (PQ/HLG) frames to SDR before rasterizing to plain 8-bit sRGB so highlights do not clip;
+        // Core Image treats `.toneMapHDRtoSDR` as a no-op for SDR buffers.
+        let ciImage = CIImage(cvPixelBuffer: buffer, options: [.toneMapHDRtoSDR: true])
+        return context.createCGImage(
+            ciImage,
+            from: CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)),
+            format: .RGBA8,
+            colorSpace: sRGB
+        )
     }
 
     /// Writes `image` to `file` (PNG or JPEG by its extension); whether it was written.
@@ -73,10 +103,11 @@ enum FrameCapture {
         return CGImageDestinationFinalize(destination)
     }
 
-    private static let context = CIContext()
+    private nonisolated static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    private nonisolated static let context = CIContext()
 
     /// The buffer's size at its pixel aspect ratio (an anamorphic video's wider than it is stored).
-    private static func displaySize(_ buffer: CVPixelBuffer) -> CGSize {
+    private nonisolated static func displaySize(_ buffer: CVPixelBuffer) -> CGSize {
         let width = CGFloat(CVPixelBufferGetWidth(buffer))
         let height = CGFloat(CVPixelBufferGetHeight(buffer))
         guard let aspect = CVBufferCopyAttachment(buffer, kCVImageBufferPixelAspectRatioKey, nil) as? [CFString: Int],
