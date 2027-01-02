@@ -160,3 +160,21 @@ struct EpisodeNameTests {
         #expect(shown("第 1–2 集", nil) == "第 1–2 集")
     }
 }
+
+@MainActor struct LibraryStoreOrderTests {
+    @Test func duplicateCustomOrderEntriesKeepFirstPositionWithoutTrapping() {
+        let libs = [
+            Library(serverId: "s", itemId: "a", name: "Alpha", collectionType: "tvshows", imageTag: nil),
+            Library(serverId: "s", itemId: "b", name: "Beta", collectionType: "movies", imageTag: nil),
+            Library(serverId: "s", itemId: "c", name: "Gamma", collectionType: "tvshows", imageTag: nil),
+            Library(serverId: "s", itemId: "live", name: "Live", collectionType: "livetv", imageTag: nil),
+        ]
+        let store = LibraryStore(
+            libraries: ["s": libs],
+            customOrder: ["s/c", "s/a", "s/c", "s/a"],
+            hiddenIds: ["s/b"]
+        )
+        #expect(store.orderedLibraries(of: "s", includeHidden: false).map(\.itemId) == ["c", "a"])
+        #expect(store.orderedLibraries(of: "s", includeHidden: true).map(\.itemId) == ["c", "a", "b"])
+    }
+}

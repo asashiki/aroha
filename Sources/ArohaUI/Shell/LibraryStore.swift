@@ -22,12 +22,18 @@ final class LibraryStore {
         customOrder = Self.readStringList(.libraryOrder)
     }
 
+    init(libraries: [String: [Library]], customOrder: [String], hiddenIds: Set<String> = []) {
+        self.libraries = libraries
+        self.customOrder = customOrder
+        self.hiddenIds = hiddenIds
+    }
+
     func libraries(of serverId: String) -> [Library] { libraries[serverId] ?? [] }
 
     /// Libraries for a server (excluding Live TV), ordered by `customOrder` and optionally excluding hidden ones.
     func orderedLibraries(of serverId: String, includeHidden: Bool = false) -> [Library] {
         let base = libraries(of: serverId).filter { $0.collectionType != "livetv" }
-        let orderIndex = Dictionary(uniqueKeysWithValues: customOrder.enumerated().map { ($0.element, $0.offset) })
+        let orderIndex = Dictionary(customOrder.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         let sorted = base.enumerated().sorted { lhs, rhs in
             let li = orderIndex[lhs.element.id]
             let ri = orderIndex[rhs.element.id]

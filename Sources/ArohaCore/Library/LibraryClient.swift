@@ -525,7 +525,7 @@ extension LibraryClient {
     private func withDisc(_ entries: [LibraryEntry]) async throws -> [LibraryEntry] {
         guard let disc = entries.first(where: { $0.isFolder && $0.name.uppercased() == "BDMV" }) else { return entries }
         var titles: [LibraryEntry] = []
-        do { titles = try await files.list(disc.path + "/STREAM") } catch LibraryFailure.gone {}
+        do { titles = try await files.list(disc.path + "/STREAM") } catch let failure as LibraryFailure where failure != .offline {}
         guard let longest = titles.filter({ !$0.isFolder && $0.name.lowercased().hasSuffix(".m2ts") }).max(by: { $0.size < $1.size }) else { return entries }
         return entries.filter { $0 != disc } + [longest]
     }

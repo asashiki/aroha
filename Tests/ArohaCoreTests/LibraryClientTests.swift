@@ -598,6 +598,15 @@ private extension LibraryClient {
         #expect(try await client.scan())
         #expect(try await client.all().map(\.title).sorted() == names.sorted())
     }
+
+    @Test func nonDirectoryBdmvStreamDoesNotAbortRootScan() async throws {
+        let scratch = Scratch(), client = scratch.open()
+        scratch.add("BDMV/STREAM")
+        scratch.add("BDMV/Extra Show/Season 1/Extra Show S01E01.mkv")
+        scratch.add("Alpha/Season 1/Alpha S01E01.mkv")
+        #expect(try await client.scan(byHand: true))
+        #expect(Set(try await client.all().map(\.title)) == ["Alpha", "Extra Show"])
+    }
 }
 
 /// Answers only when it is given up.
