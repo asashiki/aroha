@@ -1,6 +1,6 @@
 # Aroha 架构
 
-Aroha 是以追番为主的通用影音播放器，功能按需加装。目前提供 macOS 版，iPhone、iPad、Android、Windows 和 Linux 版在计划中。
+Aroha 是以追番为主的通用影音播放器，功能按需加装。目前提供 macOS 版，iPhone 和 iPad 版正在开发，Android、Windows 和 Linux 版在计划中。
 
 ```mermaid
 flowchart TD
