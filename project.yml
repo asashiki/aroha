@@ -18,6 +18,10 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: YES
     DEAD_CODE_STRIPPING: YES
+  configs:
+    Release:
+      # Strips the symbols also outside an archive, 26 MB of them. The dSYM beside the app keeps them for crash reports.
+      DEPLOYMENT_POSTPROCESSING: YES
 packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
