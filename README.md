@@ -42,7 +42,7 @@
 | 平台 | 状态 |
 | --- | --- |
 | **macOS** | [下载最新版](https://github.com/asashiki/aroha/releases/latest)，需要 Apple 芯片和 macOS 14 或更新版本 |
-| iPhone、iPad | 开发中 |
+| iPhone、iPad | 开发中，可以[自己编译安装](CONTRIBUTING.md#装到自己的-iphone-或-ipad) |
 | Android | 计划中 |
 | Windows | 计划中 |
 | Linux | 计划中 |

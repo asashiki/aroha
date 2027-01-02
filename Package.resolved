@@ -6,7 +6,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/asashiki/mpv-build",
       "state" : {
-        "revision" : "88148aab9e12025aa8b461e80f344196307b9acb"
+        "revision" : "4043cf962b1c59cde2afcc3d7bc683a9da419d80"
       }
     },
     {

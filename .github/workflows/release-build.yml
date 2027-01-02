@@ -54,7 +54,43 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Installs the real programs of 自动追番 in that app and drives its window. A release needs this to pass. When Bangumi,
+  # The app for iPhone and iPad as it is released, but unsigned: whoever installs it signs it.
+  ios:
+    name: iOS
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm/artifacts
+          key: swiftpm-artifacts-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: swiftpm-artifacts-
+      - run: bash Tools/build-mobile.sh Release
+      - name: Pack the app
+        run: |
+          app=Mobile/.dd/Build/Products/Release-iphoneos/Aroha.app
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+          mkdir -p out/Payload
+          ditto "$app" out/Payload/Aroha.app
+          ditto -c -k --keepParent out/Payload "out/Aroha-$version-iOS-unsigned-${GITHUB_SHA:0:7}.ipa"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Aroha-iOS-${{ github.sha }}
+          path: out/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Aroha-iOS-symbols-${{ github.sha }}
+          path: Mobile/.dd/Build/Products/Release-iphoneos/*.dSYM
+          if-no-files-found: error
+          retention-days: 90
+
+  # Installs the real programs of 自动追番 in the Mac app and drives its window. A release needs this to pass. When Bangumi,
   # Mikan or GitHub could not be reached, run this job alone again.
   anirss:
     name: 自动追番 in the app

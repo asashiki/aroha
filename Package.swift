@@ -23,7 +23,7 @@ import PackageDescription
 let mpvPath = Context.environment["AROHA_MPV_PATH"]
 let mpvPackage = mpvPath?.split(separator: "/").last.map(String.init) ?? "mpv-build"
 let mpv: Package.Dependency = mpvPath.map { .package(path: $0) }
-    ?? .package(url: "https://github.com/asashiki/mpv-build", revision: "88148aab9e12025aa8b461e80f344196307b9acb")
+    ?? .package(url: "https://github.com/asashiki/mpv-build", revision: "4043cf962b1c59cde2afcc3d7bc683a9da419d80")
 
 let package = Package(
     name: "Aroha",

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds Aroha for iPhone and iPad into Mobile/.dd/Build/Products/<Config>-iphoneos/Aroha.app, unsigned unless a team is given.
-#   AROHA_MPV_PATH=<checkout of mpv-build with an iOS build> Tools/build-mobile.sh [Debug|Release] [team] [device id]
+#   Tools/build-mobile.sh [Debug|Release] [team] [device id]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 config="${1:-Debug}" team="${2:-}" destination="generic/platform=iOS"

@@ -52,7 +52,7 @@
 
 1. 在 `mpv-build` 的 `aroha` 分支更新补丁，按那里的说明编译，把新的 `Libmpv.xcframework.zip` 发成新的 Release，不覆盖旧的。
 2. 更新那个分支 `Package.swift` 里的地址和校验值。
-3. 更新本仓库 `Package.swift` 里的提交号，以及 `Tools/verify-release-engine.sh` 里的引擎提交和校验值。
+3. 更新本仓库 `Package.swift` 里的提交号。macOS 的文件有变化时，再更新 `Tools/verify-release-engine.sh` 里的引擎提交和校验值。
 4. 运行联合版本测试，确认 FFmpeg、libmpv、`aroha-anime-engine` 和应用端接口一致：
 
    ```bash
