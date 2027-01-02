@@ -173,6 +173,15 @@ private struct PlayerPlaces {
         if beside >= 260 { return size.height / 2 - 48 - lower }
         return max(200, (size.height - size.width * 9 / 16) / 2 - lower - 12)
     }
+
+    /// The same above a keyboard. Where that leaves too little to read, the options cover the buttons in the middle.
+    func most(above keyboard: Double) -> Double {
+        guard keyboard > 0 else { return most }
+        let all = min(most, size.height - keyboard - 20)
+        guard isOver, size.width / 2 + 130 >= beside else { return all }
+        let below = size.height / 2 - 48 - max(lower, keyboard + 8)
+        return below >= 150 ? min(all, below) : all
+    }
 }
 
 @MainActor @Observable
@@ -535,7 +544,7 @@ private struct PlayerPanels: View {
                     .transition(.opacity.combined(with: .offset(y: 8)))
             }
             if chrome.isSide, let panel = chrome.panel {
-                SidePanel(chrome: chrome, panel: panel, place: place, most: lift > 0 ? min(place.most, place.size.height - lift - 20) : place.most)
+                SidePanel(chrome: chrome, panel: panel, place: place, most: place.most(above: lift))
                     .padding(.trailing, place.right).padding(.top, 12).padding(.bottom, max(place.lower, lift > 0 ? lift + 8 : 0))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity.combined(with: .offset(x: 28)))
