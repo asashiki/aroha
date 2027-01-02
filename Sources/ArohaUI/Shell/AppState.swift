@@ -82,7 +82,7 @@ final class AppState {
         selection = .modules
     }
 
-    /// The main window was shown, or 「先不登录，直接进入」 was chosen on an earlier day. It then stays, server or not.
+    /// The main window was shown, or 「跳过」 was chosen on an earlier day. It then stays, server or not.
     var isInside = Settings.bool(.skipSignIn, default: false)
 
     func enterWithoutServer() {

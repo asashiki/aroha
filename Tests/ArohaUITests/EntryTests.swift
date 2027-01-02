@@ -34,7 +34,7 @@ func aPageThatIsGoneGivesWayToHome(hasServer: Bool) {
     #expect(!Entry.isWelcome(.modules, hasServer: false, hasInstalledPages: false, isInside: false))
 }
 
-/// After 「直接进入」, after the last server was signed out, after the last module with a page was removed.
+/// After 「跳过」, after the last server was signed out, after the last module with a page was removed.
 @Test func onceInsideItStaysInside() {
     for selection in serverPages + [module, .home] {
         let page = Entry.page(selection, hasServer: false, pages: [])

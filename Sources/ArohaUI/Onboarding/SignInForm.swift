@@ -156,6 +156,8 @@ extension Text {
 
 /// No server yet, on the first launches. Files and links open over it all the same.
 struct WelcomeView: View {
+    @State private var isOverSkip = false
+
     var body: some View {
         GeometryReader { space in
             ScrollView {
@@ -175,12 +177,24 @@ struct WelcomeView: View {
                     .padding(22)
                     .background(Theme.surfaceLow, in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(Theme.outline))
-                    ArohaPill("先不登录，直接进入") { AppState.shared.enterWithoutServer() }
                     Spacer(minLength: 16)
                 }
                 // In the middle while there is room, scrolling when there isn't.
                 .frame(maxWidth: .infinity, minHeight: space.size.height)
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { AppState.shared.enterWithoutServer() } label: {
+                Text("跳过")
+                    .font(.system(size: FontSize.text))
+                    .foregroundStyle(isOverSkip ? Theme.onBackground : Theme.tertiaryText)
+                    .padding(.horizontal, 10).frame(height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isOverSkip = $0 }
+            .help("先进去看看，以后再添加")
+            .padding(.trailing, 14)
         }
         .background(Theme.background)
     }
