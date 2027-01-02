@@ -27,6 +27,9 @@ targets:
       - path: ../Resources/subtitle-fonts
         type: folder
         buildPhase: resources
+      - path: ../Resources/licenses
+        type: folder
+        buildPhase: resources
     scheme:
       testTargets: [ArohaMobileWalk]
     settings:

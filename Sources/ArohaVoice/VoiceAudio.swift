@@ -19,7 +19,7 @@ final class VoiceAudio {
 
     init(check: VoiceCheckAudio?) {
         let myEar = myEar
-        myTap = VoiceTap { myEar.hear($0, rate: $1) }
+        myTap = VoiceTap({ myEar.hear($0, rate: $1) }, cleaner: check?.cleans == false ? nil : VoiceCleaner())
         var played: VoiceTap.Sink?
         if let check { played = { check.played($0, $1, mach_absolute_time()) } }
         mixTap = VoiceTap(played)

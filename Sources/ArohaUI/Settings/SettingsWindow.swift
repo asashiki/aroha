@@ -1355,6 +1355,7 @@ struct AboutSettings: View {
         .init(name: "Silero VAD", licence: "MIT", note: "判断哪里有人说话"),
         .init(name: "WebRTC (LiveKitWebRTC)", licence: "BSD-3-Clause / Apache-2.0", note: "语音通话",
               text: "licenses/WebRTC.txt"),
+        .init(name: "RNNoise", licence: "BSD-3-Clause", note: "通话降噪", text: "licenses/RNNoise.txt"),
         .init(name: "Anime4K", licence: "MIT", note: "动画画质增强着色器"),
         .init(name: "ArtCNN", licence: "MIT", note: "画质增强着色器"),
         .init(name: "NVIDIA Image Scaling (NVScaler)", licence: "MIT", note: "缩放着色器"),

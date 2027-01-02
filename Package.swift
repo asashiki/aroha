@@ -72,7 +72,9 @@ let package = Package(
         .target(name: "ArohaControl"),
         .executableTarget(name: "aroha-cli", dependencies: ["ArohaControl"]),
         .target(name: "ArohaPlugins", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaDanmaku", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK", "ArohaTogether", "ArohaVoice", "ArohaControl"]),
-        .target(name: "ArohaVoice", dependencies: [.product(name: "LiveKitWebRTC", package: "webrtc-xcframework")]),
+        // RNNoise 0.1.1 as it is, without the reader for other models. `common` is its only name without a prefix.
+        .target(name: "CRNNoise", cSettings: [.define("common", to: "rnn_common")]),
+        .target(name: "ArohaVoice", dependencies: ["CRNNoise", .product(name: "LiveKitWebRTC", package: "webrtc-xcframework")]),
         // Headless checks against a real server / mpv (no UI): `swift run aroha-probe <command>`.
         .executableTarget(name: "aroha-probe", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .testTarget(name: "ArohaCoreTests", dependencies: ["ArohaCore"]),

@@ -452,7 +452,7 @@ struct TogetherFilm: View {
         if let party = room.party {
             ZStack {
                 waiting(party)
-                NewLines().frame(maxWidth: max(width * 0.4, 220), alignment: .leading)
+                NewLines().frame(maxWidth: max(width * 0.5, 220), alignment: .leading)
                     .padding(.leading, edge).padding(.top, isShown ? 64 : 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .opacity(chrome.panel == .chat || chrome.scrub != nil ? 0 : 1).allowsHitTesting(false)
@@ -512,7 +512,8 @@ private struct NewLines: View {
             ForEach(all.suffix(ChatRecent.limit).filter { recent.ids.contains($0.id) }.suffix(3)) { line in
                 HStack(spacing: 8) {
                     switch line {
-                    case .event(let event): Text(event.text).foregroundStyle(Theme.Panel.text.opacity(0.8)).padding(.leading, 8)
+                    // What was done stands at the end, after a name of any length.
+                    case .event(let event): Text(event.text).truncationMode(.middle).foregroundStyle(Theme.Panel.text.opacity(0.8)).padding(.leading, 8)
                     case .said(let row):
                         TogetherFace(name: row.name, isMe: row.isMine, seat: row.seat, size: 26)
                         Text(verbatim: row.text).foregroundStyle(Theme.Panel.text)

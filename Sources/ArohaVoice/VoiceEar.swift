@@ -79,13 +79,17 @@ final class VoiceTap: NSObject, LKRTCAudioCustomProcessingDelegate, @unchecked S
     typealias Sink = @Sendable (_ samples: UnsafeBufferPointer<Float>, _ rate: Double) -> Void
 
     private let sink: Sink?
+    private let cleaner: VoiceCleaner?
     private let called = OSAllocatedUnfairLock(initialState: UInt64(0))
     /// Audio thread only.
     private let scratch = FloatScratch()
     private var rate = 48000.0
 
-    /// Without a sink it only notes the time.
-    init(_ sink: Sink?) { self.sink = sink }
+    /// Without a sink it only notes the time. What `cleaner` leaves is what goes on from here.
+    init(_ sink: Sink?, cleaner: VoiceCleaner? = nil) {
+        self.sink = sink
+        self.cleaner = cleaner
+    }
 
     /// In seconds of uptime: when something last passed through, be it silence.
     var calledAt: Double { Double(called.withLock { $0 }) / 1e9 }
@@ -95,8 +99,9 @@ final class VoiceTap: NSObject, LKRTCAudioCustomProcessingDelegate, @unchecked S
     func audioProcessingProcess(audioBuffer: LKRTCAudioBuffer) {
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         called.withLock { $0 = now }
-        guard let sink else { return }
         let samples = audioBuffer.rawBuffer(forChannel: 0)
+        if let cleaner, rate == VoiceCleaner.rate { cleaner.clean(samples, count: Int(audioBuffer.frames)) }
+        guard let sink else { return }
         scratch.convert(count: Int(audioBuffer.frames)) { target, offset, count in
             target.update(from: samples + offset, count: count)
         } each: {

@@ -36,6 +36,18 @@ import Testing
         room.close()
     }
 
+    /// Ben hears the same hiss from a microphone that is cleaned and from one that is not.
+    @Test func theNoiseOfTheRoomStaysThere() async throws {
+        let room = Room()
+        let anna = room.enter(1, tone: nil, cleans: true), ben = room.enter(2, tone: 660), cleo = room.enter(3, tone: nil)
+        anna.chat.setMicrophone(true)
+        cleo.chat.setMicrophone(true)
+        try await until { ben.sound.level(from: 3) > 0.0015 && anna.sound.pulled > 3 * 48000 }
+        #expect(ben.link(1) == .connected)
+        #expect(ben.sound.level(from: 1) < 0.0003)
+        room.close()
+    }
+
     @Test func threeFriendsAndTheirSeats() async throws {
         let room = Room()
         let anna = room.enter(1, tone: 440), ben = room.enter(2, tone: 660), cleo = room.enter(3, tone: 880)
@@ -498,9 +510,10 @@ import Testing
     private(set) var ids: [Int: String] = [:]
     private(set) var answers = 0
 
-    func enter(_ seat: Int, tone: Double, output: OSAllocatedUnfairLock<AudioDevice>? = nil,
+    /// Without a tone the microphone hisses.
+    func enter(_ seat: Int, tone: Double?, cleans: Bool = false, output: OSAllocatedUnfairLock<AudioDevice>? = nil,
                relay: @escaping @Sendable () async -> VoiceRelay? = { nil }) -> Person {
-        let person = Person(room: self, tone: tone, output: output, relay: relay)
+        let person = Person(room: self, tone: tone, cleans: cleans, output: output, relay: relay)
         enter(person, at: seat)
         return person
     }
@@ -571,14 +584,15 @@ import Testing
     let sound: Sound
     let chat: VoiceChat
 
-    init(room: Room, tone: Double, output: OSAllocatedUnfairLock<AudioDevice>?, relay: @escaping @Sendable () async -> VoiceRelay?) {
+    init(room: Room, tone: Double?, cleans: Bool, output: OSAllocatedUnfairLock<AudioDevice>?,
+         relay: @escaping @Sendable () async -> VoiceRelay?) {
         let sound = Sound(tone: tone)
         self.sound = sound
-        self.tone = tone
+        self.tone = tone ?? 0
         let check = VoiceCheckAudio(microphone: { samples, _ in sound.pull(samples) },
                                     received: { seat, samples, rate, _ in sound.receive(samples, rate, from: seat) },
                                     played: { samples, _, _ in sound.play(samples) },
-                                    permission: { await sound.answer() })
+                                    permission: { await sound.answer() }, cleans: cleans)
         let sender = Sender()
         let send: @Sendable (String, Int) -> Void = { [weak room] signal, seat in
             sound.call()
@@ -620,9 +634,9 @@ private final class Sound: Sendable {
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
-    private let tone: Double
+    private let tone: Double?
 
-    init(tone: Double) { self.tone = tone }
+    init(tone: Double?) { self.tone = tone }
 
     var pulled: Int { state.withLock { $0.pulled } }
     var mix: Double { state.withLock { $0.mix } }
@@ -693,7 +707,7 @@ private final class Sound: Sendable {
         state.withLockUnchecked {
             for i in samples.indices {
                 let time = Double($0.phase) / 48000
-                samples[i] = Float(sin(2 * .pi * tone * time) * (0.3 + 0.2 * sin(2 * .pi * 3 * time)))
+                samples[i] = tone.map { Float(sin(2 * .pi * $0 * time) * (0.3 + 0.2 * sin(2 * .pi * 3 * time))) } ?? .random(in: -0.005...0.005)
                 $0.phase += 1
             }
             $0.pulled += samples.count

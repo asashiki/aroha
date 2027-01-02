@@ -15,19 +15,23 @@ import os
     public var permission: @Sendable () async -> Bool
     /// Connect only through relays.
     public var relayOnly: Bool
+    /// Takes noise out of the microphone as in the app. A test's tone would count as noise.
+    public var cleans: Bool
 
     public init(
         microphone: @escaping @Sendable (_ samples: UnsafeMutableBufferPointer<Float>, _ hostTime: UInt64) -> Void,
         received: @escaping @Sendable (_ seat: Int, _ samples: UnsafeBufferPointer<Float>, _ rate: Double, _ hostTime: UInt64) -> Void,
         played: @escaping @Sendable (_ samples: UnsafeBufferPointer<Float>, _ rate: Double, _ hostTime: UInt64) -> Void,
         permission: @escaping @Sendable () async -> Bool,
-        relayOnly: Bool = false
+        relayOnly: Bool = false,
+        cleans: Bool = false
     ) {
         self.microphone = microphone
         self.received = received
         self.played = played
         self.permission = permission
         self.relayOnly = relayOnly
+        self.cleans = cleans
     }
 }
 
