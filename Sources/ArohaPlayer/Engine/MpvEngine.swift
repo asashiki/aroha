@@ -26,6 +26,7 @@ final class MpvEngine: @unchecked Sendable {
         /// Plugin observations (`observe(id:name:)`): id → string value.
         case observed([(UInt64, String?)])
         case fileLoaded
+        case prepareStart(Int)
         /// The start gate opened: the first frame is up; the format when the video reported one.
         case started(DisplayFormat?)
         case seeked(Int?)
@@ -113,7 +114,7 @@ final class MpvEngine: @unchecked Sendable {
         ("display-fps", MPV_FORMAT_DOUBLE), ("frame-drop-count", MPV_FORMAT_INT64),
         ("decoder-frame-drop-count", MPV_FORMAT_INT64), ("avsync", MPV_FORMAT_DOUBLE), ("video-bitrate", MPV_FORMAT_DOUBLE),
         ("hwdec-current", MPV_FORMAT_STRING), ("video-codec", MPV_FORMAT_STRING), ("current-vo", MPV_FORMAT_STRING),
-        ("current-ao", MPV_FORMAT_STRING), ("secondary-sid", MPV_FORMAT_STRING),
+        ("current-ao", MPV_FORMAT_STRING), ("secondary-sid", MPV_FORMAT_STRING), ("file-size", MPV_FORMAT_INT64),
     ]
 
     @MainActor
@@ -330,13 +331,15 @@ final class MpvEngine: @unchecked Sendable {
     }
 
     func getProperty(_ name: String, completion: @escaping @Sendable (String?) -> Void) {
-        queue.async { [self] in
-            guard let mpv else { return completion(nil) }
-            let id = nextId()
-            replies[id] = { status, value in completion(status >= 0 ? value?.text : nil) }
-            let status = mpv_get_property_async(mpv, id, name, MPV_FORMAT_STRING)
-            if status < 0 { replies.removeValue(forKey: id)?(status, nil) }
-        }
+        queue.async { [self] in getPropertyOnQueue(name, completion: completion) }
+    }
+
+    private func getPropertyOnQueue(_ name: String, completion: @escaping @Sendable (String?) -> Void) {
+        guard let mpv else { return completion(nil) }
+        let id = nextId()
+        replies[id] = { status, value in completion(status >= 0 ? value?.text : nil) }
+        let status = mpv_get_property_async(mpv, id, name, MPV_FORMAT_STRING)
+        if status < 0 { replies.removeValue(forKey: id)?(status, nil) }
     }
 
     func observe(id: UInt64, name: String) {
@@ -508,6 +511,7 @@ final class MpvEngine: @unchecked Sendable {
         wakeupTarget = nil
         for (_, reply) in replies { reply(-1, nil) }
         replies = [:]
+        descriptions = [:]
         Log.info("mpv", "mpv handle destroyed")
     }
 
@@ -521,6 +525,17 @@ final class MpvEngine: @unchecked Sendable {
     private func command(_ args: [String], description: String?, reply: (@Sendable (Int32, MpvValue?) -> Void)? = nil) {
         guard let mpv else { reply?(-1, nil); return }
         let id = nextId()
+        if var shut = gate, shut.stage == .preparingPlugins {
+            if args.first == "vf" {
+                shut.expectsRestart = true
+                shut.lastVfCommandId = id
+                gate = shut
+            } else if args.count >= 4, args[0] == "change-list", args[1] == "glsl-shaders", args[2] == "set", !args[3].isEmpty {
+                shut.expectsShaders = true
+                shut.lastShaderCommandId = id
+                gate = shut
+            }
+        }
         descriptions[id] = description ?? args.joined(separator: " ")
         if let reply { replies[id] = reply }
         let cStrings = args.map { strdup($0) }
@@ -563,6 +578,23 @@ final class MpvEngine: @unchecked Sendable {
         if let reply = replies.removeValue(forKey: id) { reply(status, value) }
         if status < 0, let description {
             Log.warn("mpv", "\(description) failed: \(Self.errorString(status))")
+        }
+        if var shut = gate, shut.expectsRestart, shut.lastVfCommandId == id, status < 0 {
+            shut.expectsRestart = false
+            gate = shut
+            if shut.stage == .settlingPipeline {
+                if shut.expectsShaders {
+                    if let shaderId = shut.lastShaderCommandId, descriptions[shaderId] != nil { return }
+                    armShaderSettling(load: shut.load)
+                } else {
+                    openGate(shut.load)
+                }
+                return
+            }
+        }
+        if let shut = gate, shut.stage == .settlingPipeline, !shut.expectsRestart, shut.expectsShaders,
+           shut.lastShaderCommandId == id {
+            armShaderSettling(load: shut.load)
         }
     }
 
@@ -727,12 +759,14 @@ final class MpvEngine: @unchecked Sendable {
             hwdecCurrent = value.string
         case "video-params":
             videoParams = value.string
-            if let gate, gate.waitingForParams, value.string != nil {
-                openGate(gate.load)
+            pending[name] = value
+            if let gate, gate.stage == .decodingFirstFrame, gate.waitingForParams, value.string != nil {
+                gateCheck()
             } else if gate == nil, let format = DisplayFormat(videoParams: videoParams, fps: fps), format != presentedFormat {
                 presentedFormat = format
                 DispatchQueue.main.async { [surface] in MainActor.assumeIsolated { surface.present(format) } }
             }
+            return
         case "container-fps":
             fps = value.double
         case "track-list":
@@ -777,23 +811,75 @@ final class MpvEngine: @unchecked Sendable {
 
     // MARK: Start gate (on queue)
 
-    /// The first frame is up: open once the video's format is known (or there is no video).
     private func gateCheck() {
         guard var shut = gate, fileLoaded else { return }
-        if videoParams != nil || !hasVideoTrack { return openGate(shut.load) }
-        guard !shut.waitingForParams else { return }
-        shut.waitingForParams = true
+        switch shut.stage {
+        case .decodingFirstFrame:
+            if !hasVideoTrack { return openGate(shut.load) }
+            if videoParams != nil {
+                shut.stage = .preparingPlugins
+                gate = shut
+                flush()
+                post(.prepareStart(shut.load))
+                return
+            }
+            guard !shut.waitingForParams else { return }
+            shut.waitingForParams = true
+            gate = shut
+            let load = shut.load
+            queue.asyncAfter(deadline: .now() + Self.videoParamsWait) { [weak self] in
+                guard let self, let gate = self.gate, gate.load == load, gate.stage == .decodingFirstFrame else { return }
+                Log.warn("mpv", "no video format after the first frame; starting without one")
+                self.openGate(load)
+            }
+        case .preparingPlugins:
+            break
+        case .settlingPipeline:
+            if shut.expectsRestart, shut.lastVfCommandId.map({ descriptions[$0] == nil }) ?? true {
+                openGate(shut.load)
+            }
+        }
+    }
+
+    func finishPrepareStart(_ load: Int) {
+        queue.async { [self] in
+            guard var shut = gate, shut.load == load, shut.stage == .preparingPlugins else { return }
+            if !shut.expectsRestart, !shut.expectsShaders {
+                openGate(load)
+                return
+            }
+            shut.stage = .settlingPipeline
+            gate = shut
+            queue.asyncAfter(deadline: .now() + .seconds(4)) { [weak self] in
+                guard let self, let current = self.gate, current.load == load else { return }
+                Log.warn("mpv", "pipeline settle timed out; opening start gate")
+                self.openGate(load)
+            }
+            if !shut.expectsRestart, shut.expectsShaders {
+                if let id = shut.lastShaderCommandId, descriptions[id] != nil {
+                    return
+                }
+                armShaderSettling(load: load)
+            }
+        }
+    }
+
+    private func armShaderSettling(load: Int) {
+        guard var shut = gate, shut.load == load, shut.stage == .settlingPipeline, !shut.settlingArmed else { return }
+        shut.settlingArmed = true
         gate = shut
-        let load = shut.load
-        queue.asyncAfter(deadline: .now() + Self.videoParamsWait) { [weak self] in
-            guard let self, let gate, gate.load == load else { return }
-            Log.warn("mpv", "no video format after the first frame; starting without one")
-            openGate(load)
+        queue.asyncAfter(deadline: .now() + .milliseconds(120)) { [weak self] in
+            guard let self, !self.released, self.mpv != nil,
+                  let current = self.gate, current.load == load, current.stage == .settlingPipeline else { return }
+            self.getPropertyOnQueue("aroha-sr") { [weak self] _ in
+                guard let self, let active = self.gate, active.load == load else { return }
+                self.openGate(load)
+            }
         }
     }
 
     private func openGate(_ load: Int) {
-        guard let gate, gate.load == load else { return }
+        guard !released, let gate, gate.load == load else { return }
         self.gate = nil
         let format = DisplayFormat(videoParams: videoParams, fps: fps)
         presentedFormat = format
@@ -825,8 +911,20 @@ final class MpvEngine: @unchecked Sendable {
 }
 
 private struct Gate {
+    enum Stage {
+        case decodingFirstFrame
+        case preparingPlugins
+        case settlingPipeline
+    }
+
     let load: Int
+    var stage: Stage = .decodingFirstFrame
     var waitingForParams = false
+    var expectsRestart = false
+    var expectsShaders = false
+    var lastVfCommandId: UInt64?
+    var lastShaderCommandId: UInt64?
+    var settlingArmed = false
 }
 
 /// The wakeup callback's context: libmpv calls it on its own threads; it only schedules a drain on the engine's queue.

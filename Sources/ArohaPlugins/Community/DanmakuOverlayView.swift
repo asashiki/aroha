@@ -9,7 +9,13 @@ import ArohaPluginSDK
 /// following an interpolated playback clock. Never takes clicks.
 struct DanmakuLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> DanmakuView { DanmakuView() }
-    func updateNSView(_ view: DanmakuView, context: Context) {}
+    func updateNSView(_ view: DanmakuView, context: Context) {
+        let dm = DanmakuStore.shared
+        let player = PlayerModel.shared
+        _ = (dm.enabled, !dm.comments.isEmpty, dm.resetToken, dm.offset,
+             PluginHost.shared.settingsVersion, player.phase, player.isPaused, player.isActive)
+        view.syncActivity()
+    }
 }
 
 /// `PlayerModel.position` as last reported, carried forward smoothly by wall time and speed while playing.
@@ -83,9 +89,35 @@ final class DanmakuView: NSView {
         let l = displayLink(target: self, selector: #selector(step))
         let maxFps = Float(window.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 120)
         l.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maxFps), maximum: max(60, maxFps), preferred: max(60, maxFps))
+        l.isPaused = true
         l.add(to: .main, forMode: .common)
         link = l
         PlayerModel.shared.danmakuSnapshotProvider = { [weak self] in self?.snapshot() }
+        syncActivity()
+    }
+
+    override func layout() {
+        super.layout()
+        syncActivity()
+    }
+
+    func syncActivity() {
+        let dm = DanmakuStore.shared
+        let player = PlayerModel.shared
+        let version = PluginHost.shared.settingsVersion
+        if version != snapVersion { snapVersion = version; snap = dm.snapshot() }
+        let hasComments = !dm.comments.isEmpty
+        let shouldRun = window != nil && snap.enabled && hasComments && player.isActive && !player.isPaused && player.phase == .playing
+        if shouldRun {
+            if link?.isPaused == true { link?.isPaused = false }
+            return
+        }
+        link?.isPaused = true
+        if !snap.enabled || !hasComments || !player.isActive {
+            if !live.isEmpty { clear() }
+        } else if window != nil {
+            step()
+        }
     }
 
     /// Renders active danmaku layers into a transparent Retina `CGImage` for optional screenshot compositing.
@@ -140,10 +172,16 @@ final class DanmakuView: NSView {
 
     @objc private func step() {
         let dm = DanmakuStore.shared
+        let player = PlayerModel.shared
         let version = PluginHost.shared.settingsVersion
         if version != snapVersion { snapVersion = version; snap = dm.snapshot() }
         let size = bounds.size
-        let (position, isLive) = clock.now(PlayerModel.shared)
+        let (position, isLive) = clock.now(player)
+        defer {
+            if !snap.enabled || dm.comments.isEmpty || !isLive || player.isPaused || player.phase != .playing {
+                link?.isPaused = true
+            }
+        }
         guard snap.enabled, !dm.comments.isEmpty, size.width > 10, isLive else {
             if !live.isEmpty { clear() }
             return

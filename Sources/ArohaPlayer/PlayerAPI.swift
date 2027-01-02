@@ -38,6 +38,7 @@ public struct VideoInfo: Sendable, Hashable {
     public var isHDR: Bool = false
     public var pixelFormat: String?
     public var hwdec: String?
+    public var fileSize: Int64 = 0
     public init() {}
 }
 

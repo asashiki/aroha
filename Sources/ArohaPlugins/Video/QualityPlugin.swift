@@ -47,6 +47,7 @@ final class QualityPlugin: BuiltinPlugin {
             self.apply(force: false)
         }
         speed = context.player.speed
+        context.onPrepareStart { [weak self] request, info in self?.prepareStart(request: request, info: info) }
         context.onPlayback { [weak self] event in self?.handle(event) }
 
         context.add(PlayerControl(id: "aroha.quality.button", title: "画面", symbol: "photo", order: 10, isFixed: true) { [state] player in
@@ -104,7 +105,7 @@ final class QualityPlugin: BuiltinPlugin {
         if appliedShaders?.isEmpty == false { Self.setShaders([], on: player) }
         if !appliedVf.isEmpty {
             player.command(["vf", "remove", "@interp"])
-            if player.position > 0.5 { player.command(["seek", "0", "relative+exact"]) }
+            Self.resyncFilterChange(on: player)
         }
         appliedShaders = nil
         appliedVf = ""
@@ -124,11 +125,36 @@ final class QualityPlugin: BuiltinPlugin {
 
     // MARK: Events
 
+    private func prepareStart(request: PlaybackRequest, info: VideoInfo) {
+        guard let context, info.width > 0, info.height > 0 else { return }
+        generation &+= 1
+        let player = context.player
+        let fps = info.fps > 0 && info.fps.isFinite ? info.fps : 23.976
+        let codec = info.codec ?? request.item?.videoCodec ?? ""
+        let kbps: Double?
+        if info.fileSize > 0, player.duration > 60 {
+            kbps = Double(info.fileSize) * 8 / player.duration / 1000
+        } else if player.stats.bitrate > 0 {
+            kbps = player.stats.bitrate / 1000
+        } else {
+            kbps = nil
+        }
+        let hdr = info.isHDR || (request.item?.isHDR ?? false)
+        let display = player.stats.displayFPS > 1 && player.stats.displayFPS.isFinite
+            ? player.stats.displayFPS
+            : Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
+        state.source = QualitySource(width: info.width, height: info.height, fps: fps, codec: codec, bitrateKbps: kbps, hdr: hdr)
+        state.displayFps = display
+        state.isPreInterpolated = request.url.isFileURL ? PreInterpPaths.isCacheFile(request.url.path) : false
+        apply(force: false, resync: false)
+    }
+
     private func handle(_ event: PlaybackEvent) {
         switch event {
         case .willLoad(let request):
             generation &+= 1
             monitor?.cancel()
+            monitor = nil
             protection = QualityProtection()
             state.resetForNewFile()
             state.bindShow(request.item)
@@ -136,17 +162,19 @@ final class QualityPlugin: BuiltinPlugin {
                 context?.player.command(["vf", "remove", "@interp"])
                 appliedVf = ""
             }
-            // Best guess from the server's metadata so the first frame already has the recipe; refined on `.started`.
             if let item = request.item, let w = item.width, let h = item.height, w > 0, h > 0 {
                 let guess = QualitySource(width: w, height: h, fps: 23.976, codec: item.videoCodec ?? "", bitrateKbps: nil, hdr: item.isHDR)
                 let plan = QualityPlan.make(source: guess, choices: choices, displayFps: 60, speed: speed, preInterpolated: false)
                 applyShaders(QualityShaders.paths(plan.shaders), force: true)
             } else {
-                // Local files or items without metadata: clear stale shaders from previous playback until `.started`.
                 applyShaders([], force: true)
             }
         case .started(_, let info):
-            refreshSource(info: info)
+            if state.source != nil {
+                startMonitor()
+            } else {
+                refreshSource(info: info)
+            }
         case .speedChanged(let value):
             speed = value
             protection = QualityProtection()
@@ -154,13 +182,30 @@ final class QualityPlugin: BuiltinPlugin {
             if state.source != nil { apply(force: false, resync: false) }
         case .paused, .seeked:
             protection.settle()
-            if monitor == nil, context?.player.phase == .playing { refreshSource() }
+            if monitor == nil, context?.player.phase == .playing {
+                if state.source != nil { startMonitor() } else { refreshSource() }
+            }
         case .ended:
             generation &+= 1
             monitor?.cancel()
             monitor = nil
         default:
             break
+        }
+    }
+
+    private func startMonitor() {
+        monitor?.cancel()
+        monitor = nil
+        guard let context else { return }
+        let gen = generation
+        let player = context.player
+        monitor = context.task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, self.generation == gen else { return }
+                await self.samplePlayback(player)
+            }
         }
     }
 
@@ -202,15 +247,8 @@ final class QualityPlugin: BuiltinPlugin {
             self.state.source = QualitySource(width: w, height: h, fps: fps, codec: codec, bitrateKbps: kbps, hdr: hdr)
             self.state.displayFps = display
             self.state.isPreInterpolated = PreInterpPaths.isCacheFile(path)
-            self.apply(force: true)
-            self.monitor?.cancel()
-            self.monitor = context.task { [weak self] in
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                    guard let self, self.generation == gen else { return }
-                    await self.samplePlayback(player)
-                }
-            }
+            self.apply(force: self.appliedShaders == nil, resync: player.requiresFilterSeekResync)
+            self.startMonitor()
         }
     }
 
@@ -272,8 +310,7 @@ final class QualityPlugin: BuiltinPlugin {
             if !appliedVf.isEmpty { player.command(["vf", "remove", "@interp"]) }
             if !vf.isEmpty { player.command(["vf", "add", vf]) }
             appliedVf = vf
-            // Re-lock audio & video PTS right after toggling vf mid-playback.
-            if resync, !player.isBuffering, player.position > 0.5 { player.command(["seek", "0", "relative+exact"]) }
+            if resync { Self.resyncFilterChange(on: player) }
         }
 
         state.protecting = protection.limit != .requested
@@ -294,6 +331,14 @@ final class QualityPlugin: BuiltinPlugin {
         if force || paths != appliedShaders {
             appliedShaders = paths
             Self.setShaders(paths, on: player)
+        }
+    }
+
+    private static func resyncFilterChange(on player: PlayerModel) {
+        if player.isPaused, player.phase == .paused {
+            player.command(["seek", "0", "relative+exact"])
+        } else if player.requiresFilterSeekResync, !player.isBuffering, player.position > 0.5 {
+            player.command(["seek", "0", "relative+exact"])
         }
     }
 

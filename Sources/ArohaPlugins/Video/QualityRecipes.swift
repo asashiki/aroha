@@ -86,6 +86,7 @@ enum QualityClassifier {
         let aspect = s.height > 0 ? Double(s.width) / Double(s.height) : 1.78
         if s.height <= 576 || abs(aspect - 4.0 / 3.0) < 0.08 { return Result(category: "老片 / SD", preferred: "restore-s") }
         if s.height <= 800 { return Result(category: "\(s.height)p", preferred: "m5") }
+        if s.fps >= 50 { return Result(category: "1080p 高帧率", preferred: "restore-s") }
         let efficient = ["hevc", "h265", "av1", "vp9"].contains { s.codec.lowercased().contains($0) }
         if let b = s.bitrateKbps, b >= (efficient ? 5000 : 8000) { return Result(category: "1080p 高码率", preferred: "artcnn") }
         return Result(category: s.bitrateKbps == nil ? "1080p" : "1080p 网络源", preferred: "m5")
@@ -204,6 +205,10 @@ struct QualityPlan: Equatable, Sendable {
             plan.target = double < target && cost(double) <= 1 ? double : nil
             plan.speedBypassNote = "当前倍速下已减少补帧"
             plan.note = "当前倍速下使用原帧"
+        } else if !c.toDisplay, let target = plan.target, cost(target) > 1 {
+            plan.target = nil
+            plan.note = "原帧输出"
+            plan.speedBypassNote = "为保持流畅，当前帧率下使用原帧输出"
         }
         if rate > 1.01, !recipe.shaders.isEmpty, cost(nil) > 1 {
             plan.speedBypassNote = "当前倍速下已暂停清晰度增强"
@@ -238,6 +243,8 @@ enum QualityLimit: Sendable { case requested, double, native, plain }
 struct QualityProtection {
     private(set) var limit: QualityLimit = .requested
     private var history: [QualityLimit] = []
+    private var restoredOnce: Set<QualityLimit> = []
+    private var lockedOut: Set<QualityLimit> = []
     private var previous: (drops: Int, late: Int)?
     private var bad = 0
     private var good = 0
@@ -273,9 +280,19 @@ struct QualityProtection {
                 next = .plain
             } else { return false }
             guard limit != next else { return false }
-            history.append(limit)
+            if restoredOnce.contains(limit) {
+                lockedOut.insert(limit)
+                history.removeAll { $0 == limit }
+            } else if !lockedOut.contains(limit) {
+                history.append(limit)
+            }
             limit = next
-        } else if good >= recoveryDelay, let restored = history.popLast() {
+        } else if good >= recoveryDelay {
+            while let candidate = history.last, lockedOut.contains(candidate) {
+                _ = history.popLast()
+            }
+            guard let restored = history.popLast() else { return false }
+            restoredOnce.insert(restored)
             limit = restored
             recoveryDelay = min(120, recoveryDelay * 2)
         } else { return false }

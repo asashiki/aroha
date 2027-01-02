@@ -428,6 +428,7 @@ extension PlayerModel {
         phase = .idle
         isPaused = true
         isBuffering = false
+        requiresFilterSeekResync = false
         position = 0
         duration = 0
         buffered = 0
@@ -610,7 +611,7 @@ extension PlayerModel {
         case .properties(let values): if !Self.roomProperties.isDisjoint(with: values.keys) { room.playerChanged() }
         case .started, .seeked, .seekFailed: room.playerChanged()
         case .endFile, .startupFailed: room.loadFailed()
-        case .observed, .fileLoaded: break
+        case .observed, .fileLoaded, .prepareStart: break
         }
     }
 
@@ -625,6 +626,11 @@ extension PlayerModel {
             }
         case .fileLoaded:
             break
+        case .prepareStart(let load):
+            if let request, !session.started {
+                for preparer in startPreparers.values { preparer(request, video) }
+            }
+            engine?.finishPrepareStart(load)
         case .started:
             clearSeekTarget()
             guard let request, !session.started else { return }
@@ -667,6 +673,7 @@ extension PlayerModel {
             phase = .failed("播放器启动失败：\(message)")
             watchForStall()
             isPaused = true
+            requiresFilterSeekResync = false
             session.engineToken += 1
             engine?.release()
             engine = nil
@@ -719,6 +726,8 @@ extension PlayerModel {
             case "video-bitrate": stats.bitrate = value.double ?? 0
             case "hwdec-current": video.hwdec = value.string
             case "video-codec": video.codec = value.string
+            case "file-size": video.fileSize = value.int ?? 0
+            case "current-ao": requiresFilterSeekResync = value.string == "avfoundation"
             default: break
             }
         }

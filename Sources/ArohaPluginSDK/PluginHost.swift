@@ -16,6 +16,7 @@ public final class PluginContext {
     public private(set) var isInvalidated = false
 
     var playerObservers: [UUID] = []
+    var startPreparers: [UUID] = []
     var trackProviders: [UUID] = []
     var markerProviders: [UUID] = []
     var propertyObservers: [UUID] = []
@@ -69,6 +70,10 @@ public final class PluginContext {
     public func onPlayback(_ handler: @escaping PlayerModel.EventHandler) {
         guard !isInvalidated else { return }
         playerObservers.append(player.addObserver(handler))
+    }
+    public func onPrepareStart(_ preparer: @escaping PlayerModel.StartPreparer) {
+        guard !isInvalidated else { return }
+        startPreparers.append(player.addStartPreparer(preparer))
     }
     public func provideTracks(_ provider: @escaping PlayerModel.TrackProvider) {
         guard !isInvalidated else { return }
@@ -124,6 +129,7 @@ public final class PluginContext {
         guard !isInvalidated else { return }
         isInvalidated = true
         playerObservers.forEach(player.removeObserver)
+        startPreparers.forEach(player.removeStartPreparer)
         trackProviders.forEach(player.removeTrackProvider)
         markerProviders.forEach(player.removeMarkerProvider)
         markerProviders = []
@@ -131,7 +137,7 @@ public final class PluginContext {
         requestRewriters.forEach(player.removeRequestRewriter)
         for holdId in controlHolds { player.holdControls(holdId, false) }
         tasks.values.forEach { $0.cancel() }
-        playerObservers = []; trackProviders = []; propertyObservers = []
+        playerObservers = []; startPreparers = []; trackProviders = []; propertyObservers = []
         requestRewriters = []; controlHolds = []; tasks = [:]
         PlayerActions.shared.remove(owner: pluginId)
         ThemeState.shared.remove(owner: pluginId)

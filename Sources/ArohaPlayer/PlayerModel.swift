@@ -45,6 +45,8 @@ public final class PlayerModel {
     // MARK: Plugin hooks
     public typealias EventHandler = @MainActor (PlaybackEvent) -> Void
     @ObservationIgnored var eventHandlers: [UUID: EventHandler] = [:]
+    public typealias StartPreparer = @MainActor (PlaybackRequest, VideoInfo) -> Void
+    @ObservationIgnored var startPreparers: [UUID: StartPreparer] = [:]
     /// Track providers run on every load; their tracks are added with `sub-add` / `audio-add`.
     public typealias TrackProvider = @MainActor (PlaybackRequest) async -> [ExternalTrack]
     @ObservationIgnored var trackProviders: [UUID: TrackProvider] = [:]
@@ -54,6 +56,7 @@ public final class PlayerModel {
     // MARK: Added state (player module)
     /// Waiting for the network (`paused-for-cache`) or seeking.
     public internal(set) var isBuffering: Bool = false
+    public internal(set) var requiresFilterSeekResync: Bool = false
     /// Picture in picture can start (first frame up, PIP available) / is showing.
     public internal(set) var canPictureInPicture: Bool = false
     public internal(set) var isPictureInPicture: Bool = false
@@ -109,6 +112,12 @@ public final class PlayerModel {
         let id = UUID(); eventHandlers[id] = handler; return id
     }
     public func removeObserver(_ id: UUID) { eventHandlers[id] = nil }
+
+    @discardableResult
+    public func addStartPreparer(_ preparer: @escaping StartPreparer) -> UUID {
+        let id = UUID(); startPreparers[id] = preparer; return id
+    }
+    public func removeStartPreparer(_ id: UUID) { startPreparers[id] = nil }
 
     @discardableResult
     public func addTrackProvider(_ provider: @escaping TrackProvider) -> UUID {
