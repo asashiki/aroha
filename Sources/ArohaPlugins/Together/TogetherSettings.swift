@@ -34,14 +34,6 @@ struct TogetherSettingsView: View {
     }
 }
 
-enum TogetherServerAddress {
-    /// Empty means the default server.
-    static func isValid(_ text: String) -> Bool {
-        let host = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return host.isEmpty || WatchInvite(host: host) != nil
-    }
-}
-
 struct TogetherSettingsForm: View {
     var server = ""
     var saveServer: (String) -> Void = { _ in }

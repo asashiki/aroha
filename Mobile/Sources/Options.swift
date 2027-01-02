@@ -4,6 +4,7 @@ import ArohaDanmaku
 import ArohaDesign
 import ArohaPages
 import ArohaPluginSDK
+import ArohaTogether
 import SwiftUI
 
 extension PhoneModules {
@@ -12,6 +13,7 @@ extension PhoneModules {
             DanmakuStore.shared.enabled = $0
             PluginHost.shared.danmaku = $0 ? DanmakuStore.shared : nil
         }),
+        together: .init(get: { PluginHost.shared.isEnabled(TogetherRoom.pluginID) }, set: { PluginHost.shared.setEnabled(TogetherRoom.pluginID, $0) }),
         watching: .init(get: { PluginHost.shared.isEnabled(BangumiStore.pluginId) }, set: { PluginHost.shared.setEnabled(BangumiStore.pluginId, $0) }),
         scripts: .init(all: { PluginHost.shared.entries.filter { $0.folder != nil }.map(\.id) },
                        isOn: { PluginHost.shared.isEnabled($0) }, set: { PluginHost.shared.setEnabled($0, $1) },
@@ -45,6 +47,7 @@ struct Mark: View {
     var title: String {
         switch self {
         case .danmaku: "弹幕"
+        case .together: "一起看"
         case .watching: "追番"
         case .downloads: "下载"
         case .favorites: "收藏"
@@ -55,6 +58,7 @@ struct Mark: View {
     var about: String {
         switch self {
         case .danmaku: "在画面上显示大家发的弹幕"
+        case .together: "和朋友同步看同一集，可以连麦和打字"
         case .watching: "连接 Bangumi，看完自动同步"
         case .downloads: "存到本机，没网也能看"
         case .favorites: "点过爱心的剧和电影"
@@ -65,6 +69,7 @@ struct Mark: View {
     var mark: Mark.Kind {
         switch self {
         case .danmaku: .own(.danmaku)
+        case .together: .own(.together)
         case .watching: .own(.watching)
         case .downloads: .own(.downloads)
         case .favorites: .own(.favorites)
@@ -230,12 +235,14 @@ struct ModuleOptions: View {
     private var danmaku: DanmakuStore { .shared }
 
     var body: some View {
-        let isOn = PhoneModules.shared.isOn(module)
-        VStack(alignment: .leading, spacing: 12) {
-            Text(module.about).font(.system(size: 14)).foregroundStyle(Theme.secondaryText).padding(.horizontal, 6)
-            OptionBox { OptionToggle(title: "开启", isOn: Binding(get: { isOn }, set: { Shell.shared.set(module, on: $0) })) }
-            own.opacity(isOn ? 1 : 0.35).disabled(!isOn).animation(Motion.appear, value: isOn)
-            if case .script(let id) = module, search == nil { ScriptRemoval(id: id) }
+        if module == .together { TogetherOptions(isInPlayer: search != nil) } else {
+            let isOn = PhoneModules.shared.isOn(module)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(module.about).font(.system(size: 14)).foregroundStyle(Theme.secondaryText).padding(.horizontal, 6)
+                OptionBox { OptionToggle(title: "开启", isOn: Binding(get: { isOn }, set: { Shell.shared.set(module, on: $0) })) }
+                own.opacity(isOn ? 1 : 0.35).disabled(!isOn).animation(Motion.appear, value: isOn)
+                if case .script(let id) = module, search == nil { ScriptRemoval(id: id) }
+            }
         }
     }
 
@@ -274,7 +281,7 @@ struct ModuleOptions: View {
             }
         case .script(let id): ScriptOptions(id: id, isInPlayer: search != nil)
         case .watching: BangumiOptions()
-        case .favorites: EmptyView()
+        case .favorites, .together: EmptyView()
         }
     }
 }

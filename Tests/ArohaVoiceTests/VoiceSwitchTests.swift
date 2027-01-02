@@ -82,6 +82,33 @@ import Testing
         #expect(!toggle.watch(lastFetch: now))
         #expect(module.engine?.hasInput == false)
     }
+
+    /// As after a phone call. The microphone comes back by itself, and one that was closed meanwhile stays closed.
+    @Test func afterAnInterruptionEverythingIsBuiltAnew() {
+        let module = FakeModule()
+        var now = 0.0
+        let toggle = AudioSwitch(engine: module) { now }
+        #expect(toggle.restart() && module.built == 0, "nobody is connected")
+        module.friendComes()
+        let open = AudioSwitch.Setting(processing: true, gain: true, inputUID: nil, outputUID: "Speaker")
+        #expect(toggle.update(open, isNeeded: true))
+        let before = module.built
+        #expect(toggle.restart())
+        #expect(module.built == before + 1 && module.engine?.hasInput == true && toggle.setting == open)
+
+        // The call still holds the microphone for a moment.
+        module.failsWithInput = true
+        #expect(toggle.restart())
+        #expect(toggle.setting == nil && module.engine?.hasInput == false)
+        module.failsWithInput = false
+        now = 1.1
+        #expect(toggle.watch(lastFetch: now))
+        #expect(toggle.setting == open && module.engine?.hasInput == true)
+
+        #expect(toggle.update(nil, isNeeded: true))
+        #expect(toggle.restart())
+        #expect(module.engine?.hasInput == false)
+    }
 }
 
 // MARK: WebRTC

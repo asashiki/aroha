@@ -6,14 +6,14 @@ name: Phone
 # With "-f part=player" or "-f part=modules" it only signs in and walks through those. With "-f part=wide" it goes through the
 # pages on an iPad. With "-f part=swipes" it only swipes through the recommendations of the home page. With "-f part=quits" it
 # only plays and quits again and again, and says how long each quit took. With "-f part=window" it makes the app's window small,
-# on an iPad.
+# on an iPad. With "-f part=together" it watches together with a friend, and with "-f part=together-wide" on an iPad.
 on:
   workflow_dispatch:
     inputs:
       part:
         description: What to run
         type: choice
-        options: [pages, player, modules, wide, swipes, window, quits]
+        options: [pages, player, modules, together, wide, together-wide, swipes, window, quits]
         default: pages
 
 permissions:

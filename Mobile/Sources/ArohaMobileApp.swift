@@ -4,7 +4,7 @@ import ArohaDesign
 import ArohaPages
 import ArohaPlayer
 import ArohaPluginSDK
-import AVFoundation
+import ArohaTogether
 import SwiftUI
 
 @main
@@ -19,7 +19,7 @@ struct ArohaMobileApp: App {
         ServerManager.shared.load()
         ArtworkPipeline.setUp()
         Actions.say = { Shell.shared.message = $0 }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        PhoneSound.prepare()
         let danmaku = DanmakuStore.shared, downloads = DownloadsStore.shared, player = PlayerModel.shared
         DanmakuS2T.set(danmaku.simplifiedChinese)
         _ = player.addObserver { danmaku.follow($0) }
@@ -28,6 +28,7 @@ struct ArohaMobileApp: App {
         PluginHost.shared.danmaku = danmaku.enabled ? danmaku : nil
         // Before the first page: the bar may begin with one of them.
         PluginHost.shared.register(WatchingModule.self)
+        PluginHost.shared.register(TogetherModule.self)
         ScriptPlugins.discover()
         Task { await PluginHost.shared.activateEnabled() }
     }
@@ -35,7 +36,7 @@ struct ArohaMobileApp: App {
     var body: some Scene {
         WindowGroup {
             // The light appearance isn't designed yet.
-            RootView().preferredColorScheme(.dark)
+            RootView().preferredColorScheme(.dark).onOpenURL { _ = TogetherRoom.shared.open($0) }
         }
         .onChange(of: phase) {
             switch phase {

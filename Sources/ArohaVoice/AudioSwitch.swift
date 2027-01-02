@@ -111,6 +111,17 @@ final class AudioSwitch {
         if let setting { engine.selectInput(setting.inputUID) }
     }
 
+    /// The system took the sound away and has given it back: what was built before is of no use. False as for `update`.
+    func restart() -> Bool {
+        guard isNeeded else { return true }
+        tries = 0
+        guard let wanted else {
+            _ = build(nil)
+            return true
+        }
+        return open(wanted)
+    }
+
     func shutDown() {
         isNeeded = false
         wanted = nil

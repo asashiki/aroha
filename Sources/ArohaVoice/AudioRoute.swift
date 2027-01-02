@@ -352,11 +352,18 @@ enum AudioRouteReader {
         }
         return AudioSnapshot(output: output,
                              inputs: (session.availableInputs ?? route.inputs).map { device($0, input: true) },
-                             defaultInput: route.inputs.first?.uid)
+                             defaultInput: route.inputs.first.map(id(of:)))
     }
 
     static func microphones() -> [VoiceDevice] {
-        (AVAudioSession.sharedInstance().availableInputs ?? []).map { VoiceDevice(id: $0.uid, name: $0.portName) }
+        (AVAudioSession.sharedInstance().availableInputs ?? []).map { VoiceDevice(id: id(of: $0), name: $0.portName) }
+    }
+
+    /// Bluetooth headphones are one device to the user, and two to the system: one that plays well, and one for calls. An
+    /// answer about one counts for both, or each would bring back the question, and the other one.
+    static func id(of port: AVAudioSessionPortDescription) -> String {
+        for end in ["-tacl", "-tsco"] where port.uid.hasSuffix(end) { return String(port.uid.dropLast(end.count)) }
+        return port.uid
     }
 
     private static func device(_ port: AVAudioSessionPortDescription, input: Bool) -> AudioDevice {
@@ -375,7 +382,7 @@ enum AudioRouteReader {
         case .builtInMic: .microphone
         default: .unknown
         }
-        return AudioDevice(uid: port.uid, name: port.portName, transport: transport, terminal: terminal,
+        return AudioDevice(uid: id(of: port), name: port.portName, transport: transport, terminal: terminal,
                            hasInput: input, hasOutput: !input)
     }
 }

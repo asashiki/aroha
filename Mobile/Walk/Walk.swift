@@ -1,3 +1,4 @@
+import ArohaCore
 import XCTest
 
 /// Goes through the pages as a viewer would, signed in to `Tools/standin-emby.py`, and keeps a picture of each. The first
@@ -481,6 +482,108 @@ final class Walk: XCTestCase {
         XCTAssertGreaterThanOrEqual(start, 60, "\(element.label) lies below the buttons of the window")
     }
 
+    /// A friend is in a room already, and the phone goes there by the link: the same episode, writing, the microphone, and
+    /// each of the two stopping the film for both. Over the real room server.
+    func testTogetherAlone() {
+        signIn()
+        tap("模块")
+        pause(1)
+        if app.buttons["展开"].exists { tap("展开") }
+        button(startingWith: "一起看").tap()
+        pause(1)
+        picture("90 together, options without a room")
+        tap("收起")
+        let friend = Friend(name: "小夏", episode: WatchMedia(title: "纸灯塔", episode: 2))
+        XCTAssert(wait(20) { friend.party.state != nil }, "the friend doesn't get into the room")
+        app.open(friend.party.invite.appURL)
+        XCTAssert(app.buttons["加入"].waitForExistence(timeout: 15), "the link doesn't open")
+        pause(1)
+        picture("91 together, invitation")
+        tap("加入")
+        // Neither copy has a number that both know, so the viewer has to say.
+        XCTAssert(app.buttons["是"].waitForExistence(timeout: 30), "the episode isn't found")
+        pause(1)
+        picture("92 together, is it this episode")
+        tap("是")
+        XCTAssert(wait(30) { friend.party.members.contains { !$0.isMe && $0.ready } }, "the film doesn't open")
+        pause(3)
+        picture("93 together, film")
+        friend.party.send(chat: "来啦，这集我等了好久")
+        pause(1.5)
+        picture("94 together, a friend writes")
+        button(startingWith: "聊天").tap()
+        let field = app.textFields["说点什么"].firstMatch
+        XCTAssert(field.waitForExistence(timeout: 10), "the conversation doesn't open")
+        pause(1)
+        picture("95 together, conversation")
+        field.tap()
+        pause(1)
+        XCTAssert(field.isHittable, "the keyboard covers the field")
+        picture("96 together, writing")
+        field.typeText("我也是\n")
+        XCTAssert(wait(10) { friend.party.chat.contains { $0.text == "我也是" && !$0.isMine } }, "the friend doesn't get the message")
+        tap("关闭")
+        talk(friend)
+        friend.party.act(.pause)
+        XCTAssert(app.buttons["播放"].firstMatch.waitForExistence(timeout: 15), "the friend can't pause the film")
+        pause(1)
+        picture("98 together, the friend paused")
+        tap("播放")
+        XCTAssert(wait(15) { friend.party.state?.paused == false }, "the film doesn't go on for the friend")
+        tap("暂停")
+        XCTAssert(wait(15) { friend.party.state?.paused == true }, "the film isn't paused for the friend")
+        button(startingWith: "一起看，").tap()
+        pause(1)
+        tap("画面早 0.1 秒")
+        pause(1)
+        picture("99 together, options in the room")
+        tap("关闭")
+        tap("返回")
+        pause(3)
+        picture("99a together, without the film")
+        tap("聊天")
+        pause(2)
+        picture("99b together, conversation without the film")
+        app.swipeDown(velocity: .fast)
+        pause(1)
+        if field.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap() }
+        button(startingWith: "一起看，").tap()
+        XCTAssert(app.buttons["更多"].waitForExistence(timeout: 30), "the way back doesn't lead to the film")
+        pause(3)
+        button(startingWith: "一起看，").tap()
+        pause(1)
+        let leave = app.buttons["离开房间"].firstMatch
+        for _ in 0..<4 where !leave.isHittable { drag(from: (0.8, 0.7), to: (0.8, 0.35)) }
+        leave.tap()
+        XCTAssert(wait(15) { friend.party.members.count == 1 }, "the friend isn't left alone")
+        pause(1)
+        picture("99c together, after leaving")
+        friend.party.leave()
+    }
+
+    /// The system asks for permission the first time.
+    private func talk(_ friend: Friend) {
+        tap("打开麦克风")
+        let allow = ["Allow", "允许", "OK"].map { XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons[$0] }
+        for _ in 0..<10 where !app.buttons["关闭麦克风"].exists {
+            allow.first(where: \.exists)?.tap()
+            pause(1)
+        }
+        XCTAssert(wait(10) { friend.party.members.contains { !$0.isMe && !$0.muted } }, "the friend doesn't see the microphone open")
+        picture("97 together, microphone open")
+        tap("关闭麦克风")
+        XCTAssert(wait(10) { friend.party.members.contains { !$0.isMe && $0.muted } }, "the microphone stays open")
+    }
+
+    private func wait(_ seconds: Double, until isSo: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !isSo() {
+            if Date() > end { return false }
+            pause(0.1)
+        }
+        return true
+    }
+
     private func signIn() {
         tap("首页")
         tap("添加服务器")
@@ -567,4 +670,33 @@ final class Walk: XCTestCase {
     }
 
     private func pause(_ seconds: Double) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+}
+
+/// Another member of a room, whose film only exists as numbers.
+@MainActor
+private final class Friend: WatchPlayer {
+    private(set) var party: WatchParty!
+    private var media: WatchMedia?
+    private var isPaused = true, speed = 1.0, place = 0.0, since = Date()
+
+    init(name: String, episode: WatchMedia) {
+        party = WatchParty(invite: WatchInvite(), name: name, player: self)
+        party.join()
+        party.act(.open(episode, at: 0))
+    }
+
+    private var position: Double { isPaused ? place : place + Date().timeIntervalSince(since) * speed }
+
+    var watchSnapshot: WatchSnapshot { WatchSnapshot(media: media, position: position, duration: 1440, paused: isPaused, speed: speed, ready: media != nil) }
+
+    func perform(_ command: WatchCommand) {
+        (place, since) = (position, Date())
+        switch command {
+        case .open(let media): (self.media, place, isPaused) = (media, 0, false)
+        case .play: isPaused = false
+        case .pause: isPaused = true
+        case .seek(let position): place = position
+        case .speed(let speed): self.speed = speed
+        }
+    }
 }

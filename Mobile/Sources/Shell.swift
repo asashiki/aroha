@@ -3,6 +3,7 @@ import ArohaDesign
 import ArohaPages
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -147,10 +148,14 @@ final class Shell {
     }
 
     func play(file url: URL) {
-        borrowed?.stopAccessingSecurityScopedResource()
-        borrowed = url.startAccessingSecurityScopedResource() ? url : nil
+        borrow(url)
         PlaybackLauncher.shared.playFile(url)
         PlayerModel.shared.bringForward()
+    }
+
+    func borrow(_ url: URL) {
+        borrowed?.stopAccessingSecurityScopedResource()
+        borrowed = url.startAccessingSecurityScopedResource() ? url : nil
     }
 
     /// The system knows few of them by itself.
@@ -182,6 +187,7 @@ struct RootView: View {
             if player.isActive {
                 PlayerPage().transition(.opacity)
             }
+            TogetherLayer()
             MessageLabel()
         }
         .background(Theme.background.ignoresSafeArea())
@@ -272,7 +278,7 @@ private struct Pages: View {
         case .page(.module(.favorites)): FavoritesPage()
         case .page(.module(.downloads)): DownloadsPage()
         // It has no page.
-        case .page(.module(.danmaku)): HomePage()
+        case .page(.module(.danmaku)), .page(.module(.together)): HomePage()
         case .page(.module(.script(let id))): ScriptModulePage(id: id).id(id)
         case .search: SearchPage()
         }
@@ -337,7 +343,8 @@ private struct MessageLabel: View {
                     .id(message)
             }
         }
-        .padding(.bottom, shell.isWide ? 40 : 96)
+        // Above the way back to a film that is watched together.
+        .padding(.bottom, (shell.isWide ? 40 : 96) + (TogetherRoom.shared.showsBar ? 44 : 0))
         .allowsHitTesting(false)
         .animation(Motion.toast, value: shell.message)
         .task(id: shell.message) {

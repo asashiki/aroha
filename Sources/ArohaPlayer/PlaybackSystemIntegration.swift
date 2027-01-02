@@ -58,6 +58,13 @@ private final class PhoneInterruptions {
             guard reason == .oldDeviceUnavailable else { return }
             MainActor.assumeIsolated { PlayerModel.shared.pause() }
         }
+        // Nothing that played before sounds any more, and the category is gone.
+        center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                PhoneSound.update()
+                PlayerModel.shared.engine?.command(["ao-reload"])
+            }
+        }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let model = PlayerModel.shared
@@ -92,6 +99,9 @@ final class PlaybackSystemIntegration {
 
     func update(_ model: PlayerModel) {
         guard !PlayerModel.isRehearsal else { return }
+        #if os(iOS)
+        PhoneSound.hasFilm = model.isActive
+        #endif
         installCommands()
         let playing = model.request != nil && !model.isPaused && model.phase != .ended && !isFailed(model.phase)
         displayAssertion.set(playing && model.video.width > 0)

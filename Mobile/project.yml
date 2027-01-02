@@ -39,6 +39,7 @@ targets:
         INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Aroha
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Aroha 连接你局域网内的媒体服务器。
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 一起看时，你可以和朋友说话。
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Aroha 把你保存的剧照和截图放进相册。
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # The light appearance isn't designed yet. Without this the launch screen is white where the phone is light.
@@ -73,3 +74,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: ArohaMobile
+      # A friend to watch together with.
+      - package: Aroha
+        product: ArohaCore

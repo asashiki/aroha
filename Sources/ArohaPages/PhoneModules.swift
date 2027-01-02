@@ -5,16 +5,17 @@ import Observation
 @MainActor @Observable
 public final class PhoneModules {
     public enum Module: Hashable, Sendable {
-        case danmaku, watching, downloads, favorites
+        case danmaku, together, watching, downloads, favorites
         /// One that was installed, by the id in its manifest.
         case script(String)
 
         /// Those that are part of the app.
-        public static let own: [Module] = [.danmaku, .watching, .downloads, .favorites]
+        public static let own: [Module] = [.danmaku, .together, .watching, .downloads, .favorites]
 
         var id: String {
             switch self {
             case .danmaku: "danmaku"
+            case .together: "together"
             case .watching: "watching"
             case .downloads: "downloads"
             case .favorites: "favorites"
@@ -72,7 +73,7 @@ public final class PhoneModules {
     static let barKey = "shell.bar", playerKey = "player.slots"
     static func key(_ module: Module) -> String { "module.\(module.id).on" }
 
-    /// 弹幕 and 追番 keep theirs elsewhere.
+    /// 弹幕, 一起看 and 追番 keep theirs elsewhere.
     public struct Switch {
         let get: @MainActor () -> Bool, set: @MainActor (Bool) -> Void
         public init(get: @escaping @MainActor () -> Bool, set: @escaping @MainActor (Bool) -> Void) { self.get = get; self.set = set }
@@ -97,15 +98,17 @@ public final class PhoneModules {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let danmaku: Switch
+    @ObservationIgnored private let together: Switch
     @ObservationIgnored private let watching: Switch
     @ObservationIgnored private let scripts: Scripts
     private var on: Set<Module>
     private var barPages: [Page]
     private var playerModules: [Module]
 
-    public init(danmaku: Switch, watching: Switch, scripts: Scripts, defaults: UserDefaults = .standard) {
+    public init(danmaku: Switch, together: Switch, watching: Switch, scripts: Scripts, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.danmaku = danmaku
+        self.together = together
         self.watching = watching
         self.scripts = scripts
         on = Set([.downloads, .favorites].filter { defaults.bool(forKey: Self.key($0)) })
@@ -117,7 +120,7 @@ public final class PhoneModules {
 
     public func hasPage(_ module: Module) -> Bool {
         switch module {
-        case .danmaku: false
+        case .danmaku, .together: false
         case .watching, .downloads, .favorites: true
         case .script(let id): scripts.hasPage(id)
         }
@@ -125,7 +128,7 @@ public final class PhoneModules {
 
     public func worksInPlayer(_ module: Module) -> Bool {
         switch module {
-        case .danmaku: true
+        case .danmaku, .together: true
         case .watching, .downloads, .favorites: false
         case .script(let id): scripts.worksInPlayer(id)
         }
@@ -133,7 +136,11 @@ public final class PhoneModules {
 
     /// Whether a tap in the player's control bar shows its options, where its work is begun, instead of switching it.
     public func isTool(_ module: Module) -> Bool {
-        if case .script(let id) = module { scripts.isTool(id) } else { false }
+        switch module {
+        case .together: true
+        case .script(let id): scripts.isTool(id)
+        default: false
+        }
     }
 
     // MARK: Switches
@@ -141,6 +148,7 @@ public final class PhoneModules {
     public func isOn(_ module: Module) -> Bool {
         switch module {
         case .danmaku: danmaku.get()
+        case .together: together.get()
         case .watching: watching.get()
         case .script(let id): scripts.isOn(id)
         default: on.contains(module)
@@ -150,6 +158,7 @@ public final class PhoneModules {
     public func set(_ module: Module, on isOn: Bool) {
         switch module {
         case .danmaku: danmaku.set(isOn)
+        case .together: together.set(isOn)
         case .watching: watching.set(isOn)
         case .script(let id): scripts.set(id, isOn)
         default:

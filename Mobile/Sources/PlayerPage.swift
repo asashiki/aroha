@@ -4,6 +4,7 @@ import ArohaDesign
 import ArohaPages
 import ArohaPlayer
 import ArohaPluginSDK
+import ArohaTogether
 import AVFoundation
 import MediaPlayer
 import SwiftUI
@@ -98,8 +99,12 @@ struct PlayerPage: View {
             if !isAway { overlays(.hud) }
             if isShown {
                 PlayerControls(chrome: chrome, place: place).transition(.opacity)
-                PlayerPanels(chrome: chrome, place: place)
             }
+            if !isAway, !chrome.isLocked {
+                TogetherFilm(chrome: chrome, isShown: isShown, edge: place.edge, width: isShown && place.isSqueezed ? place.words : place.size.width,
+                             top: place.isNarrow ? 118 : 66)
+            }
+            if isShown { PlayerPanels(chrome: chrome, place: place) }
             if !chrome.isSide {
                 EpisodePill().padding(.trailing, place.edge).padding(.bottom, isShown ? place.tools + 54 : 24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -141,6 +146,8 @@ private struct PlayerPlaces {
     /// for that.
     private var isOver: Bool { isSide && (min(size.width, size.height) >= 480 || size.height > size.width) }
     var isSqueezed: Bool { isSide && !isOver }
+    /// The upper row has no room for everything beside the title.
+    var isNarrow: Bool { size.width < 560 }
 
     /// From the right edge to the options.
     var right: Double { max(12, edge - 16) }
@@ -170,7 +177,7 @@ private struct PlayerPlaces {
 
 @MainActor @Observable
 final class PlayerChrome {
-    enum Panel: Hashable { case speed, dial, more, tracks, modules, module(PhoneModules.Module), danmakuSearch }
+    enum Panel: Hashable { case speed, dial, more, tracks, modules, module(PhoneModules.Module), danmakuSearch, chat }
     struct Lifted { let module: PhoneModules.Module, isFromBar: Bool, start: CGPoint; var at: CGPoint, isOverBar = false }
 
     var isShown = true
@@ -195,7 +202,8 @@ final class PlayerChrome {
 
     func touched() { touches += 1 }
 
-    var hidesByItself: Bool { isShown && panel == nil && scrub == nil && !isLocked }
+    /// Not while the microphone waits to be told whether it may hear the film.
+    var hidesByItself: Bool { isShown && panel == nil && scrub == nil && !isLocked && TogetherRoom.shared.voice?.asksAboutOutput == nil }
     func idleKey(isPlaying: Bool) -> Int { hidesByItself && isPlaying ? touches : -1 }
 
     func show(_ wanted: Panel?) {
@@ -244,6 +252,9 @@ private struct PlayerControls: View {
         ZStack {
             VStack(spacing: 0) {
                 title.frame(height: 44).padding(.top, 12)
+                if place.isNarrow, !place.isSqueezed {
+                    TogetherCaps(chrome: chrome).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 8)
+                }
                 Spacer(minLength: 0)
                 row.frame(height: 44).padding(.bottom, place.tools)
             }
@@ -273,7 +284,8 @@ private struct PlayerControls: View {
             }
             .foregroundStyle(Theme.Panel.text).shadow(color: Theme.Panel.shade.opacity(0.45), radius: 2)
             .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
-            if !place.isSqueezed {
+            if place.isSqueezed { TogetherCaps(chrome: chrome, isShort: true) } else {
+                if !place.isNarrow { TogetherCaps(chrome: chrome) }
                 HStack(spacing: 0) {
                     if model.canPictureInPicture { button("小窗", .window) { model.togglePictureInPicture() } }
                     button("锁定", .lock) {
@@ -404,7 +416,7 @@ extension PlayerChrome {
     }
 }
 
-private extension View {
+extension View {
     /// A few buttons in one piece of glass.
     func caps() -> some View { padding(.horizontal, 5).frame(height: 44).glass(Capsule()) }
 }
@@ -510,6 +522,9 @@ extension PlayerChrome {
 private struct PlayerPanels: View {
     let chrome: PlayerChrome
     let place: PlayerPlaces
+    @State private var keyboard = 0.0
+    /// The options with a field to write in, which stays above the keyboard.
+    private var lift: Double { chrome.panel == .chat || chrome.panel == .module(.together) ? keyboard : 0 }
 
     var body: some View {
         ZStack {
@@ -520,12 +535,13 @@ private struct PlayerPanels: View {
                     .transition(.opacity.combined(with: .offset(y: 8)))
             }
             if chrome.isSide, let panel = chrome.panel {
-                SidePanel(chrome: chrome, panel: panel, place: place)
-                    .padding(.trailing, place.right).padding(.top, 12).padding(.bottom, place.lower)
+                SidePanel(chrome: chrome, panel: panel, place: place, most: lift > 0 ? min(place.most, place.size.height - lift - 20) : place.most)
+                    .padding(.trailing, place.right).padding(.top, 12).padding(.bottom, max(place.lower, lift > 0 ? lift + 8 : 0))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity.combined(with: .offset(x: 28)))
             }
         }
+        .modifier(KeyboardHeight(height: $keyboard))
     }
 }
 
@@ -584,6 +600,7 @@ private struct SidePanel: View {
     let chrome: PlayerChrome
     let panel: PlayerChrome.Panel
     let place: PlayerPlaces
+    let most: Double
     private var model: PlayerModel { .shared }
     private var modules: PhoneModules { .shared }
     @State private var height = 200.0
@@ -601,7 +618,9 @@ private struct SidePanel: View {
                 head(.close, "关闭") { chrome.show(nil) }
             }
             .padding(.leading, 16).padding(.trailing, 4).padding(.top, 4).frame(height: 46)
-            ScrollView {
+            if panel == .chat {
+                TogetherTalk().frame(height: max(0, min(most, 420) - 46))
+            } else { ScrollView {
                 VStack(alignment: .leading, spacing: 10) { content }
                     .padding(.horizontal, 12).padding(.top, 2).padding(.bottom, 14)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
@@ -609,8 +628,8 @@ private struct SidePanel: View {
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             .scrollDisabled(chrome.lifted != nil).scrollDismissesKeyboard(.immediately)
             // As high as its content, up to what there is room for. The keyboard covers the lower part of the search.
-            .frame(height: max(0, panel == .danmakuSearch ? place.most - 46 : min(height, place.most - 46)))
-            .id(panel)
+            .frame(height: max(0, panel == .danmakuSearch ? most - 46 : min(height, most - 46)))
+            .id(panel) }
         }
         .frame(width: PlayerPlaces.side)
         .clipShape(shape).contentShape(shape)
@@ -629,7 +648,7 @@ private struct SidePanel: View {
         case .module: ("返回模块", .modules)
         case .danmakuSearch: ("返回弹幕", .module(.danmaku))
         case .tracks: ("返回更多", .more)
-        case .modules, .more, .speed, .dial: nil
+        case .modules, .more, .speed, .dial, .chat: nil
         }
     }
 
@@ -639,6 +658,7 @@ private struct SidePanel: View {
         case .modules: "模块"
         case .module(let module): module.title
         case .danmakuSearch: "搜索弹幕"
+        case .chat: "聊天"
         case .more, .speed, .dial: "更多"
         }
     }
@@ -649,6 +669,7 @@ private struct SidePanel: View {
         case .modules: list
         case .module(let module): ModuleOptions(module: module) { chrome.show(.danmakuSearch) }
         case .danmakuSearch: DanmakuSearch { chrome.show(.module(.danmaku)) }
+        case .chat: EmptyView()
         case .more, .speed, .dial: more
         }
     }
@@ -829,7 +850,7 @@ private struct PlayerMessage: View {
     }
 }
 
-private extension View {
+extension View {
     func pill() -> some View {
         font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.Panel.text).lineLimit(1)
             .padding(.horizontal, 15).frame(height: 36).glass(Capsule(), cover: 0.3).transition(.opacity.combined(with: .offset(y: -8)))

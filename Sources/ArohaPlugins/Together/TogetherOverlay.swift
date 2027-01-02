@@ -60,42 +60,14 @@ private struct WaitingLayer: View {
         let model = PlayerModel.shared
         if let party = room.party {
             let failed = if case .failed = model.phase { true } else { false }
-            // The card about a missing episode takes the middle of the picture.
-            let waited = party.phase == .connected && room.lookup == nil && !failed ? party.state?.wait ?? [] : []
-            let people = party.members.map { TogetherPerson(seat: $0.seat, name: $0.name, isMe: $0.isMe) }
-            let text = TogetherPerson.waitingText(for: waited, among: people)
-            let waitsForOthers = people.contains { !$0.isMe && waited.contains($0.seat) }
-            TogetherHeld(isOn: text != nil, delay: .milliseconds(500)) { shows in
+            let waited = failed ? nil : room.waited
+            TogetherHeld(isOn: waited != nil, delay: .milliseconds(500)) { shows in
                 TogetherWaiting(
-                    text: shows ? text : nil, asksToSkip: party.asksToSkip && waitsForOthers,
+                    text: shows ? waited?.text : nil, asksToSkip: party.asksToSkip && waited?.isForOthers == true,
                     isBelowSpinner: model.phase == .loading || model.phase == .buffering,
                     skip: { party.act(.skipWaiting) }, keep: { party.keepWaiting() })
             }
         }
-    }
-}
-
-/// True only after `isOn` has held for `delay`, so that a short spell shows nothing.
-struct TogetherHeld<Content: View>: View {
-    let isOn: Bool
-    let delay: Duration
-    let content: (Bool) -> Content
-    @State private var elapsed = false
-
-    init(isOn: Bool, delay: Duration, @ViewBuilder content: @escaping (Bool) -> Content) {
-        self.isOn = isOn
-        self.delay = delay
-        self.content = content
-    }
-
-    var body: some View {
-        content(isOn && elapsed)
-            .task(id: isOn) {
-                elapsed = false
-                guard isOn else { return }
-                try? await Task.sleep(for: delay)
-                if !Task.isCancelled { elapsed = true }
-            }
     }
 }
 
@@ -175,7 +147,7 @@ struct TogetherMicrophoneButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(systemName: state.symbol)
                 .font(.system(size: FontSize.heading, weight: .medium))
                 .foregroundStyle(state == .on ? Theme.Panel.onText : ink)
                 .frame(width: 34, height: 34)
@@ -183,7 +155,7 @@ struct TogetherMicrophoneButton: View {
                 .background(Theme.Panel.shade.opacity(0.4), in: Circle())
                 .overlay(Circle().strokeBorder(Theme.Panel.ink.opacity(0.14), lineWidth: 0.75))
                 .overlay(alignment: .bottomTrailing) {
-                    if state == .denied || state == .failed {
+                    if state.hasProblem {
                         Image(systemName: "exclamationmark.circle.fill")
                             .font(.system(size: FontSize.body, weight: .bold))
                             .foregroundStyle(Theme.Panel.shade, Theme.warning)
@@ -193,26 +165,8 @@ struct TogetherMicrophoneButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help(label)
-        .accessibilityLabel(label)
-    }
-
-    private var symbol: String {
-        switch state {
-        case .off, .denied, .failed: "mic.slash.fill"
-        case .asking: "ellipsis"
-        case .on: "mic.fill"
-        }
-    }
-
-    private var label: String {
-        switch state {
-        case .off: "打开麦克风"
-        case .asking: "正在请求麦克风权限"
-        case .on: "关闭麦克风"
-        case .denied: "没有麦克风权限"
-        case .failed: "麦克风打不开"
-        }
+        .help(state.label)
+        .accessibilityLabel(state.label)
     }
 }
 

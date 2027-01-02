@@ -13,6 +13,9 @@ final class VoiceAudio {
     // WebRTC holds these weakly.
     private let myTap: VoiceTap
     private let mixTap: VoiceTap
+    #if os(iOS)
+    private let session = PhoneSession()
+    #endif
 
     init(check: VoiceCheckAudio?) {
         let myEar = myEar
@@ -37,11 +40,28 @@ final class VoiceAudio {
             factory.setOptions(options)
         }
         // Closes the input, before there is any connection.
-        toggle = AudioSwitch(engine: ModuleEngine(module: module, track: track, ear: myEar, check: self.check)) {
-            Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9
-        }
+        #if os(iOS)
+        let engine = ModuleEngine(module: module, track: track, ear: myEar, check: self.check, session: session)
+        #else
+        let engine = ModuleEngine(module: module, track: track, ear: myEar, check: self.check)
+        #endif
+        toggle = AudioSwitch(engine: engine) { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
         module.duckingLevel = .min
         module.isAdvancedDuckingEnabled = false
+    }
+
+    /// Before the devices are read for a microphone that is about to open.
+    func prepareRecording() {
+        #if os(iOS)
+        session.prepare()
+        #endif
+    }
+
+    func shutDown() {
+        toggle.shutDown()
+        #if os(iOS)
+        session.stopRecording()
+        #endif
     }
 
     /// What connections send, nil while the microphone is closed.
@@ -60,6 +80,17 @@ private final class ModuleEngine: AudioEngine {
     private let track: LKRTCAudioTrack
     private let ear: VoiceEar
     private let check: VoiceCheckDevice?
+    #if os(iOS)
+    private let session: PhoneSession
+
+    init(module: LKRTCAudioDeviceModule, track: LKRTCAudioTrack, ear: VoiceEar, check: VoiceCheckDevice?, session: PhoneSession) {
+        self.module = module
+        self.track = track
+        self.ear = ear
+        self.check = check
+        self.session = session
+    }
+    #else
 
     init(module: LKRTCAudioDeviceModule, track: LKRTCAudioTrack, ear: VoiceEar, check: VoiceCheckDevice?) {
         self.module = module
@@ -67,6 +98,7 @@ private final class ModuleEngine: AudioEngine {
         self.ear = ear
         self.check = check
     }
+    #endif
 
     func setAvailable(input: Bool, output: Bool) -> Bool {
         var input = input
@@ -75,15 +107,26 @@ private final class ModuleEngine: AudioEngine {
             // Manual rendering crashes without an input, so it gets silence.
             input = output
         }
+        #if os(iOS)
+        // Before there is an engine again, which would be built for the other category.
+        if output, !input { session.stopRecording() }
+        #endif
         return module.setEngineAvailability(.init(isInputAvailable: ObjCBool(input), isOutputAvailable: ObjCBool(output))) == 0
     }
 
     func startPlayout() {
+        #if os(iOS)
+        session.play()
+        #endif
         _ = module.initPlayout()
         _ = module.startPlayout()
     }
 
     func startRecording(processing: Bool, gain: Bool) -> Bool {
+        #if os(iOS)
+        // WebRTC refuses to record in any other category.
+        guard session.record(processing: processing) else { return false }
+        #endif
         // The high-pass filter would be WebRTC's own.
         let options = LKRTCAudioProcessingOptions(echoCancellation: processing, noiseSuppression: processing,
                                                   autoGainControl: gain, highPassFilter: false)
@@ -102,11 +145,7 @@ private final class ModuleEngine: AudioEngine {
         // Neither the result nor `module.inputDevice` tells what happened. Nil is the system's default.
         _ = module.trySetInputDevice(uid.flatMap { uid in module.inputDevices.first { $0.deviceId == uid } })
         #else
-        // Compiles, but is not ready for use. Missing: an AVAudioSession with playAndRecord, voiceChat, defaultToSpeaker
-        // and Bluetooth, active before the microphone opens (WebRTC refuses it otherwise) and given back afterwards;
-        // no `watch` during an interruption, a new engine after it and after a media services reset.
-        let session = AVAudioSession.sharedInstance()
-        try? session.setPreferredInput(uid.flatMap { uid in session.availableInputs?.first { $0.uid == uid } })
+        session.select(uid)
         #endif
     }
 }

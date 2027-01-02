@@ -1,5 +1,4 @@
 import AppKit
-import Observation
 import SwiftUI
 import ArohaCore
 import ArohaDesign
@@ -71,64 +70,6 @@ private struct RoomConversation: View {
     var body: some View {
         ChatPopover(rows: ChatRow.rows(party.chat, members: party.members)) {
             ChatField(draft: ChatDraft.shared, isOpen: true, send: { party.send(chat: $0) })
-        }
-    }
-}
-
-// MARK: - State of the views
-
-/// One line as it is drawn.
-struct ChatRow: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let text: String
-    let isMine: Bool
-    var isSent = true
-    /// The author's, 0 when not known.
-    var seat = 0
-    /// False for the second and later lines of one person in a row.
-    var showsFace = true
-
-    /// By seat, and by name too because a seat changes hands. My own name may change between lines.
-    func follows(_ other: ChatRow) -> Bool { isMine == other.isMine && seat == other.seat && (isMine || name == other.name) }
-
-    static func rows(_ lines: [WatchParty.ChatLine], members: [WatchParty.Member]) -> [ChatRow] {
-        // Only my own lines from before the first welcome have no seat.
-        let mine = members.first(where: \.isMe)?.seat ?? 0
-        return grouped(lines.map {
-            ChatRow(id: $0.id, name: $0.name, text: $0.text, isMine: $0.isMine, isSent: $0.isSent, seat: $0.seat ?? mine)
-        })
-    }
-
-    static func grouped(_ rows: [ChatRow]) -> [ChatRow] {
-        var rows = rows
-        for index in rows.indices { rows[index].showsFace = index == 0 || !rows[index].follows(rows[index - 1]) }
-        return rows
-    }
-}
-
-/// The lines that came in a moment ago, for when the control bar is hidden.
-@MainActor @Observable
-final class ChatRecent {
-    static let limit = 6
-    private(set) var ids: Set<String> = []
-    @ObservationIgnored private var last: String?
-    @ObservationIgnored private let stay: Duration
-
-    init(stay: Duration = .seconds(6)) { self.stay = stay }
-
-    /// What is there already is not news.
-    func start(after id: String?) { last = id }
-
-    func note(_ all: [String]) {
-        let from = last.flatMap { all.lastIndex(of: $0) }.map { $0 + 1 } ?? 0
-        let new = all[from...].suffix(Self.limit)
-        last = all.last
-        guard !new.isEmpty else { return }
-        ids.formUnion(new)
-        Task { [weak self, stay] in
-            try? await Task.sleep(for: stay)
-            self?.ids.subtract(new)
         }
     }
 }

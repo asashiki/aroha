@@ -18,6 +18,8 @@ actor VoiceCore {
         var unsureOutput: VoiceDevice?
     }
 
+    enum Interruption: Sendable { case began, ended, reset }
+
     /// Someone who is heard.
     private struct Voice {
         var connection: VoiceMesh.Connection?
@@ -55,6 +57,10 @@ actor VoiceCore {
     /// Made with the first connection.
     private(set) var audio: VoiceAudio?
     private var routeWatcher: AudioRouteWatcher?
+    #if os(iOS)
+    private var interruptionWatcher: InterruptionWatcher?
+    #endif
+    private var isInterrupted = false
     private var microphone = VoiceChat.Microphone.off
     private var isAsking = false
     private var chosenMicrophone: String?
@@ -244,7 +250,7 @@ actor VoiceCore {
 
     /// Opens the microphone while it is on and somebody can hear it.
     private func switchMicrophone() {
-        guard let audio else { return }
+        guard let audio, !isInterrupted else { return }
         let isNeeded = isAnyoneThere
         guard microphone == .on, isNeeded else {
             if audio.microphone != nil {
@@ -254,7 +260,10 @@ actor VoiceCore {
             return
         }
         // The watcher tells of a change a little late.
-        if audio.toggle.setting == nil { readDevices() }
+        if audio.toggle.setting == nil {
+            audio.prepareRecording()
+            readDevices()
+        }
         let wanted = AudioSwitch.Setting(processing: route.processing, gain: route.processing && automaticGain,
                                          inputUID: route.inputUID, outputUID: devices.output?.uid)
         follow(audio) { $0.update(wanted, isNeeded: true) }
@@ -274,6 +283,9 @@ actor VoiceCore {
     func watchDevices() {
         if outside.check == nil {
             routeWatcher = AudioRouteWatcher(queue: queue) { [weak self] in self?.run { $0.devicesChanged() } }
+            #if os(iOS)
+            interruptionWatcher = InterruptionWatcher(queue: queue) { [weak self] event in self?.run { $0.interrupted(event) } }
+            #endif
         }
         readDevices()
         refresh()
@@ -300,6 +312,16 @@ actor VoiceCore {
         readDevices()
         refresh()
         audio?.toggle.selectInputAgain()
+    }
+
+    /// A phone call and the like. What is built meanwhile fails, or takes the sound back from it.
+    func interrupted(_ event: Interruption) {
+        if event == .began { return isInterrupted = true }
+        guard isInterrupted || event == .reset else { return }
+        isInterrupted = false
+        refresh()
+        if let audio { follow(audio) { $0.restart() } }
+        beat()
     }
 
     // MARK: Volume
@@ -416,7 +438,7 @@ actor VoiceCore {
         timer.setEventHandler { [weak self] in
             self?.assumeIsolated { core in
                 if core.isClosed { return }
-                if let audio = core.audio { core.follow(audio) { $0.watch(lastFetch: audio.fetchedAt) } }
+                if let audio = core.audio, !core.isInterrupted { core.follow(audio) { $0.watch(lastFetch: audio.fetchedAt) } }
                 for voice in core.voices.values { if let next = voice.next { core.hear(next.connection) } }
                 core.beat()
             }
@@ -435,10 +457,13 @@ actor VoiceCore {
         relayTask = nil
         routeWatcher?.stop()
         routeWatcher = nil
+        #if os(iOS)
+        interruptionWatcher = nil
+        #endif
         for peer in peers.values { peer.close() }
         peers = [:]
         voices = [:]
-        audio?.toggle.shutDown()
+        audio?.shutDown()
         audio = nil
         outside.duck(0)
     }

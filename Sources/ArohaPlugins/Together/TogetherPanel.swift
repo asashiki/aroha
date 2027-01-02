@@ -122,17 +122,6 @@ struct TogetherNameInput: View {
     }
 }
 
-/// A friend's volume, 0...2, with 100 % in the middle of the track.
-enum TogetherVolumeScale {
-    static func volume(at fraction: Double) -> Double {
-        let volume = (min(max(fraction, 0), 1) * 200).rounded() / 100
-        // Sticks to 100 %, so that it can be found again by hand.
-        return abs(volume - 1) <= 0.05 ? 1 : volume
-    }
-
-    static func fraction(of volume: Double) -> Double { min(max(volume / 2, 0), 1) }
-}
-
 struct TogetherVolumeSlider: View {
     let name: String
     let volume: Double
@@ -172,16 +161,6 @@ struct TogetherVolumeSlider: View {
     private static var isDoubleClick: Bool {
         guard let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) else { return false }
         return event.clickCount >= 2
-    }
-}
-
-/// How far my own picture was moved against the friends'.
-enum TogetherShiftWords {
-    /// `offset` as in `TogetherRoom.shift`: positive means my picture is further into the film, so I see a scene first.
-    static func label(_ offset: Double) -> String {
-        let tenths = Int((offset * 10).rounded())
-        guard tenths != 0 else { return "没有调" }
-        return String(format: "%@ %.1f 秒", tenths > 0 ? "早" : "晚", Double(abs(tenths)) / 10)
     }
 }
 

@@ -20,6 +20,14 @@ public final class TogetherRoom {
         public let text: String
     }
 
+    /// A notice that stays, to be read between the lines of the conversation.
+    public struct Event: Identifiable, Equatable {
+        public let id: Int
+        public var text: String
+        /// The newest line of the conversation then.
+        let after: String?
+    }
+
     public enum Lookup: Equatable {
         case searching
         case ask(TogetherCandidate)
@@ -28,10 +36,20 @@ public final class TogetherRoom {
 
     /// nil while alone. Views read members, chat, state, phase, asksToSkip, missing and offset from it.
     public private(set) var party: WatchParty?
-    /// Always nil on the phone, which cannot talk yet.
+    /// Talking to the others. nil while alone.
     public private(set) var voice: TogetherVoice?
     /// One line at a time in the notice place; it goes away by itself.
     public private(set) var notice: Notice?
+    /// The last hundred.
+    public private(set) var events: [Event] = []
+    /// The newest line of the conversation that was on screen.
+    private var seen: String?
+    public var hasUnread: Bool { party?.chat.last.map { !$0.isMine && $0.id != seen } ?? false }
+    /// The conversation is on screen.
+    public func see() {
+        let newest = party?.chat.last?.id
+        if seen != newest { seen = newest }
+    }
     /// Set while the room's episode is not open here and something has to happen.
     public private(set) var lookup: Lookup?
     /// Whose connection broke a moment ago. Most are back within seconds, on the same seat.
@@ -51,15 +69,15 @@ public final class TogetherRoom {
     @ObservationIgnored var makeParty: @MainActor (WatchInvite, String, any WatchPlayer) -> WatchParty = {
         WatchParty(invite: $0, name: $1, player: $2)
     }
-    #if os(macOS)
     @ObservationIgnored var makeVoice: TogetherVoice.Factory = TogetherVoice.component
     @ObservationIgnored var copyText: (String) -> Void = {
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString($0, forType: .string)
+        #else
+        UIPasteboard.general.string = $0
+        #endif
     }
-    #else
-    @ObservationIgnored var copyText: (String) -> Void = { UIPasteboard.general.string = $0 }
-    #endif
     /// The window where a file is picked for the room, if the app has one, is no longer needed.
     @ObservationIgnored public var closeFileChooser: @MainActor () -> Void = {}
     @ObservationIgnored private var player: RoomPlayer?
@@ -130,20 +148,25 @@ public final class TogetherRoom {
         return true
     }
 
-    /// Makes the room if there is none, shares what is playing, and copies the link.
-    public func copyInvitation() {
+    /// The link to the room, which is made first if there is none, with what is playing. nil when the server's address is wrong.
+    public func invite() -> URL? {
         let isNew = party == nil
         if isNew {
             guard let invite = server.isEmpty ? WatchInvite() : WatchInvite(host: server) else {
                 PluginHost.shared.toast = "模块设置里的服务器地址不对"
-                return
+                return nil
             }
             enter(invite)
         }
-        guard let party else { return }
+        guard let party else { return nil }
         // Also for whoever came into an empty room with a film of their own, but not before the room has answered.
         if party.state == nil, isNew || party.phase == .connected { player?.share() }
-        copyText(party.invite.webURL.absoluteString)
+        return party.invite.webURL
+    }
+
+    public func copyInvitation() {
+        guard let url = invite() else { return }
+        copyText(url.absoluteString)
         PluginHost.shared.toast = "邀请链接已复制"
     }
 
@@ -174,12 +197,12 @@ public final class TogetherRoom {
         party.onOperation = { [weak self] in self?.tell($0, $1, $2) }
         self.player = player
         self.party = party
-        #if os(macOS)
         voice = TogetherVoice(party: party, component: makeVoice)
-        #endif
         known = nil
         lost = 0
         film = nil
+        events = []
+        seen = nil
         PlayerModel.shared.returnKey = { [weak self] in
             guard let self, isInRoom, !isTyping else { return false }
             isTyping = true
@@ -194,9 +217,7 @@ public final class TogetherRoom {
     /// Closing the voice is what shuts the microphone; the end of the connection alone would leave it open for a while.
     public func leave() {
         guard let party else { return }
-        #if os(macOS)
         voice?.close()
-        #endif
         // Lets go of the player.
         party.leave()
         player?.detach()
@@ -211,6 +232,7 @@ public final class TogetherRoom {
         isChatOpen = false
         noticeEnd?.cancel()
         notice = nil
+        events = []
         for wait in departures.values { wait.cancel() }
         departures = [:]
         away = []
@@ -448,6 +470,9 @@ public final class TogetherRoom {
         let id = goesOn ? noticed!.id : (noticed?.id ?? 0) + 1
         noticed = (id, seat, now)
         notice = Notice(id: id, text: text)
+        if goesOn, let last = events.indices.last { events[last].text = text } else {
+            events = events.suffix(99) + [Event(id: id, text: text, after: party?.chat.last?.id)]
+        }
         noticeEnd?.cancel()
         noticeEnd = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))

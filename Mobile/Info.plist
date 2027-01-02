@@ -12,6 +12,16 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- Invitations to watch together. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>win.aroha.mobile.together</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>aroha</string></array>
+		</dict>
+	</array>
 	<!-- ProMotion iPhones stay at 60 Hz without it. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

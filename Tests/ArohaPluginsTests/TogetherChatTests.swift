@@ -152,6 +152,9 @@ struct TogetherChatTests {
     }
 
     @Test func severalLinesInARowShowTheFaceOnce() {
+        let said = ["1", "2"].map { ChatRow(id: $0, name: "小林", text: $0, isMine: false) }
+        let events = [(1, nil), (2, "1"), (3, "1"), (4, "gone")].map { TogetherRoom.Event(id: $0.0, text: "", after: $0.1) }
+        #expect(TogetherLine.merged(said, events).map(\.id) == ["event:1", "event:4", "1", "event:2", "event:3", "2"])
         let rows = ChatRow.grouped([
             ChatRow(id: "1", name: "小林", text: "一", isMine: false),
             ChatRow(id: "2", name: "小林", text: "二", isMine: false),

@@ -8,7 +8,7 @@ import Testing
     private final class Phone {
         let domain = "phone-modules-test-" + UUID().uuidString
         let defaults: UserDefaults
-        var danmaku = false, watching = false
+        var danmaku = false, together = false, watching = false
 
         init() throws { defaults = try #require(UserDefaults(suiteName: domain)) }
         deinit { defaults.removePersistentDomain(forName: domain) }
@@ -18,6 +18,7 @@ import Testing
 
         @MainActor func launch() -> PhoneModules {
             PhoneModules(danmaku: .init(get: { [unowned self] in danmaku }, set: { [unowned self] in danmaku = $0 }),
+                         together: .init(get: { [unowned self] in together }, set: { [unowned self] in together = $0 }),
                          watching: .init(get: { [unowned self] in watching }, set: { [unowned self] in watching = $0 }),
                          scripts: .init(all: { [unowned self] in scripts.keys.sorted() }, isOn: { [unowned self] in scripts[$0] == true },
                                         set: { [unowned self] in scripts[$0] = $1 }, hasPage: { [unowned self] in scripts[$0] != nil && $0 == "page" },
@@ -52,6 +53,9 @@ import Testing
         // 弹幕 has no page to stand there for.
         modules.put(.module(.danmaku))
         #expect(!phone.danmaku && modules.bar == [.home, .module(.downloads), .libraries])
+        // Nor has 一起看, whose place is over the film: there a tap shows its options.
+        modules.put(.module(.together))
+        #expect(!phone.together && modules.isTool(.together) && modules.putInPlayer(.together) && modules.inPlayer == [.together])
     }
 
     @Test func aFullBarGivesUpThePlaceAimedAt() throws {

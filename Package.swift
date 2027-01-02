@@ -8,7 +8,7 @@
 //   ArohaDanmaku   comments over the film: matching, settings, the layer that draws them
 //   ArohaPluginSDK plugin protocol, manifest, host, contribution slots, JavaScriptCore script plugins
 //   ArohaBangumi   Bangumi for the Mac and the phone: the account, the 在看 list, matching, sending what was watched; no views
-//   ArohaTogether  watching together for the Mac and the phone: the room, finding its episode, talking (Mac only); no views
+//   ArohaTogether  watching together for the Mac and the phone: the room, finding its episode, talking; of views only the faces
 //   ArohaUI        app shell, browsing, detail, search, settings, modules centre, player screen
 //   ArohaPlugins   built-in plugins (quality, filters, danmaku, Bangumi, pre-interpolation, watch together, ...)
 //   ArohaVoice     voice between friends who watch together (LiveKit's build of WebRTC); imports nothing of Aroha
@@ -67,8 +67,7 @@ let package = Package(
         .target(name: "ArohaDanmaku", dependencies: ["ArohaCore", "ArohaPlayer"]),
         .target(name: "ArohaPluginSDK", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPlayer"]),
         .target(name: "ArohaBangumi", dependencies: ["ArohaCore", "ArohaPlayer", "ArohaPluginSDK"]),
-        .target(name: "ArohaTogether", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaPlayer", "ArohaPluginSDK",
-                                                      .target(name: "ArohaVoice", condition: .when(platforms: [.macOS]))]),
+        .target(name: "ArohaTogether", dependencies: ["ArohaBangumi", "ArohaCore", "ArohaDesign", "ArohaPlayer", "ArohaPluginSDK", "ArohaVoice"]),
         .target(name: "ArohaUI", dependencies: ["ArohaCore", "ArohaDesign", "ArohaPages", "ArohaPlayer", "ArohaPluginSDK"]),
         .target(name: "ArohaControl"),
         .executableTarget(name: "aroha-cli", dependencies: ["ArohaControl"]),

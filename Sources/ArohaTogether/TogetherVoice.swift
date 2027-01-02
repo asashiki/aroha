@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import Observation
 import ArohaCore
@@ -65,6 +64,9 @@ public final class TogetherVoice {
     /// Before the party joins, or the first `joined` is missed.
     init(party: WatchParty, component: Factory) {
         self.party = party
+        #if os(iOS)
+        PhoneSound.hasFriends = true
+        #endif
         // Both come from the voice queue; the main queue keeps their order, which a task for each would not.
         chat = component(
             { [weak party] signal, seat in
@@ -104,6 +106,9 @@ public final class TogetherVoice {
         isClosed = true
         party?.onVoice = nil
         chat.close()
+        #if os(iOS)
+        PhoneSound.hasFriends = false
+        #endif
     }
 
     /// Settings go to the component, and the switch of the microphone to the others, whenever one of them changes.
@@ -195,7 +200,7 @@ public final class TogetherVoice {
 
     public static func microphones() -> [Device] { VoiceChat.microphones().map { Device(id: $0.id, name: $0.name) } }
 
-    /// Every answer to "是耳机吗？" so far. Devices belong to this Mac: `SettingsBackup` takes only `SettingKey` along.
+    /// Every answer to "是耳机吗？" so far. Devices belong to this device: `SettingsBackup` takes only `SettingKey` along.
     public private(set) static var outputs: [Output] {
         get { settings.string("outputs").flatMap { try? JSONDecoder().decode([Output].self, from: Data($0.utf8)) } ?? [] }
         set { settings.set("outputs", (try? JSONEncoder().encode(newValue)).map { String(decoding: $0, as: UTF8.self) }) }
@@ -206,7 +211,3 @@ public final class TogetherVoice {
         TogetherRoom.shared.voice?.chat.setOutput(id, isHeadphones: isHeadphones)
     }
 }
-#else
-/// Nobody can make one: the voice component would add 13 MB to the phone's app, which does not use it yet.
-public enum TogetherVoice {}
-#endif

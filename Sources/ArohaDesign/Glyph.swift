@@ -7,9 +7,11 @@ public struct Glyph: View {
         // Pages
         case home, library, modules, search, settings
         // Modules
-        case danmaku, quality, watching, downloads, favorites
+        case danmaku, quality, watching, downloads, favorites, together
         // Player
         case back, subtitle, speed, more, previous, next, play, pause, window, lock, unlock, close, check, camera
+        // Watching together
+        case chat, send
         // Editing
         case sort, grip, layout, eye, eyeOff
     }
@@ -88,6 +90,9 @@ private struct Drawing: Sendable {
         case .watching: Drawing("M6.5 4.2h11", boxes: [box(3.5, 7.5, 17, 12.5, 3)], solid: "M10.6 11.3v5l4-2.5z")
         case .downloads: Drawing("M12 7.6v8M8.7 12.4l3.3 3.3 3.3-3.3", circles: [circle(12, 12, 8.5)])
         case .favorites: Drawing("M12 20s-8-4.7-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.3 12 20 12 20z")
+        case .together: Drawing("M3 19c.4-3.4 2.8-5.2 6-5.2s5.6 1.8 6 5.2M15.6 5.6a3.1 3.1 0 0 1 0 5.9M17.8 14.2c1.8.7 2.9 2.3 3.2 4.8", circles: [circle(9, 8.5, 3.2)])
+        case .chat: Drawing("M6.5 4.5h11a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3h-6L7 20.5V17h-.5a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3z")
+        case .send: Drawing("M12 19.5V5M5.8 11.2L12 5l6.2 6.2")
         case .back: Drawing("M14.5 5.5L8 12l6.5 6.5")
         case .subtitle: Drawing("M6.5 15.5h6M15.5 15.5h2", boxes: [box(2.5, 4.5, 19, 15, 3.5)])
         case .speed: Drawing("M5.6 18.4a9 9 0 1 1 12.8 0M12 13l3.8-4.4", dots: [circle(12, 13, 1)])
